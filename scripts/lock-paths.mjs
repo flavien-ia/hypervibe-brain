@@ -310,7 +310,7 @@ const NOT_A_READING = { git: /^(--output($|=)|--ext-diff$|--open-files-in-pager(
 // memory, of the approvals, of the brain): THIS plugin's files, by their real
 // place (a file of the same name anywhere else is any program).
 const PLUGIN_SCRIPTS = dirname(fileURLToPath(import.meta.url));
-const PLUGIN_READS = { "executive.mjs": /^(state|candidates)$/, "trust.mjs": /^(state|window)$/, "memory.mjs": /^(find|state)$/, "status.mjs": /^(--json)?$/, "sources.mjs": /^list$/ };
+const PLUGIN_READS = { "keys.mjs": /^state$/, "executive.mjs": /^(state|candidates)$/, "trust.mjs": /^(state|window)$/, "memory.mjs": /^(find|state)$/, "status.mjs": /^(--json)?$/, "sources.mjs": /^list$/ };
 /** Whether the words of one stage are a reading command of this plugin: `node <this plugin>/scripts/<script> <a reading>`. */
 function pluginRead(words, cwd) {
   if (words[0] !== "node" || !words[1]) return false;
