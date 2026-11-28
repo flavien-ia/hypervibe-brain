@@ -742,6 +742,34 @@ try {
     check("and its evening save is the whole of its routines: the background program is the runner's", step(s, "routines").state === "done" && step(s, "routines").hub === false && s.phase !== 1, JSON.stringify(s.steps));
     writeFileSync(brainJson, keptBrain, "utf8");
   }
+
+  console.log("\nA lock left behind is taken over by one program at a time (2026-11-28)");
+  {
+    const lockDir = join(BASE, "locks");
+    mkdirSync(lockDir, { recursive: true });
+    const lock = join(lockDir, "race.lock");
+    const log = join(lockDir, "race.log");
+    let overlaps = 0;
+    let rounds = 0;
+    for (; rounds < 4; rounds++) {
+      // A lock whose program is gone, found at the same instant by eight others.
+      writeFileSync(lock, "999999", "utf8");
+      writeFileSync(log, "", "utf8");
+      const code = `import { appendFileSync } from "node:fs"; import { withFileLock } from ${url("lib.mjs")};
+        const r = withFileLock(${JSON.stringify(lock)}, () => { appendFileSync(${JSON.stringify(log)}, "in\\n"); const t = Date.now() + 40; while (Date.now() < t); appendFileSync(${JSON.stringify(log)}, "out\\n"); }, { wait: 8000 });
+        console.log(r.held ? "held" : "not");`;
+      const all = await Promise.all(Array.from({ length: 8 }, () => modAsync(code)));
+      const lines = read(log).trim().split("\n");
+      for (let i = 0; i + 1 < lines.length; i += 2) if (lines[i] !== "in" || lines[i + 1] !== "out") { overlaps++; break; }
+      if (!all.every((x) => x.out.trim() === "held") || lines.length !== 16) overlaps++;
+    }
+    check("eight programs that find the same dead lock take it one after the other, never two at once", overlaps === 0, `${overlaps} of ${rounds} rounds went wrong`);
+    const kept = mod(`import { readFileSync, writeFileSync } from "node:fs"; import { withFileLock } from ${url("lib.mjs")};
+      withFileLock(${JSON.stringify(lock)}, () => writeFileSync(${JSON.stringify(lock)}, "4242:someone-else", "utf8"));
+      console.log(readFileSync(${JSON.stringify(lock)}, "utf8"));`);
+    check("a lock that is no longer the program's own when it ends is left in place", kept.out.trim() === "4242:someone-else", kept.out);
+    rmSync(lock, { force: true });
+  }
 } catch (e) {
   failures++;
   console.log(`  FAIL  the checks stopped: ${e.stack ?? e}`);
