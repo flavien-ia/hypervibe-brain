@@ -470,8 +470,6 @@ export function gestureRefusal(input) {
 // open vault as it reads a file.
 const KEY_FILE = /^(live-token\.json|judge-token\.json|token-[\w.-]+\.txt)$/i;
 const KEY_NAME = /(live-token\.json|judge-token\.json|token-[\w.-]+\.txt)/i;
-/** What reads a whole folder: a pattern, or a reader told to go down. */
-const WHOLE_FOLDER = /[*?]|(^|\s)(-[a-z]*r[a-z]*|-R|--recursive|-recurse)(\s|$)/i;
 /** The tools that only read, which the lock of the keys alone looks at. */
 export const READ_TOOL = /^(Read|Grep|Glob)$/;
 /**
@@ -499,8 +497,12 @@ export function keyRefusal(input) {
     else {
       const { paths, folders } = commandPaths(command, cwd);
       const there = paths.some((list) => list.some(isKey));
-      const whole = WHOLE_FOLDER.test(command) && (paths.some((list) => list.some(inFolder)) || folders.some((list) => list.some(inFolder)));
-      aimed = there || whole;
+      // The whole folder: a pattern in a path of it (`.../*`), or a reader told
+      // to go down, given the folder itself. (A pattern elsewhere in the command,
+      // a regular expression handed to grep, is no reading of the folder.)
+      const pattern = paths.some((list) => list.some((p) => inFolder(p) && /[*?]/.test(p)));
+      const down = /(^|\s)(-[a-z]*r[a-z]*|-R|--recursive|-recurse)(\s|$)/i.test(command) && (paths.some((list) => list.some((p) => folder.includes(p))) || folders.some((list) => list.some((p) => folder.includes(p))));
+      aimed = there || pattern || down;
     }
   }
   if (!aimed) return null;
