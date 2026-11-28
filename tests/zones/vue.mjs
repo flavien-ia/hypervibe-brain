@@ -413,6 +413,58 @@ async function main() {
     check("switches: the legend has its entry, with a drawing", /\["switchedOff", "legendSwitchedOffTitle", "legendSwitchedOffText"\]/.test(pageOf("legend.js")) && /^\s*switchedOff: `</m.test(pageOf("legend.js")));
   }
 
+  // ---------------------------------------------------------------- the keys of the AI (2026-11-28)
+  // GET /api/keys: the list the brain keeps of the vault (the plugin's
+  // keys.mjs), for the Keys page. A keys.json of the zone in the throwaway
+  // brain, with values planted where none should be (written by hand); a skill
+  // of the floor that names one key and asks for another the list lacks.
+  {
+    const keysFile = join(BRAIN, "executive", "keys.json");
+    const before = await ask("/api/keys");
+    check("keys: with no list yet, the route answers an empty one", before.status === 200 && before.body?.ok === true && before.body.keys.length === 0 && before.body.synced === null && before.body.count === 0 && !existsSync(keysFile), before.text);
+    const planted = ["sk-proj-", "Zz9".repeat(12)].join("");
+    const SYNCED = "2026-11-28T10:00:00.000Z";
+    mkdirSync(join(BRAIN, "executive", "skills", "cles"), { recursive: true });
+    writeFileSync(join(BRAIN, "executive", "skills", "cles", "SKILL.md"), "---\nname: cles\ndescription: A skill of the zone that reads two keys.\n---\n\nRead `bw-get ZONE_API api_key`, then `bw-get ZONE_ABSENT token`.\n", "utf8");
+    writeFileSync(keysFile, JSON.stringify({ synced: SYNCED, keys: {
+      ZONE_API: { service: "Zone", what: "Calls the zone's API.", how: "`K=$(bw-get ZONE_API api_key)`, then `Authorization: Bearer $K`.\n\n- one\n- <b>two</b>", fields: [{ name: "api_key", secret: true, value: planted }, { name: "slug", secret: false }], folder: "Global", updated: "2026-11-20T00:00:00.000Z", value: planted, password: planted },
+      ZONE_OLD: { service: "Old", what: "Gone from the vault.", fields: [], gone: true },
+      ZONE_RAW: { fields: [{ name: "token", secret: true }] },
+      ZONE_LEAK: { service: "Leak", what: "Reads the leak.", how: `api_key = ${planted}`, fields: [] },
+    } }, null, 2), "utf8");
+    const got = await ask("/api/keys");
+    const b = got.body;
+    const byName = (n) => b?.keys?.find((/** @type {any} */ k) => k.name === n);
+    check(
+      "keys: the route gives each key its service, its fields, what it is for, the skills that name it, and the keys a skill asks for that the list lacks",
+      got.status === 200 && b?.ok === true && b.synced === SYNCED && b.count === 3 && b.keys.length === 4
+        && byName("ZONE_API")?.service === "Zone" && byName("ZONE_API").what === "Calls the zone's API." && /Bearer \$K/.test(byName("ZONE_API").how ?? "")
+        && JSON.stringify(byName("ZONE_API").fields) === '[{"name":"api_key","secret":true},{"name":"slug","secret":false}]' && byName("ZONE_API").usedBy.includes("cles")
+        && byName("ZONE_OLD")?.gone === true && byName("ZONE_RAW")?.what === null && b.undescribed.join() === "ZONE_RAW" && b.unused.includes("ZONE_RAW") && !b.unused.includes("ZONE_OLD")
+        && b.missing.some((/** @type {any} */ m) => m.name === "ZONE_ABSENT" && m.askedBy.includes("cles")),
+      got.text.slice(0, 900),
+    );
+    const allowed = new Set(["name", "service", "what", "how", "fields", "folder", "updated", "gone", "usedBy", "withheld"]);
+    const strangers = (b?.keys ?? []).flatMap((/** @type {any} */ k) => [...Object.keys(k).filter((x) => !allowed.has(x)), ...k.fields.flatMap((/** @type {any} */ f) => Object.keys(f).filter((x) => x !== "name" && x !== "secret"))]);
+    check("keys: no value leaves, not even one written by hand in the list: no field but those of the contract, nothing that looks like a key", !got.text.includes(planted) && !/"(value|password|secret_value)"\s*:/.test(got.text) && !strangers.length && !/sk-[A-Za-z0-9_-]{16,}/.test(got.text), JSON.stringify(strangers));
+    check("keys: a description that seems to hold a secret is held back, and said so", byName("ZONE_LEAK")?.withheld === true && byName("ZONE_LEAK").how === null && byName("ZONE_LEAK").what === null && byName("ZONE_LEAK").service === null && !byName("ZONE_API").withheld, JSON.stringify(byName("ZONE_LEAK")));
+    check("keys: reading them never reads the vault again (the list and its date are left as they were)", readJ(keysFile)?.synced === SYNCED && !/keys\.mjs[^\n]*"sync"/.test(read(join(PLUGIN, "live", "server.mjs"))), String(readJ(keysFile)?.synced));
+    check("keys: the route asks for the token, and its answer carries no path of the computer", (await ask("/api/keys", { noToken: true })).status === 401 && !/[A-Z]:[\\/]|\/Users\/|hvb-zone/.test(got.text));
+    // The page: its button, its module, its words in both languages, its look.
+    const pageOf = (f) => read(join(PLUGIN, "live", "page", f));
+    const keysJs = pageOf("keys-page.js");
+    check("keys: the page has its button beside the index, with the key of the design system, and asks the route by a GET only", /<button id="open-keys"[^>]*data-i18n-tip="keysTip"/.test(pageOf("index.html")) && /<link rel="modulepreload" href="keys-page.js" \/>/.test(pageOf("index.html")) && /\["#open-keys > svg", "cle"\]/.test(pageOf("icones-hypervibe.js")) && /getKeys = \(\) => get\("\/api\/keys"\)/.test(pageOf("api.js")) && !/\bpost\(|method:/.test(keysJs) && /setUpKeys\(\)/.test(pageOf("main.js")) && /keysAreOpen\(\)\) return closeKeys\(\)/.test(pageOf("shortcuts.js")));
+    const wordsOf = (f) => new Set([...pageOf(f).matchAll(/^  (keys[A-Za-z]*|legendKeysPage[A-Za-z]+):/gm)].map((m) => m[1]));
+    const [enWords, frWords] = [wordsOf("i18n/en.js"), wordsOf("i18n/fr.js")];
+    const usedWords = [...keysJs.matchAll(/t\("(keys[A-Za-z]*)"/g), ...pageOf("index.html").matchAll(/data-i18n(?:-tip|-label|-placeholder)?="(keys[A-Za-z]*)"/g)].map((m) => m[1]);
+    check("keys: every text of the page is in both languages, and the two dictionaries have the same words for it", enWords.size >= 20 && [...enWords].every((k) => frWords.has(k)) && [...frWords].every((k) => enWords.has(k)) && usedWords.every((k) => enWords.has(k)), [...enWords].filter((k) => !frWords.has(k)).concat(usedWords.filter((k) => !enWords.has(k))).join(", "));
+    const style = pageOf("style.css");
+    const block = style.slice(style.indexOf("/* THE KEYS OF THE AI"), style.indexOf("/* The ring of the skill"));
+    const dressed = pageOf("theme-hypervibe.css");
+    const dressedBlock = dressed.slice(dressed.indexOf("/* The keys of the AI"), dressed.indexOf("/* ----", dressed.indexOf("/* The keys of the AI")));
+    check("keys: the look writes no colour of its own (the variables of the design), a key is pressed with a hand, nothing scrolls sideways", block.length > 500 && dressedBlock.length > 500 && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(block) && !/#[0-9a-f]{3,8}\b/i.test(dressedBlock) && /\.key-head \{[^}]*cursor: pointer/.test(block) && /#keys \{[^}]*overflow-x: hidden/.test(block), block.slice(0, 200));
+  }
+
   // ---------------------------------------------------------------- the page, without a browser
   await pageChecks();
 }
@@ -444,6 +496,27 @@ async function pageChecks() {
   check("E12: a web address can be clicked, in a new tab, without telling where from", html.includes('<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">https://example.org/a</a>.'), html);
   check("E12: an address of another scheme stays text, markup stays escaped", !/href="javascript/i.test(html) && html.includes("&lt;script&gt;"), html);
   check("audit 17: a link between notes is reached with the keyboard (a link, not a span)", html.includes('<a href="#" class="link" data-slug="n2">Second &lt;b&gt;note&lt;/b&gt;</a>'), html);
+
+  // (2026-11-28) A key of the Keys page, drawn without a browser: its name, service and fields (a mark on a secret
+  // one), what it is for; pale with its mention when the vault no longer holds it; the neutral words when no skill
+  // names it; a description held back said so; folded until it is pressed; every text escaped.
+  {
+    const { keyLine } = await load("keys-page.js");
+    const { t: words } = await load("i18n.js");
+    const key = (o) => ({ name: "ZONE_API", service: "Zone <b>", what: "Calls <i>it</i>.", how: "- one", fields: [{ name: "api_key", secret: true }, { name: "slug", secret: false }], folder: null, updated: null, gone: false, usedBy: ["cles"], ...o });
+    const live = keyLine(key({}));
+    const gone = keyLine(key({ gone: true, usedBy: [] }));
+    const unused = keyLine(key({ usedBy: [] }));
+    const held = keyLine(key({ withheld: true, service: null, what: null, how: null }));
+    const fields = live.match(/class="key-field"/g)?.length === 2 && live.match(/key-secret/g)?.length === 1;
+    check(
+      "keys: a key is drawn with its name, service, fields (a secret one marked) and use, folded, escaped; pale and said when gone; \"no skill names it\" when none does; a held description said",
+      /class="key-row"/.test(live) && /aria-expanded="false"/.test(live) && live.includes("Zone &lt;b&gt;") && live.includes("Calls &lt;i&gt;it&lt;/i&gt;.") && fields && !live.includes("key-more") && !live.includes(words("keysUnused"))
+        && /class="key-row gone"/.test(gone) && gone.includes(words("keysGone")) && !gone.includes(words("keysUnused"))
+        && unused.includes(words("keysUnused")) && held.includes(words("keysWithheld")),
+      live,
+    );
+  }
 
   const v = await load("validate.js");
   state.notes = [
@@ -777,7 +850,7 @@ async function layoutChecks(PAGE, load) {
         "#filters-head": panel("filters-head", { height: 28 }),
         "#filters-body": panel("filters-body", { height: 390, content: 390 }),
         "#alerts": panel("alerts", { hidden: true }), "#build": panel("build", { hidden: true }), "#welcome": panel("welcome", { hidden: true }), "#floors": panel("floors", { hidden: true }),
-        "#views-row": panel("views-row", { top: 10, height: 37 }), ".search": panel("search", { top: 10, height: 32 }), "#open-index": panel("open-index", { top: 10, height: 34 }), "#install": panel("install", { hidden: true }),
+        "#views-row": panel("views-row", { top: 10, height: 37 }), ".search": panel("search", { top: 10, height: 32 }), "#open-index": panel("open-index", { top: 10, height: 34 }), "#open-keys": panel("open-keys", { top: 10, height: 34 }), "#install": panel("install", { hidden: true }),
       };
       arrangePanels();
     };

@@ -104,7 +104,7 @@ export function arrangePanels() {
     // The notices at the bottom end before the floors, when they show.
     put("--alerts-right", floorsLeft < W ? Math.max(NOTICES_RIGHT, W - floorsLeft + GAP) : null);
     // Under the top bar at most: past that they scroll.
-    const bar = ["#views-row", ".search", "#open-index", "#install"].map((s) => $(s)).filter(shown).map((el) => el.getBoundingClientRect());
+    const bar = ["#views-row", ".search", "#open-index", "#open-keys", "#install"].map((s) => $(s)).filter(shown).map((el) => el.getBoundingClientRect());
     const room = H - GAP - Math.max(0, ...bar.map((r) => r.bottom)) - GAP;
     const tall = shown(alerts) && natural(alerts) > room;
     put("--alerts-max", tall ? room : null);

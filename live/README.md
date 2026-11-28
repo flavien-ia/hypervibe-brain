@@ -144,7 +144,9 @@ once the next time.
   - `search.js`, `filters.js`, `activity.js`: the search, the filters box,
     the activity panel.
   - `usage.js`, `settings.js`, `index-page.js`, `legend.js`: the four full
-    pages (usage, settings, index, legend).
+    pages (usage, settings, index, legend); `keys-page.js`, the fifth: the
+    keys of the AI the brain lists from the vault (`GET /api/keys`, read from
+    the plugin's `keys.mjs state`), never a value.
   - `judges.js`: where the judges stand, and the judge that waits for an
     answer (on the activity panel, in the settings, on the usage page).
   - `validate.js`: a seed validated from its card, and the seeds the filters
