@@ -55,20 +55,42 @@ const keysRule = (/** @type {string} */ l) => {
     ? `- **Les clés de l'IA sont listées dans le brain**, avec à quoi sert chacune, comment s'en servir et les skills qui la nomment, jamais une valeur : \`${cmd}\` (sans \`--name\`, toutes). Avant de dire « je n'ai pas accès à X » ou de chercher comment appeler un service, regarde là. Une clé ajoutée au coffre se relève (\`keys.mjs sync\`, le coffre ouvert) et se décrit (\`keys.mjs describe <ITEM> --what "..." --how "..."\`).`
     : `- **The AI's keys are listed in the brain**, with what each is for, how to use it and the skills that name it, never a value: \`${cmd}\` (without \`--name\`, all of them). Before saying "I have no access to X" or looking for how to call a service, look there. A key added to the vault is read in (\`keys.mjs sync\`, the vault open) and described (\`keys.mjs describe <ITEM> --what "..." --how "..."\`).`;
 };
-const hasKeys = () => {
+/**
+ * The keys in the vault, by service, in one line: the AI knows what it has at
+ * hand without reading the list (2026-11-28, the person's wish: a list of the
+ * tools' names stays in sight). "Brevo (BREVO, BREVO_TEST), Neon, ..."; a key
+ * gone from the vault is left out. Empty when the brain holds no list.
+ */
+const keysInSight = () => {
   try {
     const brain = userConfig().brain;
-    if (!brain) return false;
+    if (!brain) return "";
     const j = JSON.parse(readFileSync(join(String(brain), "executive", "keys.json"), "utf8"));
-    return Object.keys(j?.keys ?? {}).length > 0;
+    /** @type {Map<string, string[]>} */
+    const by = new Map();
+    for (const [name, k] of Object.entries(j?.keys ?? {})) {
+      if (k?.gone) continue;
+      const service = String(k?.service || name).replace(/[\s,()]+/g, " ").trim().slice(0, 40);
+      if (!by.has(service)) by.set(service, []);
+      by.get(service)?.push(name);
+    }
+    return [...by]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([service, names]) => (names.length === 1 && names[0] === service ? service : `${service} (${names.sort().join(", ")})`))
+      .join(", ");
   } catch {
-    return false;
+    return "";
   }
+};
+const keysLines = (/** @type {string} */ l) => {
+  const list = keysInSight();
+  if (!list) return [];
+  return [keysRule(l), l === "fr" ? `  Au coffre, par service : ${list}.` : `  In the vault, by service: ${list}.`];
 };
 
 export function writeRulesBlock({ lang, file = join(HOME, ".claude", "CLAUDE.md"), dry = false } = {}) {
   const l = lang ?? (userConfig().brain ? brainLang(userConfig().brain) : osLang());
-  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), ...(hasKeys() ? [keysRule(l)] : []), CLOSE].join("\n");
+  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), ...keysLines(l), CLOSE].join("\n");
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";
   const nl = before.includes("\r\n") ? "\r\n" : "\n";
   const t = before.replace(/\r\n/g, "\n");
@@ -78,7 +100,7 @@ export function writeRulesBlock({ lang, file = join(HOME, ".claude", "CLAUDE.md"
   // taken for the block and deleted: the person's own rules, without a copy.
   // Such a mark is now taken away with the lines after it that are the block's
   // own, and nothing else: what the plugin did not write is never removed.
-  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), keysRule("fr"), keysRule("en")]);
+  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), ...keysLines("fr"), ...keysLines("en"), keysRule("fr"), keysRule("en")]);
   let text = t;
   for (;;) {
     const i = text.indexOf(OPEN);

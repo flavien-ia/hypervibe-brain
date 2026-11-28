@@ -29,6 +29,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { HOME, ROOT, hypervibeVaultScripts, readJsonFile, requireBrain, writeJsonAtomic } from "./lib.mjs";
+import { writeRulesBlock } from "./rules-block.mjs";
 import { sayFindings, scanSecrets } from "./secret-scan.mjs";
 
 export const KEYS_FILE = () => join(ROOT, "executive", "keys.json");
@@ -46,6 +47,12 @@ export function readKeys() {
 function writeKeys(kept) {
   const sorted = Object.fromEntries(Object.entries(kept.keys).sort(([a], [b]) => a.localeCompare(b)));
   writeJsonAtomic(KEYS_FILE(), { synced: kept.synced, keys: sorted });
+  // The names stay in sight in the AI's instructions (the brain's block of CLAUDE.md).
+  try {
+    writeRulesBlock();
+  } catch {
+    // the instructions file cannot be written: the list in the brain is right all the same
+  }
 }
 
 /** The vault's inventory, names only, or why there is none. */
