@@ -184,6 +184,8 @@ export function state({ name } = {}) {
   const words = names.length ? new RegExp(`\\b(${names.map((n) => n.replace(/[^A-Za-z0-9_]/g, "")).sort((a, b) => b.length - a.length).join("|")})\\b`, "g") : null;
   for (const { skill, dir } of skillFolders()) {
     for (const file of textFiles(dir)) {
+      // (The vault's own code lists keys, it uses none.)
+      if (/[\\/]scripts[\\/]vault[\\/]/.test(file)) continue;
       let text = "";
       try { text = readFileSync(file, "utf8"); } catch { continue; }
       if (words) for (const m of text.matchAll(words)) usedBy.get(m[1])?.add(skill);

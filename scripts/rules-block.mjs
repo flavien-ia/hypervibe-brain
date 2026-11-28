@@ -15,7 +15,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { HOME, userConfig, writeFileAtomic } from "./lib.mjs";
+import { HOME, PLUGIN_ROOT, userConfig, writeFileAtomic } from "./lib.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
 
 export const OPEN = "<!-- hypervibe-brain:rules -->";
@@ -46,9 +46,29 @@ const MEMORY = {
   en: "- **The memory lives in the brain.** What you learn of the person, of their projects, of their decisions and of your own mistakes is no longer written in Claude's memory folders (`~/.claude/projects/<project>/memory/`), which the plugin keeps closed: write it in the brain with `/brain:capture` (a rule or a trap learnt is a lesson, a choice of theirs a decision, what a client or a reader said of their work a feedback). Before a task, look in the brain for the lessons that apply to it.",
 };
 
+// THE KEYS ARE LISTED IN THE BRAIN (2026-11-28): said once the brain holds a
+// list of them (keys.mjs sync). Where the plugin is, written whole: the block
+// is written again at each update of the plugin, so the path follows it.
+const keysRule = (/** @type {string} */ l) => {
+  const cmd = `node "${PLUGIN_ROOT.replaceAll("\\", "/")}/scripts/keys.mjs" state --name <ITEM>`;
+  return l === "fr"
+    ? `- **Les clés de l'IA sont listées dans le brain**, avec à quoi sert chacune, comment s'en servir et les skills qui la nomment, jamais une valeur : \`${cmd}\` (sans \`--name\`, toutes). Avant de dire « je n'ai pas accès à X » ou de chercher comment appeler un service, regarde là. Une clé ajoutée au coffre se relève (\`keys.mjs sync\`, le coffre ouvert) et se décrit (\`keys.mjs describe <ITEM> --what "..." --how "..."\`).`
+    : `- **The AI's keys are listed in the brain**, with what each is for, how to use it and the skills that name it, never a value: \`${cmd}\` (without \`--name\`, all of them). Before saying "I have no access to X" or looking for how to call a service, look there. A key added to the vault is read in (\`keys.mjs sync\`, the vault open) and described (\`keys.mjs describe <ITEM> --what "..." --how "..."\`).`;
+};
+const hasKeys = () => {
+  try {
+    const brain = userConfig().brain;
+    if (!brain) return false;
+    const j = JSON.parse(readFileSync(join(String(brain), "executive", "keys.json"), "utf8"));
+    return Object.keys(j?.keys ?? {}).length > 0;
+  } catch {
+    return false;
+  }
+};
+
 export function writeRulesBlock({ lang, file = join(HOME, ".claude", "CLAUDE.md"), dry = false } = {}) {
   const l = lang ?? (userConfig().brain ? brainLang(userConfig().brain) : osLang());
-  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), CLOSE].join("\n");
+  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), ...(hasKeys() ? [keysRule(l)] : []), CLOSE].join("\n");
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";
   const nl = before.includes("\r\n") ? "\r\n" : "\n";
   const t = before.replace(/\r\n/g, "\n");
@@ -58,7 +78,7 @@ export function writeRulesBlock({ lang, file = join(HOME, ".claude", "CLAUDE.md"
   // taken for the block and deleted: the person's own rules, without a copy.
   // Such a mark is now taken away with the lines after it that are the block's
   // own, and nothing else: what the plugin did not write is never removed.
-  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY)]);
+  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), keysRule("fr"), keysRule("en")]);
   let text = t;
   for (;;) {
     const i = text.indexOf(OPEN);
