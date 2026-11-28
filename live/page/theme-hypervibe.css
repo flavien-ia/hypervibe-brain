@@ -162,6 +162,8 @@
 :root[data-theme="hypervibe"] #settings-head h2,
 :root[data-theme="hypervibe"] #legend-head h2,
 :root[data-theme="hypervibe"] #index-head h2,
+:root[data-theme="hypervibe"] #keys-head h2,
+:root[data-theme="hypervibe"] #keys-missing h3,
 :root[data-theme="hypervibe"] .usage-title,
 :root[data-theme="hypervibe"] .modal h3,
 :root[data-theme="hypervibe"] .setting-card h3,
@@ -174,6 +176,7 @@
 :root[data-theme="hypervibe"] #settings-head h2,
 :root[data-theme="hypervibe"] #legend-head h2,
 :root[data-theme="hypervibe"] #index-head h2,
+:root[data-theme="hypervibe"] #keys-head h2,
 :root[data-theme="hypervibe"] .usage-title,
 :root[data-theme="hypervibe"] .history-page h1,
 :root[data-theme="hypervibe"] main > h1 { letter-spacing: -0.02em; }
@@ -208,8 +211,8 @@
 :root[data-theme="hypervibe"] #activity-list [tabindex]:focus-visible,
 :root[data-theme="hypervibe"] .modal-actions button:focus-visible { outline: 2px solid var(--hv-blue-light); outline-offset: 2px; }
 /* A field lights up in the rainbow when one writes in it, as on the site. */
-:root[data-theme="hypervibe"] :is(#search, #index-search, #usage-log-search, .exclude-add input, .modal-input, .setting-card input[type="number"]):focus,
-:root[data-theme="hypervibe"] :is(#search, #index-search, #usage-log-search, .exclude-add input, .modal-input, .setting-card input[type="number"]):focus-visible {
+:root[data-theme="hypervibe"] :is(#search, #index-search, #keys-search, #usage-log-search, .exclude-add input, .modal-input, .setting-card input[type="number"]):focus,
+:root[data-theme="hypervibe"] :is(#search, #index-search, #keys-search, #usage-log-search, .exclude-add input, .modal-input, .setting-card input[type="number"]):focus-visible {
   outline: none; border-color: transparent;
   box-shadow: 0 0 0 1px var(--hv-coral), 0 0 0 2px var(--hv-yellow), 0 0 0 3px var(--hv-teal), 0 0 0 4px var(--hv-blue), 0 0 0 5px var(--hv-violet);
 }
@@ -242,7 +245,7 @@
 :root[data-theme="hypervibe"] .hv-glyph.hv-alone { vertical-align: middle; }
 :root[data-theme="hypervibe"] .hv-glyph.hv-alone svg.hv-icone { width: 0.9em; height: 0.9em; }
 /* The sizes of the design system: 20 in a button, 16 beside a small text. */
-:root[data-theme="hypervibe"] :is(#open-settings, #recenter, #open-index, #floors-reset, #floors-tools) svg.hv-icone,
+:root[data-theme="hypervibe"] :is(#open-settings, #recenter, #open-index, #open-keys, #floors-reset, #floors-tools) svg.hv-icone,
 :root[data-theme="hypervibe"] svg.hv-icone.activity-icon { width: 20px; height: 20px; }
 :root[data-theme="hypervibe"] #redo-territories svg.hv-icone,
 :root[data-theme="hypervibe"] .help-mark .hv-glyph.hv-alone svg.hv-icone,
@@ -301,9 +304,9 @@
 /* The fields: the design system's Champ in its app density, a strong border, a radius of 8, 40 px high (38 in the bar
    at the top, the height of the views beside it); a search carries its magnifier, a list its arrow, a number no
    spinner (the arrows of the keyboard still count). The rainbow when one writes in it is set above. */
-:root[data-theme="hypervibe"] :is(#search, #index-search, #usage-log-search, #usage-log-tool, #usage-log-who, .setting-card select, .setting-card input[type="number"], .exclude-add input, .modal-input) { box-sizing: border-box; min-height: 40px; padding: 8px 12px; border: 1px solid var(--hv-border-strong); border-radius: 8px; background-color: var(--hv-field); color: var(--hv-cream); font-family: var(--hv-text-font); font-size: 14px; line-height: 1.4; }
+:root[data-theme="hypervibe"] :is(#search, #index-search, #keys-search, #usage-log-search, #usage-log-tool, #usage-log-who, .setting-card select, .setting-card input[type="number"], .exclude-add input, .modal-input) { box-sizing: border-box; min-height: 40px; padding: 8px 12px; border: 1px solid var(--hv-border-strong); border-radius: 8px; background-color: var(--hv-field); color: var(--hv-cream); font-family: var(--hv-text-font); font-size: 14px; line-height: 1.4; }
 :root[data-theme="hypervibe"] #search { min-height: 38px; height: 38px; background-color: var(--hv-panel); }
-:root[data-theme="hypervibe"] :is(#search, #index-search, #usage-log-search) { padding-left: 36px; background-image: var(--hv-mark-search); background-repeat: no-repeat; background-position: 12px 50%; background-size: 16px 16px; }
+:root[data-theme="hypervibe"] :is(#search, #index-search, #keys-search, #usage-log-search) { padding-left: 36px; background-image: var(--hv-mark-search); background-repeat: no-repeat; background-position: 12px 50%; background-size: 16px 16px; }
 :root[data-theme="hypervibe"] :is(#usage-log-tool, #usage-log-who, .setting-card select) { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: var(--hv-mark-down); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px; cursor: pointer; }
 :root[data-theme="hypervibe"] :is(#usage-log-tool, #usage-log-who, .setting-card select) option { background: var(--hv-modal); color: var(--hv-cream); }
 :root[data-theme="hypervibe"] #settings .setting-card input[type="number"] { width: 72px; appearance: textfield; -moz-appearance: textfield; font-family: var(--hv-mono-font); font-variant-numeric: tabular-nums; }
@@ -311,9 +314,10 @@
 :root[data-theme="hypervibe"] .setting-card input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 :root[data-theme="hypervibe"] :is(#search, #index-search, #usage-log-search, .setting-card input[type="number"], .exclude-add input, .modal-input):disabled,
 :root[data-theme="hypervibe"] :is(#usage-log-tool, #usage-log-who, .setting-card select):disabled { cursor: not-allowed; opacity: 0.5; }
-:root[data-theme="hypervibe"] #open-index { width: 38px; height: 38px; }
+:root[data-theme="hypervibe"] :is(#open-index, #open-keys) { width: 38px; height: 38px; }
 :root[data-theme="hypervibe"] #search::placeholder,
 :root[data-theme="hypervibe"] #index-search::placeholder,
+:root[data-theme="hypervibe"] #keys-search::placeholder,
 :root[data-theme="hypervibe"] #usage-log-search::placeholder,
 :root[data-theme="hypervibe"] .exclude-add input::placeholder { color: var(--hv-grey); }
 /* The search's results: the design system's menu (ListeMenu, 2026-11-24), floating on the night with its border,
@@ -364,9 +368,9 @@
 :root[data-theme="hypervibe"] #filter-seeds ~ .bullet { --c: var(--hv-teal-light); }
 :root[data-theme="hypervibe"] .period-head { color: var(--hv-grey); }
 /* The secondary actions: the site's buttons on the night, a veil of cream and its border. */
-:root[data-theme="hypervibe"] :is(#open-legend, .next-seed, .validate-note, .now, #panel .health-action, .open-row a, .open-row button, .exclude-add button, .more-button, #index-more, .held-action, #settings-close, #legend-close, #index-close, #usage-close, .history-page .undo, .exec-actions button) { border: 1px solid var(--hv-border); border-radius: 12px; background: var(--hv-veil); color: var(--hv-cream); text-decoration: none; transition: background-color 150ms ease, border-color 150ms ease; }
-:root[data-theme="hypervibe"] :is(#open-legend, .next-seed, .validate-note, .now, #panel .health-action, .open-row a, .open-row button, .exclude-add button, .more-button, #index-more, .held-action, #settings-close, #legend-close, #index-close, #usage-close, .history-page .undo, .exec-actions button):hover:not(:disabled) { border-color: var(--hv-border-hover); background: rgba(250, 248, 245, 0.14); color: var(--hv-cream); }
-:root[data-theme="hypervibe"] :is(#settings-close, #legend-close, #index-close, #usage-close, .open-row a, #open-legend) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
+:root[data-theme="hypervibe"] :is(#open-legend, .next-seed, .validate-note, .now, #panel .health-action, .open-row a, .open-row button, .exclude-add button, .more-button, #index-more, .held-action, #settings-close, #legend-close, #index-close, #keys-close, #usage-close, .history-page .undo, .exec-actions button) { border: 1px solid var(--hv-border); border-radius: 12px; background: var(--hv-veil); color: var(--hv-cream); text-decoration: none; transition: background-color 150ms ease, border-color 150ms ease; }
+:root[data-theme="hypervibe"] :is(#open-legend, .next-seed, .validate-note, .now, #panel .health-action, .open-row a, .open-row button, .exclude-add button, .more-button, #index-more, .held-action, #settings-close, #legend-close, #index-close, #keys-close, #usage-close, .history-page .undo, .exec-actions button):hover:not(:disabled) { border-color: var(--hv-border-hover); background: rgba(250, 248, 245, 0.14); color: var(--hv-cream); }
+:root[data-theme="hypervibe"] :is(#settings-close, #legend-close, #index-close, #keys-close, #usage-close, .open-row a, #open-legend) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
 :root[data-theme="hypervibe"] #open-legend { display: flex; width: 100%; }
 /* The button that reads a skill was the browser's own: the same secondary button (2026-11-24). */
 :root[data-theme="hypervibe"] .exec-actions button { min-height: 32px; padding: 0 14px; font: inherit; font-weight: 600; cursor: pointer; }
@@ -391,9 +395,9 @@
 :root[data-theme="hypervibe"] #panel .health-action.danger:hover:not(:disabled) { border-color: var(--hv-coral); background: rgba(255, 96, 64, 0.15); color: var(--hv-coral-light); }
 
 /* The round buttons on the map. */
-:root[data-theme="hypervibe"] :is(#recenter, #open-settings, #open-index, #redo-territories, #floors-reset, #floors-tools) { border-color: var(--hv-border); background: var(--hv-panel); color: var(--hv-cream); }
-:root[data-theme="hypervibe"] :is(#recenter, #open-index, #floors-reset, #floors-tools) { border-radius: 12px; }
-:root[data-theme="hypervibe"] :is(#recenter, #open-settings, #open-index, #redo-territories, #floors-reset, #floors-tools):hover { border-color: var(--hv-border-strong); background: var(--hv-raised); }
+:root[data-theme="hypervibe"] :is(#recenter, #open-settings, #open-index, #open-keys, #redo-territories, #floors-reset, #floors-tools) { border-color: var(--hv-border); background: var(--hv-panel); color: var(--hv-cream); }
+:root[data-theme="hypervibe"] :is(#recenter, #open-index, #open-keys, #floors-reset, #floors-tools) { border-radius: 12px; }
+:root[data-theme="hypervibe"] :is(#recenter, #open-settings, #open-index, #open-keys, #redo-territories, #floors-reset, #floors-tools):hover { border-color: var(--hv-border-strong); background: var(--hv-raised); }
 /* The pad that turns the floors: its violet in its ground and its dot, never in a coloured border around the tint
    (2026-11-24); the night's border, stronger while it is held. */
 :root[data-theme="hypervibe"] #floors-pad { border-color: var(--hv-border); background: radial-gradient(circle at 50% 40%, rgba(139, 92, 246, 0.22), rgba(139, 92, 246, 0.05)); }
@@ -543,16 +547,19 @@
 :root[data-theme="hypervibe"] #settings,
 :root[data-theme="hypervibe"] #legend,
 :root[data-theme="hypervibe"] #index,
+:root[data-theme="hypervibe"] #keys,
 :root[data-theme="hypervibe"] #usage { padding-top: 40px; }
 :root[data-theme="hypervibe"] .loading-rings span { border-color: var(--hv-coral); }
 :root[data-theme="hypervibe"] .loading-rings span:nth-child(2) { border-color: var(--hv-teal); }
 :root[data-theme="hypervibe"] .loading-rings span:nth-child(3) { border-color: var(--hv-violet-light); }
 :root[data-theme="hypervibe"] #settings-head,
 :root[data-theme="hypervibe"] #legend-head,
-:root[data-theme="hypervibe"] #index-head { margin-bottom: 8px; }
+:root[data-theme="hypervibe"] #index-head,
+:root[data-theme="hypervibe"] #keys-head { margin-bottom: 8px; }
 :root[data-theme="hypervibe"] #settings-head h2,
 :root[data-theme="hypervibe"] #legend-head h2,
 :root[data-theme="hypervibe"] #index-head h2,
+:root[data-theme="hypervibe"] #keys-head h2,
 :root[data-theme="hypervibe"] .usage-title { font-size: 26px; }
 :root[data-theme="hypervibe"] .meta,
 :root[data-theme="hypervibe"] #legend-body .intro,
@@ -628,6 +635,30 @@
 :root[data-theme="hypervibe"] #legend-body .button-like { border-color: var(--hv-border-strong); border-radius: 8px; }
 :root[data-theme="hypervibe"] #index-list li { border-radius: 8px; border-bottom-color: rgba(250, 248, 245, 0.06); }
 :root[data-theme="hypervibe"] #index-list li:hover { background: var(--hv-hover); }
+/* The keys of the AI (keys-page.js, 2026-11-28). A key is a card of carte.tsx, without its rainbow edge (it unfolds,
+   it does not lead anywhere): its border lights up on hover. Its name in Geist Mono; its fields, its mentions and
+   the skills that name it in pills (the design system's PastilleNeutre, the veil over the surface), a secret field
+   marked by the key of the design system; a key the vault no longer holds says so in its pill, left readable. The
+   keys a skill asks for and the vault lacks: an Encart in a tint of yellow, its words in cream. */
+:root[data-theme="hypervibe"] .key-row { border-color: var(--hv-border); border-radius: 12px; background: var(--hv-surface); transition: border-color 150ms ease; }
+:root[data-theme="hypervibe"] .key-row:hover { border-color: var(--hv-border-hover); }
+:root[data-theme="hypervibe"] .key-head { color: var(--hv-cream); }
+:root[data-theme="hypervibe"] .key-head:focus-visible { outline-offset: -3px; }
+:root[data-theme="hypervibe"] :is(.key-name, .key-field) { font-family: var(--hv-mono-font); }
+:root[data-theme="hypervibe"] :is(.key-service, .key-what.is-empty, .key-used, .key-none, .key-nothing) { color: var(--hv-grey); }
+:root[data-theme="hypervibe"] :is(.key-field, .key-flag, .key-skill) { border-color: transparent; background: var(--hv-veil); color: var(--hv-grey); }
+:root[data-theme="hypervibe"] .key-skill { color: var(--hv-cream); }
+:root[data-theme="hypervibe"] .key-skill::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--hv-violet-light); }
+:root[data-theme="hypervibe"] svg.hv-icone.key-secret { width: 12px; height: 12px; color: var(--hv-yellow-light); }
+:root[data-theme="hypervibe"] .key-row.gone .key-flag { color: var(--hv-cream); }
+:root[data-theme="hypervibe"] .key-top svg.hv-icone.chevron { align-self: center; margin-left: auto !important; }
+:root[data-theme="hypervibe"] .key-row.open .key-top svg.hv-icone.chevron { transform: rotate(180deg) !important; }
+:root[data-theme="hypervibe"] .key-how code { padding: 1px 5px; border-radius: 4px; background: var(--hv-veil); font-family: var(--hv-mono-font); font-size: 12px; }
+:root[data-theme="hypervibe"] .keys-missing-list li { border-color: transparent; border-radius: 12px; background: rgba(255, 229, 0, 0.12); }
+:root[data-theme="hypervibe"] .keys-missing-list small { color: var(--hv-cream); }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="hypervibe"] .key-row { transition: none; }
+}
 
 /* ---------------------------------------------------------------- the history window (history.html) */
 

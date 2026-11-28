@@ -323,6 +323,8 @@ const fr = {
   searchPlaceholder: "Chercher une fiche (/)",
   index: "Index",
   indexTip: "Index : tout le brain en liste, fiches, catalogue et contacts",
+  keys: "Clés",
+  keysTip: "Les clés de l’IA : à quoi sert chacune et les skills qui s’en servent, jamais une valeur",
   install: "Installer l’application",
   installTip: "Installer Second Brain comme une application : son icône reste la sienne, même épinglée dans la barre des tâches",
   settingsTip: "Réglages du brain",
@@ -675,6 +677,29 @@ const fr = {
   indexCount: (shown, total, missing) =>
     `${number(shown)} élément${s(shown)} sur ${number(total)}${missing.length ? ` · ${missing.join(" et ")} : lecture impossible, nouvel essai à la prochaine ouverture` : ""}`,
 
+  // ---- the keys page (2026-11-28)
+  keysTitle: "Les clés de l’IA",
+  keysIntro: "Les clés dont se sert ton IA, telles que le brain les relève dans ton coffre : à quoi sert chacune, comment s’en servir, et les skills qui la nomment. Jamais une valeur.",
+  keysFilterLabel: "Filtrer les clés",
+  keysFilterPlaceholder: "Filtrer : un nom, un service, une description",
+  keysReading: "Lecture des clés…",
+  keysSummary: (n, synced, undescribed, missing) =>
+    [`${number(n)} clé${s(n)}`, synced ? `dernier relevé : ${synced}` : "jamais relevées", undescribed ? `${number(undescribed)} à décrire` : "", missing ? `${number(missing)} demandée${s(missing)} par une skill sans être au coffre` : ""].filter(Boolean).join(" · "),
+  keysSecretField: "un champ secret",
+  keysGone: "n’est plus au coffre",
+  keysUnused: "aucune skill ne la nomme",
+  keysUndescribed: "Pas encore décrite.",
+  keysWithheld: "Sa description semble contenir un secret : elle n’est pas montrée. Demande à Claude de redécrire la clé, sans valeur.",
+  keysNoHow: "Rien ne dit encore comment s’en servir.",
+  keysUsedBy: "Nommée par",
+  keysNoMatch: "Aucune clé ne correspond à ce filtre.",
+  keysEmpty: "Le brain ne connaît encore aucune de tes clés. Leur liste se relève dans ton coffre : les noms et les champs, jamais une valeur.",
+  keysUnreadable: "La liste des clés n’a pas pu être lue.",
+  keysSyncSay: "relève mes clés",
+  keysMissingTitle: "Demandées par une skill mais absentes du coffre",
+  keysMissingIntro: "Une skill lit ces clés dans le coffre, et la liste du brain ne les a pas : elles manquent au coffre, ou y sont arrivées depuis le dernier relevé.",
+  keysAskedBy: (skills) => `demandée par ${skills}`,
+
   // ---- the history window
   history: "Historique",
   historyTitle: (name) => `Historique · ${name}`,
@@ -804,12 +829,14 @@ const fr = {
   legendUsageText: "Ce que coûte l’usage du brain, ouvert depuis le panneau d’activité : les jetons lus par les IA, tes conversations et le juge séparés, sur aujourd’hui, 7 jours, 30 jours ou tout. Deux graphiques, le détail par outil, les appels les plus lourds, puis tout l’historique, qui se filtre. Au-dessus, ce que coûtent les juges pour tout leur travail : leurs passages, les jetons utilisés (neufs et relus), et où en est chacun aujourd’hui par rapport à son plafond.",
   legendIndexTitle: "Index",
   legendIndexText: "Le bouton en forme de liste, à côté de la recherche : tout le brain en liste, fiches, catalogue et contacts, à filtrer par un mot ou par source. Un clic ouvre l’élément comme sur la carte.",
+  legendKeysPageTitle: "Clés",
+  legendKeysPageText: "Le bouton en forme de clé, à côté de l’index : les clés dont se sert ton IA, telles que le brain les relève dans ton coffre. Chacune dit son service, ses champs (une petite clé marque un champ secret) et à quoi elle sert ; un clic déplie comment s’en servir et les skills qui la nomment. En bas, les clés qu’une skill demande et que le coffre n’a pas. Jamais une valeur : la vue ne demande rien au coffre, c’est Claude qui le lit.",
   legendNoticesTitle: "Ce qui manque encore au brain",
   legendNoticesText: "Un encadré au milieu de la carte quand le brain n’a encore ni fiche ni source ; une ligne en bas quand une chose réglée ne marche pas (le programme qui fait tourner les sources est arrêté, un juge n’a pas la clé pour appeler Claude). Chacun finit par la phrase à dire à Claude : la vue montre, c’est Claude qui agit.",
   legendInstallTitle: "Installer l’application",
   legendInstallText: "Le bouton jaune en haut, quand le navigateur le propose : la vue devient une application à part, avec sa propre icône, qui reste la sienne une fois épinglée dans la barre des tâches.",
   legendKeysTitle: "Recherche et clavier",
-  legendKeysText: "La recherche, en haut, trouve une fiche par son titre ; <kbd>/</kbd> y mène. Les flèches choisissent un résultat, <kbd>Entrée</kbd> l’ouvre et vole vers lui. <kbd>Échap</kbd> ferme la couche du dessus, et elle seule : dans la recherche, ses résultats ; ailleurs une bulle d’aide, puis la légende ou les réglages, puis la fiche ouverte, puis l’index ou la consommation. Sur une fiche ouverte, <kbd>V</kbd> valide une graine et <kbd>N</kbd> ouvre la graine suivante.",
+  legendKeysText: "La recherche, en haut, trouve une fiche par son titre ; <kbd>/</kbd> y mène. Les flèches choisissent un résultat, <kbd>Entrée</kbd> l’ouvre et vole vers lui. <kbd>Échap</kbd> ferme la couche du dessus, et elle seule : dans la recherche, ses résultats ; ailleurs une bulle d’aide, puis la légende ou les réglages, puis la fiche ouverte, puis l’index, les clés ou la consommation. Sur une fiche ouverte, <kbd>V</kbd> valide une graine et <kbd>N</kbd> ouvre la graine suivante.",
 };
 
 export default fr;

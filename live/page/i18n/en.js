@@ -322,6 +322,8 @@ const en = {
   searchPlaceholder: "Search for a note (/)",
   index: "Index",
   indexTip: "Index: the whole brain as a list, notes, catalogue and contacts",
+  keys: "Keys",
+  keysTip: "The AI's keys: what each is for and the skills that use it, never a value",
   install: "Install the app",
   installTip: "Install Second Brain as an app: its icon stays its own, even pinned to the taskbar",
   settingsTip: "Settings of the brain",
@@ -698,6 +700,30 @@ const en = {
   indexCount: (shown, total, missing) =>
     `${countOf(shown, "item")} out of ${number(total)}${missing.length ? ` · ${missing.join(" and ")}: could not be read, another try at the next opening` : ""}`,
 
+  // ---- the keys page (2026-11-28)
+  keysTitle: "The AI's keys",
+  keysIntro: "The keys your AI uses, as the brain lists them from your vault: what each is for, how it is read, and the skills that name it. Never a value.",
+  keysFilterLabel: "Filter the keys",
+  keysFilterPlaceholder: "Filter: a name, a service, a description",
+  keysReading: "Reading the keys…",
+  /** How many keys, when the vault was last read (already worded, "" for never), how many to describe, how many a skill asks for that the vault lacks. */
+  keysSummary: (n, synced, undescribed, missing) =>
+    [countOf(n, "key"), synced ? `last read from the vault: ${synced}` : "never read from the vault", undescribed ? `${number(undescribed)} to describe` : "", missing ? `${countOf(missing, "key")} asked for by a skill but not in the vault` : ""].filter(Boolean).join(" · "),
+  keysSecretField: "a secret field",
+  keysGone: "no longer in the vault",
+  keysUnused: "no skill names it",
+  keysUndescribed: "Not described yet.",
+  keysWithheld: "Its description seems to hold a secret: it is not shown. Ask Claude to describe the key again, without a value.",
+  keysNoHow: "Nothing says yet how it is read.",
+  keysUsedBy: "Named by",
+  keysNoMatch: "No key matches this filter.",
+  keysEmpty: "The brain knows none of your keys yet. Their list is read from your vault: the names and the fields, never a value.",
+  keysUnreadable: "The list of the keys could not be read.",
+  keysSyncSay: "read my keys from the vault",
+  keysMissingTitle: "Asked for by a skill but not in the vault",
+  keysMissingIntro: "A skill reads these keys from the vault, and the brain's list does not hold them: missing from the vault, or added since it was last read.",
+  keysAskedBy: (skills) => `asked for by ${skills}`,
+
   // ---- the history window
   history: "History",
   historyTitle: (name) => `History · ${name}`,
@@ -831,12 +857,14 @@ const en = {
   legendUsageText: "What using the brain costs, opened from the activity panel: the tokens the AIs read, your conversations and the judge apart, over today, 7 days, 30 days or everything. Two charts, the detail by tool, the heaviest calls, then the whole log, which can be filtered. Above, what the judges cost for the whole of their work: their runs, the tokens they used (new and re-read), and where each one stands today against its cap.",
   legendIndexTitle: "Index",
   legendIndexText: "The list button next to the search: the whole brain as a list, notes, catalogue and contacts, to filter by a word or by source. A click opens the item as on the map.",
+  legendKeysPageTitle: "Keys",
+  legendKeysPageText: "The key button, beside the index: the keys your AI uses, as the brain lists them from your vault. Each says its service, its fields (a small key marks a secret one) and what it is for; a click unfolds how it is read and the skills that name it. At the bottom, the keys a skill asks for that the vault lacks. Never a value: the view does not ask the vault anything, Claude reads it.",
   legendNoticesTitle: "What the brain still lacks",
   legendNoticesText: "A box in the middle of the map while the brain has neither a note nor a source yet; a line at the bottom when something that was set up does not work (the program that runs the sources has stopped, a judge lacks the key to call Claude). Each ends with the words to say to Claude: the view shows, Claude acts.",
   legendInstallTitle: "Installing the app",
   legendInstallText: "The yellow button at the top, when the browser offers it: the view becomes an application of its own, with its own icon, which stays its own once pinned to the taskbar.",
   legendKeysTitle: "Search and keyboard",
-  legendKeysText: "The search, at the top, finds a note by its title; <kbd>/</kbd> goes to it. The arrows choose a result, <kbd>Enter</kbd> opens it and flies to it. <kbd>Esc</kbd> closes the layer on top, and only that one: in the search, its results; elsewhere a tooltip, then the legend or the settings, then the open card, then the index or the usage page. On an open note, <kbd>V</kbd> validates a seed and <kbd>N</kbd> opens the next seed.",
+  legendKeysText: "The search, at the top, finds a note by its title; <kbd>/</kbd> goes to it. The arrows choose a result, <kbd>Enter</kbd> opens it and flies to it. <kbd>Esc</kbd> closes the layer on top, and only that one: in the search, its results; elsewhere a tooltip, then the legend or the settings, then the open card, then the index, the keys or the usage page. On an open note, <kbd>V</kbd> validates a seed and <kbd>N</kbd> opens the next seed.",
 };
 
 /** @typedef {typeof en} Dictionary */
