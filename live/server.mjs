@@ -42,6 +42,8 @@
 //                         the guards); one of the person's skills or a whole
 //                         harness switched off or on (the plugin's executive.mjs).
 //                         Never a guard: no route pauses one (docs/executive.md)
+//   /api/keys             the keys of the AI the brain lists (the plugin's keys.mjs):
+//                         names, fields, what each is for, never a value
 //   /api/stream           the live feed (Server-Sent Events): each read of the
 //                         brain, each note written, each source that runs
 //   /api/suggest          the plugin's hook asks here for the notes to suggest
@@ -1553,6 +1555,103 @@ function readSkill(file) {
   }
 }
 
+// ---------------------------------------------------------------- the keys of the AI
+
+// THE KEYS OF THE AI (2026-11-28), for the Keys page: the list the brain keeps
+// of the person's vault (the plugin's scripts/keys.mjs, in
+// <brain>/executive/keys.json). Names, services, fields, what each key is for
+// and how it is read, the skills that name it: never a value. The plugin's
+// script answers (`keys.mjs state`), in a process of its own and without
+// holding the server: it reads the skills of every installed plugin, and the
+// open pages would wait meanwhile. The vault itself is never asked from here
+// (no `sync`): the view shows what the brain has, Claude reads the vault.
+// What comes back is rebuilt field by field, so that nothing else leaves (a
+// value written by hand in the file included), and a description that looks
+// like it holds a secret (the plugin's secret-scan.mjs) is held back, and
+// said so.
+/** @type {Promise<(text: string) => unknown[]> | null} */
+let secretScan = null;
+/** The plugin's scan of secrets, loaded once; without it, every description is held back. */
+function loadSecretScan() {
+  secretScan ??= import(pathToFileURL(script("secret-scan.mjs")).href)
+    .then((m) => (typeof m.scanSecrets === "function" ? m.scanSecrets : () => [{}]))
+    .catch(() => () => [{}]);
+  return secretScan;
+}
+const KEY_NAME = /^[A-Za-z0-9_]{2,80}$/;
+/** @param {unknown} v @param {number} max @returns {string | null} */
+const shortText = (v, max) => (typeof v === "string" && v.trim() ? v.slice(0, max) : null);
+/** @param {unknown} list @returns {string[]} */
+const names = (list) => (Array.isArray(list) ? list.filter((x) => typeof x === "string").map((x) => x.slice(0, 120)) : []);
+
+/** `keys.mjs state`, read whole (it prints one object over several lines), or null. @returns {Promise<Record<string, any> | null>} */
+function keysState() {
+  return new Promise((done) => {
+    let child;
+    try {
+      child = spawn(process.execPath, [script("keys.mjs"), "state", "--brain", BRAIN], { cwd: BRAIN, windowsHide: true, timeout: 30_000, env: { ...process.env, HVBRAIN_DIR: BRAIN } });
+    } catch {
+      return done(null);
+    }
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (b) => (out += b));
+    child.stderr.on("data", (b) => (err += b));
+    child.on("error", () => done(null));
+    child.on("close", () => {
+      try {
+        const said = JSON.parse(out);
+        done(said && typeof said === "object" && !Array.isArray(said) ? said : null);
+      } catch {
+        // (What it said instead stays in the server's log: it may carry a path of the machine.)
+        const wrong = err.split("\n").filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l)).join("\n").trim();
+        if (wrong) console.error(`keys state: ${wrong.slice(0, 400)}`);
+        done(null);
+      }
+    });
+  });
+}
+
+/** @returns {Promise<import("./contract.d.ts").KeysResponse>} */
+async function readAiKeys() {
+  const none = { synced: null, count: 0, keys: [], unused: [], undescribed: [], missing: [] };
+  if (!existsSync(script("keys.mjs"))) return { ok: false, code: "not-available", ...none };
+  const [said, scan] = await Promise.all([keysState(), loadSecretScan()]);
+  if (!said || said.ok !== true) return { ok: false, code: "no-answer", ...none };
+  const keys = (Array.isArray(said.keys) ? said.keys : []).filter((/** @type {any} */ k) => KEY_NAME.test(String(k?.name ?? ""))).map((/** @type {any} */ k) => {
+    const service = shortText(k.service, 80);
+    const what = shortText(k.what, 1500);
+    const how = shortText(k.how, 6000);
+    const withheld = scan([service, what, how].filter(Boolean).join("\n")).length > 0;
+    /** @type {import("./contract.d.ts").AiKey} */
+    const key = {
+      name: String(k.name),
+      service: withheld ? null : service,
+      what: withheld ? null : what,
+      how: withheld ? null : how,
+      fields: (Array.isArray(k.fields) ? k.fields : []).filter((/** @type {any} */ f) => typeof f?.name === "string" && /^[\w .-]{1,80}$/.test(f.name)).map((/** @type {any} */ f) => ({ name: String(f.name), secret: f.secret !== false })),
+      folder: shortText(k.folder, 120),
+      updated: shortText(k.updated, 40),
+      gone: k.gone === true,
+      usedBy: names(k.usedBy),
+    };
+    if (withheld) key.withheld = true;
+    return key;
+  });
+  const known = new Set(keys.map((k) => k.name));
+  /** @param {unknown} list */
+  const ofKeys = (list) => names(list).filter((n) => known.has(n));
+  return {
+    ok: true,
+    synced: shortText(said.synced, 40),
+    count: keys.filter((k) => !k.gone).length,
+    keys,
+    unused: ofKeys(said.unused),
+    undescribed: ofKeys(said.undescribed),
+    missing: (Array.isArray(said.missing) ? said.missing : []).filter((/** @type {any} */ m) => KEY_NAME.test(String(m?.name ?? ""))).map((/** @type {any} */ m) => ({ name: String(m.name), askedBy: names(m.askedBy) })),
+  };
+}
+
 // A SKILL'S DESCRIPTION IN THE PERSON'S LANGUAGE (2026-11-23). Most skills of
 // the plugins describe themselves in English; the card shows the description
 // in the language of the page. Translated by Claude once, on the first
@@ -2043,6 +2142,8 @@ const server = createServer(async (req, res) => {
     if (p === "/api/contacts") return sendJson(res, readContacts(), { noStore: true });
     if (p === "/api/executive") return sendJson(res, readExecutive(), { noStore: true });
     if (p === "/api/executive/skill") return sendJson(res, readSkill(query.get("file") ?? ""), { noStore: true });
+    // The keys of the AI (2026-11-28): names, fields and what each is for, never a value (readAiKeys).
+    if (p === "/api/keys") return sendJson(res, await readAiKeys(), { noStore: true });
     if (p === "/api/skills-used") return sendJson(res, skillsSince(query.get("since") ?? new Date(Date.now() - 86_400_000).toISOString()), { noStore: true });
     if (p === "/api/executive/translate" && req.method === "POST") return sendJson(res, await translateSkill(query.get("file") ?? "", query.get("lang") ?? ""), { noStore: true });
     // SWITCHING OFF AND ON (2026-11-27): one of the person's own skills, or a

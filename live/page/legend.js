@@ -110,6 +110,7 @@ const SECTIONS = [
     ["settings", "legendSettingsTitle", "legendSettingsText"],
     ["usage", "legendUsageTitle", "legendUsageText"],
     ["index", "legendIndexTitle", "legendIndexText"],
+    ["keysPage", "legendKeysPageTitle", "legendKeysPageText"],
     ["notices", "legendNoticesTitle", "legendNoticesText"],
     ["install", "legendInstallTitle", "legendInstallText"],
     ["keys", "legendKeysTitle", "legendKeysText"],
@@ -121,7 +122,7 @@ const SECTIONS = [
 // (icones-hypervibe.js): the legend shows the same icon, in the colour of a
 // text, instead of a drawing of its own.
 /** @type {Record<string, string>} */
-const AS_ICONS = { move: "cible", activity: "cerveau", layers: "couches", filter: "filtrer", openFile: "document", settings: "reglages", index: "menu" };
+const AS_ICONS = { move: "cible", activity: "cerveau", layers: "couches", filter: "filtrer", openFile: "document", settings: "reglages", index: "menu", keysPage: "cle" };
 
 /** @param {string} name */
 function drawing(name) {

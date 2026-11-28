@@ -144,6 +144,7 @@ export function iconInDrawing(name, { x, y, size, color }) {
 const SWAPS = [
   ["#redo-territories > svg", "boucle"],
   ["#open-index > svg", "menu"],
+  ["#open-keys > svg", "cle"],
   ["#open-settings > svg", "reglages"],
   ["#recenter > svg", "cible"],
   ["#floors-reset > svg", "boucle"],

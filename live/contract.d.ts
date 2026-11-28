@@ -125,6 +125,46 @@ export type SwitchResponse =
   | { ok: true; to: "on" | "off"; here: string; how?: string }
   | { ok: false; code: "confirm" | "own" | "guard" | "unknown" | "failed" | "silent"; protects?: string[] };
 
+/**
+ * One key of the AI (2026-11-28), as the brain lists it from the person's
+ * vault (scripts/keys.mjs): never a value. `what` says what it is for, `how`
+ * how it is read (Markdown), `usedBy` the skills that name it; `gone` when the
+ * last reading of the vault no longer found it. `withheld` when its
+ * description seemed to hold a secret: its texts are then not sent.
+ */
+export interface AiKey {
+  name: string;
+  service: string | null;
+  what: string | null;
+  how: string | null;
+  fields: { name: string; secret: boolean }[];
+  folder: string | null;
+  updated: string | null;
+  gone: boolean;
+  usedBy: string[];
+  withheld?: true;
+}
+/**
+ * GET /api/keys: the keys of the AI, what each is for and the skills that
+ * name it, and the keys skills ask for that the vault lacks (`missing`). Read
+ * from the brain: the vault is never asked by the view. `synced`, when the
+ * vault was last read (null: never). A refusal says "not-available" (a plugin
+ * without keys.mjs) or "no-answer".
+ */
+export interface KeysResponse {
+  ok: boolean;
+  code?: "not-available" | "no-answer";
+  synced: string | null;
+  /** The keys still in the vault. */
+  count: number;
+  keys: AiKey[];
+  /** No skill names them (they may serve a project's code, or be used by hand). */
+  unused: string[];
+  /** Nothing says yet what they are for. */
+  undescribed: string[];
+  missing: { name: string; askedBy: string[] }[];
+}
+
 export type CatalogueRow = [address: string, tool: string, title: string, date: string];
 
 /** GET /api/catalogue */
