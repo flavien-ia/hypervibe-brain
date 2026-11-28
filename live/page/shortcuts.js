@@ -2,6 +2,7 @@
 // layer on top, and on an open note V validates a seed, N opens the next one.
 
 import { closeIndex, indexIsOpen } from "./index-page.js";
+import { closeKeys, keysAreOpen } from "./keys-page.js";
 import { closeLegend, legendIsOpen } from "./legend.js";
 import { changeStatus, openNextSeed } from "./note-card.js";
 import { closePanel, panel } from "./panel.js";
@@ -28,7 +29,7 @@ export function setUpShortcuts() {
   // one. The modal comes before it (it keeps the keyboard, in capture). Then,
   // in the order the layers cover each other: the tooltip, the legend or the
   // settings (they cover everything, the card included), the open card, then
-  // the index or the usage page (the card opens over them).
+  // the index, the keys or the usage page (the card opens over them).
   addEventListener("keydown", (ev) => {
     if (ev.key === "/" && !isTyping(ev.target)) { ev.preventDefault(); searchField.focus(); return; }
     // ON AN OPEN NOTE (2026-11-21): V validates it when it is a seed, N opens
@@ -47,6 +48,7 @@ export function setUpShortcuts() {
     if (settingsAreOpen()) return closeSettings();
     if (!panel.hidden) return closePanel();
     if (indexIsOpen()) return closeIndex();
+    if (keysAreOpen()) return closeKeys();
     if (usageIsOpen()) return toggleUsage(false);
   });
 }

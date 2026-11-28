@@ -18,6 +18,7 @@
 //   panel.js, note-card.js, tool-card.js            the cards on the right
 //   search.js, filters.js, activity.js              the search, the filters box, the activity panel
 //   usage.js, settings.js, index-page.js, legend.js the four full pages
+//   keys-page.js              the fifth: the keys of the AI, never their values
 //   judges.js                 where the judges stand; the judge that waits for an answer
 //   setup.js                  what the brain still lacks, said where it shows
 //   build.js                  where the building of the brain stands, while /brain:start goes on
@@ -37,6 +38,7 @@ import { $ } from "./dom.js";
 import { restoreLayers, setUpFilterBox } from "./filters.js";
 import { startLanguage, t } from "./i18n.js";
 import { setUpIndex } from "./index-page.js";
+import { setUpKeys } from "./keys-page.js";
 import { linkManifest, setUpInstall } from "./install.js";
 import { setUpLayout } from "./layout.js";
 import { drawHeld, loadJudges, setUpJudges } from "./judges.js";
@@ -89,6 +91,7 @@ setUpSettings();
 setUpLayout();
 setUpLegend();
 setUpIndex();
+setUpKeys();
 setUpActivity();
 setUpRecenter();
 setUpInstall();

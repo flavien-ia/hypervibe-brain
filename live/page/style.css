@@ -234,10 +234,10 @@ body.dimmed #background { opacity: 0.1; }
 #open-settings:hover { color: var(--text); border-color: #9aa0d0; }
 #open-settings svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #settings, #legend { position: fixed; inset: 0; z-index: 7; padding: 28px max(16px, calc(50vw - 440px)) 40px; overflow-y: auto; background: var(--bg, #0b0c18); }
-#settings-head, #legend-head, #index-head { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
-#settings-head h2, #legend-head h2, #index-head h2 { margin: 0; font-size: 20px; }
-#settings-close, #legend-close, #index-close { border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--muted); padding: 5px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
-#settings-close:hover, #legend-close:hover, #index-close:hover { color: var(--text); }
+#settings-head, #legend-head, #index-head, #keys-head { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
+#settings-head h2, #legend-head h2, #index-head h2, #keys-head h2 { margin: 0; font-size: 20px; }
+#settings-close, #legend-close, #index-close, #keys-close { border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--muted); padding: 5px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+#settings-close:hover, #legend-close:hover, #index-close:hover, #keys-close:hover { color: var(--text); }
 #settings .meta { max-width: 700px; }
 #settings-sources { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 18px 0 8px; }
 .source-pick { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 74px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; text-align: center; cursor: pointer; }
@@ -288,11 +288,12 @@ body.dimmed #background { opacity: 0.1; }
 @media (prefers-reduced-motion: reduce) { .loading-rings span { animation-duration: 6s; } }
 /* Folded, the activity panel is a round button: its border lights up on hover, like the others. */
 #activity.folded:hover, #activity.folded:focus-within { border-color: #9aa0d0; }
-/* The button of the index, next to the search at the top. */
-#open-index { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); cursor: pointer; }
-#open-index:hover { color: var(--text); border-color: #9aa0d0; }
-#open-index svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+/* The buttons of the index and of the keys, next to the search at the top. */
+#open-index, #open-keys { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); cursor: pointer; }
+#open-index:hover, #open-keys:hover { color: var(--text); border-color: #9aa0d0; }
+#open-index svg, #open-keys svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 #open-index circle { fill: currentColor; stroke: none; }
+#open-keys svg { stroke-linejoin: round; }
 .index-intro { margin: 0 0 14px; }
 /* THE USAGE PAGE (2026-11-10): dashboard, detail, log. */
 .usage-title { display: flex; align-items: center; gap: 8px; margin: 18px 0 14px; font-size: 20px; }
@@ -467,7 +468,7 @@ body.dimmed #background { opacity: 0.1; }
 @media (max-width: 760px) { #alerts { left: 10px; right: 10px; bottom: calc(30vh + 24px); } }
 body.page-open #welcome, body.page-open #alerts { display: none; }
 /* A full page with nothing to show yet says so in a notice of a readable width. */
-#settings .notice, #index .notice, #usage .notice { max-width: 700px; }
+#settings .notice, #index .notice, #keys .notice, #usage .notice { max-width: 700px; }
 /* A journal with nothing in it: the charts and the tables that would be empty boxes stay away. */
 #usage-body.journal-empty .usage-charts, #usage-body.journal-empty .usage-detail, #usage-body.journal-empty #usage-log-card, #usage-body.journal-empty #usage-kpis { display: none; }
 #usage-body.journal-empty #usage-hero { border: 0; padding: 0; background: none; }
@@ -522,6 +523,46 @@ body.page-open #welcome, body.page-open #alerts { display: none; }
 .build-bar { grid-column: 1 / 3; display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .build-bar i { display: block; height: 100%; background: #7ee36b; }
 body.page-open #build { display: none; }
+
+/* THE KEYS OF THE AI (keys-page.js, 2026-11-28): a full page like the index. A key is a card that unfolds: its name,
+   its service, its fields, what it is for; unfolded, how it is read and the skills that name it. A key the vault no
+   longer holds is pale, its mention left readable. Long names and texts wrap: nothing scrolls sideways. */
+#keys { position: fixed; inset: 0; z-index: 4; padding: 28px max(16px, calc(50vw - 460px)) 24px; overflow-x: hidden; overflow-y: auto; background: var(--bg); }
+.keys-intro { max-width: 700px; margin: 0 0 6px; }
+#keys-summary { margin: 0 0 12px; font-variant-numeric: tabular-nums; }
+#keys-summary:empty { display: none; }
+#keys-search { box-sizing: border-box; width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
+#keys-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.key-row { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.key-head { display: flex; flex-direction: column; align-items: stretch; gap: 7px; box-sizing: border-box; width: 100%; padding: 12px 14px; border: 0; border-radius: inherit; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.key-top { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; min-width: 0; }
+.key-name { min-width: 0; font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.key-service { min-width: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.key-top .chevron { flex: none; align-self: center; width: 7px; height: 7px; margin-left: auto; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+.key-row.open .key-top .chevron { transform: rotate(-135deg); }
+.key-fields, .key-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.key-field, .key-flag, .key-skill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.key-field { font-family: ui-monospace, Consolas, monospace; }
+.key-secret { flex: none; width: 12px; height: 12px; }
+.key-what { font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.key-what.is-empty { color: var(--muted); font-style: italic; }
+.key-row.gone .key-head > :not(.key-flags) { opacity: 0.5; }
+.key-more { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; font-size: 13px; }
+.key-how { min-width: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.key-how p, .key-how ul, .key-how ol { margin: 0 0 8px; }
+.key-how ul, .key-how ol { padding-left: 20px; }
+.key-how h4 { margin: 10px 0 4px; font-size: 13px; }
+.key-how code { overflow-wrap: anywhere; }
+.key-used { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--muted); }
+.key-skill { color: var(--text); font-size: 12px; }
+.key-none { margin: 0; color: var(--muted); }
+.key-nothing { padding: 10px 4px; color: var(--muted); }
+#keys-missing { margin-top: 28px; }
+#keys-missing h3 { margin: 0 0 4px; font-size: 15px; }
+#keys-missing .meta { margin: 0; }
+.keys-missing-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.keys-missing-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.keys-missing-list small { min-width: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 760px) { #build { top: auto; bottom: calc(30vh + 24px); left: 10px; right: 10px; width: auto; max-height: 30vh; } }
 
 /* The ring of the skill under the pointer (executive.js, 2026-11-24): in its harness's colour, a dark edge on both sides, apart from the dot. */
@@ -544,7 +585,7 @@ body.page-open #build { display: none; }
   /* One column at the top: the views and the index, the search, then the filters across the width. */
   #left { display: contents; }
   #views-row { order: 1; margin-right: auto; }
-  #open-index { order: 2; }
+  #open-index, #open-keys { order: 2; }
   #install { order: 3; }
   .search { order: 4; flex: 1 1 100%; margin-left: 0; }
   #search { width: 100%; }
