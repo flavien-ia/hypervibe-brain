@@ -614,6 +614,8 @@ try {
       ["Read", { file_path: fwd(join(SCRIPTS, "live.mjs")) }, "pass"],
       ["Grep", { pattern: "token", path: fwd(SCRIPTS) }, "pass"],
       ["Bash", { command: `tail -3 ${hbf}/events.jsonl` }, "pass"],
+      ["Bash", { command: `grep -o 'plugins[^"]*' ${hbf}/live-launch.mjs` }, "pass"],
+      ["Bash", { command: `cd ${hbf} && cat *` }, "deny"],
     ];
     const keyWrong = keyCases.filter(([tool, input, want]) => locks(String(tool), input) !== want).map(([tool, input, want]) => `${tool} ${JSON.stringify(input)} wanted ${want}`);
     check("the keys beside the settings (the view's, the readers', an agent's) are never read by the AI, by Read, Grep or a command; the settings and the rest of the folder stay readable", keyWrong.length === 0, keyWrong.join("\n        "));
