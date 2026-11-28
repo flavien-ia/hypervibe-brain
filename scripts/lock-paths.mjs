@@ -187,6 +187,50 @@ function wordsOf(piece) {
   for (const m of String(piece).matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s"']+)/g)) out.push(m[1] ?? m[2] ?? m[3]);
   return out;
 }
+/**
+ * The words of a piece of command as bash reads them (2026-11-28): quoted
+ * parts glued to what touches them, a backslash outside quotes taken off
+ * before the letter it escapes. `gu''ards`, `"gu"ards` and `gu\ards` are
+ * bash's `guards`. Read beside the words above, never instead: in PowerShell a
+ * backslash is a separator, and a path read both ways is refused if either is.
+ * @param {string} piece
+ */
+export function shellWords(piece) {
+  const out = [];
+  const s = String(piece);
+  let word = "";
+  let started = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "'") {
+      const close = s.indexOf("'", i + 1);
+      const end = close === -1 ? s.length : close;
+      word += s.slice(i + 1, end);
+      started = true;
+      i = end;
+    } else if (ch === '"') {
+      let j = i + 1;
+      for (; j < s.length && s[j] !== '"'; j++) {
+        if (s[j] === "\\" && /["\\$`]/.test(s[j + 1] ?? "")) j++;
+        word += s[j];
+      }
+      started = true;
+      i = j;
+    } else if (ch === "\\") {
+      if (i + 1 < s.length) word += s[++i];
+      started = true;
+    } else if (/\s/.test(ch)) {
+      if (started) out.push(word);
+      word = "";
+      started = false;
+    } else {
+      word += ch;
+      started = true;
+    }
+  }
+  if (started) out.push(word);
+  return out;
+}
 const CD = /^(cd|chdir|pushd|set-location|sl|push-location)$/i;
 
 /**
@@ -221,8 +265,11 @@ export function commandPaths(command, cwd) {
     return [...new Set([spelled(p, from), `${realOf(from)}${name}`])];
   };
   for (const piece of String(command).split(/&&|\|\||[;\n|&]|\$\(|[`(){}]/)) {
+    // (Bash's reading of the words beside, when it differs: a quote glued to a
+    // word, a backslash that escapes. Only ever more candidates, so more refusals.)
     const words = wordsOf(piece);
     if (!words.length) continue;
+    if (/['"\\]/.test(piece)) for (const w of shellWords(piece)) if (w && !words.includes(w)) words.push(w);
     if (CD.test(words[0])) {
       const to = words.slice(1).find((w) => !/^[-/][A-Za-z]+$/.test(w) || /[\\/]/.test(w.slice(1)));
       if (to) {
@@ -448,7 +495,7 @@ export function keyRefusal(input) {
   }
   const command = commandOf(input);
   if (!aimed && command) {
-    if (KEY_NAME.test(command)) aimed = true;
+    if (KEY_NAME.test(command) || KEY_NAME.test(shellWords(command).join(" "))) aimed = true;
     else {
       const { paths, folders } = commandPaths(command, cwd);
       const there = paths.some((list) => list.some(isKey));

@@ -6,8 +6,8 @@
 // by hand. Nothing to install means nothing that breaks on a new computer.
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -129,30 +129,35 @@ export function setUserConfig(patch) {
  */
 export function withFileLock(lock, fn, { wait = 2000, stale = 60_000, anyway = false } = {}) {
   const until = Date.now() + wait;
+  // Its own mark in the lock: the process, and a draw of its own (a process
+  // number comes back; a draw does not). Released only while it is still ours.
+  const mine = `${process.pid}:${randomBytes(6).toString("hex")}`;
   let held = false;
   for (;;) {
     try {
       mkdirSync(dirname(lock), { recursive: true });
-      writeFileSync(lock, String(process.pid), { encoding: "utf8", flag: "wx" });
+      writeFileSync(lock, mine, { encoding: "utf8", flag: "wx" });
       held = true;
       break;
     } catch (e) {
       if (e.code !== "EEXIST" && e.code !== "EPERM" && e.code !== "EACCES" && e.code !== "EBUSY") break; // no lock can be made here: `anyway` decides
-      let gone = false;
+      let seen = null;
       try {
-        const pid = Number(readFileSync(lock, "utf8"));
-        if (Date.now() - statSync(lock).mtimeMs > stale) gone = true;
-        else if (pid > 0 && pid !== process.pid) {
+        const text = readFileSync(lock, "utf8");
+        const pid = Number.parseInt(text, 10);
+        let gone = Date.now() - statSync(lock).mtimeMs > stale;
+        if (!gone && pid > 0 && pid !== process.pid) {
           try {
             process.kill(pid, 0);
           } catch (k) {
             if (k.code === "ESRCH") gone = true;
           }
         }
+        if (gone) seen = text;
       } catch {
         // removed meanwhile, or being written: tried again
       }
-      if (gone) rmSync(lock, { force: true });
+      if (seen !== null) takeOver(lock, seen);
       else if (Date.now() >= until) break;
       else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
@@ -161,7 +166,44 @@ export function withFileLock(lock, fn, { wait = 2000, stale = 60_000, anyway = f
   try {
     return { held, value: fn() };
   } finally {
-    if (held) rmSync(lock, { force: true });
+    if (held) {
+      try {
+        if (readFileSync(lock, "utf8") === mine) rmSync(lock, { force: true });
+      } catch {
+        // gone already
+      }
+    }
+  }
+}
+
+/**
+ * TAKING OVER A LOCK LEFT BEHIND, ONE AT A TIME (2026-11-28). Two programs
+ * that found the same dead lock both removed it and both made their own: the
+ * second removed the first's fresh lock, and the two wrote together. The lock
+ * is now moved aside under a name of its own (of two moves of one file, one
+ * only succeeds), and what was moved is looked at: the lock judged dead, it is
+ * thrown away; a fresh one another program had just made, it is put back.
+ * @param {string} lock @param {string} seen what the dead lock held
+ */
+function takeOver(lock, seen) {
+  const aside = `${lock}.${process.pid}.${randomBytes(4).toString("hex")}.old`;
+  try {
+    renameSync(lock, aside);
+  } catch {
+    return; // another took it over first, or it is gone: tried again
+  }
+  try {
+    if (readFileSync(aside, "utf8") === seen) return;
+    // Someone's live lock: back in its place, unless a third one is there already.
+    try {
+      linkSync(aside, lock);
+    } catch {
+      // a lock stands there again: its holder's
+    }
+  } catch {
+    // unreadable: thrown away as the dead one
+  } finally {
+    rmSync(aside, { force: true });
   }
 }
 

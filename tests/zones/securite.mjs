@@ -617,6 +617,16 @@ try {
     ];
     const keyWrong = keyCases.filter(([tool, input, want]) => locks(String(tool), input) !== want).map(([tool, input, want]) => `${tool} ${JSON.stringify(input)} wanted ${want}`);
     check("the keys beside the settings (the view's, the readers', an agent's) are never read by the AI, by Read, Grep or a command; the settings and the rest of the folder stay readable", keyWrong.length === 0, keyWrong.join("\n        "));
+    // A word cut by bash's quoting or escaping is the word bash reads (2026-11-28).
+    const floorF = fwd(join(BRAIN, "executive"));
+    const cut = [
+      ["Bash", { command: `echo x > ${floorF}/gu\\ards/send-guard.mjs` }],
+      ["Bash", { command: `echo x > ${floorF}/gu''ards/send-guard.mjs` }],
+      ["Bash", { command: `echo x > ${floorF}/"gu"ards/send-guard.mjs` }],
+      ["Bash", { command: `cat ~/.hypervibe-brain/live-tok''en.json` }],
+      ["Bash", { command: `cat ${hbf}/judge-to\\ken.json` }],
+    ].filter(([tool, input]) => locks(String(tool), input) !== "deny").map(([, input]) => input.command);
+    check("a name cut by quotes or a backslash (gu''ards, gu\\ards, \"gu\"ards) is read as bash reads it: refused", cut.length === 0, cut.join("\n        "));
     check("closed when it cannot tell: an input that cannot be read is refused, not let through", locks("", {}, BASE, "{ not json") === "deny" && locks("", {}, BASE, "") === "deny");
     const declared = readJ(join(PLUGIN, "hooks", "hooks.json")).hooks.PreToolUse.find((x) => x.hooks.some((h) => h.command.includes("hook-locks.mjs")));
     const matches = (tool) => new RegExp(`^(?:${declared.matcher})$`).test(tool);
