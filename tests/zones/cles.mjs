@@ -92,6 +92,10 @@ try {
     check("each with its fields, secret or not, its service and its folder", JSON.stringify(k.keys.BILLING_API.fields) === '[{"name":"api_key","secret":true},{"name":"account","secret":false}]' && k.keys.BILLING_API.service === "Billing" && k.keys.BILLING_API.folder === "Global");
     check("nothing the vault handed beside the names is kept (no value)", !readFileSync(KEYS, "utf8").includes("should-never-be-kept") && !/"value"/.test(readFileSync(KEYS, "utf8")));
     check("both said to be described", JSON.stringify(r.out?.undescribed) === '["BILLING_API","MAPS"]', r.raw);
+    const instructions = join(HOME, ".claude", "CLAUDE.md");
+    let said = "";
+    try { said = readFileSync(instructions, "utf8"); } catch { said = ""; }
+    check("their names, by service, stay in sight in the AI's instructions", /Au coffre, par service : Billing \(BILLING_API\), MAPS\./.test(said), said.slice(-400));
 
     r = keys(["describe", "BILLING_API", "--what", "La facturation des clients.", "--how", "En-tête `Authorization: Bearer <clé>` sur l'API de facturation."]);
     check("a description is written", r.code === 0 && r.out?.written === 1 && readKeys().keys.BILLING_API.what === "La facturation des clients.", r.raw);
