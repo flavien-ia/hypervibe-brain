@@ -17,7 +17,7 @@ You welcome someone at the start of their second brain, or someone who comes bac
 The brain is built **part after part**: each part is set up, then filled, before the next one opens. Say it at the beginning, in a few lines (translated):
 
 > Your brain is built in six parts, one after the other:
-> 1. **the computer**: what a brain needs on it;
+> 1. **the computer**: what a brain needs on it, and the vault where the keys your AI uses are kept;
 > 2. **the brain itself**: where it lives, its domains, its types; then its live view opens, and stays open beside us for the rest;
 > 3. **the tools**: what will feed it, before anything comes in, so that you always know where what it knows comes from;
 > 4. **the knowledge**: what you have already written and done comes in, one block at a time; everything is counted first, and I tell you what each block costs before it starts;
@@ -98,6 +98,8 @@ When nothing was found, or GitHub could not be asked (`github.why` is `not-insta
 
 The audit says it: when `ready` is false, invoke `/brain:_computer`; when it is true, say so in one line and go on.
 
+**Then the vault of their keys** (`vault` in the state). The keys their AI uses, those of their brain's sources and of their skills, live in an encrypted vault, the same one the Hypervibe harnesses use: it is a prerequisite, set up here, before the brain. While the state says `todo`, invoke `/brain:_vault`, then read the state again. This step cannot be declined nor kept for later: a person who does not want it now stops the start here, said in one sentence, and takes it up with `/brain:start` when they are ready. `na` (no vault found at all) does not happen on a computer where the plugin is whole: say it, and offer `/brain:update`.
+
 **Before part 2, can Claude reach the brain's server?** Call the `brain_stats` tool of the brain MCP server. An answer, even "no brain yet", means yes. If the tool is missing or fails, invoke `/brain:_computer`, which knows the cure. Do not hand over to the creation before this answers: a brain Claude cannot read is only a folder.
 
 ## Part 2 - The brain itself
@@ -148,8 +150,11 @@ What their AI knows how to do: their own skills and the guards (hooks) that fram
 | `next` | What it is, in the person's words | Hand over to |
 |---|---|---|
 | `executive` | their skills and guards left in Claude Code's own folders, brought into the brain, where Claude still finds them | invoke `/brain:executive` |
+| `keys` | the keys of their vault, listed in the brain with what each is for and the skills that use it, never a value | invoke `/brain:_keys` |
 
 The step is read from the facts: to do while skills or hooks are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). A person who brings in some and leaves the rest where it is has settled it: `start.mjs mark executive done` (`mark executive later` to decide another day). Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
+
+The keys (`keys`): to do while the list was never read from the vault, or a key in it has no description yet; done when every key says what it is for. It can be kept for later (`start.mjs mark keys later`) or declined (`mark keys declined`). Then one sentence on the view: the key button, beside the index, opens the list.
 
 ## Part 6 - The life of the brain
 

@@ -46,6 +46,7 @@ const TEXT = {
     },
     steps: {
       computer: ["Your computer", "It has what a brain needs"],
+      vault: ["Your key vault", "Where the keys your AI uses are kept, encrypted"],
       brain: ["The brain itself", "What it is for, where it lives, its domains and its types"],
       view: ["The live view", "Watching the brain fill, in a window of its own"],
       sources: ["What feeds it", "Mail and calendar, folders, your work with Claude"],
@@ -53,6 +54,7 @@ const TEXT = {
       token: ["The access of that Claude", "What lets it work without you"],
       cap: ["The cap for the day", "How much of your Claude plan the reading may use"],
       executive: ["Your skills and guards", "Brought from Claude Code's folders into your brain"],
+      keys: ["The keys of your vault", "Listed in your brain, each with what it is for, never its value"],
       alert: ["The alert", "Being told the same day when something goes wrong"],
       routines: ["The routines", "The evening save, the weekly review"],
     },
@@ -90,6 +92,7 @@ const TEXT = {
     },
     steps: {
       computer: ["Ton ordinateur", "Il a ce qu’il faut à un brain"],
+      vault: ["Ton coffre à clés", "Là où les clés dont ton IA se sert sont gardées, chiffrées"],
       brain: ["Le brain lui-même", "Ce à quoi il sert, où il vit, ses domaines et ses types"],
       view: ["La vue en direct", "Regarder le brain se remplir, dans sa propre fenêtre"],
       sources: ["Ce qui le nourrit", "Courrier et agenda, dossiers, ton travail avec Claude"],
@@ -97,6 +100,7 @@ const TEXT = {
       token: ["L’accès de ce Claude", "Ce qui lui permet de travailler sans toi"],
       cap: ["Le plafond du jour", "La part de ton forfait Claude que la lecture peut utiliser"],
       executive: ["Tes skills et tes garde-fous", "Rangés des dossiers de Claude Code dans ton brain"],
+      keys: ["Les clés de ton coffre", "Listées dans ton brain, chacune avec ce à quoi elle sert, jamais sa valeur"],
       alert: ["L’alerte", "Être prévenu le jour même quand quelque chose cloche"],
       routines: ["Les routines", "La sauvegarde du soir, la revue de la semaine"],
     },

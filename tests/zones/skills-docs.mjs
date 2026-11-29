@@ -90,7 +90,8 @@ const textOf = (name) => {
       const name = m[1];
       if (NOT_OURS.has(name)) continue;
       cited++;
-      if (existsSync(join(SCRIPTS, name))) continue;
+      // (The vault module, scripts/vault, carries its own scripts: /brain:_vault names them from there.)
+      if (existsSync(join(SCRIPTS, name)) || existsSync(join(SCRIPTS, "vault", name))) continue;
       (AWAITED_SCRIPTS.has(name) ? pending : missing).push(`${rel(f)}: ${name}`);
     }
   }

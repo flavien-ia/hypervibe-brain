@@ -134,6 +134,40 @@ try {
     check("removed from the vault on purpose, it is forgotten by the list", r.code === 0 && JSON.stringify(r.out?.forgotten) === '["MAPS"]' && !readKeys().keys.MAPS, r.raw);
   }
 
+  console.log("\nThe start: the vault in the first part, the keys in the executive floor");
+  {
+    const start = () => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "start.mjs"), "state"], { env: base, encoding: "utf8" });
+      try { return JSON.parse(r.stdout); } catch { return { raw: r.stdout + r.stderr }; }
+    };
+    const step = (s, id) => s.steps?.find((x) => x.id === id)?.state;
+    const listBefore = readFileSync(KEYS, "utf8");
+    const fake = (signedIn) => {
+      mkdirSync(join(HV, "scripts", "vault"), { recursive: true });
+      writeFileSync(join(HV, "scripts", "vault", "vault.mjs"), `if (process.argv[2] === "account") { process.stdout.write(${JSON.stringify(JSON.stringify({ signedIn }))}); process.exit(0); } if (process.argv[2] === "list") { process.stdout.write("[]"); process.exit(0); } process.exit(1);\n`, "utf8");
+    };
+    fake(false);
+    let s = start();
+    check("no account connected: the vault is to do, in the first part", step(s, "vault") === "todo" && s.parts?.find((p) => p.id === "computer")?.steps?.includes("vault"), JSON.stringify(s).slice(0, 400));
+    check("and the keys do not apply while there is no vault", step(s, "keys") === "na", JSON.stringify(s.steps));
+    const refused = spawnSync(process.execPath, [join(PLUGIN, "scripts", "start.mjs"), "mark", "vault", "declined"], { env: base, encoding: "utf8" });
+    check("the vault cannot be declined", refused.status !== 0 && step(start(), "vault") === "todo", refused.stdout + refused.stderr);
+    fake(true);
+    s = start();
+    check("an account connected: the vault is done", step(s, "vault") === "done", JSON.stringify(s.steps));
+    fake(false);
+    check("and kept: the vault is not asked again at every reading", step(start(), "vault") === "done");
+    writeFileSync(KEYS, JSON.stringify({ synced: "2026-11-29T00:00:00Z", keys: { A_KEY: { fields: [], what: "" } } }), "utf8");
+    check("a key without its description: the keys are to do", step(start(), "keys") === "todo");
+    writeFileSync(KEYS, JSON.stringify({ synced: "2026-11-29T00:00:00Z", keys: { A_KEY: { fields: [], what: "Something." } } }), "utf8");
+    check("every key described: done", step(start(), "keys") === "done");
+    const where = spawnSync(process.execPath, [join(PLUGIN, "scripts", "vault-here.mjs"), "where"], { env: base, encoding: "utf8" });
+    check("the copy that answers is the registered harness's, never the brain's own on a throwaway home", JSON.parse(where.stdout).dir === fwd(join(HV, "scripts", "vault")) && JSON.parse(where.stdout).own === false, where.stdout);
+    const sweep = spawnSync(process.execPath, [join(PLUGIN, "scripts", "vault-here.mjs"), "sweep"], { env: base, encoding: "utf8" });
+    check("with a harness installed, the brain's sweep leaves it to the harness's own, and never fails", sweep.status === 0 && sweep.stdout === "", sweep.stdout + sweep.stderr);
+    writeFileSync(KEYS, listBefore, "utf8");
+  }
+
   console.log("\nThe brain's rules in CLAUDE.md say where the keys are, once there are some");
   {
     const md = join(BASE, "CLAUDE.md");
