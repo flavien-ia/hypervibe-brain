@@ -698,6 +698,18 @@ try {
     } else {
       const said = json(mod(`import { writableByOthers } from ${url("lib.mjs")}; console.log(JSON.stringify([writableByOthers(process.argv[1])]));`, [HOME]).out);
       check("a folder inside the person's own profile is not said open to others (Windows: its access list is read)", Array.isArray(said) && said[0] === null, JSON.stringify(said));
+      // The same reading, from a program started under PowerShell 7 (GitHub's steps, a PowerShell 7 terminal): its
+      // PSModulePath names PowerShell 7's Microsoft.PowerShell.Security first, which Windows PowerShell cannot load.
+      // A stand-in of that module is put first here. The reading must still see a folder open to every account,
+      // or a failing Get-Acl would pass for "nobody else" (2026-11-29).
+      const openFolder = join(BASE, "open-folder");
+      mkdirSync(openFolder, { recursive: true });
+      const granted = spawnSync("icacls", [openFolder, "/grant", "*S-1-1-0:(OI)(CI)M"], { encoding: "utf8", windowsHide: true }).status === 0;
+      const ps7 = join(BASE, "ps7-modules", "Microsoft.PowerShell.Security");
+      mkdirSync(ps7, { recursive: true });
+      writeFileSync(join(ps7, "Microsoft.PowerShell.Security.psd1"), "@{ ModuleVersion='7.0.0.0'; CompatiblePSEditions=@('Core'); PowerShellVersion='7.0'; RootModule='Microsoft.PowerShell.Security.dll'; CmdletsToExport='Get-Acl' }", "utf8");
+      const under7 = json(mod(`import { writableByOthers } from ${url("lib.mjs")}; console.log(JSON.stringify([writableByOthers(process.argv[1])]));`, [openFolder], { env: { PSModulePath: `${dirname(ps7)};${process.env.PSModulePath ?? ""}` } }).out);
+      check("2026-11-29: a folder open to every account is said so, even from a program started under PowerShell 7", granted && /every account/.test(under7?.[0] ?? ""), `${granted} ${JSON.stringify(under7)}`);
     }
     const status = json(node("status.mjs", ["--json"], { env: { HVBRAIN_DIR: BRAIN } }).out);
     check("the status carries what waits for an approval and, when there is, who else may write in the brain's folder", status && "notes" in status && (status.approvals === undefined || status.approvals.count > 0) && (status.folderWritableBy === undefined || typeof status.folderWritableBy === "string"), JSON.stringify(status).slice(0, 300));

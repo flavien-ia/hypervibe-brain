@@ -200,7 +200,12 @@ async function main() {
     // list says: they are let be. What the rule forbids is anybody else: another account, or a group that is
     // everybody; and nothing may come down from the folder.
     const script = "$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; Write-Output ('me|' + $me); foreach ($e in (Get-Acl -LiteralPath $env:HVB_FILE).Access) { try { $s = $e.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $s = [string]$e.IdentityReference }; Write-Output ($s + '|' + [string]$e.AccessControlType + '|' + [string]$e.IsInherited) }";
-    const acl = String(spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", windowsHide: true, env: { ...process.env, HVB_FILE: join(HB, "live-token.json") } }).stdout);
+    // Without the PSModulePath of a PowerShell 7 above (GitHub's steps): Windows PowerShell would load its
+    // Get-Acl from PowerShell 7's modules, fail, and the list would come back empty (2026-11-29).
+    const psEnv = { ...process.env, HVB_FILE: join(HB, "live-token.json") };
+    for (const k of Object.keys(psEnv)) if (k.toLowerCase() === "psmodulepath") delete psEnv[k];
+    const read = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", windowsHide: true, env: psEnv });
+    const acl = String(read.stdout) + (read.status ? `\n(PowerShell: ${String(read.stderr).trim().split("\n")[0]})` : "");
     const rows = acl.split(/\r?\n/).map((l) => l.trim().split("|")).filter((x) => x.length === 3 || x[0] === "me");
     const me = rows.find((x) => x[0] === "me")?.[1] ?? "";
     const entries = rows.filter((x) => x[0] !== "me");
