@@ -829,7 +829,26 @@ export function hypervibeVaultScripts() {
       if (script && existsSync(script) && !vaults.includes(script)) vaults.push(script);
     }
   }
-  return vaults;
+  // THE NEWEST COPY ANSWERS FIRST (2026-11-29). Every harness carries the same vault
+  // module (C:/DEV/hypervibe-vault upstream), and says which version in
+  // scripts/vault/MODULE.json; with two harnesses of different ages installed, the
+  // newer copy is the one asked. A copy without MODULE.json predates the module and
+  // comes last; the registry's order breaks a tie.
+  const version = (script) => {
+    const v = readJsonFile(join(dirname(script), "MODULE.json"), {}).value?.version;
+    return typeof v === "string" && /^\d+(\.\d+)*$/.test(v) ? v.split(".").map(Number) : [-1];
+  };
+  const newer = (a, b) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const d = (b[i] ?? 0) - (a[i] ?? 0);
+      if (d) return d;
+    }
+    return 0;
+  };
+  return vaults
+    .map((script, at) => ({ script, at, v: version(script) }))
+    .sort((x, y) => newer(x.v, y.v) || x.at - y.at)
+    .map((x) => x.script);
 }
 
 /**
