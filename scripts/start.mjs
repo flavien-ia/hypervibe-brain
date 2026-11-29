@@ -65,10 +65,10 @@
 // asked for, with their words. They live in this computer's settings
 // ("startNow"), brain or no brain: the first part comes before the brain.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { HOME, ROOT, config, hasBrain, isRunner, setUserConfig, userConfig, userConfigProblem, writeFileAtomic } from "./lib.mjs";
+import { HOME, ROOT, config, hasBrain, hypervibeVaultScripts, isRunner, setUserConfig, userConfig, userConfigProblem, writeFileAtomic } from "./lib.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
 import { startPage } from "./start-page.mjs";
 import { PER_ITEM, catchUp, judgeSettings, liveSources, perItem, pileOf, waiting } from "./judge.mjs";
@@ -80,7 +80,7 @@ import { LEDGER as MEMORY_LEDGER, PER_FILE, archivePending, find as findMemory }
 import { candidates as executiveLeft, state as executiveFloor } from "./executive.mjs";
 import { preflight } from "./preflight.mjs";
 
-export const STEPS = ["computer", "brain", "view", "sources", "live", "token", "cap", "executive", "alert", "routines"];
+export const STEPS = ["computer", "vault", "brain", "view", "sources", "live", "token", "cap", "executive", "keys", "alert", "routines"];
 export const BLOCKS = ["writings", "memory", "conversations", "documents", "contacts"];
 /**
  * The parts of the start, in their order: each holds steps, or the blocks of
@@ -89,11 +89,11 @@ export const BLOCKS = ["writings", "memory", "conversations", "documents", "cont
  */
 export const PARTS = [
   { id: "preflight", steps: [] },
-  { id: "computer", steps: ["computer"] },
+  { id: "computer", steps: ["computer", "vault"] },
   { id: "container", steps: ["brain", "view"] },
   { id: "tools", steps: ["sources", "live", "token", "cap"] },
   { id: "knowledge", blocks: BLOCKS },
-  { id: "executive", steps: ["executive"] },
+  { id: "executive", steps: ["executive", "keys"] },
   { id: "life", steps: ["alert", "routines"] },
 ];
 // What a person may say of a step or of a block, beyond what the facts say.
@@ -105,7 +105,9 @@ export const PARTS = [
 // start go on, and comes back once nothing else is left to do.
 // (The executive floor, 2026-11-23: "done" when the person brought in what
 // they wanted and leaves the rest where it is.)
-const STEP_MARKS = { sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"] };
+const STEP_MARKS = { sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"], keys: ["later", "declined"] };
+// THE VAULT HAS NO MARK (2026-11-29, decision of the author): it is a prerequisite of the whole
+// Hypervibe ecosystem, set up in the first part. It cannot be declined nor kept for later.
 const BLOCK_MARKS = ["done", "later", "never"];
 // What leaves a part done: nothing in it is left to do now.
 const SETTLED = ["done", "declined", "na", "never"];
@@ -189,6 +191,44 @@ function executiveFacts() {
   return { state: out || unplaced ? "todo" : held ? "done" : "na", skills: (floor.skills ?? []).length, guards: (floor.guards ?? []).length, left: { skills: (left.skills ?? []).length, hooks: (left.hooks ?? []).length }, ...(unplaced ? { unplaced } : {}) };
 }
 
+/**
+ * THE VAULT, A PREREQUISITE (2026-11-29). The keys the brain and its skills use live in the
+ * Hypervibe vault, which the plugin carries (scripts/vault, the module hypervibe-vault). The step
+ * is done once an account of the vault is connected on this computer, whatever copy of the vault
+ * answers (a harness's, or the brain's). Asked to the vault once: the answer is kept in this
+ * computer's settings, and the vault is not asked again at every reading of the state. "na" when
+ * no copy of the vault is found at all (a test on a throwaway home: never on a real computer,
+ * where the plugin's own copy is always there).
+ */
+function vaultFact() {
+  if (userConfig().vault?.signedIn) return { state: "done" };
+  const script = hypervibeVaultScripts()[0];
+  if (!script) return { state: "na" };
+  const r = spawnSync(process.execPath, [script, "account"], { encoding: "utf8", windowsHide: true, timeout: 60_000 });
+  let signedIn = false;
+  try {
+    signedIn = JSON.parse(String(r.stdout ?? "")).signedIn === true;
+  } catch {
+    signedIn = false;
+  }
+  if (signedIn) setUserConfig({ vault: { signedIn: true, at: new Date().toISOString() } });
+  return { state: signedIn ? "done" : "todo" };
+}
+
+/**
+ * THE KEYS OF THE VAULT, LISTED IN THE BRAIN (2026-11-29): their names, what each is for and how
+ * to use it (keys.mjs), never a value. Done once the list was read from the vault and every key
+ * has its description; to do before; "na" while there is no vault.
+ */
+function keysFact(vault) {
+  if (vault.state !== "done") return { state: "na" };
+  const list = readJson(join(ROOT, "executive", "keys.json"), null);
+  if (!list?.synced) return { state: "todo", listed: 0 };
+  const keys = Object.entries(list.keys ?? {}).filter(([, k]) => !k.gone);
+  const undescribed = keys.filter(([, k]) => !k.what).length;
+  return { state: undescribed ? "todo" : "done", listed: keys.length, ...(undescribed ? { undescribed } : {}) };
+}
+
 /** Where a part stands, from what it holds. */
 function partState(states) {
   if (states.every((s) => s === "na")) return "na";
@@ -230,7 +270,7 @@ export function startState() {
       part: "preflight",
       next: "preflight",
       parts: PARTS.map((p) => ({ id: p.id, state: first.includes(p.id) ? "todo" : "waiting", ...(p.blocks ? { blocks: p.blocks } : { steps: p.steps }) })),
-      steps: STEPS.map((id) => ({ id, state: id === "computer" || id === "brain" ? "todo" : "waiting" })),
+      steps: STEPS.map((id) => ({ id, state: id === "computer" || id === "brain" ? "todo" : id === "vault" ? vaultFact().state : "waiting" })),
       session: { blocks: BLOCKS.map((id) => ({ id, state: "waiting" })), finished: false },
       underway: lively(null),
       ...leftOff(),
@@ -259,8 +299,11 @@ export function startState() {
   // (A cap of its own: the key is in the judge's source.json, whatever its value; 0 there is a choice, its absence the default.)
   const capped = judges.filter((j) => j.def && Object.hasOwn(j.def, "dailyTokens")).map((j) => j.name);
   const uncapped = names.filter((n) => !capped.includes(n));
+  const vault = vaultFact();
+  const keys = keysFact(vault);
   const facts = {
     computer: { state: "done" },
+    vault,
     // THE CONTAINER (2026-11-23): the brain exists with its first notes once
     // /brain:create has passed its second gate (stage 3). What it does after
     // that (the sources, the modules) has its own part in the start; `built`
@@ -284,6 +327,7 @@ export function startState() {
     cap: { state: !names.length || !runner ? "na" : capped.length || mark("cap") === "done" ? "done" : "todo", caps: Object.fromEntries(judges.map((j) => [j.name, judgeSettings(j.def).dailyTokens])), ...(uncapped.length && capped.length ? { uncapped } : {}) },
     // (What the person said of the floor is kept over the facts: they may leave a skill where it is.)
     executive: { ...executive, state: allowed("executive") ? mark("executive") : executive.state },
+    keys: { ...keys, state: keys.state === "todo" && allowed("keys") ? mark("keys") : keys.state },
     // The alert: a real channel is chosen (letter.mjs setup).
     alert: { state: cfg.letter?.channel && cfg.letter.channel !== "none" ? "done" : allowed("alert") ? mark("alert") : "todo", channel: cfg.letter?.channel ?? "none" },
     // (The background program runs the judges: without them, or on a computer that is not the runner, the evening save is the whole of it.)

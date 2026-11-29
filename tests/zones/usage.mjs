@@ -329,7 +329,7 @@ try {
   check("nothing when no brain is set up", resume({ source: "compact" }, { HVBRAIN_HOME: join(BASE, "nobody") }).stdout.trim() === "");
   {
     const hooks = JSON.parse(readFileSync(join(PLUGIN, "hooks", "hooks.json"), "utf8")).hooks;
-    const start = hooks.SessionStart?.[0];
+    const start = hooks.SessionStart?.find((h) => h.matcher === "compact");
     check("hooks.json declares it for SessionStart, matcher compact", start?.matcher === "compact" && /hook-resume\.mjs/.test(start.hooks?.[0]?.command ?? ""), JSON.stringify(start));
     const src = readFileSync(join(SCRIPTS, "hook-resume.mjs"), "utf8") + readFileSync(join(SCRIPTS, "reminders.mjs"), "utf8");
     check("it imports nothing of the plugin but its small module of reminders", ![...src.matchAll(/from "\.\/([^"]+)"/g)].some((m) => m[1] !== "reminders.mjs"), [...src.matchAll(/from "\.\/([^"]+)"/g)].map((m) => m[1]).join());
