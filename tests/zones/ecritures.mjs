@@ -769,6 +769,26 @@ try {
       console.log(readFileSync(${JSON.stringify(lock)}, "utf8"));`);
     check("a lock that is no longer the program's own when it ends is left in place", kept.out.trim() === "4242:someone-else", kept.out);
     rmSync(lock, { force: true });
+    // IN USE, NOT LEFT BEHIND (2026-11-29). A program that had read the lock of
+    // one that then ended judged it dead a few instants late, and moved aside
+    // the fresh lock of a third: two held it, and one write in twenty was lost
+    // (seen when the checks first ran side by side). Sixty short programs,
+    // eight at a time, each adding one to a count under the lock.
+    const count = join(lockDir, "count.txt");
+    writeFileSync(count, "0", "utf8");
+    const add = `import { readFileSync, writeFileSync } from "node:fs"; import { withFileLock } from ${url("lib.mjs")};
+      const r = withFileLock(${JSON.stringify(lock)}, () => { const n = Number(readFileSync(${JSON.stringify(count)}, "utf8")); const t = Date.now() + 30; while (Date.now() < t); writeFileSync(${JSON.stringify(count)}, String(n + 1), "utf8"); }, { wait: 120000 });
+      console.log(r.held ? "held" : "not");`;
+    const adders = [];
+    let begun = 0;
+    const lane = async () => {
+      while (begun < 60) {
+        begun++;
+        adders.push(await modAsync(add));
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, lane));
+    check("sixty programs that each add one under the same lock, eight at a time: each held it and none of the sixty is lost", adders.every((x) => x.out.trim() === "held") && read(count).trim() === "60", `${read(count)} of 60, ${adders.filter((x) => x.out.trim() !== "held").length} without the lock`);
   }
 } catch (e) {
   failures++;

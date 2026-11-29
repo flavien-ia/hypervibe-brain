@@ -7,7 +7,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -177,33 +177,45 @@ export function withFileLock(lock, fn, { wait = 2000, stale = 60_000, anyway = f
 }
 
 /**
- * TAKING OVER A LOCK LEFT BEHIND, ONE AT A TIME (2026-11-28). Two programs
- * that found the same dead lock both removed it and both made their own: the
- * second removed the first's fresh lock, and the two wrote together. The lock
- * is now moved aside under a name of its own (of two moves of one file, one
- * only succeeds), and what was moved is looked at: the lock judged dead, it is
- * thrown away; a fresh one another program had just made, it is put back.
+ * TAKING OVER A LOCK LEFT BEHIND, ONE AT A TIME (2026-11-28, again 2026-11-29).
+ * Two programs that found the same dead lock both removed it and both made
+ * their own: the second removed the first's fresh lock, and the two wrote
+ * together. Moving the lock aside to look at it (the first correction) still
+ * moved a LIVE lock when the judgement was a few instants old: while it was
+ * aside, a third program made its own, and two held the lock (seen with eight
+ * programs side by side: one write in twenty lost). So the taking over has a
+ * turn of its own, a file made exclusively beside the lock: the one program
+ * that holds the turn removes the lock only if it still says, word for word,
+ * what was judged dead. A live lock never says it (each lock carries a draw
+ * of its own), and nobody else can remove the dead one meanwhile.
  * @param {string} lock @param {string} seen what the dead lock held
  */
 function takeOver(lock, seen) {
-  const aside = `${lock}.${process.pid}.${randomBytes(4).toString("hex")}.old`;
+  const turn = `${lock}.turn`;
+  const mine = `${process.pid}:${randomBytes(6).toString("hex")}`;
   try {
-    renameSync(lock, aside);
+    writeFileSync(turn, mine, { encoding: "utf8", flag: "wx" });
   } catch {
-    return; // another took it over first, or it is gone: tried again
+    // Another program is at it. A turn nobody gave back (its program stopped
+    // in those few instants) is cleared after five seconds.
+    try {
+      if (Date.now() - statSync(turn).mtimeMs > 5000) rmSync(turn, { force: true });
+    } catch {
+      // given back meanwhile
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    return;
   }
   try {
-    if (readFileSync(aside, "utf8") === seen) return;
-    // Someone's live lock: back in its place, unless a third one is there already.
-    try {
-      linkSync(aside, lock);
-    } catch {
-      // a lock stands there again: its holder's
-    }
+    if (readFileSync(lock, "utf8") === seen) rmSync(lock, { force: true });
   } catch {
-    // unreadable: thrown away as the dead one
+    // gone already, or held open by another reader: tried again
   } finally {
-    rmSync(aside, { force: true });
+    try {
+      if (readFileSync(turn, "utf8") === mine) rmSync(turn, { force: true });
+    } catch {
+      // cleared already
+    }
   }
 }
 
