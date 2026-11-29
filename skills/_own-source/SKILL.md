@@ -58,10 +58,10 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" test <name>
 It runs the program, checks every note it would create, and writes nothing. Show the person the count and the three first notes, and the count and the three first catalogue entries (`entries`, `entrySample`) when it has some; adjust until they say "that's it". Then **their approval, on this computer**: a program that comes with the brain (a clone on another computer, a restored copy) never runs by itself, and a program that changed must be approved again (the program itself, and every file of the brain it uses). Explain it in one sentence. **The approval is theirs to give, never yours**: you open a window for them, where they see the program's name and its files and type yes.
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window
+node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" chat
 ```
 
-If no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Once they say it is done (`trust.mjs state` no longer lists it):
+Run it alone on its line, nothing chained to it: the platform shows them what waits and what changed, and they click Allow themselves (never you: you do not answer that confirmation for them). If it is refused because no confirmation can be shown (the session skips confirmations, or the plugin's hooks are not loaded), open the window instead, where they type yes or no: `node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window`; if no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Once it is done (`trust.mjs state` no longer lists it):
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" run <name>
@@ -79,11 +79,10 @@ A program that brings no note but must run with the brain every evening or week 
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" add <name> --kind step --every <day|week> --when <before|after> --description "<one sentence>" [--needs <ITEM>[,<ITEM>]]
-node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window
 node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" run <name>
 ```
 
-(The window is where they approve the step themselves, as for a script; run it once they have.)
+Between the two, their approval, as for a script: `trust.mjs chat` alone on its line (the confirmation in the conversation), or the window where none can be shown. Run it once they have.
 
 What it prints is its report, kept with its last success or error, and read in the weekly review.
 

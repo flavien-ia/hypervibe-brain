@@ -19,7 +19,17 @@ Ce qui ne redemande rien : une pause, un rythme, un plafond, un modèle, la tail
 
 ## Qui approuve
 
-La personne, dans un terminal à elle. `node scripts/trust.mjs window` ouvre une fenêtre qui montre chaque chose en attente (ce qu'elle dit faire, ses fichiers, ses outils, les services et les clés pour une source de données) et demande un oui pour chacune. Les commandes qui approuvent (`trust.mjs approve`, `trust.mjs guide`, `sources.mjs trust`, `executive.mjs trust`) refusent de tourner sans clavier devant elles, et le verrou du plugin les refuse à l'IA.
+La personne, jamais l'IA. Deux chemins, depuis le 29 novembre 2026.
+
+**Dans la conversation, par défaut.** La personne dit à Claude « approuve ce qui attend dans mon brain ». Claude lance `node scripts/trust.mjs chat`, seule sur sa ligne. Le verrou du plugin (`hook-locks.mjs`) reconnaît cette commande et elle seule : il liste ce qui attend, avec, pour ce qui a changé, les fichiers modifiés depuis l'approbation et le dernier commit qui les touche (le brain est un dépôt git) ; il écrit un ticket à côté des réglages (`~/.hypervibe-brain/approval-ticket.json` : ce qui a été montré, avec l'empreinte de chaque chose, pour dix minutes) ; et il répond « ask ». La plateforme montre alors ce texte à la personne dans sa propre demande de confirmation, à laquelle l'IA ne peut pas répondre. Si elle clique sur Autoriser, la commande tourne : elle prend le ticket (il ne sert qu'une fois) et approuve ce qu'il montre, chaque chose seulement si elle n'a pas changé depuis qu'elle a été montrée. Si elle refuse, rien n'est approuvé.
+
+Le verrou refuse cette commande sous toute autre forme : enchaînée ou redirigée, tapée dans le terminal de la personne (qui a un clavier devant lui), ou d'un script du même nom ailleurs que dans le plugin. Il refuse aussi à l'IA toute écriture du ticket. Une session qui saute les confirmations (`bypassPermissions`, `dontAsk`) est renvoyée vers la fenêtre : personne n'y verrait la demande.
+
+**La fenêtre, en secours.** Quand aucune confirmation ne peut être montrée (les hooks du plugin ne sont pas chargés, un autre outil que Claude Code, une session qui saute les confirmations), `node scripts/trust.mjs window` ouvre un terminal à la personne. Il montre chaque chose en attente dans les mêmes mots, et demande oui ou non : Entrée seule n'est plus une réponse (elle laissait tout en attente à qui la prenait pour un oui), et « détails » montre d'abord les fichiers et les outils. Les commandes qui approuvent depuis un terminal (`trust.mjs approve`, `trust.mjs guide`, `sources.mjs trust`, `executive.mjs trust`) refusent de tourner sans clavier devant elles, et le verrou du plugin les refuse à l'IA.
+
+**Quand personne n'est là.** La sauvegarde du soir ne compte plus une chose qui attend un accord comme une panne : son mail le dit en clair (« Le programme « x » a changé, ou il est nouveau sur cet ordinateur ») et donne la phrase à dire à Claude. La relecture de la semaine fait de même en tête de sa lettre, et n'essaie jamais d'approuver elle-même.
+
+Ce qui échappe encore : un programme que l'IA écrirait et lancerait peut, comme pour les autres verrous, écrire le ticket ou les réglages sous un nom qu'aucune commande ne contient (`docs/executive.md`). La confirmation protège contre l'IA qui suit les règles et contre un texte lu qui voudrait la faire approuver, pas contre un programme écrit pour contourner les verrous.
 
 Trois gestes approuvent d'eux-mêmes, parce que la personne vient de les demander sur cet ordinateur : faire entrer dans le brain une skill ou un garde-fou de l'ordinateur (`executive.mjs adopt-*`), installer une source standard (`sources.mjs install`, le code du plugin lui-même), suivre un dossier (`components.mjs watch add`).
 

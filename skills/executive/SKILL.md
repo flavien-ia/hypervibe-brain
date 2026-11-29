@@ -75,10 +75,10 @@ A skill or a guard runs on a computer only once the person said yes **on that co
 Show them what each one says it does (`what` for a guard, its description for a skill), and for a guard that changed, offer to show them the change (read its file; `git diff` in the brain's folder says what moved). **The approval is theirs to give, never yours**: the commands that approve are refused when you run them. Open the window where they see each one and type yes:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window
+node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" chat
 ```
 
-If no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Then read `state` again: what they approved is placed.
+Run it alone on its line, nothing chained to it: the platform shows them what waits and what changed, and they click Allow themselves (never you: you do not answer that confirmation for them). If it is refused because no confirmation can be shown (the session skips confirmations, or the plugin's hooks are not loaded), open the window instead, where they type yes or no: `node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window`; if no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Then read `state` again: what they approved is placed.
 
 ## Bring in what is left
 

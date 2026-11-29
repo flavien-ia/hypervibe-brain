@@ -442,8 +442,29 @@ const GESTURES = [
   [new RegExp(String.raw`\bmemory\.mjs["']?${BRAIN_OPTION}\s+(lock\s+off|restore)\b`, "i"), "lifting the lock of the memory (memory.mjs lock off, restore)"],
   [new RegExp(String.raw`\bexecutive\.mjs["']?${BRAIN_OPTION}\s+trust\b`, "i"), "approving a guard or a skill (executive.mjs trust)"],
   [new RegExp(String.raw`\bsources\.mjs["']?${BRAIN_OPTION}\s+trust\b`, "i"), "approving a source (sources.mjs trust)"],
-  [new RegExp(String.raw`\btrust\.mjs["']?${BRAIN_OPTION}\s+(approve|guide)\b`, "i"), "approving what runs on this computer (trust.mjs approve, guide)"],
+  [new RegExp(String.raw`\btrust\.mjs["']?${BRAIN_OPTION}\s+(approve|guide|chat)\b`, "i"), "approving what runs on this computer (trust.mjs approve, guide, chat)"],
 ];
+/**
+ * APPROVING IN THE CONVERSATION (2026-11-29, trust.mjs): `node <this plugin>/scripts/trust.mjs chat`,
+ * alone (no chaining, no redirection), by the AI's own shell. Not by the
+ * person's terminal tool: a command typed there has a keyboard in front of it.
+ * The lock answers it with the platform's confirmation (hook-locks.mjs).
+ * @param {{ tool_name?: string, tool_input?: any, cwd?: string }} input
+ */
+export function chatApproval(input) {
+  if (!/^(Bash|PowerShell)$/.test(String(input?.tool_name ?? ""))) return false;
+  const command = commandOf(input);
+  if (!command) return false;
+  const tokens = lex(command.trim().replace(/^&\s+/, ""));
+  if (tokens.some((x) => x.op !== undefined)) return false;
+  const words = tokens.map((x) => x.word);
+  const brain = words[3] === "--brain" ? 2 : 0;
+  if (words.length !== 3 + brain || !/^node(\.exe)?$/i.test(words[0]) || words[2] !== "chat") return false;
+  const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
+  const here = spellings(join(PLUGIN_SCRIPTS, "trust.mjs"));
+  return spellings(words[1], cwd).some((p) => here.includes(p));
+}
+
 /**
  * The refusal for a command that makes one of the person's own gestures, or null.
  * @param {{ tool_name?: string, tool_input?: any }} input
@@ -456,7 +477,7 @@ export function gestureRefusal(input) {
   if (!hit) return null;
   return (
     `Refused: ${hit[1]} is the person's own gesture, never the AI's: it is what a lock or an approval is there for. ` +
-    "Tell the person what it would do and why, then let them do it in a terminal of their own: `trust.mjs window` opens one that shows what waits for their approval; for the memory's lock, give them the line to paste. Do not look for another way."
+    "To approve what waits, run `node <the plugin>/scripts/trust.mjs chat` alone on its line, with nothing chained to it: the person is asked in the conversation and allows it there. Where no confirmation can be shown, `trust.mjs window` opens a terminal of theirs. For the memory's lock, give them the line to paste. Do not look for another way."
   );
 }
 
@@ -524,14 +545,14 @@ export function keyRefusal(input) {
 export function settingsRefusal(input) {
   const tool = String(input?.tool_name ?? "");
   const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
-  const locked = ["config.json", "guard.mjs"].flatMap((f) => spellings(join(SETTINGS_DIR, f)));
+  const locked = ["config.json", "guard.mjs", "approval-ticket.json"].flatMap((f) => spellings(join(SETTINGS_DIR, f)));
   const folder = spellings(SETTINGS_DIR);
   const aims = (list) => list.some((p) => locked.includes(p));
   const command = commandOf(input);
   let aimed = pathsOf(isShell(tool) ? {} : input).some((p) => aims(spellings(p, cwd)));
   if (!aimed && command) {
     const { paths, folders } = commandPaths(command, cwd);
-    const named = paths.some(aims) || (/\.hypervibe-brain/i.test(command) && /(config\.json|guard\.mjs)/i.test(command)) || (folders.some((f) => f.some((p) => folder.includes(p))) && /(config\.json|guard\.mjs)/i.test(command));
+    const named = paths.some(aims) || (/\.hypervibe-brain/i.test(command) && /(config\.json|guard\.mjs|approval-ticket\.json)/i.test(command)) || (folders.some((f) => f.some((p) => folder.includes(p))) && /(config\.json|guard\.mjs|approval-ticket\.json)/i.test(command));
     aimed = named && !plainRead(command, (target) => !aims(spellings(target, cwd)), cwd);
     // The folder itself renamed, moved or removed: the locks and the approvals would go with it.
     if (!aimed) aimed = MOVES.test(command) && paths.some((list) => list.some((p) => folder.includes(p)));

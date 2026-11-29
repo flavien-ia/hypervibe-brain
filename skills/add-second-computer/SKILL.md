@@ -58,10 +58,10 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/computers.mjs" clone --url <the brain's 
    On this computer nothing of it was approved yet, so the answer lists everything as `pending`: a skill or a guard that arrives with a brain never starts by itself. Tell them what each guard says it does (`node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" state`, `what`), then open the window where they approve them themselves (the approval is theirs to give, never yours):
 
    ```bash
-   node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window
+   node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" chat
    ```
 
-   If no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Run `place` again afterwards and say that the skills will be there at the next session of Claude Code. A skill that holds a place of its own here (`left`): say it and leave it; `/brain:executive` brings it into the brain if they want.
+   Run it alone on its line, nothing chained to it: the platform shows them what waits and what changed, and they click Allow themselves (never you: you do not answer that confirmation for them). If it is refused because no confirmation can be shown (the session skips confirmations, or the plugin's hooks are not loaded), open the window instead, where they type yes or no: `node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window`; if no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Run `place` again afterwards and say that the skills will be there at the next session of Claude Code. A skill that holds a place of its own here (`left`): say it and leave it; `/brain:executive` brings it into the brain if they want.
 
    **What they switched off stays off here.** A skill that is off in their brain is not put back on this computer (`skillsOff`): say it in one line. For the plugins, nothing is switched off by itself, since a plugin installed on a computer is that computer's choice: when the answer carries `harnessesToOffer`, name the plugins that are off in their brain while installed and on here, ask which ones they want off on this computer too, and run the `switchOff` line only for those (it takes effect at the next session).
 
