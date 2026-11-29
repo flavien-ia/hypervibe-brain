@@ -31,6 +31,8 @@
 // brain), a change waits for the person.
 //
 //   node scripts/trust.mjs state                 what waits for an approval on this computer
+//   node scripts/trust.mjs chat                  approves, in a conversation, what the person allowed in the
+//                                                platform's confirmation (see "approving in the conversation")
 //   node scripts/trust.mjs window [--dry]        opens a terminal of the person's on `guide`
 //   node scripts/trust.mjs guide                 (in a terminal) shows each thing that waits, and asks
 //   node scripts/trust.mjs approve data <scheme>|--all      (in a terminal) a data entry of brain.json
@@ -89,7 +91,7 @@ export function personAsks() {
 /** What an approval answers when it is not the person who asks. */
 export const NOT_THE_PERSON = () => ({
   ok: false,
-  error: "an approval is the person's own gesture, given in a terminal of theirs: it is never run for them. Open one with `trust.mjs window` (it shows what waits and asks them), or give them the line to paste",
+  error: "an approval is the person's own gesture: it is never run for them. Ask them in the conversation with `trust.mjs chat` (the platform shows them what waits and they allow it), or, where no confirmation can be shown, open a terminal of theirs with `trust.mjs window`",
   byHand: handLine(),
 });
 const handLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" guide`;
@@ -481,8 +483,235 @@ export async function pending() {
   }
   out.watch = watchPending().map(fwd);
   out.count = out.guards.length + out.skills.length + out.sources.length + out.data.length + out.watch.length;
-  if (out.count) out.how = { window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
+  if (out.count) out.how = { chat: chatLine(), window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
   return out;
+}
+
+// ------------------------------------------------------------ what changed, in plain words
+
+/**
+ * WHAT CHANGED SINCE THE APPROVAL (2026-11-29). "Changed since its approval"
+ * said nothing a person could judge: the brain is a git repository, so the
+ * files of a thing that changed since the day it was approved are named, with
+ * the last change and what its commit says. Not yet committed: said so.
+ * @param {string[]} files paths relative to the brain
+ * @param {string | undefined} since the date of the approval
+ * @returns {{ files: string[], when?: string, subject?: string, uncommitted?: boolean }}
+ */
+export function changesSince(files, since) {
+  if (!files.length || !since) return { files: [] };
+  const git = (args) => spawnSync("git", ["-C", ROOT, ...args], { encoding: "utf8", timeout: 8_000, windowsHide: true });
+  const changed = new Set();
+  const log = git(["log", `--since=${since}`, "--name-only", "--format=", "--", ...files]);
+  for (const l of String(log.stdout ?? "").split(/\r?\n/)) if (l.trim()) changed.add(fwd(l.trim()));
+  const status = git(["status", "--porcelain", "--", ...files]);
+  const dirty = String(status.stdout ?? "").split(/\r?\n/).filter((l) => l.trim()).map((l) => fwd(l.slice(3).trim().replace(/^"|"$/g, "")));
+  for (const f of dirty) changed.add(f);
+  const last = git(["log", "-1", `--since=${since}`, "--format=%cs%x09%s", "--", ...files]);
+  const [when, ...rest] = String(last.stdout ?? "").trim().split("\t");
+  return { files: [...changed].filter((f) => files.includes(f)).sort(), ...(when ? { when, subject: rest.join("\t").slice(0, 140) } : {}), ...(dirty.length ? { uncommitted: true } : {}) };
+}
+
+/** The tools of a judge, as a person reads them: what it may search, read, write and run. */
+function toolsInWords(tools, L) {
+  const out = [];
+  for (const t of tools ?? []) {
+    const s = String(t);
+    let m;
+    if ((m = /^mcp__plugin_brain_brain__(brain_\w+)$/.exec(s))) out.push(m[1]);
+    else if ((m = /^Read\((.*)\)$/.exec(s))) out.push(`${L.reads} ${m[1].replace(/\{root:(\w+)\}/, (_, r) => r[0].toUpperCase() + r.slice(1)).replace(/\/\*\*$/, "")}`);
+    else if ((m = /^Bash\(node \{(plugin|brain)\}\/([\w./-]+?)(?: [^:]*)?:\*\)$/.exec(s))) out.push(m[2].split("/").pop());
+    else if ((m = /^Bash\(([\w.-]+):\*\)$/.exec(s))) out.push(m[1]);
+    else out.push(s);
+  }
+  return out.join(", ");
+}
+
+/**
+ * One thing that waits, in the words a person who is not technical reads: what
+ * it is, what it says it does, why it asks (with what changed), and, on
+ * request, its files and tools. Shared by the conversation's confirmation and
+ * by the terminal.
+ */
+function plain(item, L) {
+  const first = (t) => String(t ?? "").split(/(?<=[.!?])\s/)[0].trim();
+  const said = (t) => (t ? `${L.does} ${first(t)}` : L.saysNothing);
+  let what;
+  let does;
+  let files = [];
+  let kept;
+  const extra = [];
+  if (item.kind === "guard") {
+    what = L.aGuard(item.file);
+    does = item.what ? said(item.what.split("\n")[0]) : L.saysNothing;
+    kept = approval("guard", item.file);
+    try {
+      const manifest = readJson(join(ROOT, "executive", "guards.json")) ?? {};
+      files = guardPrint(item.file, manifest[item.file]).files;
+    } catch {
+      files = [];
+    }
+    extra.push(`${L.when} ${item.hooks.map((h) => `${h.event}${h.matcher ? ` (${h.matcher})` : ""}`).join(", ") || "?"}`);
+  } else if (item.kind === "skill") {
+    what = L.aSkill(item.name);
+    does = said(item.description);
+    kept = approval("skill", item.folder);
+  } else if (item.kind === "source") {
+    what = item.sourceKind === "judge" ? L.aJudge(item.name) : L.aProgram(item.name);
+    does = said(item.description);
+    files = item.files ?? [];
+    kept = approval("source", item.name);
+    if (item.allowedTools) extra.push(`${L.tools} ${toolsInWords(item.allowedTools, L)}`);
+  } else if (item.kind === "data") {
+    what = L.aData(item.scheme);
+    does = item.hosts?.length ? `${L.speaksTo} ${item.hosts.join(", ")}` : L.saysNothing;
+    kept = approval("data", item.scheme);
+    // What leaves the computer is the point here: always said, never on request only.
+    if (item.secrets?.length) does += `. ${L.sends} ${item.secrets.join(", ")}`;
+    if (item.paths?.length) extra.push(`${L.opens} ${item.paths.join(", ")}`);
+  } else {
+    what = L.aFolder(item.folder);
+    does = L.folderDoes;
+  }
+  let why = L.whyNew;
+  if (item.why && item.why !== "never approved on this computer") {
+    const c = changesSince(files, kept?.at);
+    const day = (d) => L.day(d);
+    why = c.files.length
+      ? `${L.whyChanged(kept?.at ? day(kept.at.slice(0, 10)) : "")} ${c.files.join(", ")}${c.when ? ` (${L.lastChange(day(c.when), c.subject)})` : ""}${c.uncommitted ? ` ${L.notCommitted}` : ""}.`
+      : `${L.whyChanged(kept?.at ? day(kept.at.slice(0, 10)) : "")} ${WHY_FR[item.why] && L === SAY.fr ? WHY_FR[item.why] : item.why}.`;
+  }
+  return { what, does, why, detail: [...extra, ...(files.length ? [`${L.files} ${files.join(", ")}`] : [])] };
+}
+
+/** Everything that waits, as one list of things with their kind. */
+function itemsOf(p) {
+  return [
+    ...p.guards.map((g) => ({ kind: "guard", ...g })),
+    ...p.skills.map((s) => ({ kind: "skill", ...s })),
+    ...p.sources.map((s) => ({ ...s, kind: "source", sourceKind: s.kind })),
+    ...p.data.map((d) => ({ kind: "data", ...d })),
+    ...p.watch.map((f) => ({ kind: "watch", folder: f, why: "never approved on this computer" })),
+  ];
+}
+
+// ------------------------------------------------------------ approving in the conversation
+
+/**
+ * APPROVING IN THE CONVERSATION (2026-11-29, Flavien's decision). The terminal
+ * window kept the approval out of the AI's reach, but a person who is not
+ * technical read it badly (Enter left everything waiting). The approval is now
+ * asked by default in the conversation itself, in the platform's own
+ * confirmation, which the AI cannot answer:
+ *   1. the AI runs `trust.mjs chat`, and nothing else on that line;
+ *   2. the plugin's lock (hook-locks.mjs) sees it, lists what waits, writes a
+ *      ticket beside the settings (what was shown, with each fingerprint, for
+ *      ten minutes) and answers "ask": the platform shows the person what
+ *      waits and what changed, and asks them;
+ *   3. only if they allow it does the command run: it takes the ticket, and
+ *      approves what it shows, as long as nothing changed since it was shown.
+ * Without the lock (another tool than Claude Code, the plugin's hooks not
+ * loaded) there is no ticket and the command refuses; when the session skips
+ * confirmations (bypassPermissions, dontAsk) the lock refuses it: in both
+ * cases the window is opened instead. The ticket is written by the lock only:
+ * the lock refuses the AI any write to it (lock-paths.mjs, settingsRefusal).
+ */
+export const TICKET = () => join(HOME, ".hypervibe-brain", "approval-ticket.json");
+const TICKET_MINUTES = 10;
+const chatLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" chat`;
+/** The modes of a session in which a confirmation is not shown to anybody. */
+const NO_CONFIRMATION = new Set(["bypassPermissions", "dontAsk"]);
+
+/** The fingerprint of one thing that waits, as the ticket keeps it and the approval writes it. */
+function printOf(item) {
+  if (item.kind === "guard") {
+    const manifest = readJson(join(ROOT, "executive", "guards.json")) ?? {};
+    return guardPrint(item.file, manifest[item.file]);
+  }
+  if (item.kind === "skill") return skillPrint(item.folder);
+  if (item.kind === "source") return sourcePrint(item.name);
+  if (item.kind === "data") return dataPrint(registry()[item.scheme]);
+  return { folder: fwd(item.folder) };
+}
+const nameOf = (item) => (item.kind === "guard" ? item.file : item.kind === "skill" ? item.folder : item.kind === "source" ? item.name : item.kind === "data" ? item.scheme : fwd(item.folder));
+
+/**
+ * The lock's answer to `trust.mjs chat` (hook-locks.mjs): the confirmation
+ * the platform shows, or a refusal that says what to do instead.
+ * @param {{ permission_mode?: string }} input what Claude Code handed the hook
+ * @returns {Promise<string>} the hook's answer, as JSON
+ */
+export async function chatAsk(input) {
+  const L = SAY[lang()];
+  const answer = (decision, reason) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason } });
+  if (!hasBrain()) return answer("deny", "No brain is set up on this computer: nothing waits for an approval.");
+  const mode = String(input?.permission_mode ?? "");
+  if (NO_CONFIRMATION.has(mode)) {
+    return answer("deny", `This session skips the confirmations (${mode}), so the person cannot be asked here. Open the window instead, where they answer in a terminal of their own: node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window. Tell them to type "oui" (or "yes") for each thing they approve.`);
+  }
+  const p = await pending();
+  if (!p.count) return answer("deny", "Nothing waits for the person's approval on this computer: there is nothing to approve.");
+  const items = itemsOf(p);
+  const shown = items.slice(0, 8);
+  const lines = shown.map((it, i) => {
+    const w = plain(it, L);
+    return `${i + 1}. ${w.what}. ${w.does}. ${w.why}`;
+  });
+  const more = items.length - shown.length;
+  const ticket = { brain: fwd(ROOT), at: new Date().toISOString(), until: new Date(Date.now() + TICKET_MINUTES * 60_000).toISOString(), items: shown.map((it) => ({ kind: it.kind, name: nameOf(it), print: printOf(it) })) };
+  try {
+    const { writeFileAtomic } = await import("./lib.mjs");
+    writeFileAtomic(TICKET(), `${JSON.stringify(ticket, null, 2)}\n`);
+  } catch (e) {
+    return answer("deny", `The approval could not be prepared (${String(e?.message ?? e).slice(0, 120)}). Open the window instead: node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window.`);
+  }
+  return answer("ask", [L.chatTitle(items.length), "", ...lines, ...(more > 0 ? ["", L.chatMore(more)] : []), "", L.chatHow].join("\n"));
+}
+
+/**
+ * `trust.mjs chat`, once the person allowed it in the confirmation: approves
+ * what the ticket shows, each thing only if it is still as it was shown.
+ */
+async function chatApprove() {
+  const file = TICKET();
+  const t = readJsonFile(file, null).value;
+  // Taken at once, whatever follows: a ticket serves once.
+  try {
+    const { rmSync } = await import("node:fs");
+    rmSync(file, { force: true });
+  } catch {
+    // below
+  }
+  const refused = {
+    ok: false,
+    error: "no confirmation was shown to the person for this approval (the brain plugin's hook did not run, or the session skips confirmations). Open the window instead, where they answer in a terminal of their own",
+    window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`,
+  };
+  if (!t || typeof t !== "object" || !Array.isArray(t.items)) return refused;
+  if (spelled(t.brain ?? "") !== spelled(ROOT) || !(Date.parse(t.until) > Date.now())) return refused;
+  settle();
+  const executive = t.items.some((i) => i.kind === "guard" || i.kind === "skill") ? await import("./executive.mjs") : null;
+  const approved = [];
+  const skipped = [];
+  for (const i of t.items) {
+    const now = printOf({ kind: i.kind, file: i.name, folder: i.name, name: i.name, scheme: i.name });
+    if (canonical(now) !== canonical(i.print)) {
+      skipped.push(`${i.kind} ${i.name}: changed since it was shown`);
+      continue;
+    }
+    if (i.kind === "guard" || i.kind === "skill") {
+      const r = executive.trust(i.kind, i.name);
+      if (r.ok === false) {
+        skipped.push(`${i.kind} ${i.name}: ${r.error}`);
+        continue;
+      }
+    } else if (i.kind === "watch") approveWatch([i.name], "person");
+    else approve([[i.kind, i.name, now]], "person");
+    approved.push(`${i.kind} ${i.name}`);
+  }
+  logEvent({ act: "signal", who: "person", what: "approved-in-conversation", approved, skipped });
+  const left = (await pending()).count;
+  return { ok: true, approved, ...(skipped.length ? { skipped } : {}), left };
 }
 
 // ------------------------------------------------------------ the person's terminal
@@ -491,38 +720,95 @@ const SAY = {
   en: {
     title: "Hypervibe Brain: what waits for your approval on this computer",
     none: "Nothing waits for your approval. You can close this window.",
-    intro: ["Your brain travels (another computer, a restored copy). What it holds that RUNS by itself is only run on a computer once you said yes there, and asked again when it changed.", "For each one: what it is, and why it asks. Type yes to approve it, or press Enter to leave it waiting (it will not run meanwhile)."],
-    guard: (g) => [`A guard: ${g.file}`, g.what ? `  What it says it does: ${g.what.split("\n")[0]}` : "  It does not say what it does.", `  When it runs: ${g.hooks.map((h) => `${h.event}${h.matcher ? ` (${h.matcher})` : ""}`).join(", ") || "never"}`],
-    skill: (s) => [`A skill: ${s.name}`, s.description ? `  What it says it does: ${s.description}` : "  It has no description."],
-    source: (s) => [`${s.kind === "judge" ? "A background reader (a judge)" : "A program of your brain"}: ${s.name}`, s.description ? `  What it says it does: ${s.description}` : "  It has no description.", ...(s.allowedTools ? [`  The tools it may use: ${s.allowedTools.join(", ")}`] : []), `  Its files: ${s.files.join(", ") || "none"}`],
-    data: (d) => [`A data source: ${d.scheme}:// (${d.tool})`, ...(d.hosts.length ? [`  The services it speaks to: ${d.hosts.join(", ")}`] : []), ...(d.secrets.length ? [`  The keys it sends them: ${d.secrets.join(", ")}`] : []), ...(d.paths.length ? [`  The files it opens: ${d.paths.join(", ")}`] : [])],
-    watch: (f) => [`A watched folder: ${f}`, "  Its documents are read by the background reader of the documents."],
-    why: (w) => `  Why it asks: ${w}.`,
-    ask: "  Approve it? (yes, or Enter to leave it) ",
-    skillsAtOnce: (names) => [`${names.length} skills of yours wait to be shown to Claude on this computer:`, `  ${names.join(", ")}`, "  A skill runs nothing by itself: Claude follows it when you call it."],
-    askAll: "  Approve them all at once? (yes, or Enter to see them one by one) ",
-    yes: /^\s*(y|yes|oui|o)\s*$/i,
-    done: (n, left) => `${n} approved, ${left} left waiting.`,
+    intro: [
+      "Some programs of your brain are new on this computer, or have changed. For your safety, they do not run until you say yes.",
+      "For each one, type yes to approve it or no to leave it stopped, then press Enter. Type details to see its files and tools first.",
+    ],
+    ask: "  Approve it? (yes / no / details) ",
+    again: "  Type yes, no or details.",
+    skillsAtOnce: (names) => [`${names.length} of your skills wait to be shown to Claude on this computer:`, `  ${names.join(", ")}`, "  A skill runs nothing by itself: Claude follows it when you call it."],
+    askAll: "  Approve them all at once? (yes / no: see them one by one) ",
+    yes: /^\s*(y|yes|o|oui)\s*$/i,
+    no: /^\s*(n|no|non)\s*$/i,
+    details: /^\s*(d|details?|détails?|detail)\s*$/i,
+    done: (n, left) => (left ? `${n} approved. ${left} left stopped: they will not run until you approve them.` : `${n} approved. Everything runs again.`),
+    reopen: (line) => `To come back to it later: in a Claude conversation, say "approve what waits in my brain". Or paste this in a terminal: ${line}`,
     close: "Press Enter to close this window.",
     noTty: "This command asks its questions in a terminal window.",
+    // plain words, shared with the conversation's confirmation
+    reads: "reads",
+    does: "What it does:",
+    saysNothing: "It does not say what it does",
+    aGuard: (f) => `The guard "${f}"`,
+    aSkill: (n) => `The skill "${n}"`,
+    aJudge: (n) => `"${n}", a background reader (a Claude that reads what arrives and writes in your brain)`,
+    aProgram: (n) => `"${n}", a program of your brain`,
+    aData: (s) => `The data source "${s}"`,
+    aFolder: (f) => `The watched folder ${f}`,
+    folderDoes: "What it does: its documents are read by the background reader of the documents",
+    when: "When it runs:",
+    tools: "What it may use:",
+    speaksTo: "It speaks to",
+    sends: "It sends them the keys",
+    opens: "It opens",
+    files: "Its files:",
+    whyNew: "Why it asks: it is new on this computer.",
+    whyChanged: (d) => `Why it asks: it changed since your approval${d ? ` of ${d}` : ""}:`,
+    lastChange: (d, s) => `last change on ${d}${s ? `, "${s}"` : ""}`,
+    notCommitted: "(a change not saved yet)",
+    day: (iso) => {
+      const d = new Date(`${iso}T12:00:00Z`);
+      return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    },
+    chatTitle: (n) => `${n === 1 ? "One thing of your brain waits" : `${n} things of your brain wait`} for your approval on this computer. Until you approve, ${n === 1 ? "it does" : "they do"} not run.`,
+    chatMore: (n) => `And ${n} more, which will be asked next time.`,
+    chatHow: "Allow to approve what is listed here. Deny to leave it stopped.",
   },
   fr: {
     title: "Hypervibe Brain : ce qui attend votre accord sur cet ordinateur",
     none: "Rien n'attend votre accord. Vous pouvez fermer cette fenêtre.",
-    intro: ["Votre brain voyage (un autre ordinateur, une copie restaurée). Ce qu'il contient et qui TOURNE tout seul ne tourne sur un ordinateur qu'une fois que vous y avez dit oui, et le redemande quand il a changé.", "Pour chacun : ce que c'est, et pourquoi il demande. Tapez oui pour l'approuver, ou Entrée pour le laisser en attente (il ne tournera pas d'ici là)."],
-    guard: (g) => [`Un garde-fou : ${g.file}`, g.what ? `  Ce qu'il dit faire : ${g.what.split("\n")[0]}` : "  Il ne dit pas ce qu'il fait.", `  Quand il tourne : ${g.hooks.map((h) => `${h.event}${h.matcher ? ` (${h.matcher})` : ""}`).join(", ") || "jamais"}`],
-    skill: (s) => [`Une skill : ${s.name}`, s.description ? `  Ce qu'elle dit faire : ${s.description}` : "  Elle n'a pas de description."],
-    source: (s) => [`${s.kind === "judge" ? "Un lecteur de fond (un juge)" : "Un programme de votre brain"} : ${s.name}`, s.description ? `  Ce qu'il dit faire : ${s.description}` : "  Il n'a pas de description.", ...(s.allowedTools ? [`  Les outils dont il peut se servir : ${s.allowedTools.join(", ")}`] : []), `  Ses fichiers : ${s.files.join(", ") || "aucun"}`],
-    data: (d) => [`Une source de données : ${d.scheme}:// (${d.tool})`, ...(d.hosts.length ? [`  Les services auxquels elle parle : ${d.hosts.join(", ")}`] : []), ...(d.secrets.length ? [`  Les clés qu'elle leur envoie : ${d.secrets.join(", ")}`] : []), ...(d.paths.length ? [`  Les fichiers qu'elle ouvre : ${d.paths.join(", ")}`] : [])],
-    watch: (f) => [`Un dossier suivi : ${f}`, "  Ses documents sont lus par le lecteur de fond des documents."],
-    why: (w) => `  Pourquoi il demande : ${WHY_FR[w] ?? w}.`,
-    ask: "  L'approuver ? (oui, ou Entrée pour le laisser) ",
+    intro: [
+      "Des programmes de votre brain sont nouveaux sur cet ordinateur, ou ont changé. Par sécurité, ils ne tournent pas tant que vous n'avez pas dit oui.",
+      "Pour chacun, tapez oui pour l'approuver ou non pour le laisser à l'arrêt, puis Entrée. Tapez détails pour voir d'abord ses fichiers et ses outils.",
+    ],
+    ask: "  L'approuver ? (oui / non / détails) ",
+    again: "  Tapez oui, non ou détails.",
     skillsAtOnce: (names) => [`${names.length} de vos skills attendent d'être montrées à Claude sur cet ordinateur :`, `  ${names.join(", ")}`, "  Une skill ne lance rien toute seule : Claude la suit quand vous l'appelez."],
-    askAll: "  Les approuver toutes d'un coup ? (oui, ou Entrée pour les voir une par une) ",
-    yes: /^\s*(y|yes|oui|o)\s*$/i,
-    done: (n, left) => `${n} approuvé(s), ${left} laissé(s) en attente.`,
+    askAll: "  Les approuver toutes d'un coup ? (oui / non : les voir une par une) ",
+    yes: /^\s*(o|oui|y|yes)\s*$/i,
+    no: /^\s*(n|non|no)\s*$/i,
+    details: /^\s*(d|d[ée]tails?|details?)\s*$/i,
+    done: (n, left) => (left ? `${n} approuvé(s). ${left} reste(nt) à l'arrêt : ${left === 1 ? "il ne tournera pas" : "ils ne tourneront pas"} tant que vous ne l'aurez pas approuvé.` : `${n} approuvé(s). Tout tourne de nouveau.`),
+    reopen: (line) => `Pour y revenir plus tard : dans une conversation Claude, dites « approuve ce qui attend dans mon brain ». Ou collez ceci dans un terminal : ${line}`,
     close: "Appuyez sur Entrée pour fermer cette fenêtre.",
     noTty: "Cette commande pose ses questions dans une fenêtre de terminal.",
+    reads: "lire",
+    does: "Ce qu'il fait :",
+    saysNothing: "Il ne dit pas ce qu'il fait",
+    aGuard: (f) => `Le garde-fou « ${f} »`,
+    aSkill: (n) => `La skill « ${n} »`,
+    aJudge: (n) => `« ${n} », un lecteur de fond (un Claude qui lit ce qui arrive et écrit dans votre brain)`,
+    aProgram: (n) => `« ${n} », un programme de votre brain`,
+    aData: (s) => `La source de données « ${s} »`,
+    aFolder: (f) => `Le dossier suivi ${f}`,
+    folderDoes: "Ce qu'il fait : ses documents sont lus par le lecteur de fond des documents",
+    when: "Quand il tourne :",
+    tools: "Ce qu'il peut utiliser :",
+    speaksTo: "Il parle à",
+    sends: "Il leur envoie les clés",
+    opens: "Il ouvre",
+    files: "Ses fichiers :",
+    whyNew: "Pourquoi il demande : il est nouveau sur cet ordinateur.",
+    whyChanged: (d) => `Pourquoi il demande : il a changé depuis votre accord${d ? ` du ${d}` : ""} :`,
+    lastChange: (d, s) => `dernier changement le ${d}${s ? `, « ${s} »` : ""}`,
+    notCommitted: "(un changement pas encore sauvegardé)",
+    day: (iso) => {
+      const d = new Date(`${iso}T12:00:00Z`);
+      return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+    },
+    chatTitle: (n) => `${n === 1 ? "Un élément de votre brain attend" : `${n} éléments de votre brain attendent`} votre accord sur cet ordinateur. Tant que vous n'avez pas dit oui, ${n === 1 ? "il ne tourne" : "ils ne tournent"} pas.`,
+    chatMore: (n) => `Et ${n} autre(s), qui vous ${n === 1 ? "sera demandé" : "seront demandés"} la prochaine fois.`,
+    chatHow: "Autoriser approuve ce qui est listé ici. Refuser le laisse à l'arrêt.",
   },
 };
 const WHY_FR = {
@@ -548,24 +834,39 @@ async function guide() {
   console.log(`${W.intro.join("\n")}\n`);
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const ask = (q) => new Promise((done) => rl.question(q, done));
+  // ENTER ALONE IS NO ANSWER (2026-11-29): it left everything waiting for a
+  // person who took it for a yes. Only yes, no or details are taken.
+  const answer = async (q, detail) => {
+    for (;;) {
+      const a = String(await ask(q));
+      if (W.yes.test(a)) return true;
+      if (W.no.test(a)) return false;
+      if (detail && W.details.test(a)) {
+        console.log(detail.length ? detail.map((l) => `  ${l}`).join("\n") : "  -");
+        continue;
+      }
+      console.log(W.again);
+    }
+  };
   let approved = 0;
   let n = 0;
-  const one = async (lines, why, yes) => {
+  const one = async (item, yes) => {
     n++;
-    console.log(`${n}/${p.count}  ${lines.join("\n")}\n${W.why(why)}`);
-    if (W.yes.test(String(await ask(W.ask)))) {
+    const w = plain(item, W);
+    console.log(`${n}/${p.count}  ${w.what}\n  ${w.does}.\n  ${w.why}`);
+    if (await answer(W.ask, w.detail)) {
       await yes();
       approved++;
     }
     console.log("");
   };
   const executive = p.guards.length || p.skills.length ? await import("./executive.mjs") : null;
-  for (const g of p.guards) await one(W.guard(g), g.why, () => executive.trust("guard", g.file));
+  for (const g of p.guards) await one({ kind: "guard", ...g }, () => executive.trust("guard", g.file));
   // Many skills at once (a computer that has just received the brain): one yes for all, or one by one.
   let skills = p.skills;
   if (skills.length > 3) {
     console.log(W.skillsAtOnce(skills.map((s) => s.name)).join("\n"));
-    if (W.yes.test(String(await ask(W.askAll)))) {
+    if (await answer(W.askAll)) {
       for (const s of skills) executive.trust("skill", s.folder);
       approved += skills.length;
       n += skills.length;
@@ -573,14 +874,16 @@ async function guide() {
     }
     console.log("");
   }
-  for (const s of skills) await one(W.skill(s), s.why, () => executive.trust("skill", s.folder));
-  for (const s of p.sources) await one(W.source(s), s.why, () => approveSource(s.name, "person"));
-  for (const d of p.data) await one(W.data(d), d.why, () => approve([["data", d.scheme, dataPrint(registry()[d.scheme])]], "person"));
-  for (const f of p.watch) await one(W.watch(f), "never approved on this computer", () => approveWatch([f], "person"));
-  console.log(W.done(approved, p.count - approved));
+  for (const s of skills) await one({ kind: "skill", ...s }, () => executive.trust("skill", s.folder));
+  for (const s of p.sources) await one({ ...s, kind: "source", sourceKind: s.kind }, () => approveSource(s.name, "person"));
+  for (const d of p.data) await one({ kind: "data", ...d }, () => approve([["data", d.scheme, dataPrint(registry()[d.scheme])]], "person"));
+  for (const f of p.watch) await one({ kind: "watch", folder: f, why: "never approved on this computer" }, () => approveWatch([f], "person"));
+  const left = p.count - approved;
+  console.log(W.done(approved, left));
+  if (left) console.log(W.reopen(handLine()));
   await ask(W.close);
   rl.close();
-  return { ok: true, approved, left: p.count - approved };
+  return { ok: true, approved, left };
 }
 
 /**
@@ -625,6 +928,7 @@ async function main() {
     if (o.ok === false) process.exitCode = 1;
   };
   if (a[0] === "state") out(await pending());
+  else if (a[0] === "chat") out(hasBrain() ? await chatApprove() : { ok: false, error: "no brain set up on this computer yet" });
   else if (a[0] === "window") out({ ...openWindow(a.includes("--dry")), waiting: (await pending()).count });
   else if (a[0] === "guide") {
     if (process.stdin.isTTY && process.stdout.isTTY) await guide();
@@ -654,7 +958,7 @@ async function main() {
       }
     }
   } else {
-    console.log("usage: trust.mjs state | window [--dry] | guide | approve data <scheme>|--all | approve watch <folder>|--all (see the top of scripts/trust.mjs)");
+    console.log("usage: trust.mjs state | chat | window [--dry] | guide | approve data <scheme>|--all | approve watch <folder>|--all (see the top of scripts/trust.mjs)");
     process.exitCode = 2;
   }
 }

@@ -574,6 +574,37 @@ try {
       ...(CASELESS ? [] : [["Edit", { file_path: `${b}/EXECUTIVE/Guards/send-guard.mjs` }]]),
     ].filter(([tool, input]) => locks(tool, input) !== "pass").map(([tool, input]) => `${tool} ${JSON.stringify(input).slice(0, 160)}`);
     check("what is not a write there is let through: a plain reading (alone or piped), the plugin's own commands, a skill of the floor, an archive, a note", closed.length === 0, closed.join("\n        "));
+
+    // APPROVING IN THE CONVERSATION (2026-11-29): the command alone is answered with the platform's
+    // confirmation; any other shape of it, the person's terminal, a script of the same name elsewhere,
+    // a session that skips confirmations, a write to the ticket: refused. The ticket serves once.
+    const chatLine = `node "${fwd(SCRIPTS)}/trust.mjs" chat`;
+    const full = (tool, input, mode = "default") => {
+      const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs")], { env: { ...base, HVBRAIN_DIR: BRAIN }, input: JSON.stringify({ hook_event_name: "PreToolUse", permission_mode: mode, tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8", windowsHide: true });
+      const o = x.stdout.trim() ? JSON.parse(x.stdout).hookSpecificOutput : null;
+      return { decision: o?.permissionDecision ?? "pass", reason: String(o?.permissionDecisionReason ?? "") };
+    };
+    open = through([
+      ["Bash", { command: `${chatLine} && echo done` }],
+      ["Bash", { command: `${chatLine} > ${fwd(BASE)}/out.txt` }],
+      ["mcp__terminal__run_in_terminal", { command: chatLine }],
+      ["Bash", { command: `node "${fwd(BASE)}/trust.mjs" chat` }],
+      ["Write", { file_path: `${fwd(HB)}/approval-ticket.json` }],
+      ["Bash", { command: `echo {} > ${fwd(HB)}/approval-ticket.json` }],
+    ]);
+    check("the approval in the conversation: chained, redirected, typed in the person's terminal, a script of the same name elsewhere, the ticket written: all refused", open.length === 0, open.join("\n        "));
+    let c = full("Bash", { command: chatLine }, "bypassPermissions");
+    check("a session that skips confirmations is sent to the window", c.decision === "deny" && /window/.test(c.reason), JSON.stringify(c));
+    r = node("trust.mjs", ["chat"]);
+    check("without a confirmation shown, the command approves nothing", json(r.out)?.ok === false && /no confirmation/.test(r.all), r.all);
+    c = full("Bash", { command: chatLine });
+    if (c.decision === "ask") {
+      check("the command alone is asked to the person, in plain words", /wait|attend/.test(c.reason) && /Allow|Autoriser/.test(c.reason), c.reason);
+      r = node("trust.mjs", ["chat"]);
+      check("once allowed, it approves what was shown", json(r.out)?.ok === true && Array.isArray(json(r.out)?.approved), r.all);
+      r = node("trust.mjs", ["chat"]);
+      check("and the ticket serves once", json(r.out)?.ok === false, r.all);
+    } else check("nothing waits: the command is refused, saying so", c.decision === "deny" && /Nothing waits/.test(c.reason), JSON.stringify(c));
     if (process.platform === "win32") {
       // A SHORT NAME AND THE LONG ONE ARE THE SAME FOLDER (2026-11-27). Windows gives a folder whose name is long a
       // second, short one (C:/Users/RUNNER~1 for C:/Users/runneradmin, on the bench's computer): a write named by

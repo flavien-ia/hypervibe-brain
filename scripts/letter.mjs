@@ -73,6 +73,15 @@ const WORDS = {
     colon: " : ",
     source: "Source",
     alertFoot: (f) => `^ Le détail est dans ${f}. Pour en parler : « /brain:status » dans une conversation Claude.`,
+    approvalSubject: (name, n) => `Brain de ${name} : ${n === 1 ? "un programme attend" : `${n} programmes attendent`} votre accord`,
+    approvalTitle: (n) => (n === 1 ? "Un programme de votre brain attend votre accord" : "Des programmes de votre brain attendent votre accord"),
+    approvalIntro: (names, n) => `${n === 1 ? `Le programme ${names} a changé, ou il est nouveau sur cet ordinateur. Par sécurité, il ne tourne plus` : `Les programmes ${names} ont changé, ou ils sont nouveaux sur cet ordinateur. Par sécurité, ils ne tournent plus`} tant que vous n'avez pas dit oui. Rien n'est perdu : ce qu'${n === 1 ? "il aurait lu l'attend" : "ils auraient lu les attend"}.`,
+    approvalHowTitle: "Pour les relancer",
+    approvalSay: "Dans une conversation Claude, dites :",
+    approvalPrompt: "> Approuve ce qui attend dans mon brain.",
+    approvalThen: "Claude vous montre alors ce qui a changé, dans une demande de confirmation : relisez-la, puis cliquez sur Autoriser.",
+    quote: (s) => `« ${s} »`,
+    and: " et ",
     judgeSubject: (name, judge) => `Brain de ${name} : le juge « ${judge} » est en panne`,
     judgeTitle: (judge) => `Le juge « ${judge} » est en panne`,
     judgeWhat: { conversations: " (celui qui lit vos conversations avec Claude)", documents: " (celui qui lit les documents de vos dossiers suivis)" },
@@ -119,6 +128,15 @@ const WORDS = {
     colon: ": ",
     source: "Source",
     alertFoot: (f) => `^ The details are in ${f}. To talk about it: "/brain:status" in a Claude conversation.`,
+    approvalSubject: (name, n) => `${name}'s brain: ${n === 1 ? "a program waits" : `${n} programs wait`} for your approval`,
+    approvalTitle: (n) => (n === 1 ? "A program of your brain waits for your approval" : "Programs of your brain wait for your approval"),
+    approvalIntro: (names, n) => `${n === 1 ? `The program ${names} changed, or it is new on this computer. For your safety, it no longer runs` : `The programs ${names} changed, or they are new on this computer. For your safety, they no longer run`} until you say yes. Nothing is lost: what ${n === 1 ? "it would have read waits for it" : "they would have read waits for them"}.`,
+    approvalHowTitle: "To start them again",
+    approvalSay: "In a Claude conversation, say:",
+    approvalPrompt: "> Approve what waits in my brain.",
+    approvalThen: "Claude then shows you what changed, in a confirmation: read it, then click Allow.",
+    quote: (s) => `"${s}"`,
+    and: " and ",
     judgeSubject: (name, judge) => `${name}'s brain: the judge "${judge}" is down`,
     judgeTitle: (judge) => `The judge "${judge}" is down`,
     judgeWhat: { conversations: " (the one that reads your conversations with Claude)", documents: " (the one that reads the documents of your watched folders)" },
@@ -394,6 +412,10 @@ if (command === "setup") {
   await deliver(letter, subject, html, md);
   out({ ok: true, sent: true, channel: letter.channel, ...base });
 } else if (command === "alert") {
+  const namesOf = (list) => {
+    const q = list.map((n) => WORDS.quote(n));
+    return q.length > 1 ? `${q.slice(0, -1).join(", ")}${WORDS.and}${q[q.length - 1]}` : q[0] ?? "";
+  };
   // What failed this evening: the steps the launcher saw fail (on stdin), and
   // the sources whose run since the start of the evening ended in an error.
   // Or, from the hub: ONE judge that failed twice in a row ("judge" on stdin:
@@ -422,12 +444,26 @@ if (command === "setup") {
     : settings
       ? [`${WORDS.settingsProblem}${WORDS.colon}${String(settings.error).slice(0, 300)}`]
       : failed.map((f) => `${WORDS.step} ${f.step}${WORDS.colon}${String(f.message ?? "").slice(0, 300)}`);
+  // WHAT WAITS FOR AN APPROVAL IS NOT A FAILURE (2026-11-29). It made a line
+  // "not approved on this computer (sources.mjs trust)" every evening, which a
+  // person could not act on. It is said in plain words, with the sentence to
+  // say to Claude: the approval is then asked in the conversation (trust.mjs chat).
+  const NOT_APPROVED = /not approved on this computer/i;
+  const waiting = [];
+  if (judge && NOT_APPROVED.test(String(judge.error ?? ""))) {
+    waiting.push(judge.name);
+    problems.length = 0;
+    judge = null;
+  }
   const sourcesDir = join(ROOT, "sources");
   if (!judge && !settings && existsSync(sourcesDir)) {
     for (const n of readdirSync(sourcesDir)) {
       try {
         const st = JSON.parse(readFileSync(join(sourcesDir, n, "state.json"), "utf8"));
-        if (st.lastError && st.lastRun && st.lastRun >= since) problems.push(`${WORDS.source} ${n}${WORDS.colon}${String(st.lastError).slice(0, 300)}`);
+        if (st.lastError && st.lastRun && st.lastRun >= since) {
+          if (NOT_APPROVED.test(String(st.lastError))) waiting.push(n);
+          else problems.push(`${WORDS.source} ${n}${WORDS.colon}${String(st.lastError).slice(0, 300)}`);
+        }
       } catch {
         // no state yet
       }
@@ -440,7 +476,7 @@ if (command === "setup") {
   // made an alert of every evening the person was away. It is said only
   // beside what did fail.
   if (vaultLocked && problems.length) problems.unshift(WORDS.vaultLocked);
-  if (!problems.length) {
+  if (!problems.length && !waiting.length) {
     out({ ok: true, alert: false });
     process.exit(0);
   }
@@ -475,8 +511,24 @@ if (command === "setup") {
           WORDS.judgeRaw(String(settings.error).replace(/\s+/g, " ").trim().slice(0, 300)),
           WORDS.judgeFoot(`~/.hypervibe-brain/logs/${logFile}`),
         ].join("\n")
-      : [`# ${WORDS.alertTitle}`, WORDS.alertIntro(problems.length), ...problems.map((p, i) => `${i + 1}. ${p}`), WORDS.alertFoot(`~/.hypervibe-brain/logs/${logFile}`)].join("\n");
-  const subject = judge ? WORDS.judgeSubject(cfg.name ?? "", judge.name) : settings ? WORDS.settingsSubject(cfg.name ?? "") : WORDS.alertSubject(cfg.name ?? "");
+      : [
+          ...(waiting.length
+            ? [
+                `# ${WORDS.approvalTitle(waiting.length)}`,
+                WORDS.approvalIntro(namesOf(waiting), waiting.length),
+                "",
+                `## ${WORDS.approvalHowTitle}`,
+                WORDS.approvalSay,
+                "",
+                WORDS.approvalPrompt,
+                "",
+                WORDS.approvalThen,
+              ]
+            : []),
+          ...(problems.length ? [...(waiting.length ? [""] : []), `${waiting.length ? "##" : "#"} ${WORDS.alertTitle}`, WORDS.alertIntro(problems.length), ...problems.map((p, i) => `${i + 1}. ${p}`)] : []),
+          WORDS.alertFoot(`~/.hypervibe-brain/logs/${logFile}`),
+        ].join("\n");
+  const subject = judge ? WORDS.judgeSubject(cfg.name ?? "", judge.name) : settings ? WORDS.settingsSubject(cfg.name ?? "") : waiting.length && !problems.length ? WORDS.approvalSubject(cfg.name ?? "", waiting.length) : WORDS.alertSubject(cfg.name ?? "");
   const letter = cfg.letter ?? { channel: "none" };
   // Kept on this computer either way, BEFORE sending: status.mjs and the weekly
   // review show it, and a mail that cannot leave (its key in a locked vault)
@@ -493,7 +545,7 @@ if (command === "setup") {
     const date = new Date().toISOString();
     const mine = judge ? { judge: judge.name, cause, since: judge.since ?? null, waiting: Number(judge.waiting) || 0 } : settings ? { settings: true } : {};
     const judges = [...earlier, ...(judge ? [{ ...mine, date, sent: Boolean(sent) }] : [])];
-    writeFileAtomic(alertFile, `${JSON.stringify({ date, ...mine, problems, sent: Boolean(sent), ...(judges.length ? { judges } : {}) }, null, 2)}\n`);
+    writeFileAtomic(alertFile, `${JSON.stringify({ date, ...mine, problems, ...(waiting.length ? { waiting } : {}), sent: Boolean(sent), ...(judges.length ? { judges } : {}) }, null, 2)}\n`);
   };
   keep(false);
   let sent = null;
@@ -504,7 +556,7 @@ if (command === "setup") {
     process.exit(1);
   }
   keep(sent);
-  out({ ok: true, alert: true, sent: Boolean(sent), channel: letter.channel ?? "none", subject, ...(cause ? { cause } : {}), problems });
+  out({ ok: true, alert: true, sent: Boolean(sent), channel: letter.channel ?? "none", subject, ...(cause ? { cause } : {}), problems, ...(waiting.length ? { waiting } : {}), ...(args.includes("--dry") ? { text: md } : {}) });
 } else if (command === "test") {
   // One short mail by the channel of the alerts. Brevo or Resend: it leaves
   // from here. The connector: a script cannot use it, so the alerts will stay

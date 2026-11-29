@@ -49,6 +49,15 @@ const MEMORY = {
 // THE KEYS ARE LISTED IN THE BRAIN (2026-11-28): said once the brain holds a
 // list of them (keys.mjs sync). Where the plugin is, written whole: the block
 // is written again at each update of the plugin, so the path follows it.
+// APPROVING WHAT WAITS (2026-11-29): the sentence the person is told to say
+// (the alert, the weekly letter) must lead any AI to the one command that asks
+// them in the conversation. Where the plugin is, written whole.
+const approvalRule = (/** @type {string} */ l) => {
+  const cmd = `node "${PLUGIN_ROOT.replaceAll("\\", "/")}/scripts/trust.mjs" chat`;
+  return l === "fr"
+    ? `- **Quand la personne demande d'approuver ce qui attend dans son brain** (« approuve ce qui attend dans mon brain »), lance \`${cmd}\`, seule sur sa ligne : la plateforme lui montre ce qui a changé et c'est elle qui clique sur Autoriser. Tu ne réponds jamais à cette confirmation à sa place. Si la commande est refusée faute de confirmation possible, lance \`trust.mjs window\` (une fenêtre où elle tape oui ou non).`
+    : `- **When the person asks to approve what waits in their brain** ("approve what waits in my brain"), run \`${cmd}\`, alone on its line: the platform shows them what changed and they click Allow. You never answer that confirmation for them. If the command is refused because no confirmation can be shown, run \`trust.mjs window\` (a window where they type yes or no).`;
+};
 const keysRule = (/** @type {string} */ l) => {
   const cmd = `node "${PLUGIN_ROOT.replaceAll("\\", "/")}/scripts/keys.mjs" state --name <ITEM>`;
   return l === "fr"
@@ -90,7 +99,7 @@ const keysLines = (/** @type {string} */ l) => {
 
 export function writeRulesBlock({ lang, file = join(HOME, ".claude", "CLAUDE.md"), dry = false } = {}) {
   const l = lang ?? (userConfig().brain ? brainLang(userConfig().brain) : osLang());
-  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), ...keysLines(l), CLOSE].join("\n");
+  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), approvalRule(l), ...keysLines(l), CLOSE].join("\n");
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";
   const nl = before.includes("\r\n") ? "\r\n" : "\n";
   const t = before.replace(/\r\n/g, "\n");
@@ -100,7 +109,7 @@ export function writeRulesBlock({ lang, file = join(HOME, ".claude", "CLAUDE.md"
   // taken for the block and deleted: the person's own rules, without a copy.
   // Such a mark is now taken away with the lines after it that are the block's
   // own, and nothing else: what the plugin did not write is never removed.
-  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), ...keysLines("fr"), ...keysLines("en"), keysRule("fr"), keysRule("en")]);
+  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), ...keysLines("fr"), ...keysLines("en"), keysRule("fr"), keysRule("en"), approvalRule("fr"), approvalRule("en")]);
   let text = t;
   for (;;) {
     const i = text.indexOf(OPEN);
