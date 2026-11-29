@@ -933,6 +933,21 @@ export function purgeLocalJournals({ days = 90, now = Date.now() } = {}) {
 }
 
 /**
+ * THE SURROUNDINGS OF A WINDOWS POWERSHELL (2026-11-29). A program started from PowerShell 7 inherits its
+ * PSModulePath, which names PowerShell 7's own modules first. Windows PowerShell, started from that program,
+ * then finds PowerShell 7's Microsoft.PowerShell.Security before its own, cannot load it, and Get-Acl fails:
+ * a list of rights read that way comes back empty, as if nobody else could write. Seen on GitHub's Windows,
+ * whose steps run under PowerShell 7. Without the inherited path, Windows PowerShell makes its own.
+ * @param {Record<string, string>} [extra] what to add to the surroundings
+ * @returns {Record<string, string | undefined>}
+ */
+export function windowsPowerShellEnv(extra = {}) {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (k.toLowerCase() === "psmodulepath") delete env[k];
+  return { ...env, ...extra };
+}
+
+/**
  * WHO ELSE MAY WRITE IN A FOLDER (2026-11-27). A brain holds what runs for
  * the person (its sources, its guards) and what their AI reads as theirs: a
  * folder another account of the computer may write in is a brain anybody
@@ -946,6 +961,7 @@ export function purgeLocalJournals({ days = 90, now = Date.now() } = {}) {
  * @returns {string | null} who else may write there, in a few words, or null (nobody, or it could not be read)
  */
 export function writableByOthers(folder) {
+  // (The list is read by Windows PowerShell, whose Get-Acl a PowerShell 7 above it can make fail: windowsPowerShellEnv.)
   try {
     if (process.platform !== "win32") {
       const mode = statSync(folder).mode;
@@ -954,7 +970,7 @@ export function writableByOthers(folder) {
       return null;
     }
     const script = "$a = (Get-Acl -LiteralPath $env:HVB_FOLDER).Access; foreach ($e in $a) { try { $s = $e.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $s = [string]$e.IdentityReference }; Write-Output ($s + '|' + [string]$e.AccessControlType + '|' + [string]$e.FileSystemRights) }";
-    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", windowsHide: true, timeout: 20_000, env: { ...process.env, HVB_FOLDER: resolve(folder) } });
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", windowsHide: true, timeout: 20_000, env: windowsPowerShellEnv({ HVB_FOLDER: resolve(folder) }) });
     if (r.status !== 0) return null;
     const everybody = { "S-1-1-0": "every account of this computer", "S-1-5-11": "the other accounts of this computer", "S-1-5-32-545": "the other accounts of this computer" };
     let found = null;
