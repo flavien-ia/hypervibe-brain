@@ -598,7 +598,7 @@ function itemsOf(p) {
 // ------------------------------------------------------------ approving in the conversation
 
 /**
- * APPROVING IN THE CONVERSATION (2026-11-29, Flavien's decision). The terminal
+ * APPROVING IN THE CONVERSATION (2026-11-29, the author's decision). The terminal
  * window kept the approval out of the AI's reach, but a person who is not
  * technical read it badly (Enter left everything waiting). The approval is now
  * asked by default in the conversation itself, in the platform's own
