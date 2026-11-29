@@ -829,6 +829,14 @@ export function hypervibeVaultScripts() {
       if (script && existsSync(script) && !vaults.includes(script)) vaults.push(script);
     }
   }
+  // THE BRAIN CARRIES THE VAULT TOO (2026-11-29): the same module, with a reduced stack beside it
+  // (scripts/stack/), so that a person without a Hypervibe harness has one. It is listed after the
+  // harnesses' copies of the same version. Only when the brain's home is the computer's: the
+  // vault keeps its session in the real home (~/.hypervibe), which a throwaway home (a test, a
+  // bench) does not redirect, and a brain on a throwaway home never reaches the person's vault.
+  const own = join(PLUGIN_ROOT, "scripts", "vault", "vault.mjs");
+  const sameHome = process.platform === "win32" ? resolve(HOME).toLowerCase() === resolve(homedir()).toLowerCase() : resolve(HOME) === resolve(homedir());
+  if (sameHome && existsSync(own) && !vaults.includes(own)) vaults.push(own);
   // THE NEWEST COPY ANSWERS FIRST (2026-11-29). Every harness carries the same vault
   // module (C:/DEV/hypervibe-vault upstream), and says which version in
   // scripts/vault/MODULE.json; with two harnesses of different ages installed, the
