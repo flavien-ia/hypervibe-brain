@@ -655,6 +655,16 @@ try {
     check("a vault.mjs found anywhere under the plugins' folder is not a vault: it is neither run nor believed", vaults()?.scripts === 0 && vaults().key === null, JSON.stringify(vaults()));
     writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "hypervibe@a-marketplace": [{ installPath: join(plugins, "cache", "something") }], "other@x": [{ installPath: join(plugins, "cache", "something") }] } }), "utf8");
     check("the one of a Hypervibe plugin the platform registered is", vaults()?.scripts === 1 && vaults().key === "a-key-from-a-stray-file", JSON.stringify(vaults()));
+    // Two harnesses carry the vault module: the newer copy (its MODULE.json) is asked first.
+    const older = join(plugins, "cache", "older", "scripts", "vault");
+    const newer = join(plugins, "cache", "newer", "scripts", "vault");
+    for (const [dir, version, answer] of [[older, "1.0.0", "from-the-older-copy"], [newer, "1.10.0", "from-the-newer-copy"]]) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "vault.mjs"), `console.log(${JSON.stringify(answer)});\n`, "utf8");
+      writeFileSync(join(dir, "MODULE.json"), JSON.stringify({ module: "hypervibe-vault", version }), "utf8");
+    }
+    writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "hypervibe@a-marketplace": [{ installPath: join(plugins, "cache", "something") }], "hypervibe-enterprise-admin@a-marketplace": [{ installPath: join(plugins, "cache", "older") }], "hypervibe-enterprise-collab@a-marketplace": [{ installPath: join(plugins, "cache", "newer") }] } }), "utf8");
+    check("with several harnesses, the newest copy of the vault module answers, one without MODULE.json last", vaults()?.scripts === 3 && vaults().key === "from-the-newer-copy", JSON.stringify(vaults()));
     rmSync(join(plugins, "installed_plugins.json"), { force: true });
 
     // The suggestion hook keeps no word of the person's messages; the computer's journals keep ninety days.
