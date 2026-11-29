@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.18.0 (2026-11-27)
+## 0.18.0 (2026-11-29)
 
 A security release, after a full audit of the plugin, of the cloud copy and of the update.
 
@@ -21,10 +21,10 @@ A security release, after a full audit of the plugin, of the cloud copy and of t
 - **The brain needs Node 22.16 or later.** The full-text search it relies on is not in Node before that version.
 - **macOS and Linux are tested as Windows is.** Every test now runs on the three systems and on Node 22.16 and 24, and the first run found what one Windows computer could not: a skill brought into a brain reached through a link (as a Mac's temporary folder is) is seen in its place, the locks read a path written with backslashes on macOS and Linux, the journal no longer counts an event twice when its file is replaced (Linux), two backups of Claude's memory made in the same second no longer overwrite each other, and on Node 22 the reason of a failure is no longer hidden behind a warning.
 - **Smaller things**: the usage journal no longer keeps the first words of your messages and forgets after ninety days; `/brain:status` tells you when other accounts of the computer can write in your brain's folder; after an update of the plugin, the online server is updated too; in the live view, a click on an empty place closes the card and unmarks what it showed, and the name of a plugin lights up under the pointer.
-- **To update**: `/brain:update`, or download the new zip from https://hypervibe.fr/brain and upload it in the Claude app.
 - **Two programs no longer write the same file at the same moment.** The lock that makes them take turns (a judge's pile, a source's state, the list of what was brought in) could be taken from a program still at work when several of them waited together: now and then a write was lost, without a word. The one that takes over a lock left behind now does it alone, and only a lock that is really dead.
 - **On Windows, a brain's folder open to other accounts is seen from a PowerShell 7 terminal too.** Claude Code started from PowerShell 7 made the reading of the folder's rights fail without a word, and the brain then said nobody else could write there. It now reads them whatever terminal Claude was started from.
 - For those who work on the plugin: `node tests/run-all.mjs` plays every test side by side, each in a folder of its own, the journey of a brain cut into seven chapters (`tests/parcours/`); no test can start the tool of a real vault.
+- **To update**: `/brain:update`, or download the new zip from https://hypervibe.fr/brain and upload it in the Claude app.
 
 ## 0.16.2 (2026-11-24)
 
