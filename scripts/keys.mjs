@@ -10,6 +10,7 @@
 //   node scripts/keys.mjs sync                 reads the vault's inventory (names and fields, never a value) into the brain
 //   node scripts/keys.mjs state [--name X]     the keys, what each is for, the skills that use it, and the keys skills ask for that the vault lacks
 //   node scripts/keys.mjs describe <NAME> --what "<what it is for>" [--how "<how it is used>"] [--service <name>]
+//   node scripts/keys.mjs forget <NAME>...      takes out of the list keys removed from the vault on purpose (gone at the last sync)
 //   node scripts/keys.mjs describe --from <file.json>   several at once: { "NAME": { "what": "...", "how": "...", "service": "..." } }
 //
 // WHERE IT IS KEPT: <brain>/executive/keys.json, beside the skills and the
@@ -133,6 +134,25 @@ export function describe(given) {
   return { ok: refused.length === 0, written, refused };
 }
 
+/**
+ * Takes out of the list keys that left the vault on purpose (a dead key
+ * removed): only a key the last sync found gone, never one the vault still has.
+ * @param {string[]} names
+ */
+export function forget(names) {
+  const kept = readKeys();
+  const forgotten = [];
+  const refused = [];
+  for (const name of names) {
+    const k = kept.keys[name];
+    if (!k) refused.push({ name, why: "not in the list" });
+    else if (!k.gone) refused.push({ name, why: "still in the vault: remove it there first, then sync" });
+    else { delete kept.keys[name]; forgotten.push(name); }
+  }
+  if (forgotten.length) writeKeys(kept);
+  return { ok: refused.length === 0, forgotten, refused };
+}
+
 // ------------------------------------------------------------------ who uses what
 
 const TEXT = /\.(md|mjs|js|cjs|ts|json|ps1|sh|py|txt|toml|ya?ml)$/i;
@@ -229,6 +249,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
   let out;
   if (cmd === "sync") out = sync();
   else if (cmd === "state") out = state({ name: opt("--name") });
+  else if (cmd === "forget") out = rest.length ? forget(rest.filter((x) => !x.startsWith("--"))) : { ok: false, error: "forget <NAME> [<NAME>...]" };
   else if (cmd === "describe") {
     const from = opt("--from");
     if (from) {
@@ -239,7 +260,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
       const n = rest[0];
       out = n && !n.startsWith("--") ? describe({ [n]: { what: opt("--what"), how: opt("--how"), service: opt("--service") } }) : { ok: false, error: "describe <NAME> --what \"...\" [--how \"...\"], or describe --from <file.json>" };
     }
-  } else out = { ok: false, error: "keys.mjs sync | state [--name X] | describe <NAME> --what ... [--how ...] | describe --from <file.json>" };
+  } else out = { ok: false, error: "keys.mjs sync | state [--name X] | forget <NAME>... | describe <NAME> --what ... [--how ...] | describe --from <file.json>" };
   process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
   process.exit(out.ok ? 0 : out.why === "locked" ? 2 : 1);
 }

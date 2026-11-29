@@ -126,6 +126,12 @@ try {
     vault("ok", [{ name: "BILLING_API", fields: [] }, { name: "MAPS", fields: [{ name: "api_key", secret: true }] }]);
     r = keys(["sync"]);
     check("back in the vault, no longer marked", r.code === 0 && readKeys().keys.MAPS.gone === undefined, r.raw);
+    r = keys(["forget", "MAPS"]);
+    check("a key the vault still has is not forgotten", r.code === 1 && /still in the vault/.test(r.out?.refused?.[0]?.why ?? "") && Boolean(readKeys().keys.MAPS), r.raw);
+    vault("ok", [{ name: "BILLING_API", fields: [] }]);
+    keys(["sync"]);
+    r = keys(["forget", "MAPS"]);
+    check("removed from the vault on purpose, it is forgotten by the list", r.code === 0 && JSON.stringify(r.out?.forgotten) === '["MAPS"]' && !readKeys().keys.MAPS, r.raw);
   }
 
   console.log("\nThe brain's rules in CLAUDE.md say where the keys are, once there are some");
