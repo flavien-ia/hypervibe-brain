@@ -24,6 +24,11 @@ const PLUGIN = join(HERE, "..", "..");
 const SCRIPTS = join(PLUGIN, "scripts");
 const BASE = join(tmpdir(), `brain-zone-index-${process.pid}`);
 const HOME = join(BASE, "home");
+// This program too lives under the fake home (2026-11-29): a module of the
+// plugin it imports itself reads its settings at the import, and without
+// this it read the person's own, and the settings of their real brain.
+process.env.HVBRAIN_HOME = HOME;
+process.env.HVBRAIN_DIR = "";
 const BRAIN = join(BASE, "brain");
 const DOCS = join(BASE, "docs");
 const HB = join(HOME, ".hypervibe-brain");

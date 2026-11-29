@@ -148,7 +148,7 @@ async function suggest(prompt, seen) {
     db.close();
   }
 }
-const CLAUDE_PROJECTS = join(homedir(), ".claude", "projects");
+const CLAUDE_PROJECTS = join(process.env.HVBRAIN_HOME || homedir(), ".claude", "projects");
 // The usage journal of the brain's MCP server (the plugin's scripts/mcp.mjs).
 const USAGE = join(HUB, "usage.jsonl");
 const VISIBLE_MS = 2 * 60_000; // a read stays visible for two minutes

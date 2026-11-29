@@ -21,6 +21,11 @@ const SCRIPTS = join(HERE, "..", "scripts");
 const BASE = join(tmpdir(), `hypervibe-brain-cloud-${process.pid}`);
 const BRAIN = join(BASE, "brain");
 const HOME = join(BASE, "home");
+// This program too lives under the fake home (2026-11-29): a module of the
+// plugin it imports itself reads its settings at the import, and without
+// this it read the person's own, and the settings of their real brain.
+process.env.HVBRAIN_HOME = HOME;
+process.env.HVBRAIN_DIR = "";
 const FAKE = join(BASE, "cloudflare");
 mkdirSync(HOME, { recursive: true });
 const GITCONFIG = join(BASE, "gitconfig");

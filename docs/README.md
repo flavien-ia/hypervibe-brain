@@ -31,7 +31,7 @@ Ces sujets ne sont expliqués aujourd'hui que dans les commentaires du code et d
 | L'index et la recherche (la construction de ce qui a changé, les suggestions à chaque message) | En-têtes de `scripts/build.mjs`, `scripts/engine.mjs`, `scripts/suggest.mjs`, `scripts/hook-suggest.mjs` |
 | La vue en direct (son jeton, ses routes, sa mise à jour) | `live/README.md`, `live/server.mjs`, `live/page/main.js` |
 | Le coffre et les connexions | `scripts/health.mjs`, `scripts/judge-token.mjs`, `scripts/vault-queue.mjs` (l'attente d'une source et la place du jeton des juges sont déjà dans [Le rythme du brain](rythme.md)) |
-| Le banc d'essai, ses scènes et les vérifications par partie | En-tête de `tests/banc.mjs`, `tests/zones/*.mjs` |
+| Le banc d'essai, ses scènes, ses chapitres et les vérifications par partie | En-tête de `tests/run-all.mjs` (tous les morceaux, de front), de `tests/banc.mjs` (les scènes), `tests/parcours/*.mjs` (les chapitres), `tests/zones/*.mjs` |
 
 ## Règles d'écriture de ces pages
 

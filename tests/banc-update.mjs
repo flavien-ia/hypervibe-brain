@@ -25,6 +25,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const UPDATE = join(HERE, "..", "scripts", "update.mjs");
 const BASE = join(tmpdir(), `brain-update-${process.pid}`);
 const HOME = join(BASE, "home");
+// This program too lives under the fake home (2026-11-29): a module of the
+// plugin it imports itself reads its settings at the import, and without
+// this it read the person's own, and the settings of their real brain.
+process.env.HVBRAIN_HOME = HOME;
+process.env.HVBRAIN_DIR = "";
 // An uploaded copy: the folder of uploads, in the throwaway home's registry.
 const PLUGIN = join(HOME, ".claude", "plugins", "marketplaces", "local-desktop-app-uploads", "brain");
 const WORK = join(HOME, ".hypervibe-brain", "updates");
