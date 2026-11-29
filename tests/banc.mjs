@@ -32,6 +32,7 @@ const SCRIPTS = join(PLUGIN, "scripts");
 //   node tests/banc.mjs --only <scene>    that scene alone, from the state kept at its start
 //   node tests/banc.mjs --from <scene>    from that scene to the end
 //   node tests/banc.mjs --failed          from the first scene that failed in the last run
+//   node tests/banc.mjs --scenes a,b,c    a chapter: these scenes alone, from a new brain (tests/parcours/)
 //   (--keep leaves the bench's folder in place at the end, as before)
 //
 // A kept state is the one of the last run that went through that scene: after
@@ -61,6 +62,19 @@ if (process.argv.includes("--list")) {
   process.exit(0);
 }
 const ONLY = argOf("--only");
+// A CHAPTER (2026-11-29): `--scenes a,b,c` plays these scenes alone, in the
+// order of the file, in a folder of its own, and keeps no state. The chapters
+// of tests/parcours/ are made of it: each one starts from "creation" and plays
+// the scenes that need one another, so that the chapters run side by side.
+const CHOSEN = argOf("--scenes")?.split(",").filter(Boolean) ?? null;
+if (CHOSEN && (ONLY || argOf("--from") || process.argv.includes("--failed"))) {
+  console.error("\n--scenes plays a chapter from the beginning: not with --only, --from nor --failed.\n");
+  process.exit(2);
+}
+if (CHOSEN?.some((n) => !SCENES.includes(n))) {
+  console.error(`\nNo scene named ${CHOSEN.filter((n) => !SCENES.includes(n)).join(", ")}. The scenes: ${SCENES.join(", ")}\n`);
+  process.exit(2);
+}
 const START = process.argv.includes("--failed") ? LAST.scenes.find((s) => s.failed)?.name : (ONLY ?? argOf("--from"));
 if (process.argv.includes("--failed") && !START) {
   console.log("\nNo scene failed in the last run.\n");
@@ -80,6 +94,11 @@ if (START && !KEPT_AT_START) {
 const BASE = KEPT_AT_START?.base ?? join(tmpdir(), `brain-banc-${process.pid}`);
 const BRAIN = join(BASE, "brain");
 const HOME = join(BASE, "home");
+// This program too lives under the fake home (2026-11-29): a module of the
+// plugin it imports itself reads its settings at the import, and without
+// this it read the person's own, and the settings of their real brain.
+process.env.HVBRAIN_HOME = HOME;
+process.env.HVBRAIN_DIR = "";
 mkdirSync(HOME, { recursive: true });
 // A git configuration of its own: the bench neither reads nor needs the
 // person's (a fresh machine, like the CI's, has no git identity at all).
@@ -199,7 +218,9 @@ const closeScene = () => {
 async function scene(name) {
   closeScene();
   if (over) return false;
-  if (!reached) {
+  if (CHOSEN) {
+    if (!CHOSEN.includes(name)) return false;
+  } else if (!reached) {
     if (name !== START) return false;
     rmSync(BASE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     cpSync(join(STORE, name, "base"), BASE, { recursive: true, preserveTimestamps: true });
@@ -1344,6 +1365,7 @@ try {
     node("sources.mjs", ["trust", "fil"]);
     // One post already in the brain, written before the source existed.
     const olderPost = join(BRAIN, "vault", "sources", "vieux-post.md");
+    mkdirSync(dirname(olderPost), { recursive: true }); // (an earlier scene made the folder, in the whole story)
     writeFileSync(olderPost, "---\ntype: source\ntitle: \"Vieux post\"\ndomains: [ecriture]\nstatus: trusted\nvisibility: internal\ncreated: 2026-01-05\nupdated: 2026-01-05\nsource: \"base:post/2\"\n---\n\nLe vieux post.\n", "utf8");
     const item = (id, title, body) => ({ id: `base:post/${id}`, source: `base:post/${id}`, title, body, status: "trusted", folder: "linkedin" });
     writeFileSync(join(posts, "data.json"), JSON.stringify([item(1, "Premier post", "Dix likes."), item(2, "Vieux post", "Le vieux post.")]), "utf8");
@@ -1897,6 +1919,13 @@ try {
 
     }
     if (await scene("judge-limits")) {
+    // (Played in a chapter without "judges", it makes the judge and the
+    // program that scene leaves: the only two things it expects from it.)
+    if (!existsSync(sourceDir("juge"))) {
+      script("releve");
+      node("sources.mjs", ["add", "juge", "--kind", "claude", "--every", "week", "--type", "source", "--domains", "ecriture"]);
+      define("juge", { live: true, batch: 2, gather: "0", hours: [0, 24] });
+    }
     // ---- a judge's limits (2026-11-17): a cap for the day, a confirmation
     // before a big catch-up, what it must never read. Six days of real use had
     // cost 74 million tokens, and every conversation of a month was read.
@@ -3245,6 +3274,18 @@ try {
   fake.kill();
   if (process.argv.includes("--keep")) console.log(`\n  (--keep: ${BASE} left in place)`);
   else rmSync(BASE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+// A chapter also says that every scene of the story belongs to a chapter: a
+// scene added here and to no file of tests/parcours/ would never be played by
+// tests/run-all.mjs.
+if (CHOSEN) {
+  const inAChapter = new Set(
+    readdirSync(join(HERE, "parcours"))
+      .filter((f) => f.endsWith(".mjs"))
+      .flatMap((f) => (readFileSync(join(HERE, "parcours", f), "utf8").match(/"--scenes", "([a-z,-]+)"/)?.[1] ?? "").split(",")),
+  );
+  const orphans = SCENES.filter((n) => !inAChapter.has(n));
+  check("every scene of the story is played by a chapter of tests/parcours/", orphans.length === 0, `in no chapter: ${orphans.join(", ")}`);
 }
 console.log(failures ? `\n${failures}/${total} FAILED\n` : `\nAll ${total} checks pass.\n`);
 process.exitCode = failures ? 1 : 0;

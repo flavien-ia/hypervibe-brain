@@ -11,7 +11,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { connect } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -22,8 +22,19 @@ const BASE = join(tmpdir(), `hvb-zone-vue-${process.pid}`);
 const PLUGIN = join(BASE, "plugin");
 const BRAIN = join(BASE, "brain");
 const HOME = join(BASE, "home");
+// This program too lives under the fake home (2026-11-29): a module of the
+// plugin it imports itself reads its settings at the import, and without
+// this it read the person's own, and the settings of their real brain.
+process.env.HVBRAIN_HOME = HOME;
+process.env.HVBRAIN_DIR = "";
 const HB = join(HOME, ".hypervibe-brain");
-const PORT = 47700 + (process.pid % 200);
+// A port nobody holds, asked of the system: two runs side by side never meet.
+const PORT = await new Promise((res) => {
+  const s = createServer().listen(0, "127.0.0.1", () => {
+    const { port } = /** @type {import("node:net").AddressInfo} */ (s.address());
+    s.close(() => res(port));
+  });
+});
 const KEEP = process.argv.includes("--keep");
 mkdirSync(HOME, { recursive: true });
 
