@@ -1,10 +1,11 @@
 # Changelog
 
-## Next version
+## 0.18.1 (2026-11-30)
 
 - **You approve what waits in your brain from the conversation itself.** Say "approve what waits in my brain" to Claude: the confirmation Claude Code shows you lists what is new or what changed (which files, since when, and what the last change says), and you click Allow. Your AI cannot answer that confirmation for you. The terminal window stays for when no confirmation can be shown.
 - **The window says what it asks in plain words.** Enter alone no longer leaves everything waiting: it asks yes or no, and "details" shows the files and tools first. At the end it says what is still stopped and how to come back to it.
 - **The evening mail tells you what waits, and the sentence to say.** A program that waits for your approval is no longer reported as a failure every evening: the mail says which one, why it stopped, and what to tell Claude to start it again. The weekly letter does the same.
+- **To update**: `/brain:update`, or download the new zip from https://hypervibe.fr/brain and upload it in the Claude app.
 
 ## 0.18.0 (2026-11-29)
 
