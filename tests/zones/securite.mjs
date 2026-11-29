@@ -665,6 +665,11 @@ try {
     }
     writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "hypervibe@a-marketplace": [{ installPath: join(plugins, "cache", "something") }], "hypervibe-enterprise-admin@a-marketplace": [{ installPath: join(plugins, "cache", "older") }], "hypervibe-enterprise-collab@a-marketplace": [{ installPath: join(plugins, "cache", "newer") }] } }), "utf8");
     check("with several harnesses, the newest copy of the vault module answers, one without MODULE.json last", vaults()?.scripts === 3 && vaults().key === "from-the-newer-copy", JSON.stringify(vaults()));
+    // The brain's own copy: listed only when the brain's home is the computer's (here a throwaway
+    // one stands for both, so nothing reaches the person's vault), never on a throwaway home alone.
+    const count = (env) => json(mod(`import { hypervibeVaultScripts } from ${url("lib.mjs")}; console.log(JSON.stringify({ own: hypervibeVaultScripts().some((s) => s.replaceAll("\\\\", "/").startsWith(${JSON.stringify(PLUGIN.replaceAll("\\", "/"))})) }));`, [], { env: { HVBRAIN_VAULT: "", ...env } }).out);
+    check("on a throwaway home, the brain's own copy of the vault is never listed", count({})?.own === false, JSON.stringify(count({})));
+    check("on the computer's home, it is", count({ HOME: HB.replace(/[\\/]\.hypervibe-brain$/, ""), USERPROFILE: HB.replace(/[\\/]\.hypervibe-brain$/, "") })?.own === true, JSON.stringify(count({ HOME: HB.replace(/[\\/]\.hypervibe-brain$/, ""), USERPROFILE: HB.replace(/[\\/]\.hypervibe-brain$/, "") })));
     rmSync(join(plugins, "installed_plugins.json"), { force: true });
 
     // The suggestion hook keeps no word of the person's messages; the computer's journals keep ninety days.
