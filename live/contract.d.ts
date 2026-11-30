@@ -731,7 +731,10 @@ export interface StartResponse {
   part: string | null;
   /** The step or the block to do next. */
   next: string | null;
-  parts: { id: string; state: string }[];
+  /** Each part, with its steps (all but the knowledge, which has its blocks). */
+  parts: { id: string; state: string; steps?: string[] }[];
+  /** Each step of the start with its state, named by its id. */
+  steps: { id: string; state: string }[];
   blocks: StartBlock[];
   /** What the start was doing when it last wrote it, in the person's language. */
   doing: string | null;
