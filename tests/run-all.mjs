@@ -45,6 +45,7 @@ const SUITES = [
   ["zone: what is written (notes, facts, ledgers, locks)", join(ROOT, "tests", "zones", "ecritures.mjs")],
   ["zone: security (the locks, the approvals, the vault)", join(ROOT, "tests", "zones", "securite.mjs")],
   ["zone: the index and the search", join(ROOT, "tests", "zones", "index-recherche.mjs")],
+  ["zone: the memory of the notes and the forgetting", join(ROOT, "tests", "zones", "oubli.mjs")],
   ["zone: the usage and the limits", join(ROOT, "tests", "zones", "usage.mjs")],
   ["zone: the switches", join(ROOT, "tests", "zones", "interrupteurs.mjs")],
   ["zone: the live view", join(ROOT, "tests", "zones", "vue.mjs")],

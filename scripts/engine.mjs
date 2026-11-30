@@ -386,6 +386,10 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   if (domain) where.push("EXISTS (SELECT 1 FROM json_each(f.domains) j WHERE j.value = ?)"), params.push(String(domain));
   if (nature) where.push("EXISTS (SELECT 1 FROM facet x WHERE x.slug = f.slug AND x.nature = ?)"), params.push(String(nature));
   for (const p of everything ? [] : hiddenPrefixes()) where.push("substr(f.rel, 1, ?) != ?"), params.push(`vault/${p}`.length, `vault/${p}`);
+  // An archived note is set aside (forgetting.mjs, 2026-11-30): out of the
+  // default search, found again with `everything`. The index keeps the
+  // canonical word, whatever the brain's language.
+  if (!everything) where.push("f.status != ?"), params.push("archived");
   const cond = where.map((w) => ` AND ${w}`).join("");
   const eWhere = [];
   const eParams = [];
@@ -725,12 +729,16 @@ export function neighbors(db, slug, { limit = 8, everything = false, maxLinks = 
   if (v) {
     const buf = Buffer.from(v.vec);
     const q = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
-    const title = db.prepare("SELECT title, type, rel FROM fiche WHERE slug = ?");
+    const title = db.prepare("SELECT title, type, rel, status FROM fiche WHERE slug = ?");
     const keep = everything || isHidden(f.file);
+    // An archived note is no neighbour, unless asked for everything or the note itself is archived.
+    const aside = !everything && title.get(slug)?.status !== "archived";
     // The folders kept out of search are set aside BEFORE the closest are
     // taken (2026-11-21): taken after, a note close to hundreds of contacts'
     // notes had no neighbour left.
-    const rows = keep || !hiddenPrefixes().length ? allVectors(db) : allVectors(db).filter((r) => !isHidden(title.get(r.slug)?.rel));
+    const shown = keep || !hiddenPrefixes().length ? allVectors(db) : allVectors(db).filter((r) => !isHidden(title.get(r.slug)?.rel));
+    const archived = aside ? new Set(db.prepare("SELECT slug FROM fiche WHERE status = 'archived'").all().map((r) => r.slug)) : new Set();
+    const rows = archived.size ? shown.filter((r) => !archived.has(r.slug)) : shown;
     similar = nearestRows(rows, q, limit, new Set([slug]))
       .map((n) => ({ slug: n.slug, known: title.get(n.slug), score: Math.round(n.score * 1000) / 1000 }))
       .filter((n) => n.known)

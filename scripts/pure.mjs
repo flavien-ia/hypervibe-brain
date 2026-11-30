@@ -181,13 +181,13 @@ export function interval(every) {
 // The words of a note's format, by the brain's language (see lib.mjs).
 export const VOCAB = {
   en: {
-    keys: { type: "type", title: "title", domains: "domains", status: "status", visibility: "visibility", created: "created", updated: "updated", source: "source", nature: "nature", data: "data" },
+    keys: { type: "type", title: "title", domains: "domains", status: "status", visibility: "visibility", created: "created", updated: "updated", source: "source", nature: "nature", data: "data", eternal: "eternal", kept: "kept", archivedFrom: "archived_from", archivedOn: "archived_on" },
     status: { seed: "seed", trusted: "trusted", archived: "archived" },
     visibility: { public: "public", internal: "internal", private: "private" },
     nature: { lesson: "lesson", decision: "decision", feedback: "feedback" },
   },
   fr: {
-    keys: { type: "type", title: "titre", domains: "domaines", status: "statut", visibility: "visibilite", created: "cree", updated: "touche", source: "source", nature: "nature", data: "donnees" },
+    keys: { type: "type", title: "titre", domains: "domaines", status: "statut", visibility: "visibilite", created: "cree", updated: "touche", source: "source", nature: "nature", data: "donnees", eternal: "eternelle", kept: "gardee", archivedFrom: "archivee_depuis", archivedOn: "archivee_le" },
     status: { seed: "graine", trusted: "fiable", archived: "archive" },
     visibility: { public: "public", internal: "interne", private: "prive" },
     nature: { lesson: "lecon", decision: "decision", feedback: "retour" },
