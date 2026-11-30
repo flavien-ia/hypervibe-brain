@@ -53,7 +53,6 @@ const DRAWINGS = {
   history: `<path d="M12 12v24" fill="none" stroke="#A39A90" stroke-opacity=".5" stroke-width="2"/><rect x="18" y="9" width="36" height="8" rx="2" fill="none" stroke="#00C896"/><rect x="18" y="20" width="36" height="8" rx="2" fill="none" stroke="#A39A90" stroke-opacity=".6"/><rect x="18" y="31" width="36" height="8" rx="2" fill="none" stroke="#FF6040"/>`,
   usage: `<path d="M10 40h44" fill="none" stroke="#A39A90" stroke-opacity=".6"/><rect x="14" y="26" width="8" height="14" fill="#4B7BFF"/><rect x="14" y="20" width="8" height="5" fill="#FF6040"/><rect x="28" y="14" width="8" height="26" fill="#4B7BFF"/><rect x="28" y="8" width="8" height="5" fill="#FF6040"/><rect x="42" y="30" width="8" height="10" fill="#4B7BFF"/>`,
   notices: `<rect x="6" y="10" width="52" height="28" rx="6" fill="rgba(255,229,0,.1)" stroke="#FFE500" stroke-opacity=".7"/><path d="M13 20h38M13 28h26" fill="none" stroke="#A39A90" stroke-width="2" stroke-linecap="round"/>`,
-  install: `<rect x="10" y="10" width="44" height="30" rx="5" fill="rgba(255,229,0,.14)" stroke="#FFE500"/><path d="M32 16v13M26 24l6 6 6-6" fill="none" stroke="#FFE500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
   keys: `<rect x="20" y="12" width="24" height="24" rx="5" fill="none" stroke="#A39A90" stroke-width="2"/><path d="M36 17 L28 31" fill="none" stroke="#FAF8F5" stroke-width="2" stroke-linecap="round"/>`,
 };
 
@@ -112,7 +111,6 @@ const SECTIONS = [
     ["index", "legendIndexTitle", "legendIndexText"],
     ["keysPage", "legendKeysPageTitle", "legendKeysPageText"],
     ["notices", "legendNoticesTitle", "legendNoticesText"],
-    ["install", "legendInstallTitle", "legendInstallText"],
     ["keys", "legendKeysTitle", "legendKeysText"],
   ] },
 ];

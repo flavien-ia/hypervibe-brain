@@ -1652,6 +1652,51 @@ async function readAiKeys() {
   };
 }
 
+// THE KEYS AT ONCE (2026-11-30). Reading them takes a program of its own that
+// reads the skills of every plugin: a second or two, and the page waited each
+// time it opened. The last answer is kept and given at once; when it is more
+// than twenty seconds old, a new reading starts behind it, for the next
+// opening. Only the first opening after the server started waits, and the
+// server reads them once a few seconds after it starts, so that it rarely does.
+// A list read again from the vault (keys.mjs sync) changes the file: the kept
+// answer is then dropped, and that opening waits for the new one.
+/** @type {{ at: number, file: number, answer: import("./contract.d.ts").KeysResponse | null, reading: Promise<import("./contract.d.ts").KeysResponse> | null }} */
+const keysKept = { at: 0, file: 0, answer: null, reading: null };
+/** When the brain's list of keys last changed (0 when there is none). */
+const keysFileTime = () => {
+  try {
+    return statSync(join(BRAIN, "executive", "keys.json")).mtimeMs;
+  } catch {
+    return 0;
+  }
+};
+/** A new reading of the keys, one at a time, kept when it comes. */
+function readKeysAgain() {
+  const file = keysFileTime();
+  keysKept.reading ??= readAiKeys()
+    .then((answer) => {
+      keysKept.answer = answer;
+      keysKept.at = Date.now();
+      keysKept.file = file;
+      return answer;
+    })
+    .finally(() => {
+      keysKept.reading = null;
+    });
+  return keysKept.reading;
+}
+/** The keys: the last answer at once (read again behind it when it is old), or the first reading. */
+async function aiKeys() {
+  if (!keysKept.answer) return readKeysAgain();
+  if (keysFileTime() !== keysKept.file) {
+    // A reading already under way may have started before the change: it ends, then a new one.
+    await keysKept.reading?.catch(() => {});
+    return readKeysAgain();
+  }
+  if (Date.now() - keysKept.at > 20_000) readKeysAgain().catch(() => {});
+  return keysKept.answer;
+}
+
 // A SKILL'S DESCRIPTION IN THE PERSON'S LANGUAGE (2026-11-23). Most skills of
 // the plugins describe themselves in English; the card shows the description
 // in the language of the page. Translated by Claude once, on the first
@@ -2143,7 +2188,7 @@ const server = createServer(async (req, res) => {
     if (p === "/api/executive") return sendJson(res, readExecutive(), { noStore: true });
     if (p === "/api/executive/skill") return sendJson(res, readSkill(query.get("file") ?? ""), { noStore: true });
     // The keys of the AI (2026-11-28): names, fields and what each is for, never a value (readAiKeys).
-    if (p === "/api/keys") return sendJson(res, await readAiKeys(), { noStore: true });
+    if (p === "/api/keys") return sendJson(res, await aiKeys(), { noStore: true });
     if (p === "/api/skills-used") return sendJson(res, skillsSince(query.get("since") ?? new Date(Date.now() - 86_400_000).toISOString()), { noStore: true });
     if (p === "/api/executive/translate" && req.method === "POST") return sendJson(res, await translateSkill(query.get("file") ?? "", query.get("lang") ?? ""), { noStore: true });
     // SWITCHING OFF AND ON (2026-11-27): one of the person's own skills, or a
@@ -2805,6 +2850,8 @@ server.listen(PORT, "127.0.0.1", () => {
   setImmediate(() => keepTerritories({ tell: true }));
   // The plugin's own settings of a judge (its batch, its hours, its gathering), for the rings and the cards (activity.mjs).
   loadEngine().then(({ J }) => useJudgeSettings(J.judgeSettings)).catch((e) => console.error(`the plugin's engine was not loaded at start (${String(e?.message ?? e).slice(0, 200)}): the judges' defaults are the view's own until it is`));
+  // The keys read once, a few seconds in: the Keys page then opens at once.
+  setTimeout(() => readKeysAgain().catch(() => {}), 4000).unref();
 });
 
 // With no window open for three minutes, the server stops. Except in
