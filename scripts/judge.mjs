@@ -58,7 +58,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { HOME, PLUGIN_ROOT, ROOT, config, domainLabel, isFrench, readJsonFile, userConfig, writeFileAtomic } from "./lib.mjs";
-import { sourcePending as pendingApproval, watchedApproved } from "./trust.mjs";
+import { approval, sourcePending as pendingApproval, watchedApproved } from "./trust.mjs";
 import { TOOLS } from "./tools.mjs";
 import { EVENTS, logEvent, readEvents, recentEvents } from "./journal.mjs";
 import { excludedBy, exclusionsOf } from "./exclude.mjs";
@@ -499,13 +499,33 @@ function agreed(name, size) {
   else if (now < before) writeJson(allowedFile(name), { at: a.at, items: now });
   return now;
 }
+// WHAT GATHERED WHILE THE JUDGE WAITED FOR ITS APPROVAL (2026-11-30). A judge
+// whose instructions changed stops until the person approves them again
+// (trust.mjs); its pile keeps gathering meanwhile. Approving it is agreeing
+// to read what gathered: those items do not count as a burst, provided the
+// wait was short. A pile that began more than a week before the approval is
+// no ordinary backlog: the question is asked, as for any burst. An approval
+// given again with nothing changed ("renewed") had nothing waiting for it,
+// and agrees to nothing. Nothing is
+// kept for it: the items that arrived before the person's approval are
+// counted again at each beat, and they leave the pile as the judge reads them.
+const APPROVAL_BACKLOG_MS = 7 * 86400_000;
+function approvedBacklog(name) {
+  const a = approval("source", name);
+  const at = a?.how === "person" && !a.renewed ? Date.parse(a.at) : NaN;
+  if (!at) return 0;
+  const before = readPile(name).items.map((i) => Date.parse(i.at)).filter((t) => t && t <= at);
+  if (!before.length || at - Math.min(...before) > APPROVAL_BACKLOG_MS) return 0;
+  return before.length;
+}
+
 /**
  * Applies the rule to a pile of `size` items: lowers what was agreed, writes,
  * refreshes or removes the hold. The signal is logged once, when the hold
  * begins. Returns the hold (with `fresh` when it just began), or null.
  */
 function catchUpState(name, set, size) {
-  const allowed = agreed(name, size);
+  const allowed = agreed(name, size) + approvedBacklog(name);
   const h = held(name);
   if (!(set.catchUp > 0 && size > allowed + set.catchUp)) {
     if (h) rmSync(holdFile(name), { force: true });
