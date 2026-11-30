@@ -31,6 +31,7 @@ import { fileURLToPath } from "node:url";
 import { DB_PATH, EMB_DIR, INDEX, ROOT, config, embText, isRunner, listFiches, loadEnv, readVault, requireBrain, sha256, toPosix, validate } from "./lib.mjs";
 import { embed, embeddingsAvailable } from "./embeddings.mjs";
 import { computeWeights } from "./weights.mjs";
+import { keptDays, truthy } from "./forgetting.mjs";
 import { CATALOGUE_VEC_DIR, addressKey, catalogueFingerprint, catalogueStamp, readCatalogue, readPending, readVector, setPending, writeVector } from "./catalogue.mjs";
 import { unligature } from "./pure.mjs";
 
@@ -576,7 +577,10 @@ export async function buildIndex({ quiet = false, ifStale = false, vectors: with
       try {
         // The dated notes (an intervention, a publication) date the activity around a note.
         const dates = new Map(fiches.map((f) => [f.slug, String(f.fm.event_date ?? f.fm.date_evenement ?? f.fm.date ?? "").slice(0, 10)]).filter(([, d]) => /^\d{4}/.test(d)));
-        computeWeights(db, cfg, { dates });
+        // What the person said of a note's memory, in its front matter (forgetting.mjs):
+        // eternal, and the days they kept it. Read in both languages of the format.
+        const marks = new Map(fiches.map((f) => [f.slug, { eternal: truthy(f.fm.eternal ?? f.fm.eternelle), kept: keptDays(f.fm.kept ?? f.fm.gardee) }]).filter(([, m]) => m.eternal || m.kept.length));
+        computeWeights(db, cfg, { dates, marks });
         weighed = true;
       } catch (e) {
         warnings.push({ rel: "index", msg: `weights not computed (${String(e.message).slice(0, 160)})` });

@@ -18,7 +18,11 @@
 //  - criticality: what kind of thing the note is (a decision or a lesson
 //    weighs more than a passing note), validated or not, archived or not;
 //  - recent use: the notes the AI actually opened (brain_get, brain_fetch),
-//    each reading fading with a half-life of a month.
+//    each reading fading with a half-life of a month, for one half; for the
+//    other, the note's vividness (forgetting.mjs, 2026-11-30): how far it is
+//    from being forgotten, which falls slowly for a note woven into the others
+//    and comes back with each use. Its memory is kept in the table `memory`,
+//    which the weekly letter reads to propose what to archive.
 //
 // THE GUARD AGAINST SELF-REINFORCEMENT. A weight fed by use feeds itself:
 // what is read rises, so it is read again. Hence: use is a minority share
@@ -30,6 +34,7 @@
 // remains what decides. Measured a week later, by a scheduled review.
 
 import { readAllReads } from "./lib.mjs";
+import { memoryOf } from "./forgetting.mjs";
 // The reads of the brain journal are read through lib.mjs, bound by journal.mjs.
 import "./journal.mjs";
 
@@ -56,8 +61,9 @@ const BY_TYPE = [
 const FADE_PER_YEAR = 0.2;
 const FLOOR = 0.6;
 
-export function computeWeights(db, cfg, { dates = new Map() } = {}) {
+export function computeWeights(db, cfg, { dates = new Map(), marks = new Map() } = {}) {
   db.exec("CREATE TABLE IF NOT EXISTS weight (slug TEXT PRIMARY KEY, connections REAL, criticality REAL, use REAL, w REAL)");
+  db.exec("CREATE TABLE IF NOT EXISTS memory (slug TEXT PRIMARY KEY, s REAL, r REAL, last TEXT, uses INTEGER, exempt TEXT)");
   const meta = (k) => db.prepare("SELECT v FROM meta WHERE k = ?").get(k)?.v;
   const setMeta = (k, v) => db.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(k, String(v));
   // Use starts flat the day the weight is switched on.
@@ -138,8 +144,10 @@ export function computeWeights(db, cfg, { dates = new Map() } = {}) {
   // Recent use: real openings since the weight was switched on, fading.
   const now = Date.now();
   const use = new Map();
+  const opened = [];
   for (const r of readAllReads(cfg)) {
     if (r.tool !== "brain_get" && r.tool !== "brain_fetch") continue;
+    if (r.at) opened.push({ slug: r.slug, at: r.at });
     if (!r.at || r.at < since) continue;
     const age = (now - Date.parse(r.at)) / 86_400_000;
     use.set(r.slug, (use.get(r.slug) ?? 0) + 0.5 ** (age / HALF_LIFE_DAYS));
@@ -162,17 +170,50 @@ export function computeWeights(db, cfg, { dates = new Map() } = {}) {
   // On the log scale, a reach of 25 (about forty links across subjects) is full.
   const conn = (r) => Math.min(1, Math.log1p(r) / Math.log1p(25));
 
+  const connectionsOf = new Map();
+  for (const n of notes) {
+    let connections = conn(reach.get(n.slug) ?? 0);
+    const parent = ownLinks(n.slug) < 2 ? parentOf(n.rel) : null;
+    if (parent && parent !== n.slug) connections = Math.max(connections, 0.6 * conn(reach.get(parent) ?? 0));
+    connectionsOf.set(n.slug, connections);
+  }
+
+  // THE MEMORY (forgetting.mjs). Every note starts full the day it is switched
+  // on. A use: an opening by the AI, or a newer note that links to it (dated by
+  // that note's creation).
+  let forgettingSince = meta("forgetting_since");
+  if (!forgettingSince) {
+    forgettingSince = new Date().toISOString();
+    setMeta("forgetting_since", forgettingSince);
+  }
+  const created = new Map(db.prepare("SELECT slug, created FROM fiche").all().map((r) => [r.slug, String(r.created ?? "")]));
+  const linkUses = [];
+  for (const l of db.prepare("SELECT src, dst FROM link").all()) if (l.src !== l.dst && created.get(l.src)) linkUses.push({ slug: l.dst, at: created.get(l.src) });
+  const hidden = (cfg.search?.hidden ?? []).map((p) => `vault/${String(p).replace(/\\/g, "/").replace(/^\/+/, "")}`);
+  const memory = memoryOf({
+    notes: notes.map((n) => ({
+      slug: n.slug, type: n.type, status: n.status, nature: nature.get(n.slug), created: created.get(n.slug),
+      eternal: marks.get(n.slug)?.eternal === true, kept: marks.get(n.slug)?.kept ?? [],
+      hidden: hidden.some((p) => String(n.rel ?? "").replace(/\\/g, "/").startsWith(p)),
+    })),
+    connections: connectionsOf,
+    uses: [...opened, ...linkUses],
+    since: forgettingSince,
+  });
+
   const put = db.prepare("INSERT OR REPLACE INTO weight VALUES (?, ?, ?, ?, ?)");
+  const putM = db.prepare("INSERT OR REPLACE INTO memory VALUES (?, ?, ?, ?, ?, ?)");
   db.exec("BEGIN");
   try {
     db.exec("DELETE FROM weight");
+    db.exec("DELETE FROM memory");
     for (const n of notes) {
-      let connections = conn(reach.get(n.slug) ?? 0);
-      const parent = ownLinks(n.slug) < 2 ? parentOf(n.rel) : null;
-      if (parent && parent !== n.slug) connections = Math.max(connections, 0.6 * conn(reach.get(parent) ?? 0));
+      const connections = connectionsOf.get(n.slug) ?? 0;
+      const m = memory.get(n.slug);
+      if (m) putM.run(n.slug, m.s, m.r, m.last, m.uses, m.exempt);
       let criticality = BY_NATURE[nature.get(n.slug)] ?? BY_TYPE.find(([re]) => re.test(n.type))?.[1] ?? 0.45;
       if (n.status === trusted) criticality = Math.min(1, criticality + 0.1);
-      const used = Math.min(1, (use.get(n.slug) ?? 0) / USE_CAP);
+      const used = 0.5 * Math.min(1, (use.get(n.slug) ?? 0) / USE_CAP) + 0.5 * (m?.r ?? 1);
       let w = (1 - SHARE_USE) * (0.5 * connections + 0.5 * criticality) + SHARE_USE * used;
       // An archived note stays findable, it just stops pushing forward.
       if (n.status === archived) w *= 0.3;

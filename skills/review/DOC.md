@@ -19,11 +19,12 @@ The weekly review of your second brain: what is new, the seeds that took root an
   - Proposed links for the new notes and the orphans (ten at most), and the duplicates it suspects, each with its reason. These are proposals: it does not apply them.
   - Work with Claude: a note proposed for each project that has none; for the others, what moved.
   - Notes that grow: for a note buried under the facts added to it, a shorter synthesis or a split into several notes is proposed, never applied without you.
+  - What fades: a note that never serves fades slowly, more slowly when it is woven into the others, and comes back each time it is used. The ten that faded most are proposed for archiving (never a decision nor a lesson for disuse: only when a newer one replaces it). An archived note is set aside, never deleted, and comes back by itself the day it serves again. A note you call eternal is never proposed.
   - Watched folders: the files that deserve a note.
   - Mail and calendar: a seed for each new person who matters, each meeting worth remembering and each decision taken, never copying the text of an email.
   - Contacts directory: the week's exchanges, and a note proposed for anyone who rose to the core.
   - Your own sources: the ones done by Claude are carried out; a source in trouble is flagged at the top of the report.
-5. **The letter**, if you chose to have one: a summary of the week, the new seeds, what the machine wrote in your notes (each addition can be taken back), the proposals, the promotions and a "collision" (two notes close in meaning that nothing links), sometimes old notes that came back into the week's activity, and the brain's health in three sentences. Everything in it is numbered so that you can answer.
+5. **The letter**, if you chose to have one: a summary of the week, the new seeds, what the machine wrote in your notes (each addition can be taken back), the proposals, the notes to forget, the promotions and a "collision" (two notes close in meaning that nothing links), sometimes old notes that came back into the week's activity, and the brain's health in three sentences. Everything in it is numbered so that you can answer.
 6. **Saving**: the brain is saved.
 7. **Afterwards with you**: you go through the report together. The promotions first (a disagreement sends the note back to seed), then the proposals one by one. A link you accept is added in front of you. A seed you read and find right does not have to wait: tell Claude, or validate it yourself in the live view (the "Seeds" filter, then the "Validate" button on the note).
 
