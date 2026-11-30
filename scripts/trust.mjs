@@ -113,7 +113,11 @@ export function approve(list, how) {
     for (const [kind, name, record] of list) {
       // One key a thing, whatever the spelling it had before.
       for (const k of Object.keys(trusted)) if (k !== keyOf(kind, name) && CASELESS && k.toLowerCase() === keyOf(kind, name).toLowerCase()) delete trusted[k];
-      trusted[keyOf(kind, name)] = { ...record, at, how };
+      // "renewed": approved again with nothing changed, so nothing was waiting
+      // for this approval (a judge's backlog is not agreed by it, judge.mjs).
+      const before = trusted[keyOf(kind, name)];
+      const renewed = Boolean(before?.hash) && before.hash === record?.hash;
+      trusted[keyOf(kind, name)] = { ...record, at, how, ...(renewed ? { renewed: true } : {}) };
     }
     return { trusted };
   });

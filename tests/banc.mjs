@@ -2048,6 +2048,32 @@ try {
       check("a judge without history counts 150 000 tokens an item, and a threshold of 0 never holds", readJ(holdFile("neuf"))?.estimate === 450000 && same(h.gated, gatedBy("catch-up", "neuf")) && sizes() === "2,2,2" && pile("juge").length === 0 && pile("neuf").length === 3, `${JSON.stringify(h)} ${JSON.stringify(readJ(holdFile("neuf")))} ${sizes()}`);
       node("judge.mjs", ["catch-up", "neuf", "drop"]);
 
+      // WHAT GATHERED WHILE A JUDGE WAITED FOR ITS APPROVAL (2026-11-30, seen
+      // on a real brain: instructions changed on a Friday evening, approved on
+      // Sunday, and 31 mails of two ordinary days were held as a burst).
+      {
+        node("sources.mjs", ["add", "revu", "--kind", "claude", "--every", "week", "--type", "source", "--domains", "ecriture"]);
+        define("revu", { live: true, batch: 2, gather: "0", hours: [0, 24], catchUp: 2 });
+        const instructions = join(sourceDir("revu"), "instructions.md");
+        const change = (n) => writeFileSync(instructions, `${existsSync(instructions) ? readFileSync(instructions, "utf8") : ""}\nA change ${n}.\n`, "utf8");
+        rmSync(claudeLog, { force: true });
+        change(1);
+        toJudge("revu", ["r:1", "r:2", "r:3", "r:4"]);
+        h = beat();
+        const waited = pile("revu").length === 4 && ran(h, "revu").length === 0 && !existsSync(holdFile("revu"));
+        node("sources.mjs", ["trust", "revu"]);
+        h = beat();
+        check("what gathered while a judge waited for the person's approval is read once approved, without the catch-up question", waited && pile("revu").length === 0 && !existsSync(holdFile("revu")) && signals("catch-up", "revu").length === 0 && !(h.gated ?? []).some((g) => g.name === "revu"), `${waited} ${JSON.stringify(h)} ${pile("revu").length} ${sizes()}`);
+        change(2);
+        toJudge("revu", ["r:5", "r:6", "r:7"]);
+        const aged = readJ(pileFile("revu"));
+        writeFileSync(pileFile("revu"), JSON.stringify({ items: aged.items.map((i) => ({ ...i, at: new Date(Date.now() - 8 * 86400_000).toISOString() })) }), "utf8");
+        node("sources.mjs", ["trust", "revu"]);
+        h = beat();
+        check("but a pile begun more than a week before the approval is held, as any burst", same(h.gated, gatedBy("catch-up", "revu")) && readJ(holdFile("revu"))?.items === 3 && signals("catch-up", "revu").length === 1 && pile("revu").length === 3, `${JSON.stringify(h)} ${JSON.stringify(readJ(holdFile("revu")))}`);
+        node("judge.mjs", ["catch-up", "revu", "drop"]);
+      }
+
       // WHAT A JUDGE MUST NEVER READ. One rule for every kind of item.
       const cases = [
         ["0. OLD", { path: "C:\\Users\\me\\Docs\\0. old\\plan.docx" }, true],
