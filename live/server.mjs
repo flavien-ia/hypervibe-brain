@@ -328,8 +328,8 @@ let lastUnconnected = 0;
 function notConnectedPage() {
   const fr = language(BRAIN) === "fr";
   const [title, line, how, wait] = fr
-    ? ["Second brain", "Cette fenêtre n’est pas reliée à votre second brain.", "Pour ouvrir la vue en direct, dites <b>/brain:live</b> à Claude, ou demandez-lui d’ouvrir la vue en direct.", "Cette page se reliera toute seule, sans rien recharger."]
-    : ["Second brain", "This window is not connected to your second brain.", "To open the live view, say <b>/brain:live</b> to Claude, or ask it to open the live view.", "This page will connect by itself, with nothing to reload."];
+    ? ["Second brain", "Cette fenêtre n’est pas reliée à votre second brain.", "Pour ouvrir la vue en direct, dites <b>/brain:live</b> à votre IA, ou demandez-lui d’ouvrir la vue en direct.", "Cette page se reliera toute seule, sans rien recharger."]
+    : ["Second brain", "This window is not connected to your second brain.", "To open the live view, say <b>/brain:live</b> to your AI, or ask it to open the live view.", "This page will connect by itself, with nothing to reload."];
   return `<!doctype html><html lang="${fr ? "fr" : "en"}"><head><meta charset="utf-8"><meta http-equiv="refresh" content="4"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>html{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center}main{max-width:32rem;padding:2rem}h1{font-size:1.25rem;margin:0 0 1rem}p{margin:.5rem 0}small{opacity:.7}</style></head><body><main><h1>${line}</h1><p>${how}</p><p><small>${wait}</small></p></main></body></html>`;
 }
 
@@ -1888,7 +1888,7 @@ let finishedStart = null;
 /** @returns {Promise<import("./contract.d.ts").StartResponse>} */
 async function readStart() {
   const mine = userSettings();
-  if (!mine.start?.began && !mine.startNow?.doing && !mine.startNow?.paused) return { ok: true, underway: false, part: null, next: null, parts: [], blocks: [], doing: null, paused: null, began: null };
+  if (!mine.start?.began && !mine.startNow?.doing && !mine.startNow?.paused) return { ok: true, underway: false, part: null, next: null, parts: [], steps: [], blocks: [], doing: null, paused: null, began: null };
   let mtime = 0;
   try {
     mtime = statSync(CONFIG).mtimeMs;
@@ -1897,7 +1897,7 @@ async function readStart() {
   }
   if (finishedStart && finishedStart.mtime === mtime) return finishedStart.answer;
   const asked = await askPlugin(PLUGIN, BRAIN, "start.mjs", ["state"]);
-  if (!asked.ok) return { ok: false, underway: false, part: null, next: null, parts: [], blocks: [], doing: null, paused: null, began: null, error: asked.error };
+  if (!asked.ok) return { ok: false, underway: false, part: null, next: null, parts: [], steps: [], blocks: [], doing: null, paused: null, began: null, error: asked.error };
   const s = asked.said;
   /** @type {import("./contract.d.ts").StartResponse} */
   const answer = {
@@ -1905,7 +1905,9 @@ async function readStart() {
     underway: s.underway === true,
     part: typeof s.part === "string" ? s.part : null,
     next: typeof s.next === "string" ? s.next : null,
-    parts: (Array.isArray(s.parts) ? s.parts : []).map((/** @type {any} */ p) => ({ id: String(p.id), state: String(p.state) })),
+    parts: (Array.isArray(s.parts) ? s.parts : []).map((/** @type {any} */ p) => ({ id: String(p.id), state: String(p.state), ...(Array.isArray(p.steps) && p.steps.length ? { steps: p.steps.map(String) } : {}) })),
+    // Each step with its state (2026-11-30): the panel names them under their part.
+    steps: (Array.isArray(s.steps) ? s.steps : []).map((/** @type {any} */ x) => ({ id: String(x.id), state: String(x.state) })),
     blocks: (Array.isArray(s.session?.blocks) ? s.session.blocks : []).map((/** @type {any} */ b) => ({ id: String(b.id), state: String(b.state), ...(b.progress ? { progress: b.progress } : {}) })),
     doing: typeof s.doing?.text === "string" ? s.doing.text : null,
     paused: s.paused ? { at: String(s.paused.at ?? ""), ...(s.paused.note ? { note: String(s.paused.note) } : {}) } : null,

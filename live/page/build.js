@@ -43,6 +43,12 @@ function blockLine(b, next) {
   return `<li class="build-block is-${escapeHtml(s)}"><span class="build-name">${escapeHtml(t("buildBlock", b.id))}</span><span class="build-state">${escapeHtml(word(s))}</span>${figures ? `<small>${escapeHtml(figures)}</small>` : ""}${bar}</li>`;
 }
 
+/** One step of a part, named in a small line like a block (2026-11-30): the vault and the keys among them. @param {{ id: string, state: string }} x @param {string | null} next */
+function stepLine(x, next) {
+  const s = x.id === next && (x.state === "todo" || x.state === "later") ? "now" : x.state;
+  return `<li class="build-block is-${escapeHtml(s)}"><span class="build-name">${escapeHtml(t("buildStep", x.id))}</span><span class="build-state">${escapeHtml(word(s))}</span></li>`;
+}
+
 /** The start whose panel the person hid: its date of beginning. */
 const hiddenKey = (/** @type {StartResponse} */ s) => s.began ?? "start";
 
@@ -64,7 +70,10 @@ function body(s) {
   const folded = box.classList.contains("folded");
   const rows = parts.map((p) => {
     const st = p.id === s.part && p.state !== "done" ? "now" : p.state;
-    const blocks = p.id === "knowledge" && (st === "now" || st === "running" || p.state === "done") ? `<ul class="build-blocks">${(s.blocks ?? []).map((b) => blockLine(b, s.next)).join("")}</ul>` : "";
+    const steps = (p.steps ?? []).map((id) => (s.steps ?? []).find((x) => x.id === id)).filter((x) => x !== undefined);
+    const blocks = p.id === "knowledge" && (st === "now" || st === "running" || p.state === "done")
+      ? `<ul class="build-blocks">${(s.blocks ?? []).map((b) => blockLine(b, s.next)).join("")}</ul>`
+      : steps.length ? `<ul class="build-blocks">${steps.map((x) => stepLine(x, s.next)).join("")}</ul>` : "";
     return `<li class="build-part is-${escapeHtml(st)}"><span class="build-mark" aria-hidden="true"></span><span class="build-name">${escapeHtml(t("buildPart", p.id))}</span><span class="build-state">${escapeHtml(word(st))}</span>${blocks}</li>`;
   }).join("");
   const now = s.paused ? `<p class="build-now"><b>${escapeHtml(t("buildPaused"))}</b>${s.paused.note ? ` ${escapeHtml(s.paused.note)}` : ""}</p>` : s.doing ? `<p class="build-now"><b>${escapeHtml(t("buildDoing"))}</b> ${escapeHtml(s.doing)}</p>` : "";
