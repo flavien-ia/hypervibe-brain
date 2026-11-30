@@ -38,15 +38,29 @@ export function closeKeys() {
   document.body.classList.remove("page-open");
 }
 
-/** Opens the keys page over the map, read again, with the focus in its filter. */
+/** Opens the keys page over the map, with the focus in its filter. AT ONCE
+ * (2026-11-30): the list already read (when the view opened, or the last time
+ * the page was) is drawn first, then read again and drawn again; only the very
+ * first opening, before any reading, shows a small loader. */
 export async function openKeys() {
   document.body.classList.add("page-open");
   $("#keys").hidden = false;
   $("#keys").scrollTop = 0;
   setTimeout(() => $("#keys-search").focus(), 0);
-  if (!page.answer) $("#keys-summary").textContent = t("keysReading");
-  page.answer = await attempt(getKeys());
+  if (page.answer) drawKeys();
+  else $("#keys-summary").innerHTML = `<span class="keys-loading"><span class="keys-spinner" aria-hidden="true"></span>${escapeHtml(t("keysReading"))}</span>`;
+  const answer = await attempt(getKeys());
+  if (answer?.ok || !page.answer) page.answer = answer;
   drawKeys();
+}
+
+/** Reads the keys once, quietly, a little after the view opened: the first opening of the page is then at once. */
+function readAhead() {
+  setTimeout(async () => {
+    if (page.answer) return;
+    const answer = await attempt(getKeys());
+    if (answer?.ok && !page.answer) page.answer = answer;
+  }, 3000);
 }
 
 /** @param {AiKey} k what a filter looks into, without accents */
@@ -61,15 +75,17 @@ export function keyLine(k) {
   const flags = [k.gone ? t("keysGone") : "", !k.gone && !k.usedBy.length ? t("keysUnused") : ""].filter(Boolean);
   const what = k.withheld ? t("keysWithheld") : k.what ?? t("keysUndescribed");
   const how = k.withheld ? "" : k.how ? `<div class="key-how body">${renderBody(k.how)}</div>` : `<p class="key-none">${escapeHtml(t("keysNoHow"))}</p>`;
-  const used = k.usedBy.length ? `<p class="key-used"><span>${escapeHtml(t("keysUsedBy"))}</span> ${k.usedBy.map((s) => `<span class="key-skill">${escapeHtml(s)}</span>`).join(" ")}</p>` : "";
+  // The skills that use it, shown folded too (2026-11-30): they say at a glance what the key serves.
+  const used = k.usedBy.length ? `<span class="key-used"><span>${escapeHtml(t("keysUsedBy"))}</span> ${k.usedBy.map((s) => `<span class="key-skill">${escapeHtml(s)}</span>`).join(" ")}</span>` : "";
   return `<li class="key-row${k.gone ? " gone" : ""}${open ? " open" : ""}">`
     + `<button type="button" class="key-head" data-key="${escapeHtml(k.name)}" aria-expanded="${open}">`
     + `<span class="key-top"><span class="key-name">${escapeHtml(k.name)}</span>${k.service ? `<span class="key-service">${escapeHtml(k.service)}</span>` : ""}<span class="chevron" aria-hidden="true"></span></span>`
-    + (k.fields.length ? `<span class="key-fields">${k.fields.map(field).join("")}</span>` : "")
+    + (k.fields.length ? `<span class="key-fields" title="${escapeHtml(t("keysFieldsTip"))}"><span class="key-fields-label">${escapeHtml(t("keysFieldsLabel"))}</span>${k.fields.map(field).join("")}</span>` : "")
     + `<span class="key-what${k.what && !k.withheld ? "" : " is-empty"}">${escapeHtml(what)}</span>`
+    + used
     + (flags.length ? `<span class="key-flags">${flags.map((f) => `<span class="key-flag">${escapeHtml(f)}</span>`).join("")}</span>` : "")
     + `</button>`
-    + (open ? `<div class="key-more">${how}${used}</div>` : "")
+    + (open ? `<div class="key-more">${how}</div>` : "")
     + `</li>`;
 }
 
@@ -101,6 +117,7 @@ function drawKeys() {
 /** Wires the keys page: its button, its filter, its list. */
 export function setUpKeys() {
   $("#open-keys").addEventListener("click", () => openKeys());
+  readAhead();
   $("#keys-close").addEventListener("click", closeKeys);
   $input("#keys-search").addEventListener("input", (ev) => { page.filter = /** @type {HTMLInputElement} */ (ev.target).value; drawKeys(); });
   $("#keys-list").addEventListener("click", (ev) => {
