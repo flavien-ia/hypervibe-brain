@@ -35,8 +35,12 @@ export function lockedBrain(settings) {
 }
 
 // The guards named by pieces in a command (a path joined in the code handed
-// to node, a variable): the floor's name, and "guards" as a name of its own.
-const NAMED = (command) => /executive/i.test(command) && /(^|[^a-z0-9_-])guards([^a-z0-9_-]|$)/i.test(command);
+// to node, a variable): the floor's name, and "guards" as a piece of a path,
+// after a slash or a quote and before a slash, a quote or a dot (2026-12-01:
+// the word in a sentence, "your skills and guards" in a label of the view,
+// refused commands that wrote no guard, a reading piped to another program
+// among them).
+const NAMED = (command) => /executive/i.test(command) && /(^|[\\/'"`])guards([\\/'"`.]|$)/im.test(command);
 // A path written from the brain's folder, whatever the folder the tool stands in.
 const RELATIVE = /(^|\/)executive\/(\.\/)*guards(\/|\.json$)/i;
 
