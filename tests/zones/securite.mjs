@@ -570,6 +570,9 @@ try {
       ["Bash", { command: `cat ${memory}/note.md 2>/dev/null | wc -l` }],
       ["mcp__mail__create_draft", { to: "someone@example.invalid", body: "see executive summary" }],
       ["mcp__mail__create_draft", { to: "someone@example.invalid", subject: "executive/guards/readme.md" }],
+      // (2026-12-01) The two words in a sentence, not in a path: a label of the view written, a search for them.
+      ["Bash", { command: `python -c "open('labels.js','w').write('executive: \\"Your skills and guards\\"')"` }],
+      ["Bash", { command: `grep -rn "executive.*guards" ${fwd(SCRIPTS)} | head -3` }],
       ["Bash", { command: `ls ${fwd(HB)}/logs` }],
       ...(CASELESS ? [] : [["Edit", { file_path: `${b}/EXECUTIVE/Guards/send-guard.mjs` }]]),
     ].filter(([tool, input]) => locks(tool, input) !== "pass").map(([tool, input]) => `${tool} ${JSON.stringify(input).slice(0, 160)}`);

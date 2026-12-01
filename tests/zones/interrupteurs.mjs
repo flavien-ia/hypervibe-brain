@@ -348,6 +348,20 @@ try {
     check("told once: its next message says nothing more", said("talk-1", before) === "");
     if (statSync(after).birthtimeMs > 0) check("a conversation that started after the switch has it already: it is not told", said("talk-2", after) === "");
     else console.log("  (this disk gives no birth time to a file: a conversation started later is told too, which does no harm)");
+    // (2026-12-01) The very first message of a conversation comes before its transcript exists.
+    check("the very first message of a new conversation, before its transcript is written, is not told", said("talk-3", join(talk, "not-yet.jsonl")) === "");
+    // Switched off then on again: for a conversation open before both, nothing changed.
+    const before2 = join(talk, "before-2.jsonl");
+    writeFileSync(before2, "", "utf8");
+    await new Promise((r) => setTimeout(r, 60));
+    const flip = (to) => spawnSync(process.execPath, ["--input-type=module", "-e", `import { noteSwitch } from ${JSON.stringify(pathToFileURL(join(PLUGIN, "scripts", "reload-reminder.mjs")).href)}; noteSwitch("other-plugin@a-market", "${to}");`], { env: base, encoding: "utf8" });
+    flip("off");
+    await new Promise((r) => setTimeout(r, 20));
+    flip("on");
+    check("a plugin switched off then on again is no change for a conversation open before: it is not told", said("talk-4", before2) === "");
+    await new Promise((r) => setTimeout(r, 20));
+    flip("off");
+    check("switched off once more, it is a change again: told", /other-plugin switched off/.test(said("talk-4", before2)));
   }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
