@@ -1,11 +1,11 @@
 ---
 name: executive
-description: Keeps the person's own skills and guards in the brain, beside the notes - brings in what is left in Claude Code's folders, puts everything back on a new computer, and switches a skill or a whole harness off and on. When the person says /brain:executive, "my skills", "range mes skills", "switch off the skill X", "désactive la skill X", "coupe le harnais Y", "rallume X".
+description: Keeps the person's own skills, guards and instructions to their AI in the brain, beside the notes - brings in what is left in Claude Code's folders, puts everything back on a new computer, and switches a skill or a whole harness off and on. When the person says /brain:executive, "my skills", "range mes skills", "switch off the skill X", "désactive la skill X", "coupe le harnais Y", "rallume X".
 ---
 
 # /brain:executive - What the AI knows how to do
 
-The brain has two floors. The knowledge (the notes) is what the person knows, thinks and decided. The executive floor is what their AI knows how to do: their own skills, and the guards (hooks) that frame them. It lives in the brain (`executive/` of its folder) so that another computer, or another AI plugged into the brain, finds it. Claude Code still finds each skill where it looks for it: its folder holds a link to the brain, and the skill is called by `/name` as before.
+The brain has two floors. The knowledge (the notes) is what the person knows, thinks and decided. The executive floor is what their AI knows how to do: their own skills, the guards (hooks) that frame them, and their instructions to it (who they are, their standing rules, how they like to work). It lives in the brain (`executive/` of its folder) so that another computer, or another AI plugged into the brain, finds it. Claude Code still finds each skill where it looks for it: its folder holds a link to the brain, and the skill is called by `/name` as before.
 
 ## Communication
 - Reply in the person's language. Plain words: "your skill now lives in your brain, and Claude finds it as before", never "a junction" or "a symlink".
@@ -101,6 +101,32 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" adopt-guard <file> [--wit
 **Check that a guard answers the same before and after**: before moving it, run it on two or three harmless cases (a command it lets through, one it refuses), the same cases after, from the brain. Never a case that sends, buys or opens a window. A different answer: say it, and give the guard back from its copy (the result names the copy).
 
 A file the settings run but that is not a guard (a sound at the end of an answer): it can come in the same way, if the person wants; it will be locked too.
+
+## Their instructions to their AI
+
+What their global CLAUDE.md (`~/.claude/CLAUDE.md`) says of them lives in the brain too, in `executive/AGENTS.md`, the name several AI tools read: written once, carried to their other computers with the brain, kept if they change AI. Claude Code reads it through one line of their CLAUDE.md, an import it follows in every conversation.
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/instructions.mjs" state
+```
+
+`exists` and `lines`: what the brain holds; `linked`: whether the line is laid on this computer; `claudeMdLines`: the size of their CLAUDE.md.
+
+**Bringing them in**, when the brain holds none yet: read their CLAUDE.md whole, and sort it in two.
+- **Theirs**, which goes into `executive/AGENTS.md`: who they are and what they do, their standing rules ("always", "never", the words they use), their conventions of writing and of code, where their memory lives, what they decided about how their AI works with them. Kept in their words, in their language, in the same order; nothing summarised away.
+- **This computer's**, which stays in the CLAUDE.md: its paths, the tools installed on it and how to call them, its scripts, its services and their pitfalls, the background programs it runs. And always **the blocks the plugins keep there** (between their marks, such as the brain's own rules): never moved, never touched.
+
+When a line is both (a rule that names a path of this computer), it stays in the CLAUDE.md. Show the person the two lists (titles of sections, and what is split), and only on their yes: write `executive/AGENTS.md`, take what moved out of the CLAUDE.md (a copy of it is kept first: say where), then lay the line:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/instructions.mjs" link
+```
+
+It lays `@<brain>/executive/AGENTS.md` at the top of their CLAUDE.md, once, and keeps a copy of it before. Say that a new conversation reads both at once, and that the conversations already open keep what they read when they opened.
+
+**On another computer**, the brain already holds them: lay the line only (`link`), then read that computer's CLAUDE.md and offer to take out what now repeats the AGENTS.md.
+
+There is no lock on the file, on purpose: the person and their AI write it as they wrote their CLAUDE.md. A rule the person gives in a conversation ("from now on...") that is about them goes into it; one about this computer goes into the CLAUDE.md. `unlink` takes the line off.
 
 ## A new computer, or a brain moved
 

@@ -78,9 +78,10 @@ import { readDirectory } from "./directory.mjs";
 import { ledgers, namedSources, notesNaming, written } from "./ledger.mjs";
 import { LEDGER as MEMORY_LEDGER, PER_FILE, archivePending, find as findMemory } from "./memory.mjs";
 import { candidates as executiveLeft, state as executiveFloor } from "./executive.mjs";
+import { instructionsState } from "./instructions.mjs";
 import { preflight } from "./preflight.mjs";
 
-export const STEPS = ["computer", "vault", "brain", "view", "sources", "live", "token", "cap", "executive", "keys", "alert", "routines"];
+export const STEPS = ["computer", "vault", "brain", "view", "sources", "live", "token", "cap", "executive", "instructions", "keys", "alert", "routines"];
 export const BLOCKS = ["writings", "memory", "conversations", "documents", "contacts"];
 /**
  * The parts of the start, in their order: each holds steps, or the blocks of
@@ -93,7 +94,7 @@ export const PARTS = [
   { id: "container", steps: ["brain", "view"] },
   { id: "tools", steps: ["sources", "live", "token", "cap"] },
   { id: "knowledge", blocks: BLOCKS },
-  { id: "executive", steps: ["executive", "keys"] },
+  { id: "executive", steps: ["executive", "instructions", "keys"] },
   { id: "life", steps: ["alert", "routines"] },
 ];
 // What a person may say of a step or of a block, beyond what the facts say.
@@ -105,7 +106,7 @@ export const PARTS = [
 // start go on, and comes back once nothing else is left to do.
 // (The executive floor, 2026-11-23: "done" when the person brought in what
 // they wanted and leaves the rest where it is.)
-const STEP_MARKS = { sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"], keys: ["later", "declined"] };
+const STEP_MARKS = { sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"], instructions: ["later", "declined"], keys: ["later", "declined"] };
 // THE VAULT HAS NO MARK (2026-11-29, decision of the author): it is a prerequisite of the whole
 // Hypervibe ecosystem, set up in the first part. It cannot be declined nor kept for later.
 const BLOCK_MARKS = ["done", "later", "never"];
@@ -229,6 +230,23 @@ function keysFact(vault) {
   return { state: undescribed ? "todo" : "done", listed: keys.length, ...(undescribed ? { undescribed } : {}) };
 }
 
+/**
+ * THE PERSON'S INSTRUCTIONS IN THE BRAIN (2026-12-02, instructions.mjs): what
+ * their global CLAUDE.md said of them, in <brain>/executive/AGENTS.md, read by
+ * Claude Code through one line of that CLAUDE.md. Done once the file holds
+ * something and the line is laid on this computer.
+ */
+function instructionsFact() {
+  try {
+    const s = instructionsState();
+    // Nothing to bring in: no instructions in the brain, and none of the person's own in the CLAUDE.md (the plugins' blocks are not theirs).
+    if (!(s.exists && s.lines > 0) && !s.claudeMdOwnLines) return { state: "na" };
+    return { state: s.exists && s.lines > 0 && s.linked ? "done" : "todo", exists: s.exists, linked: s.linked, ...(s.exists ? { lines: s.lines } : {}) };
+  } catch {
+    return { state: "todo" };
+  }
+}
+
 /** Where a part stands, from what it holds. */
 function partState(states) {
   if (states.every((s) => s === "na")) return "na";
@@ -327,6 +345,10 @@ export function startState() {
     cap: { state: !names.length || !runner ? "na" : capped.length || mark("cap") === "done" ? "done" : "todo", caps: Object.fromEntries(judges.map((j) => [j.name, judgeSettings(j.def).dailyTokens])), ...(uncapped.length && capped.length ? { uncapped } : {}) },
     // (What the person said of the floor is kept over the facts: they may leave a skill where it is.)
     executive: { ...executive, state: allowed("executive") ? mark("executive") : executive.state },
+    instructions: (() => {
+      const f = instructionsFact();
+      return { ...f, state: f.state === "todo" && allowed("instructions") ? mark("instructions") : f.state };
+    })(),
     keys: { ...keys, state: keys.state === "todo" && allowed("keys") ? mark("keys") : keys.state },
     // The alert: a real channel is chosen (letter.mjs setup).
     alert: { state: cfg.letter?.channel && cfg.letter.channel !== "none" ? "done" : allowed("alert") ? mark("alert") : "todo", channel: cfg.letter?.channel ?? "none" },

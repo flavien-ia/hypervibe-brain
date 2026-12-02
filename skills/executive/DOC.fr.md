@@ -1,6 +1,6 @@
 # /brain:executive
 
-Range dans votre brain **ce que votre IA sait faire** : vos propres skills, et les garde-fous qui les encadrent. C'est l'étage exécutif du brain, à côté de l'étage du savoir (vos fiches). Claude Code les retrouve là où il les cherche toujours, et une autre IA branchée sur votre brain les trouve aussi.
+Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les garde-fous qui les encadrent, et vos consignes à votre IA. C'est l'étage exécutif du brain, à côté de l'étage du savoir (vos fiches). Claude Code les retrouve là où il les cherche toujours, et une autre IA branchée sur votre brain les trouve aussi.
 
 ## Quand l'utiliser
 
@@ -8,6 +8,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, et l
 - Vous avez des garde-fous (des hooks qui demandent ou refusent avant un geste risqué) et voulez que l'IA ne puisse plus les modifier
 - Vous installez votre brain sur un nouvel ordinateur et voulez y retrouver vos skills et vos garde-fous
 - Vous voulez savoir où en est l'étage exécutif : ce qui est rangé, ce qui reste dans les dossiers de Claude Code, ce qui n'est plus en place
+- Vous voulez que vos consignes à votre IA (qui vous êtes, vos règles, votre façon de travailler) vivent dans votre brain, et vous suivent sur un autre ordinateur ou une autre IA
 - Vous voulez éteindre une de vos skills, ou un plugin entier, sans le perdre : « désactive la skill X », « coupe le harnais Y », et plus tard « rallume X »
 
 ## Comment ça se passe
@@ -17,13 +18,15 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, et l
 3. **Le rangement** : chaque skill choisie part dans votre brain, une copie est gardée avant, et un lien reste à sa place : vous l'appelez par sa /commande comme avant.
 4. **Les garde-fous** : Claude les interroge sur quelques cas sans risque avant et après le déplacement, pour vérifier qu'ils répondent pareil. Un garde-fou qui appelle un fichier à côté de lui (une fenêtre de confirmation) part avec ce fichier.
 5. **Sur un nouvel ordinateur** : Claude repose les liens de vos skills et rebranche vos garde-fous. Vos skills sont là à la session suivante. Ce que vous avez éteint reste éteint.
-6. **Éteindre et rallumer** : vous dites quoi éteindre, Claude le fait et vous dit quand cela prend effet. Une de vos skills disparaît de Claude Code tout de suite et reste dans votre brain ; un plugin s'éteint à votre prochaine session. Si le plugin vérifie certaines actions avant qu'elles se fassent, Claude vous demande d'abord, puisque cette protection part avec lui.
+6. **Vos consignes** : Claude lit les instructions générales de Claude Code et les trie avec vous. Ce qui vous concerne (qui vous êtes, vos règles, vos conventions) part dans votre brain ; ce qui est propre à cet ordinateur (ses chemins, ses outils installés) reste où il est, comme les blocs que tiennent les plugins. Une ligne relie les deux : Claude Code lit vos consignes depuis votre brain à chaque conversation. Une copie est gardée avant.
+7. **Éteindre et rallumer** : vous dites quoi éteindre, Claude le fait et vous dit quand cela prend effet. Une de vos skills disparaît de Claude Code tout de suite et reste dans votre brain ; un plugin s'éteint à votre prochaine session. Si le plugin vérifie certaines actions avant qu'elles se fassent, Claude vous demande d'abord, puisque cette protection part avec lui.
 
 ## Ce que ça crée pour vous
 
 - Un dossier `executive/` dans votre brain : vos skills, vos garde-fous, et la façon dont chacun est branché
 - Vos skills, appelées comme avant, mais dont chaque amélioration est une amélioration de votre brain
 - Des garde-fous que l'IA ne peut ni modifier ni déplacer : vous seul les changez
+- Vos consignes à votre IA dans `executive/AGENTS.md`, que vous et votre IA modifiez librement, comme avant
 - Dans la vue en direct, le calque **Harnais** : vos skills et vos plugins en couronne autour des outils, une skill qui s'allume quand l'IA s'en sert
 - Une copie de tout ce qui a été déplacé, dans les sauvegardes de votre ordinateur
 - La liste de ce que vous avez éteint, gardée dans votre brain : elle vous suit sur un autre ordinateur, et une autre IA branchée sur votre brain laisse aussi ces skills de côté
