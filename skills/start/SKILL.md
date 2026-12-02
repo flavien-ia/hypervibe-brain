@@ -150,9 +150,12 @@ What their AI knows how to do: their own skills and the guards (hooks) that fram
 | `next` | What it is, in the person's words | Hand over to |
 |---|---|---|
 | `executive` | their skills and guards left in Claude Code's own folders, brought into the brain, where Claude still finds them | invoke `/brain:executive` |
+| `instructions` | what they told their AI about them (who they are, their rules, how they work), moved from Claude Code's global instructions into the brain, which Claude still reads | invoke `/brain:executive` (its part "Their instructions to their AI") |
 | `keys` | the keys of their vault, listed in the brain with what each is for and the skills that use it, never a value | invoke `/brain:_keys` |
 
 The step is read from the facts: to do while skills or hooks are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). A person who brings in some and leaves the rest where it is has settled it: `start.mjs mark executive done` (`mark executive later` to decide another day). Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
+
+Their instructions (`instructions`): to do while the brain holds no `executive/AGENTS.md`, or while this computer's CLAUDE.md does not read it; done when both are in place; `na` when there is nothing to bring in (no instructions in the brain, and nothing of their own in their CLAUDE.md beside the blocks the plugins keep there: say nothing of it then). It can be kept for later (`start.mjs mark instructions later`) or declined (`mark instructions declined`).
 
 The keys (`keys`): to do while the list was never read from the vault, or a key in it has no description yet; done when every key says what it is for. It can be kept for later (`start.mjs mark keys later`) or declined (`mark keys declined`). Then one sentence on the view: the key button, beside the index, opens the list.
 

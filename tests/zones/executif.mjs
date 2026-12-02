@@ -160,6 +160,41 @@ try {
   const lines = existsSync(used) ? readFileSync(used, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
   check("the Skill tool and a /command typed are noted, a plain message is not", lines.length === 2 && lines[0].skill === "devis" && lines[1].skill === "hypervibe:seo", JSON.stringify(lines));
   check("only the name of the skill, never the text of the message", lines.every((l) => !JSON.stringify(l).includes("audit")));
+
+  // THE PERSON'S INSTRUCTIONS IN THE BRAIN (2026-12-02, instructions.mjs).
+  console.log("\nThe person's instructions to their AI live in the brain, read through one line of the global CLAUDE.md");
+  {
+    const ins = (...args) => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "instructions.mjs"), ...args], { env, encoding: "utf8" });
+      try { return JSON.parse(r.stdout.trim().split("\n").pop()); } catch { return { raw: r.stdout + r.stderr }; }
+    };
+    const claudeMd = join(HOME, ".claude", "CLAUDE.md");
+    const stepOf = () => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "start.mjs"), "state"], { env, encoding: "utf8" });
+      try { return JSON.parse(r.stdout).steps.find((x) => x.id === "instructions")?.state; } catch { return r.stdout.slice(0, 200) + r.stderr.slice(0, 200); }
+    };
+    writeFileSync(claudeMd, "<!-- hypervibe-brain:rules -->\n## Rules of the brain\n- a rule kept by a plugin\n<!-- /hypervibe-brain:rules -->\n", "utf8");
+    check("nothing of the person's own to bring in (a CLAUDE.md that holds only a plugin's block): the step does not apply", stepOf() === "na", stepOf());
+    const machine = "# This computer\r\n\r\nThe tools installed here.\r\n\r\n<!-- brain-rules:start -->\r\n- a rule kept by a plugin\r\n<!-- brain-rules:end -->\r\n";
+    writeFileSync(claudeMd, machine, "utf8");
+    let s = ins("state");
+    check("nothing in the brain yet: the state says so, and the line is not laid", s.ok && s.exists === false && s.linked === false && s.claudeMdLines > 0 && s.line === `@${fwd(join(BRAIN, "executive", "AGENTS.md"))}`, JSON.stringify(s));
+    const refused = ins("link");
+    check("no line is laid while the brain holds no instructions", refused.ok === false && readFileSync(claudeMd, "utf8") === machine, JSON.stringify(refused));
+    mkdirSync(join(BRAIN, "executive"), { recursive: true });
+    writeFileSync(join(BRAIN, "executive", "AGENTS.md"), "# Who I am\n\nAlways in French.\n", "utf8");
+    const linked = ins("link");
+    const after = readFileSync(claudeMd, "utf8");
+    check("the line is laid at the top, once, with a copy kept before, and the rest of the file is left to the letter (its line endings and a plugin's block)", linked.ok && linked.linked && existsSync(linked.copy ?? "") && after.split("\r\n")[1] === linked.line && after.endsWith(machine) && ins("link").unchanged === true && after === readFileSync(claudeMd, "utf8"), after.slice(0, 300));
+    s = ins("state");
+    check("the state then says it is read", s.linked === true && s.exists === true && s.lines === 2, JSON.stringify(s));
+    const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "start.mjs"), "state"], { env, encoding: "utf8" });
+    let step = null;
+    try { step = JSON.parse(r.stdout).steps.find((x) => x.id === "instructions"); } catch { step = null; }
+    check("the start's step of the instructions is done, in the part of the executive floor", step?.state === "done", r.stdout.slice(0, 300) + r.stderr.slice(0, 300));
+    const off = ins("unlink");
+    check("unlink takes the line and its comment off, and gives the file back as it was", off.ok && off.linked === false && readFileSync(claudeMd, "utf8") === machine && ins("unlink").unchanged === true, readFileSync(claudeMd, "utf8").slice(0, 200));
+  }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
     try { rmSync(BASE, { recursive: true, force: true }); break; } catch { /* a file still held */ }

@@ -117,6 +117,20 @@ Tes garde-fous et hooks se tiennent au bord intérieur de la couronne : en face 
 
 La couronne se cale sur la taille de la fenêtre : les noms des outils ont une taille fixe à l'écran, donc plus la fenêtre est petite, plus la couronne s'écarte de l'anneau. Les étages vus de biais (essayés le 22 et le 23 novembre 2026, avec les outils sur leur propre étage ou sur chaque étage) restent dans le code, inactifs (`ISO.tilt` dans `state.js`).
 
+## Les consignes de la personne à son IA
+
+Depuis le 2 décembre 2026, ce que la personne dit d'elle à son IA vit aussi dans l'étage : `<brain>/executive/AGENTS.md`, le nom que plusieurs outils d'IA lisent. Qui elle est, ses règles permanentes, ses conventions, sa façon de travailler : écrit une fois, emporté sur ses autres ordinateurs avec le brain, gardé si elle change d'IA.
+
+**Claude Code le lit par une ligne de ses instructions générales** (`~/.claude/CLAUDE.md`) : `@<brain>/executive/AGENTS.md`, un import qu'il suit au début de chaque conversation, quel que soit son dossier. Vérifié le 2 décembre 2026 : depuis les instructions générales, l'import d'un fichier situé ailleurs se fait sans question ; depuis le `CLAUDE.md` d'un projet, il attend une approbation que `claude -p` ne montre pas. Un chemin qui contient un espace s'écrit avec une barre oblique inverse devant chaque espace.
+
+**Ce qui reste dans le `CLAUDE.md`** : ce qui est propre à l'ordinateur (ses chemins, ses outils installés et leurs pièges, ses scripts, ses programmes de fond) et les blocs que les plugins y tiennent (`rules-block.mjs`, ceux des harnais), jamais déplacés.
+
+**Le tri est un jugement** : la skill `/brain:executive` le fait avec la personne, qui voit les deux listes avant que rien ne bouge. Le script `scripts/instructions.mjs` ne fait que dire où en sont les choses (`state`), et poser ou retirer la ligne (`link`, `unlink`), une copie du `CLAUDE.md` gardée avant dans `~/.hypervibe-brain/backups/`.
+
+**Aucun verrou, par choix** (décision du 2 décembre 2026) : la personne et son IA écrivent ce fichier comme elles écrivaient le `CLAUDE.md`, au même niveau de protection. Il n'est pas un garde-fou.
+
+Au démarrage (`/brain:start`), c'est l'étape `instructions` de la partie « L'exécutif » : faite quand le fichier tient quelque chose et que la ligne est posée sur cet ordinateur ; sans objet quand il n'y a rien à ranger (aucune consigne dans le brain, et rien d'autre dans le `CLAUDE.md` que les blocs des plugins). Elle peut être remise à plus tard ou écartée. Les tests : `tests/zones/executif.mjs`.
+
 ## Une autre IA branchée sur le brain
 
 Depuis le 23 novembre 2026, le serveur MCP du brain sert les skills de l'étage à une IA qui n'est pas Claude Code (`scripts/skills-mcp.mjs`). Il le sait par le nom que l'IA donne en se connectant : Claude Code (`claude-code`) trouve ses skills tout seul par les liens, et ne reçoit rien de plus (une skill apparaîtrait deux fois).
