@@ -8,7 +8,7 @@
 //   node tests/zones/ecritures.mjs [--keep]
 
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, ftruncateSync, openSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -614,6 +614,89 @@ try {
     writeFileSync(brainJson, keptBrain, "utf8");
     git("reset", "-q");
     node("save.mjs", ["--now"]);
+
+    // THE WHOLE BRAIN (2026-12-04): everything the .gitignore lets through, the executive floor included.
+    {
+      const put = (rel, text) => {
+        mkdirSync(join(BRAIN, rel, ".."), { recursive: true });
+        writeFileSync(join(BRAIN, rel), text, "utf8");
+      };
+      const inGit = () => git("ls-tree", "-r", "--name-only", "HEAD").out;
+      put("executive/skills/essai/SKILL.md", "---\nname: essai\ndescription: A skill of the person.\n---\n\n# Essai\n");
+      put("executive/AGENTS.md", "# Who I am\n\nAlways in French.\n");
+      put("executive/scripts/own.mjs", "console.log('a script of the person');\n");
+      put("a-file-at-the-root.md", "Anything the person keeps in their brain.\n");
+      r = node("save.mjs", ["--now"]);
+      check("the save takes the whole brain: the person's skills, instructions and scripts, and a file anywhere in it", r.ok && ["executive/skills/essai/SKILL.md", "executive/AGENTS.md", "executive/scripts/own.mjs", "a-file-at-the-root.md"].every((f) => inGit().includes(f)) && git("status", "--porcelain").out.trim() === "", r.out + git("status", "--porcelain").out);
+      // Whatever the .gitignore says (a brain created long ago has an older one).
+      const ignoreFile = join(BRAIN, ".gitignore");
+      const keptIgnore = read(ignoreFile);
+      writeFileSync(ignoreFile, "", "utf8");
+      put(".env", "A_NAME=a-value\n");
+      put("executive/skills/essai/.env.local", "A_NAME=a-value\n");
+      put("index/brain.sqlite-wal", "x");
+      put("vault/danger-zone/never.md", "never leaves\n");
+      put("executive/skills/essai/node_modules/x/index.js", "x\n");
+      r = node("save.mjs", ["--now"]);
+      check("never, whatever the .gitignore says: a secrets file, the index, what never leaves the computer, installed packages", r.ok && ![".env", "brain.sqlite", "danger-zone", "node_modules"].some((f) => inGit().includes(f)), r.out + inGit().split("\n").filter((l) => /env|sqlite|danger|node_modules/.test(l)).join(" "));
+      writeFileSync(ignoreFile, keptIgnore, "utf8");
+      for (const gone of [".env", "executive/skills/essai/.env.local", "index/brain.sqlite-wal", "vault/danger-zone", "executive/skills/essai/node_modules"]) rmSync(join(BRAIN, gone), { recursive: true, force: true });
+      node("save.mjs", ["--now"]);
+
+      // NO SECRET LEAVES WITH A SAVE (save-secrets.mjs). (The suspect line: an SSH account at an address of the documentation range.)
+      const suspect = "ssh deploy@203.0.113.7";
+      put("executive/skills/essai/deploy.md", `# How it is deployed\n\nIt goes there:\n${suspect}\n`);
+      put("executive/skills/essai/notes.md", "A file with nothing to hide.\n");
+      r = node("save.mjs", ["--now"]);
+      check(
+        "a new file that seems to hold a secret stays out of the commit, said by its line and its kind and never by its value; the rest is saved, and the save ends in failure",
+        !r.ok && /seems to hold a secret \(a server's address with its SSH account, line 4\): executive\/skills\/essai\/deploy\.md/.test(r.out) && !r.out.includes("203.0.113.7") && !inGit().includes("deploy.md") && inGit().includes("executive/skills/essai/notes.md") && /saved: /.test(r.out),
+        r.out,
+      );
+      const chk = JSON.parse(node("save-secrets.mjs", ["check"]).out.trim().split("\n").pop());
+      check("what the next save would hold back is asked without saving anything", chk.ok && chk.held.length === 1 && chk.held[0].path === "executive/skills/essai/deploy.md" && chk.held[0].found[0].line === 4 && !JSON.stringify(chk).includes("203.0.113.7"), JSON.stringify(chk));
+      r = node("save-secrets.mjs", ["allow", "executive/skills/essai/deploy.md"], { env: { HVBRAIN_WHO: "ai:judge" } });
+      check("a background Claude cannot say that a line is no secret", !r.ok && /only the person/.test(r.out), r.out);
+      r = node("save-secrets.mjs", ["allow", "executive/skills/essai/deploy.md"]);
+      const allowed = JSON.parse(read(brainJson)).save?.allowed?.["executive/skills/essai/deploy.md"] ?? [];
+      const after = node("save.mjs", ["--now"]);
+      check("the person allows the line: the save takes the file, and keeps the line's fingerprint, not the line", r.ok && allowed.length === 1 && !read(brainJson).includes("203.0.113.7") && after.ok && inGit().includes("deploy.md"), r.out + after.out);
+      // Only what a change ADDS is read: a line already in git does not hold the file back, another suspect line does.
+      writeFileSync(join(BRAIN, "executive/skills/essai/deploy.md"), `${read(join(BRAIN, "executive/skills/essai/deploy.md"))}\nA line added later, with nothing to hide.\n`, "utf8");
+      r = node("save.mjs", ["--now"]);
+      const plain = r.ok && git("status", "--porcelain").out.trim() === "";
+      const plainSaid = `${r.out} [${git("status", "--porcelain").out.trim()}]`;
+      writeFileSync(join(BRAIN, "executive/skills/essai/deploy.md"), `${read(join(BRAIN, "executive/skills/essai/deploy.md"))}\nAnd the other one: ssh root@198.51.100.9\n`, "utf8");
+      r = node("save.mjs", ["--now"]);
+      check("only what a change adds is read: the file goes with a harmless change, and is held back when the change adds another suspect line", plain && !r.ok && /line 8/.test(r.out) && !git("show", "HEAD:executive/skills/essai/deploy.md").out.includes("198.51.100.9"), `${plainSaid} | ${r.out}`);
+      rmSync(join(BRAIN, "executive/skills/essai/deploy.md"), { force: true });
+      // What programs write as data is not read: an address with its parameters in the catalogue is no key.
+      put("catalogue/posts.jsonl", `${JSON.stringify({ address: "post://1", title: "A post", url: "sftp://deploy@203.0.113.9/watch" })}\n`);
+      r = node("save.mjs", ["--now"]);
+      check("the data programs write (the catalogue, the index, the journals) is not read by the scan", r.ok && inGit().includes("catalogue/posts.jsonl"), r.out);
+      // A file too large for a host.
+      const fd = openSync(join(BRAIN, "executive/skills/essai/film.bin"), "w");
+      ftruncateSync(fd, 51 * 1024 * 1024);
+      closeSync(fd);
+      r = node("save.mjs", ["--now"]);
+      check("a file too large for a host stays out, and is said", !r.ok && /too large/.test(r.out) && !inGit().includes("film.bin"), r.out);
+      rmSync(join(BRAIN, "executive/skills/essai/film.bin"), { force: true });
+      // What a hand writes outside the notes rests thirty minutes first, new or modified; what the brain's programs write goes at once.
+      put("executive/skills/essai/being-written.md", "A file a session is still writing.\n");
+      put("sources/zone/state.json", '{ "written": "by a program" }\n');
+      r = node("save.mjs");
+      const waits = !inGit().includes("being-written.md") && /still being edited/.test(r.out) && !git("status", "--porcelain", "--", "sources/zone").out.trim();
+      const old = new Date(Date.now() - 31 * 60_000);
+      utimesSync(join(BRAIN, "executive/skills/essai/being-written.md"), old, old);
+      r = node("save.mjs");
+      check("a skill or a script just written waits thirty minutes like a note being edited, while what the brain's programs write goes at once", waits && r.ok && inGit().includes("being-written.md"), r.out);
+      // (The scenes that follow start from a brain without an executive floor.)
+      rmSync(join(BRAIN, "executive"), { recursive: true, force: true });
+      rmSync(join(BRAIN, "a-file-at-the-root.md"), { force: true });
+      rmSync(join(BRAIN, "catalogue", "posts.jsonl"), { force: true });
+      writeFileSync(brainJson, keptBrain, "utf8");
+      node("save.mjs", ["--now"]);
+    }
 
     // A brain that is not a repository, and a git that cannot answer.
     const home2 = join(BASE, "home-no-git");
