@@ -11,3 +11,6 @@ viz/
 # What Claude read on this computer: a promotion signal, never shared.
 index/reads.jsonl
 index/mcp-journal.jsonl
+# The plugin's own working files.
+index/*.lock
+index/catalogue-pending.jsonl

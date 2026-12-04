@@ -487,8 +487,36 @@ export function isRunner(cfg = config()) {
 
 /** What only the runner writes and commits. Everything else in the brain is canon. */
 export const DERIVED = [/^index\/embeddings\//, /^index\/(annuaire|directory)\.json$/, /^index\/promotions\.jsonl$/, /^index\/signals\.json$/, /^index\/health\.json$/, /^reviews\//, /^sources\/[^/]+\/(seen|state)\.json$/];
-/** What the saves commit at all: anything else in the folder stays out of git. */
-export const OWNED = [/^vault\//, /^catalogue\/[^/]+\.jsonl$/, /^journal\/[^/]+\.jsonl$/, /^index\/(reads|mcp-journal)\/[^/]+\.jsonl$/, /^index\/embeddings\//, /^reviews\//, /^sources\//, /^index\/(annuaire|directory)\.json$/, /^index\/promotions\.jsonl$/, /^index\/signals\.json$/, /^index\/health\.json$/, /^(BRAIN|SOURCES)\.md$/, /^brain\.json$/, /^hyperbrain\.json$/];
+// THE SAVE TAKES THE WHOLE BRAIN (2026-12-04). Until then it took a list (OWNED,
+// below): the notes, the vectors, the sources, a few settings. The executive
+// floor (the person's skills, guards, instructions, the list of their keys)
+// was in the brain's folder and in none of its commits: a week of work on the
+// skills sat on one computer, which the documentation said followed the person
+// everywhere. The save now takes everything the brain's .gitignore lets
+// through, but for what is never in git whatever that file says (a brain
+// created long ago has an older .gitignore): what holds secrets, what is
+// rebuilt, what never leaves the computer.
+export const NEVER_SAVED = [
+  /(^|\/)\.env(\.[^/]*)?$/,
+  /(^|\/)node_modules\//,
+  /^index\/[^/]+\.sqlite([-.][^/]*)?$/,
+  /^index\/(reads|mcp-journal)\.jsonl$/,
+  // The plugin's own working files in the brain's folder: a lock held for a
+  // few seconds, texts waiting for their vector. (Found by the bench of two
+  // computers the day the save took everything: the lock of the
+  // synchronisation was committed, and each computer then met the other's.)
+  /^index\/[^/]+\.lock$/,
+  /^index\/catalogue-pending\.jsonl$/,
+  /^vault\/danger-zone\//,
+  /(^|\/)\.git\//,
+];
+/** Whether the save never takes this path, whatever the brain's .gitignore says. */
+export const neverSaved = (rel) => NEVER_SAVED.some((re) => re.test(String(rel).replace(/\\/g, "/")));
+/** A file larger than this stays out of the save, and is said: a host refuses it, and the push would fail every evening after. */
+export const SAVE_MAX_BYTES = 50 * 1024 * 1024;
+
+/** What the saves took until 2026-12-04; kept for a brain's own `ownership` rules, read below. */
+export const OWNED =[/^vault\//, /^catalogue\/[^/]+\.jsonl$/, /^journal\/[^/]+\.jsonl$/, /^index\/(reads|mcp-journal)\/[^/]+\.jsonl$/, /^index\/embeddings\//, /^reviews\//, /^sources\//, /^index\/(annuaire|directory)\.json$/, /^index\/promotions\.jsonl$/, /^index\/signals\.json$/, /^index\/health\.json$/, /^(BRAIN|SOURCES)\.md$/, /^brain\.json$/, /^hyperbrain\.json$/];
 
 // A brain may add its own rules in brain.json, `ownership`:
 //   "canon":   files any computer commits (settings kept by hand...)

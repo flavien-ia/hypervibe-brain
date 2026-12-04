@@ -14,6 +14,7 @@ Une page dit ce que fait le plugin et pourquoi, sans recopier le code. Elle se t
 | [Les réglages propres à chaque brain](reglages.md) | Où se met chaque sorte de règle propre à une personne, qui la lit et quand, les clés de `brain.json`, les réglages des suggestions et des rappels des leçons |
 | [Les clés de l'IA](cles.md) | La liste des clés que le brain tient sans aucune valeur, sa relève depuis le coffre, ce que la vue en montre et pourquoi la page s'ouvre tout de suite |
 | [L'oubli](oubli.md) | La durabilité et la vivacité d'une fiche, ce qui compte comme un usage, ce qui n'est jamais proposé, la lettre et les réponses, une fiche archivée |
+| [La sauvegarde du brain](sauvegarde.md) | Ce qu'elle prend (tout le brain), ce qu'elle ne prend jamais, le contrôle des secrets avant chaque commit et la façon d'autoriser une ligne retenue à tort |
 | [Le rythme du brain](rythme.md) | Les deux horloges, le tic commun, la pile d'un juge, ce qui se passe quand un passage est long, la source qui attend un coffre fermé |
 
 ## Les pages à écrire

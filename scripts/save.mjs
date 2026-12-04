@@ -3,8 +3,15 @@
 //
 // "At rest": new notes, deleted notes, and modified notes that have not moved
 // for 30 minutes. A note edited a minute ago may be half written by a session
-// still at work: it waits for the next save. The vectors, the reviews and the
-// brain's own documents go with it. Code and anything else are never taken.
+// still at work: it waits for the next save.
+//
+// THE WHOLE BRAIN (2026-12-04): everything the brain's .gitignore lets through
+// goes with it, the executive floor included (the person's skills, guards,
+// instructions, scripts), which no save took before. Never: what lib.mjs names
+// (NEVER_SAVED: secrets files, the index, what never leaves the computer), a
+// file too large for a host, and a file whose change seems to add a secret
+// (save-secrets.mjs): that one stays out, is said by its line and its kind,
+// and the save ends in failure so that the evening's alert tells the person.
 //
 //   node scripts/save.mjs [--now] [--no-push]    (--now: ignore the 30-minute rest)
 //
@@ -14,7 +21,8 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ROOT, computerName, config, isDerived, isOwned, isRunner, readVault, readWritten, requireBrain, setWritten, textProblem, userConfig, validate } from "./lib.mjs";
+import { ROOT, SAVE_MAX_BYTES, computerName, config, isDerived, isOwned, isRunner, neverSaved, readVault, readWritten, requireBrain, setWritten, textProblem, userConfig, validate } from "./lib.mjs";
+import { sayHeld, suspects } from "./save-secrets.mjs";
 
 requireBrain();
 import { commitPaths, pushIfAgreed, repoState, tryGit } from "./git.mjs";
@@ -71,12 +79,14 @@ const status = listed.out.split("\0").filter(Boolean);
 const paths = [];
 const waiting = [];
 const conflicted = [];
+const fresh = new Set(); // what git does not know yet: read whole by the scan of secrets
+const tooLarge = [];
 for (let i = 0; i < status.length; i++) {
   const entry = status[i];
   const code = entry.slice(0, 2);
   const path = entry.slice(3);
   if (code[0] === "R" || code[0] === "C") i++; // the old name follows a rename
-  if (!isOwned(path, cfgNow)) continue;
+  if (neverSaved(path)) continue;
   if (!runner && isDerived(path, cfgNow)) continue;
   // A file being written beside its place by another program of the brain
   // (lib.mjs writeFileAtomic) is gone in an instant: naming it would refuse the whole save.
@@ -87,7 +97,29 @@ for (let i = 0; i < status.length; i++) {
     conflicted.push(path);
     continue;
   }
-  if (code.includes("?") || code.includes("D") || code.includes("A") || !path.startsWith("vault/")) {
+  if (!code.includes("D")) {
+    let size = 0;
+    try {
+      size = statSync(join(ROOT, path)).size;
+    } catch {
+      size = 0; // gone meanwhile
+    }
+    if (size > SAVE_MAX_BYTES) {
+      tooLarge.push(path);
+      continue;
+    }
+  }
+  if (code.includes("?") || code.includes("A")) fresh.add(path.replace(/\\/g, "/"));
+  // AT ONCE: what is removed, a new note, and what the brain's own programs
+  // write (the sources' state, the vectors, the journals, the settings: the
+  // list the save took before it took everything). AT REST FIRST, thirty
+  // minutes without moving: a note being edited, and everything a hand writes
+  // elsewhere in the brain, new or modified (a skill, a script, a file another
+  // session is still working on: the bench of two computers showed the save
+  // taking such a draft the minute it was written).
+  const inVault = path.startsWith("vault/");
+  const programs = !inVault && isOwned(path, cfgNow);
+  if (code.includes("D") || programs || (inVault && (code.includes("?") || code.includes("A")))) {
     paths.push(path);
     continue;
   }
@@ -113,6 +145,27 @@ const refused = paths.filter((p) => bad.has(p));
 for (const p of refused) paths.splice(paths.indexOf(p), 1);
 for (const p of refused) console.log(`NOT saved, invalid: ${p}: ${bad.get(p)}`);
 if (refused.length) process.exitCode = 1;
+for (const p of tooLarge) console.log(`NOT saved, too large for a save (more than ${Math.round(SAVE_MAX_BYTES / 1048576)} MB): ${p}. Keep it out of the brain, or name it in the brain's .gitignore.`);
+if (tooLarge.length) process.exitCode = 1;
+// NO SECRET LEAVES WITH A SAVE (save-secrets.mjs): a file whose change seems
+// to add one stays out of the commit, the others go in. Its line and its kind
+// are said, never its value.
+{
+  let held = [];
+  try {
+    held = suspects(paths, fresh, cfgNow);
+  } catch (e) {
+    console.log(`NOT saved: the check for secrets could not run (${String(e?.message ?? e).slice(0, 200)}). Nothing was committed.`);
+    process.exit(1);
+  }
+  for (const h of held) {
+    const at = paths.findIndex((p) => p.replace(/\\/g, "/") === h.path);
+    if (at >= 0) paths.splice(at, 1);
+    console.log(`NOT saved, seems to hold a secret (${sayHeld(h)}): ${h.path}. Move the value to a vault and keep its name only; a line wrongly held back is allowed by the person (save-secrets.mjs allow).`);
+    logEvent({ act: "signal", who: "save", what: "secret-held", file: h.path, found: h.found.map(({ line, kind }) => ({ line, kind })) });
+  }
+  if (held.length) process.exitCode = 1;
+}
 for (const p of conflicted) console.log(`NOT saved, in conflict: ${p}: it was changed in two places and holds both versions. Nothing is lost. Open a conversation and say: "solve the conflict of my brain".`);
 if (conflicted.length) process.exitCode = 1;
 
