@@ -1,6 +1,6 @@
 # /brain:executive
 
-Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les garde-fous qui les encadrent, et vos consignes à votre IA. C'est l'étage exécutif du brain, à côté de l'étage du savoir (vos fiches). Claude Code les retrouve là où il les cherche toujours, et une autre IA branchée sur votre brain les trouve aussi.
+Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les scripts qu'elles appellent, les garde-fous qui les encadrent, et vos consignes à votre IA. C'est l'étage exécutif du brain, à côté de l'étage du savoir (vos fiches). Claude Code les retrouve là où il les cherche toujours, et une autre IA branchée sur votre brain les trouve aussi.
 
 ## Quand l'utiliser
 
@@ -9,6 +9,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 - Vous installez votre brain sur un nouvel ordinateur et voulez y retrouver vos skills et vos garde-fous
 - Vous voulez savoir où en est l'étage exécutif : ce qui est rangé, ce qui reste dans les dossiers de Claude Code, ce qui n'est plus en place
 - Vous voulez que vos consignes à votre IA (qui vous êtes, vos règles, votre façon de travailler) vivent dans votre brain, et vous suivent sur un autre ordinateur ou une autre IA
+- Vous allez changer d'ordinateur et voulez que rien des réglages de votre IA ne reste derrière : vos scripts, vos tâches planifiées, la liste de vos plugins
 - Vous voulez éteindre une de vos skills, ou un plugin entier, sans le perdre : « désactive la skill X », « coupe le harnais Y », et plus tard « rallume X »
 
 ## Comment ça se passe
@@ -17,16 +18,19 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 2. **Le choix** : Claude vous propose de ranger ce qui reste, et vous choisissez quoi (tout, une partie, rien).
 3. **Le rangement** : chaque skill choisie part dans votre brain, une copie est gardée avant, et un lien reste à sa place : vous l'appelez par sa /commande comme avant.
 4. **Les garde-fous** : Claude les interroge sur quelques cas sans risque avant et après le déplacement, pour vérifier qu'ils répondent pareil. Un garde-fou qui appelle un fichier à côté de lui (une fenêtre de confirmation) part avec ce fichier.
-5. **Sur un nouvel ordinateur** : Claude repose les liens de vos skills et rebranche vos garde-fous. Vos skills sont là à la session suivante. Ce que vous avez éteint reste éteint.
-6. **Vos consignes** : Claude lit les instructions générales de Claude Code et les trie avec vous. Ce qui vous concerne (qui vous êtes, vos règles, vos conventions) part dans votre brain ; ce qui est propre à cet ordinateur (ses chemins, ses outils installés) reste où il est, comme les blocs que tiennent les plugins. Une ligne relie les deux : Claude Code lit vos consignes depuis votre brain à chaque conversation. Une copie est gardée avant.
-7. **Éteindre et rallumer** : vous dites quoi éteindre, Claude le fait et vous dit quand cela prend effet. Une de vos skills disparaît de Claude Code tout de suite et reste dans votre brain ; un plugin s'éteint à votre prochaine session. Si le plugin vérifie certaines actions avant qu'elles se fassent, Claude vous demande d'abord, puisque cette protection part avec lui.
+5. **Vos scripts** : les programmes que vos skills appellent partent dans votre brain d'un seul geste, et restent joignables là où ils étaient. Rien ne vous est demandé quand un script tourne ; une seule fois, sur un autre ordinateur qui les reçoit.
+6. **Sur un nouvel ordinateur** : Claude repose les liens de vos skills et de vos scripts, rebranche vos garde-fous, remet vos tâches planifiées, et vous lit la liste de vos plugins avec l'endroit d'où installer chacun. Vos skills sont là à la session suivante. Ce que vous avez éteint reste éteint.
+7. **Vos consignes** : Claude lit les instructions générales de Claude Code et les trie avec vous. Ce qui vous concerne (qui vous êtes, vos règles, vos conventions) part dans votre brain ; ce qui est propre à cet ordinateur (ses chemins, ses outils installés) part dans un fichier de votre brain qui porte le nom de cet ordinateur ; les blocs que tiennent les plugins restent où ils sont. Deux lignes les relient : Claude Code lit les deux depuis votre brain à chaque conversation. Une copie est gardée avant.
+8. **Éteindre et rallumer** : vous dites quoi éteindre, Claude le fait et vous dit quand cela prend effet. Une de vos skills disparaît de Claude Code tout de suite et reste dans votre brain ; un plugin s'éteint à votre prochaine session. Si le plugin vérifie certaines actions avant qu'elles se fassent, Claude vous demande d'abord, puisque cette protection part avec lui.
 
 ## Ce que ça crée pour vous
 
 - Un dossier `executive/` dans votre brain : vos skills, vos garde-fous, et la façon dont chacun est branché
 - Vos skills, appelées comme avant, mais dont chaque amélioration est une amélioration de votre brain
 - Des garde-fous que l'IA ne peut ni modifier ni déplacer : vous seul les changez
-- Vos consignes à votre IA dans `executive/AGENTS.md`, que vous et votre IA modifiez librement, comme avant
+- Vos consignes à votre IA dans `executive/AGENTS.md`, et ce qui est propre à chaque ordinateur dans `executive/computers/`, que vous et votre IA modifiez librement, comme avant
+- Vos scripts dans `executive/scripts/`, sauvegardés avec votre brain
+- À chaque sauvegarde, une copie de ce qui ne peut pas être déplacé : les réglages de Claude Code sur cet ordinateur (pour référence), les consignes de vos tâches planifiées, et la liste de vos plugins avec l'endroit d'où vient chacun
 - Dans la vue en direct, le calque **Harnais** : vos skills et vos plugins en couronne autour des outils, une skill qui s'allume quand l'IA s'en sert
 - Une copie de tout ce qui a été déplacé, dans les sauvegardes de votre ordinateur
 - La liste de ce que vous avez éteint, gardée dans votre brain : elle vous suit sur un autre ordinateur, et une autre IA branchée sur votre brain laisse aussi ces skills de côté
@@ -41,6 +45,9 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 
 - Les plugins que vous installez ne sont pas déplacés : chacun est un produit, avec son propre dépôt. La vue les montre à côté de vos skills.
 - Pour changer un garde-fou, ouvrez son fichier vous-même : l'IA n'y a pas accès, c'est le principe.
+- Une fois vos consignes dans votre brain, votre IA n'écrit plus dans les instructions générales de Claude Code : une nouvelle règle va dans votre brain, où elle vous suit. Les plugins y tiennent toujours leurs propres blocs.
+- Des réglages qui semblent contenir une clé ne sont pas copiés dans votre brain : la sauvegarde vous dit quelle variable, jamais sa valeur. Rangez la clé dans un coffre et la copie se fait.
+- Rien de tout cela ne part dans la copie en ligne de votre brain : cela décrit un ordinateur et ce qui y tourne.
 - `/brain:status` vous dit si une skill ou un garde-fou n'est plus en place.
 - Trois mots : une **skill** est un savoir-faire écrit, que votre IA suit quand vous l'appelez ; un **harnais** est un plugin que vous avez installé, un lot de skills avec parfois ses propres vérifications ; un **garde-fou** est une vérification à vous, qui encadre votre IA.
 - Dans la vue en direct, l'interrupteur est dans la fiche de chacune de vos skills et de chaque harnais (cliquez sur le nom de son arc). Ce qui est éteint reste dessiné, estompé.

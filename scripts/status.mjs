@@ -97,7 +97,7 @@ try {
 let approvals = null;
 try {
   const p = await pending();
-  if (p.count) approvals = { count: p.count, guards: p.guards.map((g) => ({ file: g.file, why: g.why })), skills: p.skills.map((s) => ({ name: s.folder, why: s.why })), sources: p.sources.map((s) => ({ name: s.name, kind: s.kind, why: s.why })), data: p.data.map((d) => ({ scheme: d.scheme, why: d.why })), watch: p.watch, how: p.how };
+  if (p.count) approvals = { count: p.count, guards: p.guards.map((g) => ({ file: g.file, why: g.why })), skills: p.skills.map((s) => ({ name: s.folder, why: s.why })), scripts: (p.scripts ?? []).map((s) => ({ files: s.files, why: s.why })), sources: p.sources.map((s) => ({ name: s.name, kind: s.kind, why: s.why })), data: p.data.map((d) => ({ scheme: d.scheme, why: d.why })), watch: p.watch, how: p.how };
 } catch {
   approvals = null;
 }
@@ -168,7 +168,7 @@ else {
   // What needs the person comes first.
   if (s.lastAlert) console.log(`  ALERT of ${s.lastAlert.date.slice(0, 10)}: ${s.lastAlert.problems.join(" ; ")}`);
   for (const j of s.judgesFailing) console.log(`  JUDGE ${j.down ? "DOWN" : "failing"}: ${j.name}, ${j.failures} run(s) failed in a row since ${String(j.failingSince ?? "?").slice(0, 16)} (${j.cause}), ${j.waiting} item(s) waiting: ${j.lastError}`);
-  if (s.approvals) console.log(`  WAITING FOR YOUR APPROVAL on this computer (not running meanwhile): ${[...s.approvals.guards.map((g) => `guard ${g.file}`), ...s.approvals.skills.map((k) => `skill ${k.name}`), ...s.approvals.sources.map((x) => `${x.kind} ${x.name}`), ...s.approvals.data.map((d) => `data ${d.scheme}://`), ...s.approvals.watch.map((w) => `folder ${w}`)].join(", ")}. In a terminal of yours: ${s.approvals.how?.byHand ?? "trust.mjs guide"}`);
+  if (s.approvals) console.log(`  WAITING FOR YOUR APPROVAL on this computer (not running meanwhile): ${[...s.approvals.guards.map((g) => `guard ${g.file}`), ...s.approvals.skills.map((k) => `skill ${k.name}`), ...(s.approvals.scripts ?? []).map((k) => `your scripts (${k.files} files)`), ...s.approvals.sources.map((x) => `${x.kind} ${x.name}`), ...s.approvals.data.map((d) => `data ${d.scheme}://`), ...s.approvals.watch.map((w) => `folder ${w}`)].join(", ")}. In a terminal of yours: ${s.approvals.how?.byHand ?? "trust.mjs guide"}`);
   if (s.executive?.skillSecrets.length) console.log(`  A SKILL SEEMS TO HOLD A SECRET (it works as before; a brain is saved and synchronised): ${s.executive.skillSecrets.map((k) => `${k.skill} (${k.lines.slice(0, 4).map((l) => `${l.file} line ${l.line}: ${l.kind}`).join("; ")}${k.count > 4 ? `; and ${k.count - 4} more` : ""})`).join(" ; ")}`);
   if (s.executive?.skillsOff.length || s.executive?.harnessesOff.length) console.log(`  switched off in the brain: ${[...s.executive.skillsOff.map((k) => `skill ${k}`), ...s.executive.harnessesOff.map((h) => `harness ${h}`)].join(", ")}`);
   if (s.folderWritableBy) console.log(`  WARNING: the brain's folder can be changed by ${s.folderWritableBy}, not by you alone`);

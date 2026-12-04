@@ -7,8 +7,10 @@
 //   node scripts/executive.mjs adopt-guard <file> [--with <file>...]
 //                                                    moves ~/.claude/hooks/<file> into the brain, and points the settings at it;
 //                                                    --with: a file it uses beside it (a window, a list), moved and locked with it
+//   node scripts/executive.mjs adopt-scripts         moves ~/.claude/scripts into the brain (executive/scripts), and links it back
 //   node scripts/executive.mjs place                 puts back every link and every guard the brain holds AND the person approved here
 //   node scripts/executive.mjs trust guard|skill <name>   (in the person's own terminal) approves one, then places it
+//   node scripts/executive.mjs trust scripts scripts      the same for the folder of the person's scripts
 //   node scripts/executive.mjs candidates            what is left in ~/.claude to bring in: skills, hooks (with what each says it does)
 //   node scripts/executive.mjs switch skill <name> on|off
 //                                                    one of the person's own skills, hidden from the AI or shown again
@@ -85,6 +87,17 @@
 // platform's own: the floor keeps it in executive/guards.json and writes it in
 // the platform's settings.
 //
+// THE PERSON'S OWN SCRIPTS FOLLOW THE SAME ROAD (2026-12-04). The programs
+// their skills and their routines call lived in the platform's folder
+// (~/.claude/scripts), named there by many skills: left behind, a brain
+// carried to another computer brought skills that called programs that were
+// not there. The folder is kept in the brain (executive/scripts), whole, and
+// the platform's folder is a link to it, so every path written in a skill goes
+// on working. Like a skill, it is open to the AI and to the person; like a
+// skill, it is asked ONCE on a computer that receives it, before the link is
+// laid (trust.mjs, scriptsPending), and never again when a script runs or
+// changes there. Nothing in it is run by the plugin.
+//
 // THE BRAIN HOLDS CODE HERE, AND ONLY HERE. Everywhere else a brain is data and
 // the code lives in the plugin (lib.mjs); this floor is the person's own code,
 // which no plugin update may touch. A file is never deleted: what is moved is
@@ -98,15 +111,17 @@ import { logEvent } from "./journal.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
 import { noteSwitch } from "./reload-reminder.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
-import { NOT_THE_PERSON, approval, approve, guardPending, guardPrint, personAsks, skillPending, skillPrint } from "./trust.mjs";
+import { NOT_THE_PERSON, approval, approve, guardPending, guardPrint, personAsks, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
 
 export const FLOOR = join(ROOT, "executive");
 export const SKILLS = join(FLOOR, "skills");
 export const GUARDS = join(FLOOR, "guards");
 export const MANIFEST = join(FLOOR, "guards.json");
 export const SWITCHES = join(FLOOR, "switches.json");
+export const SCRIPTS = join(FLOOR, "scripts");
 const PLATFORM = join(HOME, ".claude");
 const PLATFORM_SKILLS = join(PLATFORM, "skills");
+const PLATFORM_SCRIPTS = join(PLATFORM, "scripts");
 const PLATFORM_HOOKS = join(PLATFORM, "hooks");
 const SETTINGS = join(PLATFORM, "settings.json");
 const INSTALLED = join(PLATFORM, "plugins", "installed_plugins.json");
@@ -145,8 +160,9 @@ export function skillHead(dir) {
 }
 
 /** Where a path of the platform's skills leads: "linked" to the brain, "missing", or "other" (a folder of its own, or a link elsewhere). */
-function placement(name) {
-  const at = join(PLATFORM_SKILLS, name);
+const placement = (name) => placementOf(join(PLATFORM_SKILLS, name), join(SKILLS, name));
+/** The same for any link of the platform to a folder of the floor. */
+function placementOf(at, target) {
   let st;
   try {
     st = lstatSync(at);
@@ -156,7 +172,7 @@ function placement(name) {
   if (!st.isSymbolicLink()) return "other";
   try {
     realpathSync.native(at); // a link that leads nowhere is not a link to the brain
-    return same(at, join(SKILLS, name)) ? "linked" : "other";
+    return same(at, target) ? "linked" : "other";
   } catch {
     return "other";
   }
@@ -315,10 +331,12 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
       // read-only settings folder: the copy that is there goes on serving
     }
   }
+  const scripts = scriptsState();
   // WHAT WAITS FOR THE PERSON'S APPROVAL, in one list (the status says it first).
   const pending = [
     ...guards.filter((g) => g.pending).map((g) => ({ kind: "guard", name: g.file, why: g.pending })),
     ...[...skills, ...shared].filter((s) => s.pending).map((s) => ({ kind: "skill", name: s.folder, why: s.pending })),
+    ...(scripts.pending ? [{ kind: "scripts", name: "scripts", why: scripts.pending }] : []),
   ];
   return {
     ok: true,
@@ -326,6 +344,7 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
     skills: skills.map((s) => ({ ...s, file: fwd(join(SKILLS, s.folder, "SKILL.md")) })),
     shared,
     guards,
+    scripts,
     pending,
     ...(pending.length ? { approve: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window` } : {}),
     ...(carried.length ? { carried } : {}),
@@ -801,6 +820,82 @@ export function adoptSkill(name, { shared = false } = {}) {
   };
 }
 
+/**
+ * The person's own scripts: whether the brain holds them, how many files, and
+ * where the platform's folder leads ("linked" to the brain, "missing", or
+ * "other": a folder of its own, not brought in yet, or a link elsewhere).
+ * `pending`: why the link waits for the person on this computer, or null.
+ */
+export function scriptsState() {
+  const inBrain = existsSync(SCRIPTS);
+  const placed = placementOf(PLATFORM_SCRIPTS, SCRIPTS);
+  return {
+    folder: fwd(SCRIPTS),
+    inBrain,
+    files: inBrain ? scriptsCount() : 0,
+    platform: fwd(PLATFORM_SCRIPTS),
+    placed,
+    pending: inBrain && placed === "missing" ? scriptsPending() : null,
+  };
+}
+
+/** The link the platform reads, to the scripts in the brain. */
+function linkScripts() {
+  mkdirSync(PLATFORM, { recursive: true });
+  symlinkSync(resolve(SCRIPTS), PLATFORM_SCRIPTS, "junction");
+}
+
+/**
+ * Moves the person's scripts (~/.claude/scripts) into the brain and links them
+ * back. A copy is kept first; the original leaves only once the brain holds it
+ * whole. A program of the folder that is running may hold it: then nothing
+ * moves, and it is said.
+ */
+export function adoptScripts() {
+  requireBrain();
+  const was = placementOf(PLATFORM_SCRIPTS, SCRIPTS);
+  if (was === "linked") return { ok: true, already: true, in: fwd(SCRIPTS) };
+  if (was === "missing") return { ok: false, error: `no folder of scripts in ${fwd(PLATFORM)} (${fwd(PLATFORM_SCRIPTS)}): nothing to bring in` };
+  if (lstatSync(PLATFORM_SCRIPTS).isSymbolicLink()) return { ok: false, error: `${fwd(PLATFORM_SCRIPTS)} is a link to ${fwd(readlinkSync(PLATFORM_SCRIPTS))}: it is someone else's, left as it is` };
+  if (!lstatSync(PLATFORM_SCRIPTS).isDirectory()) return { ok: false, error: `${fwd(PLATFORM_SCRIPTS)} is not a folder: nothing moved` };
+  if (existsSync(SCRIPTS) && readdirSync(SCRIPTS).length) return { ok: false, error: `the brain holds scripts already (${fwd(SCRIPTS)}): nothing moved. Bring the files of ${fwd(PLATFORM_SCRIPTS)} into it by hand, remove that folder, then run place` };
+  const saved = backup("scripts", PLATFORM_SCRIPTS);
+  mkdirSync(FLOOR, { recursive: true });
+  if (existsSync(SCRIPTS)) rmdirSync(SCRIPTS); // empty, checked above
+  // One rename when it can be (the same disk, nothing running in it): whole or
+  // not at all. Otherwise a copy, and the original set aside in one rename
+  // before it is removed, so that a folder in use is left exactly as it was.
+  try {
+    renameSync(PLATFORM_SCRIPTS, SCRIPTS);
+  } catch {
+    const aside = `${PLATFORM_SCRIPTS}.moved-${Date.now()}`;
+    cpSync(PLATFORM_SCRIPTS, SCRIPTS, { recursive: true });
+    try {
+      renameSync(PLATFORM_SCRIPTS, aside);
+    } catch (e) {
+      rmSync(SCRIPTS, { recursive: true, force: true });
+      return { ok: false, error: `${fwd(PLATFORM_SCRIPTS)} is in use (${String(e?.code ?? e?.message ?? e).slice(0, 80)}): nothing moved. Close what runs from it (a routine, a terminal standing in it), then try again`, backup: saved };
+    }
+    try {
+      rmSync(aside, { recursive: true, force: true });
+    } catch {
+      // left beside, under its own name: the brain holds everything
+    }
+  }
+  linkScripts();
+  // Brought in from this very computer, at the person's word: approved as they are.
+  approve([["scripts", "scripts", scriptsPrint()]], "adopted");
+  const found = skillSecrets(SCRIPTS);
+  return {
+    ok: placementOf(PLATFORM_SCRIPTS, SCRIPTS) === "linked",
+    in: fwd(SCRIPTS),
+    linkedFrom: fwd(PLATFORM_SCRIPTS),
+    files: scriptsCount(),
+    backup: saved,
+    ...(found.length ? { secrets: secretsSummary(found), warning: `these scripts seem to hold a secret (${saySecrets(found)}). They are in the brain and work as before; the save leaves such a file out and says so. Tell the person, and offer to move the value to a vault or a settings file and leave only its name in the script` } : {}),
+  };
+}
+
 export function adoptGuard(file, companions = []) {
   requireBrain();
   if (!/^[\w.-]+\.m?js$/.test(file)) return { ok: false, error: `not a guard's file name (a .mjs or .js file of ${fwd(PLATFORM_HOOKS)}): ${file}` };
@@ -895,7 +990,16 @@ export function candidates() {
       else loose.push(file);
     }
   }
-  return { ok: true, skills, hooks, loose };
+  // The folder of the person's scripts, when it is a folder of its own (not yet in the brain).
+  let scriptFiles = 0;
+  if (placementOf(PLATFORM_SCRIPTS, SCRIPTS) === "other") {
+    try {
+      if (!lstatSync(PLATFORM_SCRIPTS).isSymbolicLink()) scriptFiles = readdirSync(PLATFORM_SCRIPTS, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
+    } catch {
+      scriptFiles = 0;
+    }
+  }
+  return { ok: true, skills, hooks, loose, ...(scriptFiles ? { scripts: { folder: fwd(PLATFORM_SCRIPTS), files: scriptFiles } } : {}) };
 }
 
 export function place() {
@@ -920,6 +1024,15 @@ export function place() {
     if (s.pending) { pending.push({ kind: "skill", name: s.folder, why: s.pending }); continue; }
     link(s.folder);
     done.push(`skill ${s.folder}`);
+  }
+  // The person's scripts: the link is laid where nothing stands, once they are approved here.
+  if (now.scripts.inBrain) {
+    if (now.scripts.placed === "other") left.push(`scripts: ${fwd(PLATFORM_SCRIPTS)} is a folder of its own, left as it is (adopt-scripts brings it in)`);
+    else if (now.scripts.pending) pending.push({ kind: "scripts", name: "scripts", why: now.scripts.pending });
+    else if (now.scripts.placed === "missing") {
+      linkScripts();
+      done.push("scripts");
+    }
   }
   const settings = readSettings();
   let changed = false;
@@ -982,7 +1095,7 @@ export function place() {
  * THE PERSON APPROVES one guard or one skill as it stands on this computer,
  * then it is placed. Called from their own terminal (the command below, or
  * trust.mjs guide): never by the AI.
- * @param {"guard" | "skill"} kind @param {string} name
+ * @param {"guard" | "skill" | "scripts"} kind @param {string} name
  */
 export function trust(kind, name) {
   requireBrain();
@@ -995,7 +1108,11 @@ export function trust(kind, name) {
   } else if (kind === "skill") {
     if (!/^[\w.-]+$/.test(String(name)) || !existsSync(join(SKILLS, name))) return { ok: false, error: `no skill ${String(name).slice(0, 80)} in the brain's executive floor` };
     approve([["skill", name, skillPrint(name)]], "person");
-  } else return { ok: false, error: "trust guard <file> | trust skill <name>" };
+  } else if (kind === "scripts") {
+    if (!existsSync(SCRIPTS)) return { ok: false, error: "no scripts in the brain's executive floor" };
+    name = "scripts";
+    approve([["scripts", "scripts", scriptsPrint()]], "person");
+  } else return { ok: false, error: "trust guard <file> | trust skill <name> | trust scripts scripts" };
   const placed = place();
   return { ok: true, approved: `${kind} ${name}`, placed: placed.done, ...(placed.pending ? { pending: placed.pending } : {}) };
 }
@@ -1013,6 +1130,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
       const companions = args.flatMap((a, i) => (args[i - 1] === "--with" ? [a] : []));
       out(adoptGuard(arg, companions));
     }
+    else if (command === "adopt-scripts") out(adoptScripts());
     else if (command === "place") out(place());
     else if (command === "switch") {
       const [, kind, name, to] = process.argv.slice(2).filter((x, i, all) => !x.startsWith("--") && all[i - 1] !== "--brain");
@@ -1022,7 +1140,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
     }
     // An approval is the person's own gesture, in a terminal of theirs (trust.mjs).
     else if (command === "trust" && arg && process.argv[4]) out(personAsks() ? trust(arg, process.argv[4]) : NOT_THE_PERSON());
-    else { console.log("usage: executive.mjs state | candidates | adopt-skill <name> | adopt-guard <file> | place | switch skill|harness <name> on|off | trust guard|skill <name> (see the top of scripts/executive.mjs)"); process.exitCode = 1; }
+    else { console.log("usage: executive.mjs state | candidates | adopt-skill <name> | adopt-guard <file> | adopt-scripts | place | switch skill|harness <name> on|off | trust guard|skill|scripts <name> (see the top of scripts/executive.mjs)"); process.exitCode = 1; }
   } catch (e) {
     out({ ok: false, error: String(e?.message ?? e) });
   }

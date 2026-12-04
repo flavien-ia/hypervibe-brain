@@ -13,6 +13,17 @@ Pourquoi : la mémoire de l'IA est passée dans le brain pour qu'une autre IA br
   guards.json          comment chaque garde-fou est branché (événement, outils visés, délai)
 ```
 
+Depuis le 4 décembre 2026, il garde aussi ce qui restait sur l'ordinateur (voir « Tout ce qui sert à l'IA est dans le brain », plus bas) :
+
+```
+  scripts/                       les scripts de la personne, ceux que ses skills et ses routines appellent
+  AGENTS.md                      ses consignes à son IA
+  computers/<poste>.md           ce qui est propre à un ordinateur (ses outils, ses chemins)
+  computers/<poste>.settings.json  la copie des réglages de la plateforme sur cet ordinateur, pour référence
+  scheduled-tasks/<nom>/SKILL.md la copie des consignes de chaque tâche planifiée
+  plugins.json                   la liste des plugins installés, par ordinateur, avec d'où installer chacun
+```
+
 C'est le seul endroit où un brain garde du code : celui de la personne, qu'aucune mise à jour du plugin ne touche.
 
 ## La plateforme les trouve toujours là où elle les cherche
@@ -27,6 +38,7 @@ Un garde-fou reste lancé par les réglages de la plateforme (`~/.claude/setting
 node scripts/executive.mjs state                 # ce que l'étage contient, et si chaque pièce est en place
 node scripts/executive.mjs adopt-skill <nom>     # range ~/.claude/skills/<nom> dans le brain, et pose le lien
 node scripts/executive.mjs adopt-guard <fichier> # range ~/.claude/hooks/<fichier> dans le brain, et rebranche les réglages
+node scripts/executive.mjs adopt-scripts         # range ~/.claude/scripts dans le brain (executive/scripts), et pose le lien
 node scripts/executive.mjs place                 # repose les liens et les branchements de ce qui est approuvé sur ce poste (poste neuf, brain déplacé)
 node scripts/executive.mjs trust guard|skill <nom>  # (dans le terminal de la personne) approuve un garde-fou ou une skill, puis le pose
 node scripts/executive.mjs switch skill <nom> on|off                    # éteint ou rallume une skill de la personne
@@ -123,13 +135,43 @@ Depuis le 2 décembre 2026, ce que la personne dit d'elle à son IA vit aussi da
 
 **Claude Code le lit par une ligne de ses instructions générales** (`~/.claude/CLAUDE.md`) : `@<brain>/executive/AGENTS.md`, un import qu'il suit au début de chaque conversation, quel que soit son dossier. Vérifié le 2 décembre 2026 : depuis les instructions générales, l'import d'un fichier situé ailleurs se fait sans question ; depuis le `CLAUDE.md` d'un projet, il attend une approbation que `claude -p` ne montre pas. Un chemin qui contient un espace s'écrit avec une barre oblique inverse devant chaque espace.
 
-**Ce qui reste dans le `CLAUDE.md`** : ce qui est propre à l'ordinateur (ses chemins, ses outils installés et leurs pièges, ses scripts, ses programmes de fond) et les blocs que les plugins y tiennent (`rules-block.mjs`, ceux des harnais), jamais déplacés.
+**Ce qui reste dans le `CLAUDE.md`** : les blocs que les plugins y tiennent (`rules-block.mjs`, ceux des harnais), jamais déplacés. Ce qui est propre à l'ordinateur (ses chemins, ses outils installés et leurs pièges, ses programmes de fond) y est resté jusqu'au 4 décembre 2026 ; il a depuis son propre fichier dans le brain, lu par une seconde ligne (voir « Tout ce qui sert à l'IA est dans le brain »).
 
 **Le tri est un jugement** : la skill `/brain:executive` le fait avec la personne, qui voit les deux listes avant que rien ne bouge. Le script `scripts/instructions.mjs` ne fait que dire où en sont les choses (`state`), et poser ou retirer la ligne (`link`, `unlink`), une copie du `CLAUDE.md` gardée avant dans `~/.hypervibe-brain/backups/`.
 
-**Aucun verrou, par choix** (décision du 2 décembre 2026) : la personne et son IA écrivent ce fichier comme elles écrivaient le `CLAUDE.md`, au même niveau de protection. Il n'est pas un garde-fou.
+**Aucun verrou, par choix** (décision du 2 décembre 2026) : la personne et son IA écrivent ce fichier comme elles écrivaient le `CLAUDE.md`, au même niveau de protection. Il n'est pas un garde-fou. Ce qui est fermé à l'IA depuis le 4 décembre 2026, c'est l'ancien emplacement : le `CLAUDE.md` lui-même, hors des blocs des plugins, pour qu'aucune règle ne retourne s'y perdre.
 
 Au démarrage (`/brain:start`), c'est l'étape `instructions` de la partie « L'exécutif » : faite quand le fichier tient quelque chose et que la ligne est posée sur cet ordinateur ; sans objet quand il n'y a rien à ranger (aucune consigne dans le brain, et rien d'autre dans le `CLAUDE.md` que les blocs des plugins). Elle peut être remise à plus tard ou écartée. Les tests : `tests/zones/executif.mjs`.
+
+## Tout ce qui sert à l'IA est dans le brain
+
+Décision du 3 décembre 2026, faite le 4 : ce qui sert à l'IA de la personne et vivait encore dans les dossiers de la plateforme passe dans le brain, pour qu'un ordinateur neuf se remonte depuis le brain seul. Trois façons, selon ce que la plateforme permet.
+
+### Ce qui se relie : les scripts
+
+Les scripts de la personne (`~/.claude/scripts`, les programmes que ses skills et ses routines appellent) vivent dans `executive/scripts`, et le dossier de la plateforme est un lien vers eux : chaque chemin écrit dans une skill continue de marcher. `executive.mjs adopt-scripts` fait le déplacement, d'un seul geste : une copie d'abord, puis un renommage (tout ou rien) ; si le dossier est en cours d'usage, rien ne bouge et c'est dit.
+
+Ils suivent la règle des skills, pas celle des garde-fous : ouverts à la personne et à son IA, et **approuvés une fois par ordinateur**. L'ordinateur qui les fait entrer les approuve par ce geste. Un ordinateur qui les reçoit avec le brain ne pose le lien qu'après l'accord de la personne (`pending` de `place`, une ligne de la confirmation « approuve ce qui attend dans mon brain »). Une fois le lien posé, plus rien n'est demandé : ni quand un script tourne, ni quand il change. Le plugin ne lance jamais rien de ce dossier.
+
+### Ce qui se lit par une ligne : le fichier de l'ordinateur
+
+Ce qui est propre à un ordinateur (ses chemins, ses outils installés et leurs pièges, ses programmes de fond) a son fichier : `executive/computers/<poste>.md`, un par ordinateur, sous le nom que le brain donne au poste (`computerName`). `instructions.mjs link` pose sa ligne sous celle des consignes, sur cet ordinateur seulement. Les instructions générales de Claude Code ne gardent alors que ces deux lignes et les blocs des plugins.
+
+**Le verrou des instructions générales** (`hook-instructions.mjs`, lancé avec les autres verrous par `hook-locks.mjs`) : une fois la ligne des consignes posée, l'IA n'écrit plus dans `~/.claude/CLAUDE.md` hors des blocs des plugins. Le refus dit où écrire : ce qui concerne la personne dans `AGENTS.md`, ce qui concerne l'ordinateur dans son fichier. Sans lui, une règle ajoutée par habitude dans le `CLAUDE.md` resterait sur un seul ordinateur et se perdrait avec lui. Ce qu'il laisse passer : une modification qui ne touche que l'intérieur d'un bloc (le texte hors blocs et la liste des blocs restent identiques), toute lecture, et les programmes des plugins qui réécrivent leur bloc. Ce qu'il refuse : Write, Edit et MultiEdit sur ce fichier quand le texte hors blocs changerait, une règle habillée en nouveau bloc, une commande de terminal qui nomme le fichier sans être une simple lecture. Inerte tant que la ligne n'est pas posée. Les deux fichiers du brain, eux, restent sans verrou.
+
+### Ce qui se copie : les réglages, les tâches planifiées, les plugins
+
+Trois choses ne peuvent pas être reliées, donc `platform-keep.mjs` les copie dans le brain **avant chaque sauvegarde** (`save.mjs` l'appelle ; pas une étape du lanceur du soir, qui n'est écrit qu'à l'armement : la copie arrive ainsi avec la mise à jour du plugin, sans rien réarmer). Une copie qui ne change rien n'écrit rien, et ces fichiers sont commités tout de suite, sans le repos de trente minutes, puisqu'un programme les écrit en entier.
+
+- **Les réglages de la plateforme** (`~/.claude/settings.json`) vont dans `computers/<poste>.settings.json`. Une référence, jamais restaurée telle quelle : ses chemins sont ceux du poste, et `place` rebranche déjà les garde-fous. **Refusée en entier** quand le bloc `env` semble contenir une clé (une valeur qui ressemble à un secret, ou un nom qui dit clé, jeton, secret ou mot de passe avec une valeur longue), ou quand le reste du fichier en contient une : la sauvegarde le dit (`NOT kept`), nomme la variable et jamais sa valeur, et finit en échec pour que l'alerte du soir parte.
+- **Les tâches planifiées** (`~/.claude/scheduled-tasks/<nom>/SKILL.md`) : la plateforme ne lit pas une tâche à travers un lien (essai du 3 décembre 2026, description vide tant que le dossier était une jonction). La copie ajoute et met à jour, sans jamais retirer : une tâche absente de ce poste peut vivre sur l'autre. `platform-keep.mjs restore-tasks` les remet sur un ordinateur neuf (une tâche déjà là avec d'autres consignes est laissée, sauf `--force`) ; `forget-task <nom>` en retire une du brain. Le planning lui-même vit dans le compte de la personne.
+- **Les plugins** : `plugins.json`, une liste par ordinateur. Pour chacun, `<plugin>@<marketplace>`, sa version réelle (celle de son manifeste), s'il est allumé, et d'où l'installer : une marketplace sur GitHub (son dépôt), un dossier de l'ordinateur (son chemin et le dépôt que ce dossier suit), ou un fichier téléversé dans l'application (dit comme tel, avec le dépôt que nomme son manifeste). Pas les manifestes bruts de la plateforme. L'adresse d'un dépôt est gardée sans ce qu'elle porterait d'identifiants.
+
+`"keepPlatform": false` dans `brain.json` coupe ces copies. `platform-keep.mjs state` dit ce qui est gardé.
+
+**Rien de tout cela ne part dans la copie en ligne** : `cloud.mjs` n'envoie de l'étage que les skills (et seulement si la personne l'a choisi). Le banc de la copie en ligne le vérifie.
+
+Les tests : `tests/zones/poste.mjs`.
 
 ## Une autre IA branchée sur le brain
 
@@ -146,6 +188,5 @@ Depuis le 23 novembre 2026, le serveur MCP du brain sert les skills de l'étage 
 
 - Une commande du plugin (une skill) pour adopter et reposer sans passer par le terminal.
 - La pause d'un garde-fou par la personne, dans une fenêtre de terminal à elle, comme une approbation (voir « Ce qui n'a pas d'interrupteur »).
-- Les plugins installés : le brain n'en garde pas le code (ce sont des produits, avec leur dépôt), mais il en tiendra le registre pour les réinstaller sur un poste neuf.
 - Les deux étages ensemble, dans une vue isométrique à deux niveaux.
 - La copie du brain dans le nuage (le Worker) ne sert pas encore les skills.
