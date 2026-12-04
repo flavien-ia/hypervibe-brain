@@ -8,6 +8,7 @@ Le démarrage de votre second brain, d'un ordinateur où rien n'est encore insta
 - Pour reprendre le démarrage là où vous l'aviez laissé : Claude vous dit dans quelle partie vous en êtes et continue à partir de là.
 - Quand une autre skill vous dit que l'ordinateur n'est pas prêt.
 - Sur un nouvel ordinateur, même si vous avez déjà un brain ailleurs : Claude le retrouve avant de créer quoi que ce soit.
+- Pour remonter votre IA sur un ordinateur qui reçoit votre brain : installez le plugin, lancez cette commande, et le même démarrage remet vos skills, vos scripts, vos garde-fous et vos consignes, puis vous propose vos tâches planifiées et vos plugins, que vous choisissez un par un.
 
 ## Comment ça se passe
 

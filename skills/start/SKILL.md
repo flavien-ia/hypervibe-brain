@@ -92,7 +92,7 @@ It answers `verdict` and `hand` (whom to hand over to), with what it found: `act
 
 With `missing`, say the folder the settings name: if they know where the brain went, `adopt.mjs --dir` on its new place; otherwise go on as for `none`.
 
-When nothing was found, or GitHub could not be asked (`github.why` is `not-installed` or `not-connected`: say so in one line), ask once: "Do you already have a brain, on another computer or as a cold copy kept on a drive?" A cold copy is restored, never rebuilt: `git clone "<the file>" "<a new folder>"`, then `adopt.mjs --dir "<the new folder>"` (as `/brain:add-backup` says). A brain on another computer that has no online copy yet: set that computer up first (`/brain:add-backup`, then `/brain:add-second-computer` from there). Otherwise, part 1.
+When nothing was found, or GitHub could not be asked (`github.why` is `not-installed` or `not-connected`: say so in one line), ask once, as a choice of three: "Do you want to create your brain, or do you already have one: in a folder of this computer, or kept online (GitHub or another place) or as a cold copy on a drive?" A folder of this computer: `adopt.mjs --dir "<its folder>"`. A brain kept online that the look above could not see (another host than GitHub, or GitHub not connected yet): ask for its address, `git clone "<the address>" "<a new folder>"` (they sign in when git asks), then `adopt.mjs --dir "<the new folder>"`. A cold copy is restored, never rebuilt: `git clone "<the file>" "<a new folder>"`, then `adopt.mjs --dir "<the new folder>"` (as `/brain:add-backup` says). A brain on another computer that has no online copy yet: set that computer up first (`/brain:add-backup`, then `/brain:add-second-computer` from there). Otherwise, part 1.
 
 ## Part 1 - The computer
 
@@ -151,11 +151,14 @@ What their AI knows how to do: their own skills and the guards (hooks) that fram
 |---|---|---|
 | `executive` | their skills and guards left in Claude Code's own folders, brought into the brain, where Claude still finds them | invoke `/brain:executive` |
 | `instructions` | what they told their AI about them (who they are, their rules, how they work), moved from Claude Code's global instructions into the brain, which Claude still reads | invoke `/brain:executive` (its part "Their instructions to their AI") |
+| `belongings` | what their other computer had and this one does not: scheduled tasks, plugins. They choose what comes back | invoke `/brain:executive` (its part "What their other computer had") |
 | `keys` | the keys of their vault, listed in the brain with what each is for and the skills that use it, never a value | invoke `/brain:_keys` |
 
-The step is read from the facts: to do while skills or hooks are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). A person who brings in some and leaves the rest where it is has settled it: `start.mjs mark executive done` (`mark executive later` to decide another day). Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
+The step is read from the facts: to do while skills, hooks or their folder of scripts are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). A person who brings in some and leaves the rest where it is has settled it: `start.mjs mark executive done` (`mark executive later` to decide another day). Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
 
 Their instructions (`instructions`): to do while the brain holds no `executive/AGENTS.md`, or while this computer's CLAUDE.md does not read it; done when both are in place; `na` when there is nothing to bring in (no instructions in the brain, and nothing of their own in their CLAUDE.md beside the blocks the plugins keep there: say nothing of it then). It can be kept for later (`start.mjs mark instructions later`) or declined (`mark instructions declined`).
+
+What their other computer had (`belongings`): to do while the brain keeps scheduled tasks that are not on this computer, or lists plugins of their other computers that are not installed here (the state says how many of each); `na` when nothing is missing, which is the case on the computer that made the brain: say nothing of it then. **Nothing comes back by itself**: the person is shown the two lists and chooses. Once they have chosen (some, all or none), it is settled: `start.mjs mark belongings done` (`mark belongings later` to decide another day, `mark belongings declined` when they want none of it).
 
 The keys (`keys`): to do while the list was never read from the vault, or a key in it has no description yet; done when every key says what it is for. It can be kept for later (`start.mjs mark keys later`) or declined (`mark keys declined`). Then one sentence on the view: the key button, beside the index, opens the list.
 
@@ -175,6 +178,17 @@ A step the person does not want is theirs to decline, after one sentence on what
 ## A second computer
 
 When the state answers `runner: false` (with `runs`, the name of the computer that runs this brain; `computers.mjs state` says the same as `isRunner: false`), the start is a short one: the live reading's token and cap, the background program, the blocks a judge reads and the directory belong to the computer that runs the brain, and show here as `na`. Say in one line that they are settled on the other computer, and offer only what this one needs: the computer made ready, the live view, the executive floor put back in place on this computer (`/brain:executive`), and the evening save (`/brain:add-routines`, the evening save only). `/brain:add-second-computer` says the rest.
+
+## A brain that arrives on a computer
+
+A new computer, a computer set up again, a brain taken back from its online copy or from a cold copy: once part 0 has found the brain and made it this computer's, **the same start puts their AI's whole setup back**, and the person has nothing else to launch. Say it at the outset, in one sentence: "Your brain is here. I now put back what your AI had: your skills, your scripts, your guards, your instructions, then your scheduled tasks and your plugins, and you choose at each step." The steps are those of the parts above, read from the state as always:
+
+1. **What waits for their approval** (part 5, `executive`): everything that came with the brain and can run here (their skills, their scripts, their guards) waits for their yes on this computer. One confirmation for all of it, then it is in place.
+2. **Their instructions** (`instructions`): the lines are laid; this computer has no file of its own yet, and gets one as its tools are installed.
+3. **What their other computer had** (`belongings`): their scheduled tasks and their plugins, their choice.
+4. **Their keys** (`vault`, part 1): they connect their vault; the list of its keys is already in the brain.
+
+What this computer needs beyond that (its own tools, its logins) is written in the file of their last computer (`executive/computers/`) and, when the brain holds one, in its page `executive/RESTORE.md`: read both before telling them what is left to do by hand.
 
 ## End
 

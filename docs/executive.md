@@ -169,6 +169,16 @@ Trois choses ne peuvent pas être reliées, donc `platform-keep.mjs` les copie d
 
 `"keepPlatform": false` dans `brain.json` coupe ces copies. `platform-keep.mjs state` dit ce qui est gardé.
 
+### Un brain qui arrive sur un ordinateur
+
+Décision du 4 décembre 2026 : il n'y a pas d'installateur à part. Le seul geste est d'installer le plugin dans l'IA et de lancer `/brain:start`, sur n'importe quel système et quels que soient les chemins. Le démarrage demande si la personne crée son brain ou en a déjà un (un dossier de l'ordinateur, une copie en ligne, une copie froide), le rend actif, puis **remet tout l'environnement de son IA par ses étapes habituelles** :
+
+- `executive` : ce qui est arrivé avec le brain et peut tourner (skills, scripts, garde-fous) attend l'accord de la personne sur cet ordinateur, puis est posé ;
+- `instructions` : les lignes sont posées ;
+- `belongings` (nouvelle) : ce que son autre ordinateur avait et que celui-ci n'a pas. `platform-keep.mjs missing` le dit : les tâches planifiées gardées dans le brain et absentes ici, les plugins de ses autres ordinateurs non installés ici, chacun avec d'où il vient. **Rien ne revient ni ne s'installe tout seul** : la personne voit les deux listes et choisit. Les tâches choisies reviennent par `restore-tasks --name ...` ; un plugin choisi s'installe par les commandes de la plateforme quand il vient d'un dépôt, et se téléverse à la main quand il vient d'un fichier. L'étape est à faire tant qu'il manque quelque chose, sans objet sur l'ordinateur d'origine, réglée dès que la personne a choisi (`start.mjs mark belongings done`).
+
+Brancher une autre IA que Claude Code suivra le même geste (le plugin installé dans cette IA, puis le démarrage), le jour où le plugin existera dans son format. Ce n'est pas fait.
+
 **Rien de tout cela ne part dans la copie en ligne** : `cloud.mjs` n'envoie de l'étage que les skills (et seulement si la personne l'a choisi). Le banc de la copie en ligne le vérifie.
 
 Les tests : `tests/zones/poste.mjs`.
