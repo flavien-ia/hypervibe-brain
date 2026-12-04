@@ -53,6 +53,7 @@ const SUITES = [
   ["zone: the skills and their documentation", join(ROOT, "tests", "zones", "skills-docs.mjs")],
   ["zone: the keys and the vault at the start", join(ROOT, "tests", "zones", "cles.mjs")],
   ["zone: the executive floor", join(ROOT, "tests", "zones", "executif.mjs")],
+  ["zone: what one computer holds (scripts, its file, settings, tasks, plugins)", join(ROOT, "tests", "zones", "poste.mjs")],
   ["zone: the MCP server and the skills", join(ROOT, "tests", "zones", "mcp-skills.mjs")],
 ];
 

@@ -1,6 +1,6 @@
 # /brain:executive
 
-Keeps in your brain **what your AI knows how to do**: your own skills, the guards that frame them, and your instructions to your AI. It is the executive floor of the brain, beside the floor of knowledge (your notes). Claude Code finds them where it always looks for them, and another AI plugged into your brain finds them too.
+Keeps in your brain **what your AI knows how to do**: your own skills, the scripts they call, the guards that frame them, and your instructions to your AI. It is the executive floor of the brain, beside the floor of knowledge (your notes). Claude Code finds them where it always looks for them, and another AI plugged into your brain finds them too.
 
 ## When to use it
 
@@ -9,6 +9,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the guard
 - You set your brain up on a new computer and want your skills and guards there
 - You want to know where the executive floor stands: what is in, what is left in Claude Code's folders, what is no longer in place
 - You want your instructions to your AI (who you are, your rules, how you work) to live in your brain, and to follow you to another computer or another AI
+- You are about to change computer and want nothing of your AI's setup to stay behind: your scripts, your scheduled tasks, the list of your plugins
 - You want to switch off a skill of yours, or a whole plugin, without losing it: "switch off the skill X", "switch the harness Y off", and later "switch X on again"
 
 ## How it goes
@@ -17,16 +18,19 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the guard
 2. **The choice**: Claude offers to bring in what is left, and you choose what (all, some, none).
 3. **Bringing in**: each skill chosen moves into your brain, a copy is kept first, and a link stays in its place: you call it by its /command as before.
 4. **The guards**: Claude asks them a few harmless cases before and after the move, to check they answer the same. A guard that calls a file beside it (a confirmation window) moves with that file.
-5. **On a new computer**: Claude puts back the links of your skills and wires your guards again. Your skills are there at the next session. What you switched off stays off.
-6. **Your instructions**: Claude reads Claude Code's global instructions and sorts them with you. What is about you (who you are, your rules, your conventions) moves into your brain; what is this computer's own (its paths, its installed tools) stays where it is, as do the blocks the plugins keep. One line links the two: Claude Code reads your instructions from your brain in every conversation. A copy is kept first.
-7. **Switching off and on**: you say what to switch off, Claude does it and tells you when it takes effect. A skill of yours leaves Claude Code at once and stays in your brain; a plugin goes off at your next session. If the plugin checks some actions before they happen, Claude asks you first, since that protection goes with it.
+5. **Your scripts**: the programs your skills call move into your brain in one go, and stay reachable where they were. You are asked nothing when a script runs; only once, on another computer that receives them.
+6. **On a new computer**: Claude puts back the links of your skills and of your scripts, wires your guards again, writes your scheduled tasks back, and reads you the list of your plugins with where to install each one from. Your skills are there at the next session. What you switched off stays off.
+7. **Your instructions**: Claude reads Claude Code's global instructions and sorts them with you. What is about you (who you are, your rules, your conventions) moves into your brain; what is this computer's own (its paths, its installed tools) moves into a file of your brain that bears this computer's name; the blocks the plugins keep stay where they are. Two lines link them: Claude Code reads both from your brain in every conversation. A copy is kept first.
+8. **Switching off and on**: you say what to switch off, Claude does it and tells you when it takes effect. A skill of yours leaves Claude Code at once and stays in your brain; a plugin goes off at your next session. If the plugin checks some actions before they happen, Claude asks you first, since that protection goes with it.
 
 ## What it creates for you
 
 - An `executive/` folder in your brain: your skills, your guards, and how each is wired
 - Your skills, called as before, but each improvement of them is an improvement of your brain
 - Guards the AI can neither change nor move: only you change them
-- Your instructions to your AI in `executive/AGENTS.md`, which you and your AI change freely, as before
+- Your instructions to your AI in `executive/AGENTS.md`, and what is each computer's own in `executive/computers/`, which you and your AI change freely, as before
+- Your scripts in `executive/scripts/`, saved with your brain
+- At each save, a copy of what cannot be moved: Claude Code's settings on this computer (for reference), the instructions of your scheduled tasks, and the list of your plugins with where each one comes from
 - In the live view, the **Harnesses** layer: your skills and your plugins as a crown around the tools, a skill lighting up when the AI uses it
 - A copy of everything moved, in the backups of your computer
 - The list of what you switched off, kept in your brain: it follows you to another computer, and another AI plugged into your brain leaves those skills out too
@@ -41,6 +45,9 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the guard
 
 - The plugins you install are not moved: each is a product, with its own repository. The view shows them beside your skills.
 - To change a guard, open its file yourself: the AI has no access to it, that is the point.
+- Once your instructions live in your brain, your AI no longer writes in Claude Code's global instructions: a new rule goes into your brain, where it follows you. The plugins still keep their own blocks there.
+- Settings that seem to hold a key are not copied into your brain: the save tells you which variable, never its value. Move the key to a vault and the copy goes through.
+- None of this goes to your brain's online copy: it describes a computer and what runs on it.
 - `/brain:status` tells you when a skill or a guard is no longer in place.
 - Three words: a **skill** is know-how written down, which your AI follows when you call it; a **harness** is a plugin you installed, a set of skills with sometimes its own checks; a **guard** is a check of your own that frames your AI.
 - In the live view, the switch is in the card of each of your skills and of each harness (click the name of its arc). What is off stays drawn, faint.

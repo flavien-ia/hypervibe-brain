@@ -218,9 +218,8 @@ export function guardPending(file, entry) {
   return null;
 }
 
-/** The fingerprint of a skill of the floor: every file of its folder. */
-export function skillPrint(name) {
-  const dir = join(ROOT, "executive", "skills", String(name));
+/** The fingerprint of a folder of the floor: every file of it. */
+function folderPrint(dir) {
   const files = [];
   const walk = (d, depth) => {
     let entries = [];
@@ -238,7 +237,11 @@ export function skillPrint(name) {
     }
   };
   walk(dir, 0);
-  return { hash: printFiles(ROOT, files) };
+  return { hash: printFiles(ROOT, files), count: files.length };
+}
+/** The fingerprint of a skill of the floor: every file of its folder. */
+export function skillPrint(name) {
+  return { hash: folderPrint(join(ROOT, "executive", "skills", String(name))).hash };
 }
 /**
  * Why a skill may not be LINKED as it stands, or null. A skill already linked
@@ -250,6 +253,24 @@ export function skillPending(name) {
   const kept = approval("skill", name);
   if (!kept) return "never approved on this computer";
   return kept.hash === skillPrint(name).hash ? null : "changed since its approval";
+}
+
+/**
+ * THE PERSON'S OWN SCRIPTS (2026-12-04): the programs their skills and their
+ * routines call, kept in executive/scripts and linked from the platform's
+ * folder (executive.mjs). One fingerprint for the whole folder, and the rule
+ * of the skills: asked once on a computer that receives them, before the link
+ * is laid; a folder already linked stays so while it changes, and nothing is
+ * ever asked when a script runs.
+ */
+export const scriptsPrint = () => ({ hash: folderPrint(join(ROOT, "executive", "scripts")).hash });
+/** How many files the folder of scripts holds. */
+export const scriptsCount = () => folderPrint(join(ROOT, "executive", "scripts")).count;
+/** Why the scripts may not be LINKED as they stand, or null. */
+export function scriptsPending() {
+  const kept = approval("scripts", "scripts");
+  if (!kept) return "never approved on this computer";
+  return kept.hash === scriptsPrint().hash ? null : "changed since its approval";
 }
 
 // ------------------------------------------------------------ the sources
@@ -458,14 +479,15 @@ export function settle() {
  * it waits.
  */
 export async function pending() {
-  if (!hasBrain()) return { ok: true, count: 0, guards: [], skills: [], sources: [], data: [], watch: [] };
+  if (!hasBrain()) return { ok: true, count: 0, guards: [], skills: [], scripts: [], sources: [], data: [], watch: [] };
   settle();
-  const out = { ok: true, count: 0, guards: [], skills: [], sources: [], data: [], watch: [] };
+  const out = { ok: true, count: 0, guards: [], skills: [], scripts: [], sources: [], data: [], watch: [] };
   try {
     const { state } = await import("./executive.mjs");
     const floor = state({ harnesses: false });
     out.guards = floor.guards.filter((g) => g.pending).map((g) => ({ file: g.file, what: g.what ?? "", hooks: g.hooks.map((h) => ({ event: h.event, matcher: h.matcher ?? "" })), why: g.pending }));
     out.skills = [...floor.skills, ...floor.shared].filter((s) => s.pending).map((s) => ({ folder: s.folder, name: s.name ?? s.folder, description: s.description ?? "", why: s.pending }));
+    if (floor.scripts?.pending) out.scripts = [{ folder: "scripts", files: floor.scripts.files, why: floor.scripts.pending }];
   } catch (e) {
     out.executiveError = String(e?.message ?? e).slice(0, 200);
   }
@@ -486,7 +508,7 @@ export async function pending() {
     if (why) out.data.push({ scheme, tool: String(def.tool ?? scheme), ...dataFacts(def), why });
   }
   out.watch = watchPending().map(fwd);
-  out.count = out.guards.length + out.skills.length + out.sources.length + out.data.length + out.watch.length;
+  out.count = out.guards.length + out.skills.length + out.scripts.length + out.sources.length + out.data.length + out.watch.length;
   if (out.count) out.how = { chat: chatLine(), window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
   return out;
 }
@@ -560,6 +582,10 @@ function plain(item, L) {
     what = L.aSkill(item.name);
     does = said(item.description);
     kept = approval("skill", item.folder);
+  } else if (item.kind === "scripts") {
+    what = L.theScripts(item.files ?? 0);
+    does = L.scriptsDo;
+    kept = approval("scripts", "scripts");
   } else if (item.kind === "source") {
     what = item.sourceKind === "judge" ? L.aJudge(item.name) : L.aProgram(item.name);
     does = said(item.description);
@@ -593,6 +619,7 @@ function itemsOf(p) {
   return [
     ...p.guards.map((g) => ({ kind: "guard", ...g })),
     ...p.skills.map((s) => ({ kind: "skill", ...s })),
+    ...(p.scripts ?? []).map((s) => ({ kind: "scripts", ...s })),
     ...p.sources.map((s) => ({ ...s, kind: "source", sourceKind: s.kind })),
     ...p.data.map((d) => ({ kind: "data", ...d })),
     ...p.watch.map((f) => ({ kind: "watch", folder: f, why: "never approved on this computer" })),
@@ -633,11 +660,12 @@ function printOf(item) {
     return guardPrint(item.file, manifest[item.file]);
   }
   if (item.kind === "skill") return skillPrint(item.folder);
+  if (item.kind === "scripts") return scriptsPrint();
   if (item.kind === "source") return sourcePrint(item.name);
   if (item.kind === "data") return dataPrint(registry()[item.scheme]);
   return { folder: fwd(item.folder) };
 }
-const nameOf = (item) => (item.kind === "guard" ? item.file : item.kind === "skill" ? item.folder : item.kind === "source" ? item.name : item.kind === "data" ? item.scheme : fwd(item.folder));
+const nameOf = (item) => (item.kind === "guard" ? item.file : item.kind === "skill" ? item.folder : item.kind === "scripts" ? "scripts" : item.kind === "source" ? item.name : item.kind === "data" ? item.scheme : fwd(item.folder));
 
 /**
  * The lock's answer to `trust.mjs chat` (hook-locks.mjs): the confirmation
@@ -694,7 +722,7 @@ async function chatApprove() {
   if (!t || typeof t !== "object" || !Array.isArray(t.items)) return refused;
   if (spelled(t.brain ?? "") !== spelled(ROOT) || !(Date.parse(t.until) > Date.now())) return refused;
   settle();
-  const executive = t.items.some((i) => i.kind === "guard" || i.kind === "skill") ? await import("./executive.mjs") : null;
+  const executive = t.items.some((i) => i.kind === "guard" || i.kind === "skill" || i.kind === "scripts") ? await import("./executive.mjs") : null;
   const approved = [];
   const skipped = [];
   for (const i of t.items) {
@@ -703,7 +731,7 @@ async function chatApprove() {
       skipped.push(`${i.kind} ${i.name}: changed since it was shown`);
       continue;
     }
-    if (i.kind === "guard" || i.kind === "skill") {
+    if (i.kind === "guard" || i.kind === "skill" || i.kind === "scripts") {
       const r = executive.trust(i.kind, i.name);
       if (r.ok === false) {
         skipped.push(`${i.kind} ${i.name}: ${r.error}`);
@@ -745,6 +773,8 @@ const SAY = {
     saysNothing: "It does not say what it does",
     aGuard: (f) => `The guard "${f}"`,
     aSkill: (n) => `The skill "${n}"`,
+    theScripts: (n) => `Your own scripts (${n} file${n === 1 ? "" : "s"}), the programs your skills and your routines call`,
+    scriptsDo: "What it does: they are put back where your skills look for them. Asked once on this computer; nothing is asked again when a script runs or changes here",
     aJudge: (n) => `"${n}", a background reader (a Claude that reads what arrives and writes in your brain)`,
     aProgram: (n) => `"${n}", a program of your brain`,
     aData: (s) => `The data source "${s}"`,
@@ -791,6 +821,8 @@ const SAY = {
     saysNothing: "Il ne dit pas ce qu'il fait",
     aGuard: (f) => `Le garde-fou « ${f} »`,
     aSkill: (n) => `La skill « ${n} »`,
+    theScripts: (n) => `Vos scripts (${n} fichier${n === 1 ? "" : "s"}), les programmes que vos skills et vos routines appellent`,
+    scriptsDo: "Ce qu'il fait : ils sont remis là où vos skills les cherchent. Demandé une fois sur cet ordinateur ; rien n'est redemandé quand un script tourne ou change ici",
     aJudge: (n) => `« ${n} », un lecteur de fond (un Claude qui lit ce qui arrive et écrit dans votre brain)`,
     aProgram: (n) => `« ${n} », un programme de votre brain`,
     aData: (s) => `La source de données « ${s} »`,
@@ -864,7 +896,7 @@ async function guide() {
     }
     console.log("");
   };
-  const executive = p.guards.length || p.skills.length ? await import("./executive.mjs") : null;
+  const executive = p.guards.length || p.skills.length || p.scripts.length ? await import("./executive.mjs") : null;
   for (const g of p.guards) await one({ kind: "guard", ...g }, () => executive.trust("guard", g.file));
   // Many skills at once (a computer that has just received the brain): one yes for all, or one by one.
   let skills = p.skills;
@@ -879,6 +911,7 @@ async function guide() {
     console.log("");
   }
   for (const s of skills) await one({ kind: "skill", ...s }, () => executive.trust("skill", s.folder));
+  for (const s of p.scripts) await one({ kind: "scripts", ...s }, () => executive.trust("scripts", "scripts"));
   for (const s of p.sources) await one({ ...s, kind: "source", sourceKind: s.kind }, () => approveSource(s.name, "person"));
   for (const d of p.data) await one({ kind: "data", ...d }, () => approve([["data", d.scheme, dataPrint(registry()[d.scheme])]], "person"));
   for (const f of p.watch) await one({ kind: "watch", folder: f, why: "never approved on this computer" }, () => approveWatch([f], "person"));

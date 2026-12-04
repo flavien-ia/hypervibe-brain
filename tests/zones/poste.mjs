@@ -1,0 +1,283 @@
+// tests/zones/poste.mjs - what one computer holds and the brain keeps
+// (2026-12-04), on throwaway homes and a throwaway brain: the person's own
+// scripts moved into the brain and linked back, asked once on a computer that
+// receives them; the computer's file read through a second line of the global
+// CLAUDE.md; that CLAUDE.md closed to the AI outside the plugins' blocks; the
+// platform's settings, scheduled tasks and list of plugins copied at each
+// save, the settings refused when they seem to hold a key.
+//
+//   node tests/zones/poste.mjs
+
+import { spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const BASE = join(tmpdir(), `hvb-poste-${process.pid}`);
+const HOME = join(BASE, "home");
+const HOME2 = join(BASE, "home2");
+const BRAIN = join(BASE, "brain");
+rmSync(BASE, { recursive: true, force: true });
+
+let failures = 0;
+let total = 0;
+const check = (name, cond, detail = "") => {
+  total++;
+  if (cond) console.log(`  ok    ${name}`);
+  else {
+    failures++;
+    console.log(`  FAIL  ${name}${detail ? `\n        ${String(detail).slice(0, 900)}` : ""}`);
+  }
+};
+const fwd = (p) => p.replaceAll("\\", "/");
+const read = (p) => readFileSync(p, "utf8");
+const envOf = (home) => ({ ...process.env, HVBRAIN_HOME: home, HVBRAIN_DIR: BRAIN, HVBRAIN_NO_WINDOW: "1" });
+const node = (script, args = [], { home = HOME, input } = {}) => {
+  const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", script), ...args], { env: envOf(home), encoding: "utf8", input });
+  let out = null;
+  try { out = JSON.parse(r.stdout); } catch {
+    try { out = JSON.parse(r.stdout.trim().split("\n").pop()); } catch { out = null; }
+  }
+  return { code: r.status, out, raw: r.stdout + r.stderr };
+};
+const git = (...a) => spawnSync("git", ["-C", BRAIN, ...a], { encoding: "utf8" });
+/** What the plugin's locks answer to a tool call: "deny", "ask" or "pass". */
+const lock = (tool, input, home = HOME) => {
+  const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: envOf(home), input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
+  if (!r.stdout.trim()) return { decision: "pass", reason: "" };
+  const o = JSON.parse(r.stdout).hookSpecificOutput ?? {};
+  return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? "") };
+};
+const isLink = (p) => {
+  try { return lstatSync(p).isSymbolicLink(); } catch { return false; }
+};
+const homeOf = (home, computer) => {
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  mkdirSync(join(home, ".hypervibe-brain"), { recursive: true });
+  writeFileSync(join(home, ".hypervibe-brain", "config.json"), JSON.stringify({ brain: fwd(BRAIN), computer }), "utf8");
+};
+
+try {
+  homeOf(HOME, "poste-a");
+  homeOf(HOME2, "poste-b");
+  mkdirSync(join(BRAIN, "vault"), { recursive: true });
+  writeFileSync(join(BRAIN, "brain.json"), JSON.stringify({ lang: "en", format: "en" }), "utf8");
+  writeFileSync(join(BRAIN, ".gitignore"), "index/*.sqlite\n", "utf8");
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "bench@example.test");
+  git("config", "user.name", "Bench");
+  git("config", "commit.gpgsign", "false");
+  git("add", "--", "brain.json", ".gitignore");
+  git("commit", "-q", "-m", "a brain");
+
+  // ------------------------------------------------------------------ the scripts
+  console.log("\nThe person's own scripts live in the brain, linked from where the skills look for them");
+  {
+    const platform = join(HOME, ".claude", "scripts");
+    const inBrain = join(BRAIN, "executive", "scripts");
+    let r = node("executive.mjs", ["adopt-scripts"]);
+    check("no folder of scripts: nothing to bring in, and it is said", r.out?.ok === false && /nothing to bring in/.test(r.out?.error ?? ""), r.raw);
+    mkdirSync(join(platform, "lib"), { recursive: true });
+    writeFileSync(join(platform, "tool.mjs"), "console.log('tool');\n", "utf8");
+    writeFileSync(join(platform, "lib", "helper.mjs"), "export const x = 1;\n", "utf8");
+    r = node("executive.mjs", ["candidates"]);
+    check("the folder waits among what is left to bring in", r.out?.scripts?.files === 2, r.raw);
+    r = node("executive.mjs", ["adopt-scripts"]);
+    check("adopted: the files are in the brain, whole, and a copy was kept first", r.out?.ok === true && r.out.files === 2 && existsSync(join(inBrain, "tool.mjs")) && existsSync(join(inBrain, "lib", "helper.mjs")) && existsSync(join(r.out.backup ?? "", "tool.mjs")), r.raw);
+    check("the old place is a link to the brain: a path written in a skill goes on working", isLink(platform) && read(join(platform, "lib", "helper.mjs")).includes("export const x"), r.raw);
+    const ran = spawnSync(process.execPath, [join(platform, "tool.mjs")], { encoding: "utf8" });
+    check("a script still runs from its old path", ran.stdout.trim() === "tool", ran.stdout + ran.stderr);
+    r = node("executive.mjs", ["adopt-scripts"]);
+    check("adopting twice changes nothing", r.out?.ok === true && r.out.already === true, r.raw);
+    r = node("executive.mjs", ["state"]);
+    check("the floor says they are in place, and nothing waits on the computer that brought them in", r.out?.scripts?.placed === "linked" && r.out.scripts.files === 2 && r.out.scripts.pending === null && !r.out.pending.some((p) => p.kind === "scripts"), JSON.stringify(r.out?.scripts));
+    writeFileSync(join(inBrain, "tool.mjs"), "console.log('tool, changed');\n", "utf8");
+    writeFileSync(join(inBrain, "new.mjs"), "console.log('new');\n", "utf8");
+    r = node("trust.mjs", ["state"]);
+    check("a script that changes, a script added: nothing is asked again where they are linked", r.out?.count === 0 && node("executive.mjs", ["place"]).out?.pending === undefined, r.raw);
+
+    // Another computer receives the brain.
+    const platform2 = join(HOME2, ".claude", "scripts");
+    r = node("executive.mjs", ["place"], { home: HOME2 });
+    check("on a computer that receives them, no link is laid before the person's approval", !existsSync(platform2) && r.out?.pending?.some((p) => p.kind === "scripts" && /never approved/.test(p.why)), r.raw);
+    r = node("trust.mjs", ["state"], { home: HOME2 });
+    check("they are among what waits for the person, as one thing, with their number of files", r.out?.count === 1 && r.out.scripts?.[0]?.files === 3, r.raw);
+    const asked = lock("Bash", { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, HOME2);
+    check("the confirmation in the conversation names them in plain words, and says it is asked once", asked.decision === "ask" && /Your own scripts \(3 files\)/.test(asked.reason) && /Asked once on this computer/.test(asked.reason), JSON.stringify(asked));
+    r = node("trust.mjs", ["chat"], { home: HOME2 });
+    check("allowed by the person: approved, and the link is laid", r.out?.ok === true && r.out.approved?.includes("scripts scripts") && r.out.left === 0 && isLink(platform2) && existsSync(join(platform2, "new.mjs")), r.raw);
+    writeFileSync(join(inBrain, "tool.mjs"), "console.log('tool, changed again');\n", "utf8");
+    r = node("trust.mjs", ["state"], { home: HOME2 });
+    check("and there too, nothing is asked again when a script changes", r.out?.count === 0, r.raw);
+
+    // A folder of its own where the link should stand is never written over.
+    const HOME3 = join(BASE, "home3");
+    homeOf(HOME3, "poste-c");
+    mkdirSync(join(HOME3, ".claude", "scripts"), { recursive: true });
+    writeFileSync(join(HOME3, ".claude", "scripts", "mine.mjs"), "1;\n", "utf8");
+    r = node("executive.mjs", ["place"], { home: HOME3 });
+    check("a folder of its own on another computer is left as it is, and it is said", r.out?.ok === false && r.out.left?.some((l) => /^scripts:/.test(l)) && existsSync(join(HOME3, ".claude", "scripts", "mine.mjs")), r.raw);
+    r = node("executive.mjs", ["adopt-scripts"], { home: HOME3 });
+    check("and it is not poured over the scripts the brain holds already", r.out?.ok === false && /holds scripts already/.test(r.out?.error ?? "") && existsSync(join(HOME3, ".claude", "scripts", "mine.mjs")) && !existsSync(join(inBrain, "mine.mjs")), r.raw);
+  }
+
+  // ------------------------------------------------------------------ the computer's file
+  console.log("\nWhat is one computer's own has its file in the brain, read through a second line");
+  const claudeMd = join(HOME, ".claude", "CLAUDE.md");
+  const agents = join(BRAIN, "executive", "AGENTS.md");
+  const computerFile = join(BRAIN, "executive", "computers", "poste-a.md");
+  const block = "<!-- some-harness:rules -->\n## Rules of a harness\n- a rule kept by a plugin\n<!-- /some-harness:rules -->\n";
+  {
+    writeFileSync(claudeMd, `# My computer\n\nThe tools installed here.\n\n${block}`, "utf8");
+    writeFileSync(agents, "# Who I am\n\nAlways in French.\n", "utf8");
+    let s = node("instructions.mjs", ["state"]).out;
+    check("the state names this computer's file, by the name the brain knows the computer by", s?.computer === "poste-a" && s.computerFile === fwd(computerFile) && s.computerFileExists === false && s.computerLine === `@${fwd(computerFile)}`, JSON.stringify(s));
+    let r = node("instructions.mjs", ["link"]).out;
+    check("no file for this computer yet: only the line of the person's instructions is laid", r?.ok && r.linked && r.computerLinked === false && !read(claudeMd).includes("computers/"), read(claudeMd).slice(0, 300));
+    mkdirSync(dirname(computerFile), { recursive: true });
+    writeFileSync(computerFile, "# This computer\n\nThe tools installed here.\n", "utf8");
+    r = node("instructions.mjs", ["link"]).out;
+    const lines = read(claudeMd).split("\n");
+    const at = lines.indexOf(r?.line);
+    check("the computer's line is laid right under the person's, with its comment, and the rest is left to the letter", r?.ok && r.computerLinked === true && at >= 0 && lines[at + 2] === r.computerLine && /computer/.test(lines[at + 1]) && read(claudeMd).endsWith(`# My computer\n\nThe tools installed here.\n\n${block}`), read(claudeMd).slice(0, 400));
+    check("laying them twice changes nothing", node("instructions.mjs", ["link"]).out?.unchanged === true);
+    s = node("instructions.mjs", ["state"]).out;
+    check("the state says both are read, and counts as the person's own only what is neither a line of the brain nor a plugin's block", s?.linked === true && s.computerLinked === true && s.claudeMdOwnLines === 2, JSON.stringify(s));
+    s = node("instructions.mjs", ["state"], { home: HOME2 }).out;
+    check("another computer has its own file, by its own name", s?.computer === "poste-b" && /computers\/poste-b\.md$/.test(s.computerFile) && s.computerFileExists === false, JSON.stringify(s));
+  }
+
+  // ------------------------------------------------------------------ the lock
+  console.log("\nOnce the instructions live in the brain, the AI no longer writes in the global CLAUDE.md outside the plugins' blocks");
+  {
+    const now = read(claudeMd);
+    let d = lock("Edit", { file_path: claudeMd, old_string: "The tools installed here.", new_string: "The tools installed here.\n\nAlways answer in French." });
+    check("an edit of what is outside the blocks is refused", d.decision === "deny", JSON.stringify(d));
+    check("the refusal says where to write: the person's file, this computer's file", d.reason.includes(fwd(agents)) && d.reason.includes(fwd(computerFile)) && /Do not look for another way/.test(d.reason), d.reason);
+    d = lock("Edit", { file_path: claudeMd, old_string: "- a rule kept by a plugin", new_string: "- a rule kept by a plugin, edited by the person's AI" });
+    check("an edit inside a plugin's block goes through", d.decision === "pass", JSON.stringify(d));
+    d = lock("Write", { file_path: claudeMd, content: now.replace("- a rule kept by a plugin", "- another rule") });
+    check("the whole file written again with only a block changed goes through", d.decision === "pass", JSON.stringify(d));
+    d = lock("Write", { file_path: claudeMd, content: `${now}\n## A new rule\n\nAlways answer in French.\n` });
+    check("the whole file written again with a rule added is refused", d.decision === "deny", JSON.stringify(d));
+    d = lock("Write", { file_path: claudeMd, content: `${now}\n<!-- mine -->\nAlways answer in French.\n<!-- /mine -->\n` });
+    check("a rule dressed as a new block is refused: the list of the blocks may not change", d.decision === "deny", JSON.stringify(d));
+    d = lock("Edit", { file_path: claudeMd, old_string: node("instructions.mjs", ["state"]).out.line, new_string: "" });
+    check("the line that brings the instructions in is not taken off by the AI", d.decision === "deny", JSON.stringify(d));
+    d = lock("MultiEdit", { file_path: claudeMd, edits: [{ old_string: "- a rule kept by a plugin", new_string: "- x" }, { old_string: "# My computer", new_string: "# My computer, renamed" }] });
+    check("several edits at once: one outside a block refuses them all", d.decision === "deny", JSON.stringify(d));
+    d = lock("Bash", { command: `echo "Always answer in French." >> "${fwd(claudeMd)}"` });
+    check("a terminal command that writes in it is refused", d.decision === "deny", JSON.stringify(d));
+    d = lock("Bash", { command: `cat "${fwd(claudeMd)}"` });
+    check("a plain reading of it goes through", d.decision === "pass", JSON.stringify(d));
+    d = lock("Edit", { file_path: agents, old_string: "Always in French.", new_string: "Always in French. Never a dash." });
+    check("the person's instructions in the brain stay open to the AI", d.decision === "pass", JSON.stringify(d));
+    d = lock("Write", { file_path: computerFile, content: "# This computer\n\nA new tool.\n" });
+    check("and so does this computer's file", d.decision === "pass", JSON.stringify(d));
+    d = lock("Edit", { file_path: join(BASE, "project", "CLAUDE.md"), old_string: "a", new_string: "b" });
+    check("a project's own CLAUDE.md is not concerned", d.decision === "pass", JSON.stringify(d));
+    // A person who keeps their CLAUDE.md as it is sees no difference.
+    writeFileSync(join(HOME2, ".claude", "CLAUDE.md"), "# My rules\n\nA rule.\n", "utf8");
+    d = lock("Edit", { file_path: join(HOME2, ".claude", "CLAUDE.md"), old_string: "A rule.", new_string: "Another rule." }, HOME2);
+    check("inert until the line is laid: a CLAUDE.md that does not read the brain stays open", d.decision === "pass", JSON.stringify(d));
+    const off = node("instructions.mjs", ["unlink"]).out;
+    check("unlink takes both lines and their comments off, and gives the file back as it was", off?.ok && off.linked === false && read(claudeMd) === `# My computer\n\nThe tools installed here.\n\n${block}`, read(claudeMd).slice(0, 300));
+    d = lock("Edit", { file_path: claudeMd, old_string: "The tools installed here.", new_string: "Other tools." });
+    check("and the file is open again", d.decision === "pass", JSON.stringify(d));
+    node("instructions.mjs", ["link"]);
+  }
+
+  // ------------------------------------------------------------------ the copies
+  console.log("\nWhat cannot be linked is copied into the brain at each save: the settings, the scheduled tasks, the list of the plugins");
+  {
+    const settings = join(HOME, ".claude", "settings.json");
+    const kept = join(BRAIN, "executive", "computers", "poste-a.settings.json");
+    const task = (home, name, text) => {
+      mkdirSync(join(home, ".claude", "scheduled-tasks", name), { recursive: true });
+      writeFileSync(join(home, ".claude", "scheduled-tasks", name, "SKILL.md"), text, "utf8");
+    };
+    writeFileSync(settings, JSON.stringify({ env: { ENABLE_LSP_TOOL: "1" }, enabledPlugins: { "tool@market": true, "local@uploads": true, "mine@folder": false }, effortLevel: "high" }), "utf8");
+    task(HOME, "weekly-review", "---\nname: weekly-review\ndescription: The review of the week.\n---\n\nRead the week.\n");
+    task(HOME, "daily-care", "---\nname: daily-care\ndescription: The care of each day.\n---\n\nCare.\n");
+    // Three plugins: from a marketplace on GitHub, from a folder of the computer that follows a repository, from a file uploaded in the app.
+    const plugins = join(HOME, ".claude", "plugins");
+    const uploads = join(plugins, "marketplaces", "uploads");
+    const folder = join(BASE, "dev", "mine");
+    for (const [dir, manifest] of [[join(uploads, "local"), { name: "local", version: "3.1.0", repository: "https://example.test/acme/local" }], [folder, { name: "mine", version: "0.2.0" }], [join(plugins, "cache", "market", "tool", "1.4.0"), { name: "tool", version: "1.4.0" }]]) {
+      mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
+      writeFileSync(join(dir, ".claude-plugin", "plugin.json"), JSON.stringify(manifest), "utf8");
+    }
+    spawnSync("git", ["-C", folder, "init", "-q"]);
+    spawnSync("git", ["-C", folder, "remote", "add", "origin", ["https://someone:", "a-pass", "@example.test/acme/mine.git"].join("")]);
+    writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "tool@market": [{ installPath: join(plugins, "cache", "market", "tool", "1.4.0"), version: "1.4.0" }], "local@uploads": [{ installPath: join(uploads, "local"), version: "2.0.0" }], "mine@folder": [{ installPath: folder, version: "0.2.0" }] } }), "utf8");
+    writeFileSync(join(plugins, "known_marketplaces.json"), JSON.stringify({ market: { source: { source: "github", repo: "acme/market" } }, uploads: { source: { source: "directory", path: uploads } }, folder: { source: { source: "directory", path: folder } } }), "utf8");
+
+    let r = node("platform-keep.mjs", ["copy"]);
+    check("the copy is made: the settings under this computer's name, each task's instructions, the list of the plugins", r.out?.ok === true && JSON.parse(read(kept)).effortLevel === "high" && JSON.parse(read(kept)).env.ENABLE_LSP_TOOL === "1" && existsSync(join(BRAIN, "executive", "scheduled-tasks", "weekly-review", "SKILL.md")) && r.out.tasks.added.length === 2 && r.out.plugins.plugins === 3, r.raw);
+    const list = JSON.parse(read(join(BRAIN, "executive", "plugins.json"))).computers["poste-a"].plugins;
+    const by = Object.fromEntries(list.map((p) => [p.plugin, p]));
+    check("a plugin of a marketplace: its repository, and how to install it again", by["tool@market"]?.from.kind === "marketplace" && by["tool@market"].from.repository === "https://github.com/acme/market" && by["tool@market"].version === "1.4.0" && by["tool@market"].on === true, JSON.stringify(by["tool@market"]));
+    check("a plugin installed from a folder: its path, and the repository that folder follows, without what its address carried", by["mine@folder"]?.from.kind === "folder" && by["mine@folder"].from.path === fwd(folder) && by["mine@folder"].from.repository === "https://example.test/acme/mine.git" && by["mine@folder"].on === false, JSON.stringify(by["mine@folder"]));
+    check("a plugin uploaded as a file: said so, with the repository its manifest names and the version it really runs", by["local@uploads"]?.from.kind === "upload" && by["local@uploads"].from.repository === "https://example.test/acme/local" && by["local@uploads"].version === "3.1.0", JSON.stringify(by["local@uploads"]));
+    check("nothing of the address's own secret is kept", !read(join(BRAIN, "executive", "plugins.json")).includes("a-pass"));
+    r = node("platform-keep.mjs", ["copy"]);
+    check("a copy that changes nothing writes nothing", r.out?.settings.changed === false && r.out.plugins.changed === false && !r.out.tasks.added.length && !r.out.tasks.updated.length, r.raw);
+
+    // Settings that seem to hold a key are not copied.
+    const before = read(kept);
+    const value = ["s3cr3t", "x".repeat(18)].join("-");
+    writeFileSync(settings, JSON.stringify({ env: { ENABLE_LSP_TOOL: "1", SERVICE_PASSWORD: value }, effortLevel: "low" }), "utf8");
+    r = node("platform-keep.mjs", ["copy"]);
+    check("settings whose env block seems to hold a key are refused, whole: the copy of before stays", r.code === 1 && r.out?.settings.refused === true && read(kept) === before, r.raw);
+    check("the refusal names the variable, never its value", r.out?.settings.variables?.join() === "SERVICE_PASSWORD" && !r.raw.includes(value) && /vault/.test(r.out.settings.error), r.raw);
+    check("the tasks and the plugins are copied all the same", r.out?.tasks.ok === true && r.out.plugins.ok === true, r.raw);
+    r = node("save.mjs", ["--now"]);
+    check("the save says so and ends in failure, so that the evening's alert tells the person", r.code === 1 && /NOT kept: the platform's settings were NOT copied/.test(r.raw) && !r.raw.includes(value), r.raw);
+    writeFileSync(settings, JSON.stringify({ env: { ENABLE_LSP_TOOL: "1", MAX_OUTPUT_TOKENS: "32000" }, effortLevel: "low" }), "utf8");
+    r = node("platform-keep.mjs", ["copy"]);
+    check("a switch or a number under a name that says token is no key: copied", r.code === 0 && JSON.parse(read(kept)).effortLevel === "low", r.raw);
+
+    // The tasks: added and updated, never taken out by a copy.
+    task(HOME, "weekly-review", "---\nname: weekly-review\ndescription: The review of the week.\n---\n\nRead the week, then write.\n");
+    rmSync(join(HOME, ".claude", "scheduled-tasks", "daily-care"), { recursive: true, force: true });
+    r = node("platform-keep.mjs", ["copy"]);
+    check("a task that changed is updated; one that left this computer stays in the brain, and is named", r.out?.tasks.updated.join() === "weekly-review" && r.out.tasks.notHere.join() === "daily-care" && existsSync(join(BRAIN, "executive", "scheduled-tasks", "daily-care", "SKILL.md")), r.raw);
+    task(HOME2, "weekly-review", "my own version here\n");
+    r = node("platform-keep.mjs", ["restore-tasks"], { home: HOME2 });
+    check("on a new computer the tasks are put back; one already there with other instructions is left as it is", r.out?.ok && r.out.restored.join() === "daily-care" && r.out.left?.join() === "weekly-review" && read(join(HOME2, ".claude", "scheduled-tasks", "daily-care", "SKILL.md")).includes("Care.") && read(join(HOME2, ".claude", "scheduled-tasks", "weekly-review", "SKILL.md")) === "my own version here\n", r.raw);
+    r = node("platform-keep.mjs", ["restore-tasks", "--name", "weekly-review", "--force"], { home: HOME2 });
+    check("--force writes the brain's over it, one task named", r.out?.restored.join() === "weekly-review" && read(join(HOME2, ".claude", "scheduled-tasks", "weekly-review", "SKILL.md")).includes("then write"), r.raw);
+    check("a task the brain does not keep is refused by its name", node("platform-keep.mjs", ["restore-tasks", "--name", "../x"], { home: HOME2 }).out?.ok === false);
+    r = node("platform-keep.mjs", ["forget-task", "daily-care"]);
+    check("a task no longer wanted is taken out of the brain, asked", r.out?.ok && !existsSync(join(BRAIN, "executive", "scheduled-tasks", "daily-care")), r.raw);
+
+    // The save takes the copies at once, and leaves at rest what a hand is writing.
+    writeFileSync(join(BRAIN, "executive", "scripts", "draft.mjs"), "// being written\n", "utf8");
+    git("add", "--", "executive");
+    git("commit", "-q", "-m", "the floor");
+    writeFileSync(settings, JSON.stringify({ env: { ENABLE_LSP_TOOL: "1" }, effortLevel: "medium" }), "utf8");
+    task(HOME, "monthly", "---\nname: monthly\ndescription: Each month.\n---\n\nMonth.\n");
+    writeFileSync(join(BRAIN, "executive", "scripts", "draft.mjs"), "// being written, still\n", "utf8");
+    r = node("save.mjs");
+    const took = git("show", "--name-only", "--format=", "HEAD").stdout.split("\n").map((l) => l.trim()).filter(Boolean);
+    check("a save copies first, and commits the copies at once", r.code === 0 && took.includes("executive/computers/poste-a.settings.json") && took.includes("executive/scheduled-tasks/monthly/SKILL.md"), `${r.raw}\n${took.join(", ")}`);
+    check("what a hand is still writing beside them waits for its rest", !took.includes("executive/scripts/draft.mjs"), took.join(", "));
+    // A brain that says no.
+    writeFileSync(join(BRAIN, "brain.json"), JSON.stringify({ lang: "en", format: "en", keepPlatform: false }), "utf8");
+    writeFileSync(settings, JSON.stringify({ env: { ENABLE_LSP_TOOL: "1" }, effortLevel: "max" }), "utf8");
+    node("save.mjs", ["--now"]);
+    check("a brain that says no (keepPlatform: false) is copied nothing", JSON.parse(read(kept)).effortLevel === "medium", read(kept));
+    r = node("platform-keep.mjs", ["state"]);
+    check("the state says what is kept, for which computers", r.out?.ok && r.out.settings.kept === true && r.out.tasks.kept.includes("monthly") && r.out.plugins.computers["poste-a"]?.plugins === 3, r.raw);
+    check("the copies name no home of the bench by accident: the settings are this computer's alone", readdirSync(join(BRAIN, "executive", "computers")).sort().join() === "poste-a.md,poste-a.settings.json");
+  }
+} finally {
+  for (let tries = 0; tries < 5; tries++) {
+    try { rmSync(BASE, { recursive: true, force: true }); break; } catch { /* a file still held */ }
+  }
+}
+
+console.log(`\n${total - failures} ok, ${failures} FAIL (${total} checks)\n`);
+process.exit(failures ? 1 : 0);

@@ -515,6 +515,15 @@ export const neverSaved = (rel) => NEVER_SAVED.some((re) => re.test(String(rel).
 /** A file larger than this stays out of the save, and is said: a host refuses it, and the push would fail every evening after. */
 export const SAVE_MAX_BYTES = 50 * 1024 * 1024;
 
+/**
+ * What the plugin copies from the AI's platform into the brain at each save
+ * (platform-keep.mjs: the computer's settings, the scheduled tasks, the list
+ * of the plugins): written by a program, whole, so saved at once like the
+ * rest of what the programs write.
+ */
+export const KEPT_FROM_PLATFORM = [/^executive\/computers\/[^/]+\.settings\.json$/, /^executive\/scheduled-tasks\/[^/]+\/SKILL\.md$/, /^executive\/plugins\.json$/];
+export const isKeptFromPlatform = (rel) => KEPT_FROM_PLATFORM.some((re) => re.test(String(rel).replace(/\\/g, "/")));
+
 /** What the saves took until 2026-12-04; kept for a brain's own `ownership` rules, read below. */
 export const OWNED =[/^vault\//, /^catalogue\/[^/]+\.jsonl$/, /^journal\/[^/]+\.jsonl$/, /^index\/(reads|mcp-journal)\/[^/]+\.jsonl$/, /^index\/embeddings\//, /^reviews\//, /^sources\//, /^index\/(annuaire|directory)\.json$/, /^index\/promotions\.jsonl$/, /^index\/signals\.json$/, /^index\/health\.json$/, /^(BRAIN|SOURCES)\.md$/, /^brain\.json$/, /^hyperbrain\.json$/];
 

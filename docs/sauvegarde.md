@@ -20,6 +20,12 @@ Ce qui n'a pas changé :
 - **Un fichier en conflit** n'est jamais commité tel quel, et une fusion laissée à moitié arrête la sauvegarde.
 - **Ce que seul le poste qui fait tourner les sources calcule** (les vecteurs, les revues, l'état des sources) n'est commité que par lui.
 
+## Ce qu'elle copie d'abord
+
+Depuis le 4 décembre 2026, chaque sauvegarde commence par copier dans le brain ce que la plateforme de l'IA garde sur l'ordinateur et qui ne peut pas y être relié (`platform-keep.mjs`) : ses réglages (`executive/computers/<poste>.settings.json`, pour référence), les consignes des tâches planifiées (`executive/scheduled-tasks/`), la liste des plugins installés (`executive/plugins.json`). Une copie qui ne change rien n'écrit rien, et ces fichiers partent dans le commit tout de suite, sans repos.
+
+Des réglages qui semblent contenir une clé ne sont pas copiés : la sauvegarde écrit `NOT kept`, nomme la variable et jamais sa valeur, et finit en échec pour que l'alerte du soir prévienne. Le reste est sauvegardé normalement. `"keepPlatform": false` dans `brain.json` coupe ces copies. Le détail est dans [l'étage exécutif](executive.md).
+
 ## Ce qu'elle ne prend jamais
 
 Quel que soit le `.gitignore` (un brain créé il y a longtemps en a un plus ancien) :

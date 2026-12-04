@@ -146,6 +146,20 @@ try {
   mkdirSync(join(BRAIN, "executive", "guards"), { recursive: true });
   writeFileSync(join(BRAIN, "executive", "guards", "buy-guard.mjs"), "// buy-guard.mjs - Refuses any purchase from the host: a purchase is made by hand, by the person, in their own account.\n", "utf8");
   writeFileSync(join(BRAIN, "executive", "guards.json"), JSON.stringify({ "buy-guard.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }), "utf8");
+  // What describes a computer never goes online (2026-12-04): the person's
+  // scripts, a computer's file and settings, the scheduled tasks, the list of
+  // the plugins. Each carries a mark looked for in everything that was sent.
+  const NEVER_ONLINE = "mark-that-never-goes-online";
+  for (const [rel, text] of [
+    ["scripts/tool.mjs", `// ${NEVER_ONLINE}\nconsole.log('tool');\n`],
+    ["computers/desk.md", `# This computer\n\n${NEVER_ONLINE}\n`],
+    ["computers/desk.settings.json", JSON.stringify({ effortLevel: NEVER_ONLINE })],
+    ["scheduled-tasks/weekly/SKILL.md", `---\nname: weekly\ndescription: ${NEVER_ONLINE}\n---\n\nEach week.\n`],
+    ["plugins.json", JSON.stringify({ computers: { desk: { plugins: [{ plugin: `${NEVER_ONLINE}@market` }] } } })],
+  ]) {
+    mkdirSync(dirname(join(BRAIN, "executive", rel)), { recursive: true });
+    writeFileSync(join(BRAIN, "executive", rel), text, "utf8");
+  }
   let r = run("build.mjs");
   check("the brain is ready, with its vectors", r.ok && /4 computed/.test(r.out), r.out);
 
@@ -176,6 +190,11 @@ try {
   r = run("cloud.mjs", ["sync"]);
   s = json(r.out);
   check("once chosen, the skill is sent, with the rule of the guard", s.skills === 1 && d1.prepare("SELECT v FROM meta WHERE k = 'guard_rules'").get().v.includes("Refuses any purchase"), r.out);
+  {
+    const tables = d1.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name).filter((n) => /^[a-z_]+$/.test(n) && !/fts/.test(n));
+    const everything = tables.map((n) => JSON.stringify(d1.prepare(`SELECT * FROM ${n}`).all())).join("\n");
+    check("the person's scripts, a computer's file and settings, the scheduled tasks and the list of the plugins never go online, skills chosen or not", tables.includes("skill") && everything.includes("Makes an invoice") && !everything.includes(NEVER_ONLINE), tables.join(", "));
+  }
   check("a long text is cut in parts, none over what D1 accepts", d1.prepare("SELECT COUNT(*) n FROM note_more WHERE slug = 'very-long-note'").get().n >= 1 && Math.max(...calls().filter((c) => c.call === "d1 execute").map((c) => c.bytes)) > 0, "");
   check("a private note's text is copied only because the person chose it, and apart", d1.prepare("SELECT body FROM private_note WHERE slug = 'health-file'").get()?.body === "My blood results." && !d1.prepare("SELECT COUNT(*) n FROM note WHERE slug = 'health-file'").get().n);
   r = run("cloud.mjs", ["sync"]);

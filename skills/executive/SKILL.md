@@ -1,11 +1,11 @@
 ---
 name: executive
-description: Keeps the person's own skills, guards and instructions to their AI in the brain, beside the notes - brings in what is left in Claude Code's folders, puts everything back on a new computer, and switches a skill or a whole harness off and on. When the person says /brain:executive, "my skills", "range mes skills", "switch off the skill X", "désactive la skill X", "coupe le harnais Y", "rallume X".
+description: Keeps the person's own skills, guards, scripts and instructions to their AI in the brain, beside the notes - brings in what is left in Claude Code's folders, puts everything back on a new computer, and switches a skill or a whole harness off and on. When the person says /brain:executive, "my skills", "range mes skills", "switch off the skill X", "désactive la skill X", "coupe le harnais Y", "rallume X".
 ---
 
 # /brain:executive - What the AI knows how to do
 
-The brain has two floors. The knowledge (the notes) is what the person knows, thinks and decided. The executive floor is what their AI knows how to do: their own skills, the guards (hooks) that frame them, and their instructions to it (who they are, their standing rules, how they like to work). It lives in the brain (`executive/` of its folder) so that another computer, or another AI plugged into the brain, finds it. Claude Code still finds each skill where it looks for it: its folder holds a link to the brain, and the skill is called by `/name` as before.
+The brain has two floors. The knowledge (the notes) is what the person knows, thinks and decided. The executive floor is what their AI knows how to do: their own skills, the scripts those skills call, the guards (hooks) that frame them, and their instructions to it (who they are, their standing rules, how they like to work, and what is each computer's own). It lives in the brain (`executive/` of its folder) so that another computer, or another AI plugged into the brain, finds it. Claude Code still finds each skill where it looks for it: its folder holds a link to the brain, and the skill is called by `/name` as before.
 
 ## Communication
 - Reply in the person's language. Plain words: "your skill now lives in your brain, and Claude finds it as before", never "a junction" or "a symlink".
@@ -20,7 +20,9 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" candidates
 
 `state`: what the floor holds. `skills` (each with `on`: false when the person switched it off; `placed`: `linked` when Claude Code finds it, `missing` when it does not, `other` when another skill of the same name holds its place; and `secrets`: how many lines of its files look like a key or a password, with the file, the line and the kind, never the value), `shared` (folders other skills use, without a SKILL.md of their own), `guards` (each with `placed`: wired or not, `approved`, and `what` it does, in its own words), `pending` (what waits for the person's approval on this computer, each with `why`), `harnesses` (the plugins installed, with their skills and hooks: shown, never moved; each with its `key`, `<plugin>@<marketplace>`, `on`: false when it is switched off in the brain, `enabledHere`: what Claude Code's settings say on this computer, `own`: true for the brain's own plugin, `protects`: how many of its hooks check an action before it happens), `switches` (what the brain keeps switched off). `carried`, when it is there: what was already in use on this computer before approvals existed, approved once as it was; say it in one line.
 
-`candidates`: what is left in Claude Code's folders. `skills` (folders of their own; `hasSkill: false` is a folder other skills use), `hooks` (the ones the settings run, with what each says it does), `loose` (files of the hooks' folder that no setting runs: a file a guard uses beside it, or a leftover).
+`state` also carries `scripts`: the person's own scripts, the programs their skills and routines call (`inBrain`, how many `files`, `placed`: `linked` when Claude Code's folder leads to the brain, `missing`, or `other` when that folder is still a folder of its own).
+
+`candidates`: what is left in Claude Code's folders. `skills` (folders of their own; `hasSkill: false` is a folder other skills use), `hooks` (the ones the settings run, with what each says it does), `loose` (files of the hooks' folder that no setting runs: a file a guard uses beside it, or a leftover), and `scripts` when their folder of scripts (`~/.claude/scripts`) is not in the brain yet, with its number of files.
 
 ## Tell
 
@@ -102,6 +104,16 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" adopt-guard <file> [--wit
 
 A file the settings run but that is not a guard (a sound at the end of an answer): it can come in the same way, if the person wants; it will be locked too.
 
+**Their scripts** (`candidates` carries `scripts`): the programs their skills and routines call. Brought in whole, in one go:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" adopt-scripts
+```
+
+The folder moves into their brain (a copy is kept first) and Claude Code's folder leads to it: every path written in a skill goes on working. They stay open to the person and to you, like a skill. Say it in their words: "your scripts now live in your brain, and everything that calls them finds them as before". If the answer says the folder is in use, nothing moved: a routine or a terminal stands in it; try again once it is closed. A `warning` (a script seems to hold a secret): tell them as for a skill; the save leaves such a file out and says so.
+
+**An approval is never asked when a script runs.** It is asked once, on a computer that receives the scripts with the brain, before they are put in place there. On the computer that brought them in, nothing is asked, and changing a script asks nothing either.
+
 ## Their instructions to their AI
 
 What their global CLAUDE.md (`~/.claude/CLAUDE.md`) says of them lives in the brain too, in `executive/AGENTS.md`, the name several AI tools read: written once, carried to their other computers with the brain, kept if they change AI. Claude Code reads it through one line of their CLAUDE.md, an import it follows in every conversation.
@@ -110,23 +122,40 @@ What their global CLAUDE.md (`~/.claude/CLAUDE.md`) says of them lives in the br
 node "${CLAUDE_SKILL_DIR}/../../scripts/instructions.mjs" state
 ```
 
-`exists` and `lines`: what the brain holds; `linked`: whether the line is laid on this computer; `claudeMdLines`: the size of their CLAUDE.md.
+`exists` and `lines`: what the brain holds of them; `linked`: whether the line is laid on this computer. `computerFile`, `computerFileExists`, `computerLinked`: the same for what is this computer's own, one file per computer (`executive/computers/<computer>.md`). `claudeMdLines`: the size of their CLAUDE.md; `claudeMdOwnLines`: what is left in it that is neither a line of the brain nor a plugin's block.
 
-**Bringing them in**, when the brain holds none yet: read their CLAUDE.md whole, and sort it in two.
+**Bringing them in**, when `claudeMdOwnLines` is above zero: read their CLAUDE.md whole, and sort it in two.
 - **Theirs**, which goes into `executive/AGENTS.md`: who they are and what they do, their standing rules ("always", "never", the words they use), their conventions of writing and of code, where their memory lives, what they decided about how their AI works with them. Kept in their words, in their language, in the same order; nothing summarised away.
-- **This computer's**, which stays in the CLAUDE.md: its paths, the tools installed on it and how to call them, its scripts, its services and their pitfalls, the background programs it runs. And always **the blocks the plugins keep there** (between their marks, such as the brain's own rules): never moved, never touched.
+- **This computer's**, which goes into the file `computerFile` names: its paths, the tools installed on it and how to call them, its services and their pitfalls, the background programs it runs. Kept in their words too.
+- **The blocks the plugins keep there** (between their marks, such as the brain's own rules) stay in the CLAUDE.md: never moved, never touched.
 
-When a line is both (a rule that names a path of this computer), it stays in the CLAUDE.md. Show the person the two lists (titles of sections, and what is split), and only on their yes: write `executive/AGENTS.md`, take what moved out of the CLAUDE.md (a copy of it is kept first: say where), then lay the line:
+When a line is both (a rule that names a path of this computer), it goes with the computer. Show the person the two lists (titles of sections, and what is split), and only on their yes: write the two files, take what moved out of the CLAUDE.md (a copy of it is kept first: say where), then lay the lines:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/instructions.mjs" link
 ```
 
-It lays `@<brain>/executive/AGENTS.md` at the top of their CLAUDE.md, once, and keeps a copy of it before. Say that a new conversation reads both at once, and that the conversations already open keep what they read when they opened.
+It lays `@<brain>/executive/AGENTS.md` at the top of their CLAUDE.md, then the line of this computer's file when the brain holds one, each once, and keeps a copy of the CLAUDE.md before. Their CLAUDE.md then holds only those lines and the plugins' blocks. Say that a new conversation reads everything at once, and that the conversations already open keep what they read when they opened.
 
-**On another computer**, the brain already holds them: lay the line only (`link`), then read that computer's CLAUDE.md and offer to take out what now repeats the AGENTS.md.
+**Do the sorting before laying the line.** Once it is laid, the brain's plugin refuses you any write in that CLAUDE.md outside the plugins' blocks, and says where to write instead. So from then on: a rule the person gives in a conversation ("from now on...") that is about them goes into `executive/AGENTS.md`; one about this computer goes into its file. If something is still to take out of the CLAUDE.md after the line is laid, `unlink` takes the lines off (the file is open again), you finish, then `link` again.
 
-There is no lock on the file, on purpose: the person and their AI write it as they wrote their CLAUDE.md. A rule the person gives in a conversation ("from now on...") that is about them goes into it; one about this computer goes into the CLAUDE.md. `unlink` takes the line off.
+**On another computer**, the brain already holds their instructions: lay the line (`link`), then read that computer's CLAUDE.md with them, before or after as above: what repeats the AGENTS.md goes, what is that computer's own moves into its own file.
+
+There is no lock on the two files of the brain, on purpose: the person and their AI write them as they wrote their CLAUDE.md.
+
+## What is copied from this computer
+
+Three things cannot be linked to the brain, so each save copies them into it: Claude Code's settings (`executive/computers/<computer>.settings.json`, a reference to read, never put back as it is), the instructions of their scheduled tasks (`executive/scheduled-tasks/`), and the list of the plugins installed with where to install each one from (`executive/plugins.json`). None of it ever goes to the brain's online copy.
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" state
+```
+
+It says what is kept, for which computers, the tasks that are on this computer and not in the brain yet (`notKept`: the next save takes them) and those the brain keeps that are not here (`notHere`).
+
+- **Settings not copied** (the save says `NOT kept`, and names a variable or a kind, never a value): they seem to hold a key. Tell the person which variable, and offer to move its value to a vault; the next save copies them.
+- **A task no longer wanted anywhere** stays in the brain until asked: `platform-keep.mjs forget-task <name>`, on the person's word.
+- **They do not want this copy**: `"keepPlatform": false` in the brain's `brain.json`.
 
 ## A new computer, or a brain moved
 
@@ -134,7 +163,14 @@ There is no lock on the file, on purpose: the person and their AI write it as th
 node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" place
 ```
 
-It puts back the link of every skill and the wiring of every guard the brain holds **that the person approved on this computer**, and touches nothing that is someone else's (`left` names a folder of its own that holds the place of a skill: say it, never remove it). On a computer that has just received the brain, nothing is approved yet: `pending` lists every skill and every guard, and "What waits for their approval" above says how they approve them (one window, a yes for each, or for all the skills at once). Claude Code reads its skills when a session opens: say that the new skills will be there at the next session.
+It puts back the link of every skill, the link of their scripts and the wiring of every guard the brain holds **that the person approved on this computer**, and touches nothing that is someone else's (`left` names a folder of its own that holds the place of a skill or of the scripts: say it, never remove it). On a computer that has just received the brain, nothing is approved yet: `pending` lists every skill, every guard and the scripts, and "What waits for their approval" above says how they approve them (one window, a yes for each, or for all the skills at once). Claude Code reads its skills when a session opens: say that the new skills will be there at the next session.
+
+Then, on a new computer, with the person:
+
+- **Their instructions**: lay the lines (see "Their instructions to their AI"); this computer has no file of its own yet, write one with them as its tools get installed.
+- **Their scheduled tasks**: `node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" restore-tasks` writes back the instructions of each task the brain keeps (one already there with other instructions is left as it is, and named; `--name <task> --force` writes the brain's over it). When each one runs is kept by Claude, in their account: a task that is not listed there is created again with its schedule.
+- **Their plugins**: read `executive/plugins.json` in the brain; for each plugin of their last computer, `from.how` says where to install it from (a marketplace, a folder to clone, a file to upload again). Install with them, one by one; nothing is installed by itself.
+- **The settings of their last computer** (`executive/computers/<that computer>.settings.json`) are a reference: read them to set the same options and permissions here with the person, never copy the file over this computer's.
 
 **What is switched off stays off on the new computer.** A skill that is off in the brain is not linked here (`skillsOff`). For the harnesses nothing is switched off by itself, since a plugin installed on a computer is that computer's choice: `harnessesToOffer` lists those that are off in their brain while installed and on here. Name them, ask which ones they want off on this computer too, and run `switchOff` only for those.
 

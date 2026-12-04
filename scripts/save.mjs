@@ -21,7 +21,8 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ROOT, SAVE_MAX_BYTES, computerName, config, isDerived, isOwned, isRunner, neverSaved, readVault, readWritten, requireBrain, setWritten, textProblem, userConfig, validate } from "./lib.mjs";
+import { ROOT, SAVE_MAX_BYTES, computerName, config, isDerived, isKeptFromPlatform, isOwned, isRunner, neverSaved, readVault, readWritten, requireBrain, setWritten, textProblem, userConfig, validate } from "./lib.mjs";
+import { copyAll } from "./platform-keep.mjs";
 import { sayHeld, suspects } from "./save-secrets.mjs";
 
 requireBrain();
@@ -56,6 +57,30 @@ if (repo.state === "failed") {
   if (["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD"].some((n) => existsSync(join(gitDir, n)))) {
     console.log('NOT saved: a rebase or a merge is left half done in the brain\'s folder. Nothing is lost. Open a conversation and say: "solve the conflict of my brain".');
     process.exit(1);
+  }
+}
+// WHAT THE PLATFORM KEEPS ON THIS COMPUTER IS COPIED FIRST (platform-keep.mjs,
+// 2026-12-04): its settings, the scheduled tasks, the list of the plugins,
+// which cannot be linked to the brain. Copied here and not by a step of the
+// evening's launcher, which is written once when the save is armed: a person
+// who armed it long ago gets the copy with the plugin's update, nothing to
+// arm again. A copy that changes nothing writes nothing. Settings that seem
+// to hold a key are not copied: said, and the save ends in failure so that
+// the evening's alert tells the person (the name of the variable, never its
+// value). A copy that fails never stops the save of the rest. Only for a
+// brain that has an executive floor, and never when the brain says no
+// (brain.json, "keepPlatform": false).
+if (cfgNow.keepPlatform !== false && existsSync(join(ROOT, "executive"))) {
+  try {
+    const kept = copyAll();
+    for (const part of [kept.settings, kept.tasks, kept.plugins]) {
+      if (part.ok !== false) continue;
+      console.log(`NOT kept: ${part.error}`);
+      process.exitCode = 1;
+    }
+  } catch (e) {
+    console.log(`NOT kept: the copy of the platform's settings, tasks and plugins could not run (${String(e?.message ?? e).slice(0, 200)})`);
+    process.exitCode = 1;
   }
 }
 
@@ -118,7 +143,7 @@ for (let i = 0; i < status.length; i++) {
   // session is still working on: the bench of two computers showed the save
   // taking such a draft the minute it was written).
   const inVault = path.startsWith("vault/");
-  const programs = !inVault && isOwned(path, cfgNow);
+  const programs = !inVault && (isOwned(path, cfgNow) || isKeptFromPlatform(path));
   if (code.includes("D") || programs || (inVault && (code.includes("?") || code.includes("A")))) {
     paths.push(path);
     continue;
