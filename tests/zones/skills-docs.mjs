@@ -237,7 +237,7 @@ const textOf = (name) => {
     ["15: the token can be postponed", /start\.mjs" mark token later/.test(skill("_judge-token")) && /mark token later/.test(skill("start"))],
     ["16: the construction resumes at the step its stage names", /resume at the step `stage` names/.test(skill("create")) && !/resume at the step after `stage`/.test(skill("create"))],
     ["17: the proof of reading is given to an older installation", /"proof": true/.test(skill("_live-sources")) && /"proof": true/.test(skill("update"))],
-    ["18: a second computer does not go through the whole start", !/`\/brain:start` there first/.test(skill("add-second-computer")) && /isRunner: false/.test(skill("start")) && /runner: false/.test(skill("status"))],
+    ["18: a second computer does not go through the whole start", /user-invocable: false/.test(skill("_second-computer")) && /install the plugin and run `\/brain:start`/.test(skill("_second-computer")) && /isRunner: false/.test(skill("start")) && /runner: false/.test(skill("status"))],
     ["19: the skills say what replaces the slots of SOURCES.md", /\{\{SOURCES\}\}/.test(skill("_writings")) && /No `\{\{\.\.\.\}\}` may be left/.test(skill("create"))],
     ["20: the cost of a first writing is said before it is read", /start\.mjs" count/.test(skill("_writings")) && /before the batch/.test(skill("ingest"))],
     ["21: the directory is in when a period was decided and no month is left", (skill("_catch-up").match(/decided/g) ?? []).length >= 3],

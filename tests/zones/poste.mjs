@@ -308,6 +308,27 @@ try {
     step = stepOf(HOME4, "executive");
     check("on a computer where they are not placed yet, the step is to do", step.state === "todo" && step.unplaced >= 1, JSON.stringify(step));
   }
+
+  // ------------------------------------------------------------------ which computer runs it
+  console.log("\nA brain that arrives says where it lived before, and the person says which computer runs it");
+  {
+    let r = node("computers.mjs", ["state"], { home: HOME2 });
+    const a = r.out?.known?.find((k) => k.name === "poste-a");
+    check("the brain names the other computer that wrote in it, with the last day it did", r.out?.ok && r.out.runner === null && a && /^\d{4}-\d{2}/.test(a.lastSeen ?? "") && a.runs === false && !r.out.known.some((k) => k.name === "poste-b"), r.raw);
+    r = node("computers.mjs", ["make-runner", "--computer", "poste-a"], { home: HOME2 });
+    check("without an online copy the computers cannot meet: said, nothing written", r.out?.ok === false && /online copy/.test(r.out.error ?? ""), r.raw);
+    spawnSync("git", ["init", "-q", "--bare", join(BASE, "origin.git")]);
+    git("remote", "add", "origin", join(BASE, "origin.git"));
+    r = node("computers.mjs", ["make-runner", "--computer", "poste-z"], { home: HOME2 });
+    check("a computer the brain does not know cannot be named: the brain would be left with nobody to run it", r.out?.ok === false && /knows no computer/.test(r.out.error ?? "") && !JSON.parse(read(join(BRAIN, "brain.json"))).runner, r.raw);
+    r = node("computers.mjs", ["make-runner", "--computer", "poste-a"], { home: HOME2 });
+    check("the other computer stays the one that runs the brain: named from the computer that arrives", r.out?.ok && r.out.runner === "poste-a" && node("computers.mjs", ["state"], { home: HOME2 }).out?.isRunner === false && node("computers.mjs", ["state"]).out?.isRunner === true, r.raw);
+    check("and the brain then says which one runs it", node("computers.mjs", ["state"], { home: HOME2 }).out?.known?.find((k) => k.name === "poste-a")?.runs === true);
+    r = node("computers.mjs", ["make-runner"], { home: HOME2 });
+    check("taking its place is a decision: refused without the person's word", r.out?.ok === false && /--take-over/.test(r.out.error ?? ""), r.raw);
+    r = node("computers.mjs", ["make-runner", "--take-over"], { home: HOME2 });
+    check("this computer replaces the other one: it runs the brain from now on", r.out?.ok && r.out.runner === "poste-b" && node("computers.mjs", ["state"]).out?.isRunner === false, r.raw);
+  }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
     try { rmSync(BASE, { recursive: true, force: true }); break; } catch { /* a file still held */ }

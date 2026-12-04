@@ -25,7 +25,7 @@ The guided construction of your second brain, one step at a time: the decisions,
   - Protect: `/brain:add-backup`.
   - Make it live: `/brain:add-routines`, after a first review done together with `/brain:review`.
   - Use it better: `/brain:add-embeddings`, `/brain:viz` and `/brain:live` (already on since the creation).
-  - Extend: `/brain:add-second-computer` and `/brain:add-cloud`.
+  - Extend: `/brain:add-cloud`; and for the same brain on another computer, the plugin installed there and `/brain:start`.
 
 ## What it creates for you
 

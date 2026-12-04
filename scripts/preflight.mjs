@@ -17,7 +17,7 @@
 // What the start does with it (skills/start): a brain active here is taken up
 // where it stands; a brain found in a folder of this computer is made active
 // (adopt.mjs --dir); a brain found on GitHub only is the same brain on a
-// second computer (/brain:add-second-computer); nothing found, the person is
+// second computer (/brain:_second-computer, which the start hands over to); nothing found, the person is
 // asked once whether they keep a cold copy (add-backup), then the brain is
 // created.
 //
@@ -172,7 +172,7 @@ export function preflight({ github: withGithub = true } = {}) {
   for (const b of hub.brains) b.here = remotes.some((u) => u.includes(String(b.repo).toLowerCase()));
   const elsewhere = hub.brains.filter((b) => !b.here);
   const verdict = active ? "active" : here.found.length ? "local" : elsewhere.length ? "github" : "none";
-  const hand = { active: "resume", local: "adopt", github: "add-second-computer", none: "create" }[verdict];
+  const hand = { active: "resume", local: "adopt", github: "_second-computer", none: "create" }[verdict];
   return {
     ok: true,
     verdict,

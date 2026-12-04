@@ -24,7 +24,7 @@
 //   node scripts/sync.mjs [--quiet] [--state] [--json]
 //
 // Runs only on a computer where the person allowed it (sync: true in
-// ~/.hypervibe-brain/config.json, set by /brain:add-second-computer): it
+// ~/.hypervibe-brain/config.json, set when the brain arrives on a second computer, /brain:start): it
 // commits and pushes by itself.
 
 import { spawnSync } from "node:child_process";
@@ -139,7 +139,7 @@ function run() {
     return report;
   };
 
-  if (userConfig().sync !== true) return finish("off", { reason: "the synchronisation is not allowed on this computer (/brain:add-second-computer)" });
+  if (userConfig().sync !== true) return finish("off", { reason: "the synchronisation is not allowed on this computer (say \"synchronise my brain with my other computer\" to allow it)" });
   const branch = tryGit(["rev-parse", "--abbrev-ref", "HEAD"]);
   if (!branch.ok) return finish("busy", { reason: "not a git repository" });
   if (branch.out !== "main") return finish("busy", { reason: `on branch ${branch.out}, not main` });
