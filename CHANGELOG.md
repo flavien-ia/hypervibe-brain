@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.19.0 (2026-12-04)
+
+Everything your AI uses now lives in your brain, and `/brain:start` is the one door, on any computer.
+
+- **A brain that arrives on a computer brings your AI's whole setup back.** Install the plugin, run `/brain:start`: it finds your brain (in a folder, on your GitHub, at an address you give, or as a cold copy), then puts back your skills, your scripts, your guards and your instructions, and offers the scheduled tasks and the plugins your other computer had. You choose which ones come back; nothing is installed by itself.
+- **`/brain:add-second-computer` is gone: the start does it.** When your brain arrives on a computer, it says where it lived before, and the start asks one thing: do you still use it there? If not, nothing more to decide. If so, you say which computer runs it. Every computer stays a full one, where you read and write; one of them follows your sources and makes the weekly review.
+- **The save takes your whole brain.** Until now it took your notes and a few settings: your skills, your guards and your instructions were in the brain's folder and in none of its saves. Everything your brain's `.gitignore` lets through is now saved, a file that changes resting thirty minutes first.
+- **No secret leaves with a save.** Before each save, what it adds is read: a file whose change seems to hold a key or a password stays out, the rest is saved, and the evening mail tells you which file and which line, never the value.
+- **Your scripts live in your brain.** The programs your skills call (`~/.claude/scripts`) move into your brain in one go and stay reachable where they were. On another computer they are asked once, with the rest; nothing is asked when a script runs.
+- **Your instructions to your AI live in your brain.** What you told your AI about you goes into `executive/AGENTS.md`, and what is one computer's own (its tools, its paths) into a file that bears that computer's name. Claude Code reads both through two lines of its global instructions, and your AI no longer writes there outside the plugins' blocks: a new rule goes into your brain, where it follows you.
+- **What cannot be moved is copied.** At each save: Claude Code's settings on this computer (for reference; refused if they seem to hold a key), the instructions of your scheduled tasks, and the list of your plugins with where each one comes from. None of it goes to the online copy.
+- **Your brain forgets, like a memory.** Each note has a memory that fades when nothing uses it and comes back with use. The weekly letter proposes a few faded notes to archive, never more than ten; you keep or let go. Decisions, lessons and records are never proposed. An archived note leaves the search, not the brain.
+- **A reader that waited for your approval catches up without asking.** What gathered while a background reader waited for your yes is read once you approved it, without the question it asked before reading a large backlog.
+- **The keys page opens at once**, shows the skills that use each key without unfolding it, and the view speaks of "your AI" throughout. The building panel names each step of the start.
+- **The reminder to reload plugins is only shown when something really changed**, and the lock of your guards no longer refuses a command that merely holds the word in a sentence.
+- **To update**: `/brain:update`, or download the new zip from https://hypervibe.fr/brain and upload it in the Claude app.
+
 ## 0.18.1 (2026-11-30)
 
 - **You approve what waits in your brain from the conversation itself.** Say "approve what waits in my brain" to Claude: the confirmation Claude Code shows you lists what is new or what changed (which files, since when, and what the last change says), and you click Allow. Your AI cannot answer that confirmation for you. The terminal window stays for when no confirmation can be shown.
