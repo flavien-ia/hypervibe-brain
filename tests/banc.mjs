@@ -359,7 +359,7 @@ try {
     check("no skill hands over to an internal skill that does not exist", faults.filter((f) => /hands over to \/brain:/.test(f)).length === 0, faults.join(" | "));
     // The start is an orchestrator: each of its steps names the skill that does it.
     const start = text("start");
-    const handed = ["_computer", "create", "add-second-computer", "sources", "_live-sources", "_judge-token", "_limits", "_alert-channel", "add-routines", "live", "_catch-up", "executive"].filter((n) => !start.includes(`/brain:${n}`));
+    const handed = ["_computer", "create", "_second-computer", "sources", "_live-sources", "_judge-token", "_limits", "_alert-channel", "add-routines", "live", "_catch-up", "executive"].filter((n) => !start.includes(`/brain:${n}`));
     check("the start hands each of its steps to a skill, the knowledge to another, and a brain found elsewhere to the second computer", handed.length === 0, handed.join(", "));
   }
   {
@@ -398,7 +398,7 @@ try {
       rmSync(join(HOME, "pas-un-brain.json"), { force: true });
       check(
         "before a brain is created, the preflight looks for one: on the person's GitHub (one question, nothing cloned), then in the folders of this home, and says to whom to hand over",
-        looked.ok && p0.verdict === "github" && p0.hand === "add-second-computer" && p0.github.looked === true && p0.github.brains.length === 1 && p0.github.brains[0].repo === "camille/mon-brain" && p0.github.brains[0].private === true && off.github.looked === false && off.verdict === "none" && off.hand === "create" && found.verdict === "local" && found.hand === "adopt" && found.local.length === 1 && found.local[0].dir === asidePlace.replace(/\\/g, "/") && (existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : null) === settingsBefore,
+        looked.ok && p0.verdict === "github" && p0.hand === "_second-computer" && p0.github.looked === true && p0.github.brains.length === 1 && p0.github.brains[0].repo === "camille/mon-brain" && p0.github.brains[0].private === true && off.github.looked === false && off.verdict === "none" && off.hand === "create" && found.verdict === "local" && found.hand === "adopt" && found.local.length === 1 && found.local[0].dir === asidePlace.replace(/\\/g, "/") && (existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : null) === settingsBefore,
         `${looked.out} |${JSON.stringify(off)} | ${JSON.stringify(found)}`,
       );
     }

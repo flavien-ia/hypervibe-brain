@@ -34,7 +34,7 @@ Keep `os` (`windows`, `mac` or `linux`): several explanations below depend on it
 
 - `ready` is false: the computer is not ready. Invoke `/brain:start` first, then come back.
 - `brain` is not null: a brain exists. Run `node "${CLAUDE_SKILL_DIR}/../../scripts/status.mjs" --json`, say where it stands in two sentences ("your brain has 42 notes, fed by your mail and your writing folder; the online backup is not set up yet"), and **resume at the step `stage` names** (it is the number of the next step to do: `stage: 2`, set by the creation itself, means the brain exists and Step 2 goes on with its first notes). Never redo a step unasked.
-- The person already has a brain folder that is not active here (restored, cloned from another computer): `node "${CLAUDE_SKILL_DIR}/../../scripts/adopt.mjs" --dir "<folder>"`, then resume. Called on its own, before creating anything, look for one as `/brain:start` does (`node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" preflight`, its part 0): a brain found in a folder of this computer is adopted, one found on their GitHub is the same brain on a second computer (`/brain:add-second-computer`). Never a second brain beside the first.
+- The person already has a brain folder that is not active here (restored, cloned from another computer): `node "${CLAUDE_SKILL_DIR}/../../scripts/adopt.mjs" --dir "<folder>"`, then resume. Called on its own, before creating anything, look for one as `/brain:start` does (`node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" preflight`, its part 0): a brain found in a folder of this computer is adopted, one found on their GitHub is their brain arriving on this computer (`/brain:_second-computer`, as the start does). Never a second brain beside the first.
 - Otherwise, present the path in five lines, then start Step 1:
 
 > 1. We decide together what your brain is for and what it holds (about ten minutes).
@@ -156,7 +156,7 @@ Present them by family, each in one sentence of what it brings, and let the pers
 > - `/brain:live`: see your brain live, in a window of its own (already on since the creation).
 >
 > **Extend it**
-> - `/brain:add-second-computer`: the same brain on a second computer (a laptop), kept in sync.
+> - The same brain on another computer (a laptop), kept in sync: install the plugin there and run `/brain:start`, it finds your brain.
 > - `/brain:add-cloud`: your brain readable from the cloud, by the online agents you give a key to.
 
 Before `/brain:add-routines`, run a first review together (`/brain:review`) and read the report: it shows concretely what the weekly review brings, and the person decides with that in mind.

@@ -25,7 +25,7 @@ La construction guidée de votre second brain, une étape à la fois : les déci
   - Protéger : `/brain:add-backup`.
   - Faire vivre : `/brain:add-routines`, après une première revue faite ensemble avec `/brain:review`.
   - Mieux l'utiliser : `/brain:add-embeddings`, `/brain:viz` et `/brain:live` (déjà allumée depuis la création).
-  - Étendre : `/brain:add-second-computer` et `/brain:add-cloud`.
+  - Étendre : `/brain:add-cloud` ; et pour le même brain sur un autre ordinateur, le plugin installé là-bas puis `/brain:start`.
 
 ## Ce que ça crée pour vous
 

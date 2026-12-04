@@ -40,7 +40,7 @@ Then, in a new session: **`/brain:start`**. It guides the whole start and resume
 
 | Skill | What it does |
 |---|---|
-| `/brain:start` | The whole start, part after part, picked up where you left off: a look for a brain you already have (here or on your GitHub), this computer made ready, the brain itself with its live view, the tools that feed it, then the knowledge that already exists, each block counted and its cost said before it begins, your skills and guards, and the routines that keep it alive. |
+| `/brain:start` | The whole start, part after part, picked up where you left off: a look for a brain you already have (here or on your GitHub: on another computer you install the plugin and run this, and it brings your brain and what your AI had), this computer made ready, the brain itself with its live view, the tools that feed it, then the knowledge that already exists, each block counted and its cost said before it begins, your skills and guards, and the routines that keep it alive. |
 | `/brain:create` | The guided construction, like Hypervibe's `/bootstrap`: the decisions, the creation and first notes, the sources, then the modules you want. Resumes where you left off. |
 | `/brain:sources` | What feeds the brain: your mail and calendar, the folders you work in, your work with Claude, your existing writings, and sources of your own, defined with you. |
 | `/brain:contacts` | A directory of the people you exchange with by email, searchable in every conversation; only those who matter become notes. |
@@ -60,8 +60,7 @@ Then, in a new session: **`/brain:start`**. It guides the whole start and resume
 | Use | `/brain:add-embeddings` | Search by meaning. |
 | | `/brain:viz` | See the brain as a map: a page on your computer, or a private web app if Hypervibe is installed. |
 | | `/brain:live` | See the brain live, in a window of its own: the notes light up as Claude reads and writes them, with what feeds the brain and what it costs. |
-| Extend | `/brain:add-second-computer` | The same brain on a second computer, kept in sync through its private GitHub copy. |
-| | `/brain:add-cloud` | The brain readable from the cloud, read only, by the online agents you give a key to (your own Cloudflare account, in Europe). |
+| Extend | `/brain:add-cloud` | The brain readable from the cloud, read only, by the online agents you give a key to (your own Cloudflare account, in Europe). |
 
 ## The live view
 

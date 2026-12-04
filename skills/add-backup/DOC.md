@@ -7,7 +7,7 @@ Protects your brain against loss: **a private online copy on GitHub**, **a cold 
 - Your brain exists only on your computer and you do not want to lose it to a breakdown, a theft or an accident
 - You want to be able to go back to a past version of a note
 - You want a complete offline archive that depends on no account
-- You are preparing to put the brain on a second computer (`/brain:add-second-computer` needs the online copy)
+- You are preparing to put the brain on a second computer (the other computer fetches the brain from its online copy, with `/brain:start`)
 
 ## How it goes
 

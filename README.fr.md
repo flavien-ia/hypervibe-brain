@@ -40,7 +40,7 @@ Puis, dans une nouvelle session : **`/brain:start`**. Elle guide tout le démarr
 
 | Skill | Ce qu'elle fait |
 |---|---|
-| `/brain:start` | Tout le démarrage, partie après partie, repris là où vous vous étiez arrêté : la recherche d'un brain que vous avez déjà (ici ou sur votre GitHub), l'ordinateur mis en état, le brain lui-même avec sa vue en direct, les outils qui le nourrissent, puis le savoir qui existe déjà, chaque bloc compté et son coût annoncé avant de commencer, vos skills et vos garde-fous, et les routines qui le font vivre. |
+| `/brain:start` | Tout le démarrage, partie après partie, repris là où vous vous étiez arrêté : la recherche d'un brain que vous avez déjà (ici ou sur votre GitHub : sur un autre ordinateur, vous installez le plugin et vous lancez ceci, et il ramène votre brain et ce que votre IA avait), l'ordinateur mis en état, le brain lui-même avec sa vue en direct, les outils qui le nourrissent, puis le savoir qui existe déjà, chaque bloc compté et son coût annoncé avant de commencer, vos skills et vos garde-fous, et les routines qui le font vivre. |
 | `/brain:create` | La construction guidée, comme le `/bootstrap` d'Hypervibe : les décisions, la création et les premières fiches, les sources, puis les modules que vous voulez. Reprend là où on s'était arrêté. |
 | `/brain:sources` | Ce qui nourrit le brain : vos mails et votre agenda, les dossiers où vous travaillez, votre travail avec Claude, vos écrits existants, et des sources bien à vous, définies avec vous. |
 | `/brain:contacts` | Un annuaire des personnes avec qui vous échangez par email, interrogeable dans chaque conversation ; seules celles qui comptent deviennent des fiches. |
@@ -60,8 +60,7 @@ Puis, dans une nouvelle session : **`/brain:start`**. Elle guide tout le démarr
 | Utiliser | `/brain:add-embeddings` | La recherche par le sens. |
 | | `/brain:viz` | Voir le brain comme une carte : une page sur votre ordinateur, ou une application web privée si Hypervibe est installé. |
 | | `/brain:live` | Voir le brain en direct, dans une fenêtre à lui : les fiches s'allument quand Claude les lit et les écrit, avec ce qui nourrit le brain et ce que cela consomme. |
-| Étendre | `/brain:add-second-computer` | Le même brain sur un second ordinateur, synchronisé par sa copie GitHub privée. |
-| | `/brain:add-cloud` | Le brain lisible depuis le cloud, en lecture seule, par les agents en ligne à qui vous donnez une clé (votre propre compte Cloudflare, en Europe). |
+| Étendre | `/brain:add-cloud` | Le brain lisible depuis le cloud, en lecture seule, par les agents en ligne à qui vous donnez une clé (votre propre compte Cloudflare, en Europe). |
 
 ## La vue en direct
 
