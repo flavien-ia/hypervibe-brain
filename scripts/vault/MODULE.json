@@ -1,10 +1,10 @@
 {
   "module": "hypervibe-vault",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "files": {
     "contract.mjs": "sha256:bb1d75b9b3ca8bc734e61cb899f4a634fd76e0d4c00e69408090b77faa07c5c9",
     "i18n.mjs": "sha256:2a89929fbfdb6c2a86f59bf6fd7efaf0f97f381159e5c083905a810410fb98a4",
-    "interactive.mjs": "sha256:2fef303edab7950461c0e32fc6aec9ffde360a02969359328907e2c4dbb89fc7",
+    "interactive.mjs": "sha256:214a8f42556f660407ef2399a05622456e298ea6a6a28eddc56e76389bfa7a57",
     "launch.mjs": "sha256:b87626407e11a6d3b4f8b402dd88383e8602149b4f5f5a3c845e273ae0f0ff5c",
     "new-password.mjs": "sha256:2e2f74e88b6bff3d705fc813ac38bf4c6539c270c4f8d5e89cba06295365da92",
     "offline.mjs": "sha256:dec6a065a09215dabbc808e8b087c388fe525cb4930bf8b718a1c879b0d7b617",
