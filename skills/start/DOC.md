@@ -8,6 +8,7 @@ The start of your second brain, from a computer that has nothing yet to a brain 
 - To take the start up again where you stopped: Claude tells you which part you are in and goes on from there.
 - When another skill tells you the computer is not ready.
 - On a new computer, even if you already have a brain elsewhere: Claude finds it before creating anything.
+- To set your AI up again on a computer that receives your brain: install the plugin, run this command, and the same start puts back your skills, your scripts, your guards and your instructions, then offers your scheduled tasks and your plugins, which you choose one by one.
 
 ## How it goes
 

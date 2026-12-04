@@ -8,8 +8,10 @@
 //
 //   node scripts/platform-keep.mjs state                    what is kept, and since when
 //   node scripts/platform-keep.mjs copy [--quiet]           the copy (save.mjs makes it before each save; brain.json "keepPlatform": false turns it off)
-//   node scripts/platform-keep.mjs restore-tasks [--name <task>] [--force]
+//   node scripts/platform-keep.mjs missing                  what the brain keeps that this computer does not have: tasks, plugins
+//   node scripts/platform-keep.mjs restore-tasks [--name <task>]... [--force]
 //                                                           puts the scheduled tasks of the brain back in the platform's folder
+//                                                           (all of them, or only those named: the person chooses)
 //   node scripts/platform-keep.mjs forget-task <name>       takes a task out of the brain (it is no longer wanted anywhere)
 //
 // WHY COPIES AND NOT LINKS (2026-12-04).
@@ -150,14 +152,15 @@ export function copyTasks() {
  * Puts the tasks of the brain back in the platform's folder (a new computer).
  * One that is already there is left as it is, unless --force. The schedule
  * lives in the person's account: a task put back runs when the platform says.
- * @param {{ name?: string, force?: boolean }} [o]
+ * @param {{ name?: string, names?: string[], force?: boolean }} [o]
  */
-export function restoreTasks({ name, force = false } = {}) {
+export function restoreTasks({ name, names = name ? [name] : [], force = false } = {}) {
   const kept = tasksIn(KEPT_TASKS());
-  if (name && !kept.includes(name)) return { ok: false, error: `the brain keeps no scheduled task "${String(name).slice(0, 80)}" (it keeps: ${kept.join(", ") || "none"})` };
+  const unknown = names.find((n) => !kept.includes(n));
+  if (unknown !== undefined) return { ok: false, error: `the brain keeps no scheduled task "${String(unknown).slice(0, 80)}" (it keeps: ${kept.join(", ") || "none"})` };
   const restored = [];
   const left = [];
-  for (const n of name ? [name] : kept) {
+  for (const n of names.length ? names : kept) {
     const to = join(TASKS, n, "SKILL.md");
     const text = read(join(KEPT_TASKS(), n, "SKILL.md"));
     if (text === null) continue;
@@ -234,6 +237,42 @@ export function pluginsHere() {
   return out;
 }
 
+/** The plugins installed here, by their key alone (no folder is asked anything: the start reads this every few seconds). */
+function installedKeys() {
+  return new Set(Object.keys(readJsonFile(join(PLATFORM, "plugins", "installed_plugins.json"), null).value?.plugins ?? {}));
+}
+/** What a task says it does, at the head of its instructions. */
+function taskHead(file) {
+  const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(read(file) ?? "")?.[1] ?? "";
+  return /^description:\s*(.*)$/m.exec(head)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "";
+}
+
+/**
+ * WHAT THE BRAIN KEEPS THAT THIS COMPUTER DOES NOT HAVE (2026-12-04): the
+ * scheduled tasks whose instructions are in the brain and not here, and the
+ * plugins the person's other computers had that are not installed here, each
+ * with where to install it from. It is what the start OFFERS on a computer that
+ * receives a brain: the person chooses what comes back, nothing is put back or
+ * installed by itself. A plugin installed on several computers is said once,
+ * from the list written last.
+ */
+export function missingHere() {
+  const here = tasksIn(TASKS);
+  const tasks = tasksIn(KEPT_TASKS()).filter((n) => !here.includes(n)).map((n) => ({ name: n, description: taskHead(join(KEPT_TASKS(), n, "SKILL.md")) }));
+  const installed = installedKeys();
+  const computers = readJsonFile(KEPT_PLUGINS(), null).value?.computers ?? {};
+  const me = COMPUTER();
+  /** @type {Map<string, any>} */
+  const found = new Map();
+  for (const [computer, list] of Object.entries(computers).filter(([c]) => c !== me).sort((a, b) => String(a[1]?.at ?? "").localeCompare(String(b[1]?.at ?? "")))) {
+    for (const p of list?.plugins ?? []) {
+      if (!p?.plugin || installed.has(p.plugin)) continue;
+      found.set(p.plugin, { plugin: p.plugin, version: p.version ?? "", wasOn: p.on !== false, from: p.from ?? { kind: "unknown" }, onComputer: computer });
+    }
+  }
+  return { ok: true, computer: me, tasks, plugins: [...found.values()].sort((a, b) => a.plugin.localeCompare(b.plugin)) };
+}
+
 /** The list of this computer's plugins, kept in the brain beside the other computers'. */
 export function copyPlugins() {
   if (!existsSync(join(PLATFORM, "plugins", "installed_plugins.json"))) return { ok: true, kept: false, why: "no plugin installed on this computer" };
@@ -291,7 +330,8 @@ const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith
 if (isMain) {
   const a = process.argv.slice(2).filter((x, i, all) => x !== "--brain" && all[i - 1] !== "--brain");
   const flag = (f) => a.includes(f);
-  const valueOf = (f) => (a.indexOf(f) >= 0 ? a[a.indexOf(f) + 1] : undefined);
+  /** Every value given after this flag (--name a --name b). */
+  const valuesOf = (f) => a.flatMap((x, i) => (a[i - 1] === f ? [x] : []));
   const out = (o) => {
     if (!(flag("--quiet") && o.ok !== false)) console.log(JSON.stringify(o, null, flag("--quiet") ? 0 : 2));
     process.exitCode = o.ok === false ? 1 : 0;
@@ -300,10 +340,11 @@ if (isMain) {
     if (!hasBrain()) out({ ok: false, error: "no brain set up on this computer yet" });
     else if (a[0] === "state") out(keptState());
     else if (a[0] === "copy") out(copyAll());
-    else if (a[0] === "restore-tasks") out(restoreTasks({ name: valueOf("--name"), force: flag("--force") }));
+    else if (a[0] === "missing") out(missingHere());
+    else if (a[0] === "restore-tasks") out(restoreTasks({ names: valuesOf("--name"), force: flag("--force") }));
     else if (a[0] === "forget-task" && a[1]) out(forgetTask(a[1]));
     else {
-      console.log("usage: platform-keep.mjs state | copy [--quiet] | restore-tasks [--name <task>] [--force] | forget-task <name> (see the top of scripts/platform-keep.mjs)");
+      console.log("usage: platform-keep.mjs state | copy [--quiet] | missing | restore-tasks [--name <task>]... [--force] | forget-task <name> (see the top of scripts/platform-keep.mjs)");
       process.exitCode = 1;
     }
   } catch (e) {

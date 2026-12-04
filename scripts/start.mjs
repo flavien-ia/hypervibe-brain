@@ -79,9 +79,10 @@ import { ledgers, namedSources, notesNaming, written } from "./ledger.mjs";
 import { LEDGER as MEMORY_LEDGER, PER_FILE, archivePending, find as findMemory } from "./memory.mjs";
 import { candidates as executiveLeft, state as executiveFloor } from "./executive.mjs";
 import { instructionsState } from "./instructions.mjs";
+import { missingHere } from "./platform-keep.mjs";
 import { preflight } from "./preflight.mjs";
 
-export const STEPS = ["computer", "vault", "brain", "view", "sources", "live", "token", "cap", "executive", "instructions", "keys", "alert", "routines"];
+export const STEPS = ["computer", "vault", "brain", "view", "sources", "live", "token", "cap", "executive", "instructions", "belongings", "keys", "alert", "routines"];
 export const BLOCKS = ["writings", "memory", "conversations", "documents", "contacts"];
 /**
  * The parts of the start, in their order: each holds steps, or the blocks of
@@ -94,7 +95,7 @@ export const PARTS = [
   { id: "container", steps: ["brain", "view"] },
   { id: "tools", steps: ["sources", "live", "token", "cap"] },
   { id: "knowledge", blocks: BLOCKS },
-  { id: "executive", steps: ["executive", "instructions", "keys"] },
+  { id: "executive", steps: ["executive", "instructions", "belongings", "keys"] },
   { id: "life", steps: ["alert", "routines"] },
 ];
 // What a person may say of a step or of a block, beyond what the facts say.
@@ -106,7 +107,7 @@ export const PARTS = [
 // start go on, and comes back once nothing else is left to do.
 // (The executive floor, 2026-11-23: "done" when the person brought in what
 // they wanted and leaves the rest where it is.)
-const STEP_MARKS = { sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"], instructions: ["later", "declined"], keys: ["later", "declined"] };
+const STEP_MARKS = { sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"], instructions: ["later", "declined"], belongings: ["done", "later", "declined"], keys: ["later", "declined"] };
 // THE VAULT HAS NO MARK (2026-11-29, decision of the author): it is a prerequisite of the whole
 // Hypervibe ecosystem, set up in the first part. It cannot be declined nor kept for later.
 const BLOCK_MARKS = ["done", "later", "never"];
@@ -173,7 +174,9 @@ const placeKey = (p) => fwd(resolve(p)).replace(/\/+$/, "").toLowerCase();
  * of it.
  */
 function executiveFacts() {
+  /** @type {any} */
   let left = { skills: [], hooks: [] };
+  /** @type {any} */
   let floor = { skills: [], shared: [], guards: [] };
   try {
     left = executiveLeft();
@@ -186,10 +189,14 @@ function executiveFacts() {
     floor = { skills: [], shared: [], guards: [] };
   }
   // (A skill the person switched off is not "not placed": it has no link on purpose, executive.mjs switch, 2026-11-27.)
-  const unplaced = [...(floor.skills ?? []), ...(floor.shared ?? [])].filter((s) => s.placed !== "linked" && s.on !== false).length + (floor.guards ?? []).filter((g) => !g.placed).length;
-  const held = (floor.skills ?? []).length + (floor.guards ?? []).length;
-  const out = (left.skills ?? []).length + (left.hooks ?? []).length;
-  return { state: out || unplaced ? "todo" : held ? "done" : "na", skills: (floor.skills ?? []).length, guards: (floor.guards ?? []).length, left: { skills: (left.skills ?? []).length, hooks: (left.hooks ?? []).length }, ...(unplaced ? { unplaced } : {}) };
+  // The person's own scripts (2026-12-04): held when the brain has them, not placed when the platform's folder does not lead to them, left when that folder is still a folder of its own.
+  const scriptsHeld = floor.scripts?.inBrain === true;
+  const scriptsUnplaced = scriptsHeld && floor.scripts.placed === "missing" ? 1 : 0;
+  const scriptsLeft = left.scripts?.files ? 1 : 0;
+  const unplaced = [...(floor.skills ?? []), ...(floor.shared ?? [])].filter((s) => s.placed !== "linked" && s.on !== false).length + (floor.guards ?? []).filter((g) => !g.placed).length + scriptsUnplaced;
+  const held = (floor.skills ?? []).length + (floor.guards ?? []).length + (scriptsHeld ? 1 : 0);
+  const out = (left.skills ?? []).length + (left.hooks ?? []).length + scriptsLeft;
+  return { state: out || unplaced ? "todo" : held ? "done" : "na", skills: (floor.skills ?? []).length, guards: (floor.guards ?? []).length, ...(scriptsHeld ? { scripts: floor.scripts.files } : {}), left: { skills: (left.skills ?? []).length, hooks: (left.hooks ?? []).length, ...(scriptsLeft ? { scripts: left.scripts.files } : {}) }, ...(unplaced ? { unplaced } : {}) };
 }
 
 /**
@@ -241,9 +248,28 @@ function instructionsFact() {
     const s = instructionsState();
     // Nothing to bring in: no instructions in the brain, and none of the person's own in the CLAUDE.md (the plugins' blocks are not theirs).
     if (!(s.exists && s.lines > 0) && !s.claudeMdOwnLines) return { state: "na" };
-    return { state: s.exists && s.lines > 0 && s.linked ? "done" : "todo", exists: s.exists, linked: s.linked, ...(s.exists ? { lines: s.lines } : {}) };
+    // (This computer's own file, when the brain holds one: its line is laid too.)
+    const computer = !s.computerFileExists || s.computerLinked;
+    return { state: s.exists && s.lines > 0 && s.linked && computer ? "done" : "todo", exists: s.exists, linked: s.linked, ...(s.exists ? { lines: s.lines } : {}), ...(s.computerFileExists ? { computerFile: true, computerLinked: s.computerLinked } : {}) };
   } catch {
     return { state: "todo" };
+  }
+}
+
+/**
+ * WHAT THE PERSON'S OTHER COMPUTER HAD (2026-12-04, platform-keep.mjs): the
+ * scheduled tasks the brain keeps that are not on this computer, the plugins
+ * their other computers had that are not installed here. To do while some are
+ * missing: the person is shown the two lists and chooses what comes back
+ * (nothing is put back or installed by itself), then says it is settled.
+ * "na" when nothing is missing: the computer that made the brain, most often.
+ */
+function belongingsFact() {
+  try {
+    const m = missingHere();
+    return { state: m.tasks.length || m.plugins.length ? "todo" : "na", tasks: m.tasks.length, plugins: m.plugins.length };
+  } catch {
+    return { state: "na" };
   }
 }
 
@@ -348,6 +374,10 @@ export function startState() {
     instructions: (() => {
       const f = instructionsFact();
       return { ...f, state: f.state === "todo" && allowed("instructions") ? mark("instructions") : f.state };
+    })(),
+    belongings: (() => {
+      const f = belongingsFact();
+      return { ...f, state: f.state === "todo" && allowed("belongings") ? mark("belongings") : f.state };
     })(),
     keys: { ...keys, state: keys.state === "todo" && allowed("keys") ? mark("keys") : keys.state },
     // The alert: a real channel is chosen (letter.mjs setup).

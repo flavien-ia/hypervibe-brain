@@ -168,9 +168,35 @@ It puts back the link of every skill, the link of their scripts and the wiring o
 Then, on a new computer, with the person:
 
 - **Their instructions**: lay the lines (see "Their instructions to their AI"); this computer has no file of its own yet, write one with them as its tools get installed.
-- **Their scheduled tasks**: `node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" restore-tasks` writes back the instructions of each task the brain keeps (one already there with other instructions is left as it is, and named; `--name <task> --force` writes the brain's over it). When each one runs is kept by Claude, in their account: a task that is not listed there is created again with its schedule.
-- **Their plugins**: read `executive/plugins.json` in the brain; for each plugin of their last computer, `from.how` says where to install it from (a marketplace, a folder to clone, a file to upload again). Install with them, one by one; nothing is installed by itself.
+- **What their other computer had**: the part below.
 - **The settings of their last computer** (`executive/computers/<that computer>.settings.json`) are a reference: read them to set the same options and permissions here with the person, never copy the file over this computer's.
+
+## What their other computer had
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" missing
+```
+
+It answers what the brain keeps that this computer does not have: `tasks` (the scheduled tasks whose instructions are in the brain and not here, each with what it says it does) and `plugins` (the plugins their other computers had that are not installed here, each with its version, whether it was on, the computer it was on, and `from`: where it comes from). **Nothing comes back by itself: show the two lists and let the person choose**, one question for the tasks, one for the plugins, each offering all, some (they name which) or none.
+
+**The tasks they chose**:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" restore-tasks --name <task> --name <another>
+```
+
+(Without `--name`, all of them.) It writes back the instructions of each one; one already on this computer with other instructions is left as it is and named (`--force` writes the brain's over it, on their word). When each task runs is kept by Claude, in their account: look at the list of scheduled tasks; one that is not there is created again with them, with its instructions and the time they give. A task they no longer want anywhere: `platform-keep.mjs forget-task <name>`, on their word.
+
+**The plugins they chose**, one at a time. Before each one, say where it comes from (`from.repository` or `from.path`): a plugin is a program that will run on their computer, and the list came with the brain.
+
+- `from.kind` is `marketplace`: `claude plugin marketplace add <from.repository>`, then `claude plugin install <plugin>`.
+- `from.kind` is `folder` (it was installed from a folder of their other computer, which follows a repository): ask where that folder should live here (the same path when it makes sense on this computer), `git clone <from.repository> <that folder>`, then `claude plugin marketplace add <that folder>` and `claude plugin install <plugin>`. Without a repository, the folder has to be brought from the other computer: say so.
+- `from.kind` is `upload` (a file uploaded in the app): no command installs it. Tell them where the file is published (`from.repository`) and where to click in the app (Customize, Plugins, Upload a plugin).
+- `unknown`: say so, and ask them where it came from.
+
+A plugin that was off on their other computer (`wasOn: false`): say it, and ask whether they want it at all. Say that a plugin installed now is there at their next session of Claude Code.
+
+When they have chosen, whatever they chose, the start's step is settled: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark belongings done`.
 
 **What is switched off stays off on the new computer.** A skill that is off in the brain is not linked here (`skillsOff`). For the harnesses nothing is switched off by itself, since a plugin installed on a computer is that computer's choice: `harnessesToOffer` lists those that are off in their brain while installed and on here. Name them, ask which ones they want off on this computer too, and run `switchOff` only for those.
 

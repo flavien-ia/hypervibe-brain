@@ -273,6 +273,41 @@ try {
     check("the state says what is kept, for which computers", r.out?.ok && r.out.settings.kept === true && r.out.tasks.kept.includes("monthly") && r.out.plugins.computers["poste-a"]?.plugins === 3, r.raw);
     check("the copies name no home of the bench by accident: the settings are this computer's alone", readdirSync(join(BRAIN, "executive", "computers")).sort().join() === "poste-a.md,poste-a.settings.json");
   }
+
+  // ------------------------------------------------------------------ a brain that arrives
+  console.log("\nOn a computer that receives the brain, the start offers what the other computer had, and the person chooses");
+  {
+    const stepOf = (home, id) => {
+      const r = node("start.mjs", ["state"], { home });
+      return r.out?.steps?.find((x) => x.id === id) ?? { raw: r.raw.slice(0, 300) };
+    };
+    let r = node("platform-keep.mjs", ["missing"], { home: HOME2 });
+    check("what is missing there is said: the task this computer does not have, with what it says it does", r.out?.ok && r.out.tasks.length === 1 && r.out.tasks[0].name === "monthly" && r.out.tasks[0].description === "Each month.", r.raw);
+    const by = Object.fromEntries((r.out?.plugins ?? []).map((p) => [p.plugin, p]));
+    check("and the plugins of the other computer, each with where it comes from and whether it was on", r.out?.plugins.length === 3 && by["tool@market"]?.from.repository === "https://github.com/acme/market" && by["tool@market"].onComputer === "poste-a" && by["mine@folder"]?.from.kind === "folder" && typeof by["mine@folder"].wasOn === "boolean" && by["local@uploads"]?.from.kind === "upload", r.raw);
+    r = node("platform-keep.mjs", ["missing"]);
+    check("on the computer they come from, nothing is missing", r.out?.ok && r.out.tasks.length === 0 && r.out.plugins.length === 0, r.raw);
+    let step = stepOf(HOME2, "belongings");
+    check("the start's step is to do on the computer that receives the brain, with how many of each", step.state === "todo" && step.tasks === 1 && step.plugins === 3, JSON.stringify(step));
+    check("and does not apply on the computer that made it", stepOf(HOME, "belongings").state === "na", JSON.stringify(stepOf(HOME, "belongings")));
+    r = node("start.mjs", ["state"], { home: HOME2 });
+    check("it is a step of the part of the executive floor, after the instructions", JSON.stringify(r.out?.parts?.find((p) => p.id === "executive")?.steps) === '["executive","instructions","belongings","keys"]', JSON.stringify(r.out?.parts?.find((p) => p.id === "executive")));
+    r = node("platform-keep.mjs", ["restore-tasks", "--name", "monthly", "--name", "no-such-task"], { home: HOME2 });
+    check("a task the brain does not keep among those chosen: refused, nothing put back", r.out?.ok === false && !existsSync(join(HOME2, ".claude", "scheduled-tasks", "monthly")), r.raw);
+    r = node("platform-keep.mjs", ["restore-tasks", "--name", "monthly", "--name", "weekly-review"], { home: HOME2 });
+    check("the tasks the person chose are put back, and only those", r.out?.ok && r.out.restored.join() === "monthly" && read(join(HOME2, ".claude", "scheduled-tasks", "monthly", "SKILL.md")).includes("Month."), r.raw);
+    step = stepOf(HOME2, "belongings");
+    check("nothing is installed by itself: the plugins still wait for the person's choice", step.state === "todo" && step.tasks === 0 && step.plugins === 3 && !existsSync(join(HOME2, ".claude", "plugins")), JSON.stringify(step));
+    r = node("start.mjs", ["mark", "belongings", "done"], { home: HOME2 });
+    check("once they have chosen, the step is settled, whatever they left out", stepOf(HOME2, "belongings").state === "done", r.raw);
+    // The scripts are part of the executive step.
+    step = stepOf(HOME, "executive");
+    check("the scripts the brain holds count in the executive floor's step", step.scripts === 4 && step.state !== "na", JSON.stringify(step));
+    const HOME4 = join(BASE, "home4");
+    homeOf(HOME4, "poste-d");
+    step = stepOf(HOME4, "executive");
+    check("on a computer where they are not placed yet, the step is to do", step.state === "todo" && step.unplaced >= 1, JSON.stringify(step));
+  }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
     try { rmSync(BASE, { recursive: true, force: true }); break; } catch { /* a file still held */ }
