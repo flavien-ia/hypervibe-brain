@@ -127,7 +127,7 @@ const pause = () => promptVisible(t("pressEnter"));
 
 // ── the window's title, and the window in front ───────────────────────
 // Under Windows the window opened behind Claude Desktop, titled "C:\\Program Files\\nodejs\\node.exe":
-// a tester did not see it at her second unlock (Sandrine Fourmies, 16/11/2026). It now carries a title
+// a tester did not see it at her second unlock (16/11/2026). It now carries a title
 // in the person's language (`windowTitle`, without accents like every text of this window: the
 // console mangles them), and is brought to the front: put on top of the other windows for an instant
 // (that needs no right to take the focus, which Windows refuses to a window that did not have it),
