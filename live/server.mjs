@@ -42,6 +42,8 @@
 //                         the guards); one of the person's skills or a whole
 //                         harness switched off or on (the plugin's executive.mjs).
 //                         Never a guard: no route pauses one (docs/executive.md)
+//   /api/connectors       the services plugged into the AI, by computer, as the brain
+//                         lists them (names and addresses, never a value)
 //   /api/keys             the keys of the AI the brain lists (the plugin's keys.mjs):
 //                         names, fields, what each is for, never a value
 //   /api/stream           the live feed (Server-Sent Events): each read of the
@@ -1685,6 +1687,45 @@ function readKeysAgain() {
     });
   return keysKept.reading;
 }
+/**
+ * THE SERVICES PLUGGED INTO THE AI (2026-12-05), as the brain lists them by
+ * computer (<brain>/executive/connectors.json, the plugin's
+ * platform-lists.mjs): the servers the person declared and the connectors of
+ * their account. Rebuilt field by field, so that nothing else leaves: a name,
+ * how it is reached, the names of the variables it is given, never a value
+ * (the file holds none; one written there by hand would not be sent either).
+ * @returns {import("./contract.d.ts").ConnectorsResponse}
+ */
+function readConnectors() {
+  const text = (v, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
+  const names = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").map((x) => x.slice(0, 120)).slice(0, 40) : []);
+  const here = String(readJsonOnce(join(HUB, "config.json"))?.computer ?? (process.env.HVBRAIN_COMPUTER || hostname())).trim().toLowerCase();
+  let kept = {};
+  try {
+    kept = JSON.parse(readFileSync(join(BRAIN, "executive", "connectors.json"), "utf8")).computers ?? {};
+  } catch {
+    kept = {};
+  }
+  const computers = Object.entries(kept && typeof kept === "object" ? kept : {})
+    .map(([name, c]) => ({
+      name: text(name, 120),
+      here: text(name, 120).toLowerCase() === here,
+      at: /^\d{4}-\d{2}-\d{2}/.test(String(c?.at ?? "")) ? String(c.at).slice(0, 10) : null,
+      servers: (Array.isArray(c?.servers) ? c.servers : []).slice(0, 200).map((s) => ({
+        name: text(s?.name, 120),
+        reach: text(s?.reach, 40) || "program",
+        // An address is sent without what follows its path, whatever the file holds.
+        ...(typeof s?.url === "string" && /^https?:\/\/[^\s?#@]+$/.test(s.url) ? { url: text(s.url) } : {}),
+        ...(typeof s?.command === "string" ? { command: text(s.command, 120) } : {}),
+        variables: names(s?.variables),
+        headers: names(s?.headers),
+      })),
+      account: names(c?.account),
+    }))
+    .sort((a, b) => Number(b.here) - Number(a.here) || a.name.localeCompare(b.name));
+  return { ok: true, computers };
+}
+
 /** The keys: the last answer at once (read again behind it when it is old), or the first reading. */
 async function aiKeys() {
   if (!keysKept.answer) return readKeysAgain();
@@ -2191,6 +2232,8 @@ const server = createServer(async (req, res) => {
     if (p === "/api/executive/skill") return sendJson(res, readSkill(query.get("file") ?? ""), { noStore: true });
     // The keys of the AI (2026-11-28): names, fields and what each is for, never a value (readAiKeys).
     if (p === "/api/keys") return sendJson(res, await aiKeys(), { noStore: true });
+    // The services plugged into the AI (2026-12-05): names and addresses, never a value (readConnectors).
+    if (p === "/api/connectors") return sendJson(res, readConnectors(), { noStore: true });
     if (p === "/api/skills-used") return sendJson(res, skillsSince(query.get("since") ?? new Date(Date.now() - 86_400_000).toISOString()), { noStore: true });
     if (p === "/api/executive/translate" && req.method === "POST") return sendJson(res, await translateSkill(query.get("file") ?? "", query.get("lang") ?? ""), { noStore: true });
     // SWITCHING OFF AND ON (2026-11-27): one of the person's own skills, or a

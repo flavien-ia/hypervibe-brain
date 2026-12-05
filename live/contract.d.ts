@@ -126,6 +126,24 @@ export type SwitchResponse =
   | { ok: false; code: "confirm" | "own" | "guard" | "unknown" | "failed" | "silent"; protects?: string[] };
 
 /**
+ * GET /api/connectors (2026-12-05): the services plugged into the person's AI,
+ * by computer, as the brain lists them (the plugin's platform-lists.mjs). The
+ * servers they declared (`reach`: "http", "sse"... or "program" for one the
+ * computer starts; `variables` and `headers`: the NAMES of what it is given)
+ * and the connectors of their account that were plugged in at least once.
+ * Never a value. `here`: this computer, listed first.
+ */
+export interface ConnectorsResponse {
+  ok: boolean;
+  computers: {
+    name: string;
+    here: boolean;
+    at: string | null;
+    servers: { name: string; reach: string; url?: string; command?: string; variables: string[]; headers: string[] }[];
+    account: string[];
+  }[];
+}
+/**
  * One key of the AI (2026-11-28), as the brain lists it from the person's
  * vault (scripts/keys.mjs): never a value. `what` says what it is for, `how`
  * how it is read (Markdown), `usedBy` the skills that name it; `gone` when the

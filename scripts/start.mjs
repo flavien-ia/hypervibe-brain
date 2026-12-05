@@ -267,7 +267,9 @@ function instructionsFact() {
 function belongingsFact() {
   try {
     const m = missingHere();
-    return { state: m.tasks.length || m.plugins.length ? "todo" : "na", tasks: m.tasks.length, plugins: m.plugins.length };
+    const connectors = m.connectors.servers.length + m.connectors.account.length;
+    // (`unplanned`: tasks of this computer whose planning the brain does not know yet; listing them records it.)
+    return { state: m.tasks.length || m.plugins.length || connectors || m.unplanned.length ? "todo" : "na", tasks: m.tasks.length, plugins: m.plugins.length, connectors, ...(m.unplanned.length ? { unplanned: m.unplanned.length } : {}) };
   } catch {
     return { state: "na" };
   }

@@ -145,7 +145,7 @@ There is no lock on the two files of the brain, on purpose: the person and their
 
 ## What is copied from this computer
 
-Three things cannot be linked to the brain, so each save copies them into it: Claude Code's settings (`executive/computers/<computer>.settings.json`, a reference to read, never put back as it is), the instructions of their scheduled tasks (`executive/scheduled-tasks/`), and the list of the plugins installed with where to install each one from (`executive/plugins.json`). None of it ever goes to the brain's online copy.
+Some things cannot be linked to the brain, so each save copies them into it: Claude Code's settings (`executive/computers/<computer>.settings.json`, a reference to read, never put back as it is), the instructions of their scheduled tasks (`executive/scheduled-tasks/`), the list of the plugins installed with where to install each one from (`executive/plugins.json`), and the services plugged into their AI (`executive/connectors.json`: the servers they declared and the connectors of their account, by name and address, never a value). When each scheduled task runs is kept too (`executive/scheduled-tasks.json`), noted by itself each time you create, change, delete or list a task. None of it ever goes to the brain's online copy.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" state
@@ -154,6 +154,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" state
 It says what is kept, for which computers, the tasks that are on this computer and not in the brain yet (`notKept`: the next save takes them) and those the brain keeps that are not here (`notHere`).
 
 - **Settings not copied** (the save says `NOT kept`, and names a variable or a kind, never a value): they seem to hold a key. Tell the person which variable, and offer to move its value to a vault; the next save copies them.
+- **Tasks whose planning the brain does not know** (the state's `tasks.unplanned`, or `unplanned` in `platform-keep.mjs planning`): they were made by hand in the application, or before the brain kept the planning. **List the scheduled tasks with the platform's own tool**: the listing records the planning of all of them, and catches up with whatever was created or deleted by hand since. Nothing else to do. Without that tool, hand the list to `node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" planning-set` on its standard input (a JSON array, each task with its `taskId`, its `cronExpression` or `fireAt`, its `model`, `enabled`).
 - **A task no longer wanted anywhere** stays in the brain until asked: `platform-keep.mjs forget-task <name>`, on the person's word.
 - **They do not want this copy**: `"keepPlatform": false` in the brain's `brain.json`.
 
@@ -177,7 +178,7 @@ Then, on a new computer, with the person:
 node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" missing
 ```
 
-It answers what the brain keeps that this computer does not have: `tasks` (the scheduled tasks whose instructions are in the brain and not here, each with what it says it does) and `plugins` (the plugins their other computers had that are not installed here, each with its version, whether it was on, the computer it was on, and `from`: where it comes from). **Nothing comes back by itself: show the two lists and let the person choose**, one question for the tasks, one for the plugins, each offering all, some (they name which) or none.
+It answers what the brain keeps that this computer does not have: `tasks` (the scheduled tasks whose instructions are in the brain and not here, each with what it says it does and, when another computer noted it, its `planning`: when it runs, with which model, on or off), `plugins` (the plugins their other computers had that are not installed here, each with its version, whether it was on, the computer it was on, and `from`: where it comes from) and `connectors` (the services plugged into their AI elsewhere and not here: `servers` they declared, `account` connectors). `unplanned` names the tasks of THIS computer whose planning the brain does not know yet: list the scheduled tasks, it records them (see "What is copied from this computer"). **Nothing comes back by itself: show the lists and let the person choose**, one question for the tasks, one for the plugins, one for the services, each offering all, some (they name which) or none.
 
 **The tasks they chose**:
 
@@ -185,7 +186,7 @@ It answers what the brain keeps that this computer does not have: `tasks` (the s
 node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" restore-tasks --name <task> --name <another>
 ```
 
-(Without `--name`, all of them.) It writes back the instructions of each one; one already on this computer with other instructions is left as it is and named (`--force` writes the brain's over it, on their word). When each task runs is kept by Claude, in their account: look at the list of scheduled tasks; one that is not there is created again with them, with its instructions and the time they give. A task they no longer want anywhere: `platform-keep.mjs forget-task <name>`, on their word.
+(Without `--name`, all of them.) It writes back the instructions of each one; one already on this computer with other instructions is left as it is and named (`--force` writes the brain's over it, on their word). Then each task has to exist in the platform, with its planning: list the scheduled tasks; one that is not there is created again with the platform's own tool, with the instructions the brain keeps (the text of its file, under its head) and the `planning` the answer gave (its cron, its model, its title; switched off afterwards when it was off). A task with no `planning`: ask them when it should run. Say each one as you create it. A task they no longer want anywhere: `platform-keep.mjs forget-task <name>`, on their word.
 
 **The plugins they chose**, one at a time. Before each one, say where it comes from (`from.repository` or `from.path`): a plugin is a program that will run on their computer, and the list came with the brain.
 
@@ -195,6 +196,12 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/platform-keep.mjs" restore-tasks --name 
 - `unknown`: say so, and ask them where it came from.
 
 A plugin that was off on their other computer (`wasOn: false`): say it, and ask whether they want it at all. Say that a plugin installed now is there at their next session of Claude Code.
+
+**The services they chose**:
+
+- A server reached online (`reach` is `http` or `sse`, with its `url`): `claude mcp add --transport <reach> <name> <url>`. It signs in by itself the first time it is used (a page opens for the person). When it lists `headers` or `variables`, it is given a key: those are names only, the values are in their vault; read each one there and pass it to the command, never print it.
+- A server the computer starts (`reach` is `program`, with its `command`): it needs that program on this computer first. Say what it is and install it with them, then `claude mcp add <name> -- <command> <its arguments>`. An argument the list says was left out looked like a secret: ask the vault, or them.
+- A connector of their account (`account`): no command plugs it in. Give them the names and where to click (in the application, the connectors of their account); the list holds every connector that was plugged in at least once, some of which they may have dropped since: they choose.
 
 When they have chosen, whatever they chose, the start's step is settled: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark belongings done`.
 
