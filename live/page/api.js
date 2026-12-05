@@ -131,6 +131,8 @@ export const translateSkill = (file, lang) => post("/api/executive/translate", {
 export const switchPiece = (kind, name, to, confirmed) => post("/api/executive/switch", { kind, name, to, confirmed: confirmed ? 1 : undefined });
 /** The keys of the AI the brain lists: names, fields, what each is for, never a value. @returns {Promise<import("../contract.d.ts").KeysResponse>} */
 export const getKeys = () => get("/api/keys");
+/** The services plugged into the AI, by computer. @returns {Promise<import("../contract.d.ts").ConnectorsResponse>} */
+export const getConnectors = () => get("/api/connectors");
 /** @returns {Promise<WeightsResponse>} */
 export const getWeights = () => get("/api/weights");
 /** @param {string} since an ISO date @returns {Promise<WrittenResponse>} */

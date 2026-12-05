@@ -13,6 +13,11 @@
 //                                                           puts the scheduled tasks of the brain back in the platform's folder
 //                                                           (all of them, or only those named: the person chooses)
 //   node scripts/platform-keep.mjs forget-task <name>       takes a task out of the brain (it is no longer wanted anywhere)
+//   node scripts/platform-keep.mjs planning                 the planning of this computer's scheduled tasks, as the brain knows it
+//   node scripts/platform-keep.mjs planning-set             (the list of the tasks on stdin, as the platform's tool prints it)
+//                                                           notes the whole planning; the plugin's hook does it by itself
+//                                                           each time the AI lists, creates, changes or deletes a task
+//   node scripts/platform-keep.mjs connectors               the services plugged into the AI, on each computer the brain knows
 //
 // WHY COPIES AND NOT LINKS (2026-12-04).
 //   - THE SCHEDULED TASKS (~/.claude/scheduled-tasks/<name>/SKILL.md): the
@@ -50,6 +55,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } fr
 import { join } from "node:path";
 import { HOME, ROOT, computerName, hasBrain, readJsonFile, writeFileAtomic } from "./lib.mjs";
 import { logEvent } from "./journal.mjs";
+import { connectorsElsewhere, connectorsKept, copyConnectors, goneHere, planningElsewhere, planningHere, planningSet, taskGone, unplanned } from "./platform-lists.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -132,9 +138,15 @@ function tasksIn(dir) {
   }
 }
 
+/** The tasks of this computer: those that have their file here, but for the ones the platform deleted (their file stays on the disk; the planning says they are gone). */
+function tasksHere() {
+  const gone = goneHere();
+  return tasksIn(TASKS).filter((n) => !gone.has(n));
+}
+
 /** The copy of each task's instructions. Adds and updates; takes nothing out. */
 export function copyTasks() {
-  const here = tasksIn(TASKS);
+  const here = tasksHere();
   const added = [];
   const updated = [];
   for (const name of here) {
@@ -145,7 +157,9 @@ export function copyTasks() {
     if (keep(to, text)) (was ? updated : added).push(name);
   }
   const kept = tasksIn(KEPT_TASKS());
-  return { ok: true, tasks: here.length, added, updated, notHere: kept.filter((n) => !here.includes(n)) };
+  // (Those whose planning the brain does not know: made by hand in the application. Listing the tasks records them.)
+  const noPlanning = unplanned(here);
+  return { ok: true, tasks: here.length, added, updated, notHere: kept.filter((n) => !here.includes(n)), ...(noPlanning.length ? { unplanned: noPlanning } : {}) };
 }
 
 /**
@@ -185,7 +199,9 @@ export function restoreTasks({ name, names = name ? [name] : [], force = false }
 export function forgetTask(name) {
   if (!TASK_NAME.test(String(name)) || !existsSync(join(KEPT_TASKS(), name))) return { ok: false, error: `the brain keeps no scheduled task "${String(name).slice(0, 80)}"` };
   rmSync(join(KEPT_TASKS(), name), { recursive: true, force: true });
-  return { ok: true, forgotten: name, ...(existsSync(join(TASKS, name, "SKILL.md")) ? { note: "it is still on this computer: the next evening's copy brings it back, unless it is deleted in the platform first" } : {}) };
+  // Out of this computer's planning too: its file may still be on the disk, the copy then leaves it alone.
+  taskGone(name);
+  return { ok: true, forgotten: name };
 }
 
 // ------------------------------------------------------------------ the plugins
@@ -257,8 +273,13 @@ function taskHead(file) {
  * from the list written last.
  */
 export function missingHere() {
-  const here = tasksIn(TASKS);
-  const tasks = tasksIn(KEPT_TASKS()).filter((n) => !here.includes(n)).map((n) => ({ name: n, description: taskHead(join(KEPT_TASKS(), n, "SKILL.md")) }));
+  const here = tasksHere();
+  // Each with the planning another computer kept for it, when there is one: what it takes to create it again here.
+  const plans = planningElsewhere();
+  const tasks = tasksIn(KEPT_TASKS()).filter((n) => !here.includes(n)).map((n) => {
+    const p = plans.get(n);
+    return { name: n, description: taskHead(join(KEPT_TASKS(), n, "SKILL.md")), ...(p ? { planning: { ...(p.cron ? { cron: p.cron } : {}), ...(p.fireAt ? { fireAt: p.fireAt } : {}), ...(p.model ? { model: p.model } : {}), ...(p.title ? { title: p.title } : {}), enabled: p.enabled !== false, onComputer: p.onComputer } } : {}) };
+  });
   const installed = installedKeys();
   const computers = readJsonFile(KEPT_PLUGINS(), null).value?.computers ?? {};
   const me = COMPUTER();
@@ -270,7 +291,7 @@ export function missingHere() {
       found.set(p.plugin, { plugin: p.plugin, version: p.version ?? "", wasOn: p.on !== false, from: p.from ?? { kind: "unknown" }, onComputer: computer });
     }
   }
-  return { ok: true, computer: me, tasks, plugins: [...found.values()].sort((a, b) => a.plugin.localeCompare(b.plugin)) };
+  return { ok: true, computer: me, tasks, plugins: [...found.values()].sort((a, b) => a.plugin.localeCompare(b.plugin)), connectors: connectorsElsewhere(), unplanned: unplanned(here) };
 }
 
 /** The list of this computer's plugins, kept in the brain beside the other computers'. */
@@ -300,9 +321,10 @@ export function copyAll() {
   const settings = copySettings();
   const tasks = copyTasks();
   const plugins = copyPlugins();
-  const ok = settings.ok !== false && tasks.ok !== false && plugins.ok !== false;
+  const connectors = copyConnectors();
+  const ok = settings.ok !== false && tasks.ok !== false && plugins.ok !== false && connectors.ok !== false;
   if (settings.refused) logEvent({ act: "signal", who: "save", what: "settings-not-kept", variables: settings.variables });
-  return { ok, settings, tasks, plugins };
+  return { ok, settings, tasks, plugins, connectors };
 }
 
 /** What is kept, and since when. */
@@ -341,10 +363,23 @@ if (isMain) {
     else if (a[0] === "state") out(keptState());
     else if (a[0] === "copy") out(copyAll());
     else if (a[0] === "missing") out(missingHere());
+    else if (a[0] === "planning") out({ ok: true, computer: COMPUTER(), ...planningHere(), unplanned: unplanned(tasksHere()) });
+    else if (a[0] === "planning-set") {
+      const text = readFileSync(0, "utf8");
+      const from = text.indexOf("[");
+      const to = text.lastIndexOf("]");
+      let list = null;
+      try {
+        list = JSON.parse(from >= 0 && to > from ? text.slice(from, to + 1) : text);
+      } catch {
+        list = null;
+      }
+      out(Array.isArray(list) ? planningSet(list) : { ok: false, error: "the list of the tasks is expected on stdin, as the platform's tool prints it (a JSON array, each task with its taskId)" });
+    } else if (a[0] === "connectors") out({ ok: true, computer: COMPUTER(), computers: connectorsKept() });
     else if (a[0] === "restore-tasks") out(restoreTasks({ names: valuesOf("--name"), force: flag("--force") }));
     else if (a[0] === "forget-task" && a[1]) out(forgetTask(a[1]));
     else {
-      console.log("usage: platform-keep.mjs state | copy [--quiet] | missing | restore-tasks [--name <task>]... [--force] | forget-task <name> (see the top of scripts/platform-keep.mjs)");
+      console.log("usage: platform-keep.mjs state | copy [--quiet] | missing | planning | planning-set | connectors | restore-tasks [--name <task>]... [--force] | forget-task <name> (see the top of scripts/platform-keep.mjs)");
       process.exitCode = 1;
     }
   } catch (e) {

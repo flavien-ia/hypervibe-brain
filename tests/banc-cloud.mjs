@@ -156,6 +156,8 @@ try {
     ["computers/desk.settings.json", JSON.stringify({ effortLevel: NEVER_ONLINE })],
     ["scheduled-tasks/weekly/SKILL.md", `---\nname: weekly\ndescription: ${NEVER_ONLINE}\n---\n\nEach week.\n`],
     ["plugins.json", JSON.stringify({ computers: { desk: { plugins: [{ plugin: `${NEVER_ONLINE}@market` }] } } })],
+    ["scheduled-tasks.json", JSON.stringify({ computers: { desk: { tasks: { weekly: { title: NEVER_ONLINE, cron: "0 9 * * 1" } } } } })],
+    ["connectors.json", JSON.stringify({ computers: { desk: { servers: [{ name: NEVER_ONLINE, reach: "http", url: "https://example.test/mcp" }], account: [NEVER_ONLINE] } } })],
   ]) {
     mkdirSync(dirname(join(BRAIN, "executive", rel)), { recursive: true });
     writeFileSync(join(BRAIN, "executive", rel), text, "utf8");
@@ -193,7 +195,7 @@ try {
   {
     const tables = d1.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name).filter((n) => /^[a-z_]+$/.test(n) && !/fts/.test(n));
     const everything = tables.map((n) => JSON.stringify(d1.prepare(`SELECT * FROM ${n}`).all())).join("\n");
-    check("the person's scripts, a computer's file and settings, the scheduled tasks and the list of the plugins never go online, skills chosen or not", tables.includes("skill") && everything.includes("Makes an invoice") && !everything.includes(NEVER_ONLINE), tables.join(", "));
+    check("the person's scripts, a computer's file and settings, the scheduled tasks and their planning, the lists of the plugins and of the services plugged in never go online, skills chosen or not", tables.includes("skill") && everything.includes("Makes an invoice") && !everything.includes(NEVER_ONLINE), tables.join(", "));
   }
   check("a long text is cut in parts, none over what D1 accepts", d1.prepare("SELECT COUNT(*) n FROM note_more WHERE slug = 'very-long-note'").get().n >= 1 && Math.max(...calls().filter((c) => c.call === "d1 execute").map((c) => c.bytes)) > 0, "");
   check("a private note's text is copied only because the person chose it, and apart", d1.prepare("SELECT body FROM private_note WHERE slug = 'health-file'").get()?.body === "My blood results." && !d1.prepare("SELECT COUNT(*) n FROM note WHERE slug = 'health-file'").get().n);

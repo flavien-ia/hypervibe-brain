@@ -10,7 +10,7 @@
 // A full page like the index: it replaces the map, the top bar leaves with it.
 // Read again at each opening (a reading of the vault may have come meanwhile).
 
-import { attempt, getKeys } from "./api.js";
+import { attempt, getConnectors, getKeys } from "./api.js";
 import { $, $input, closest } from "./dom.js";
 import { escapeHtml, plain, shortDate } from "./format.js";
 import { t } from "./i18n.js";
@@ -20,6 +20,7 @@ import { notice } from "./setup.js";
 
 /** @typedef {import("../contract.d.ts").KeysResponse} KeysResponse */
 /** @typedef {import("../contract.d.ts").AiKey} AiKey */
+/** @typedef {import("../contract.d.ts").ConnectorsResponse} ConnectorsResponse */
 
 const page = {
   /** @type {KeysResponse | null} null until it is read, and when it could not be */
@@ -27,6 +28,10 @@ const page = {
   filter: "",
   /** @type {Set<string>} the keys unfolded */
   open: new Set(),
+  /** @type {"keys" | "connectors"} the tab shown */
+  tab: "keys",
+  /** @type {ConnectorsResponse | null} null until it is read */
+  connectors: null,
 };
 
 /** Whether the keys page is open. */
@@ -114,9 +119,56 @@ function drawKeys() {
     : "";
 }
 
+// ------------------------------------------------------------ the connectors' tab
+
+/** One server the person declared: its name, how it is reached, and the names of what it is given. @param {ConnectorsResponse["computers"][number]["servers"][number]} s */
+function serverLine(s) {
+  const where = s.url ?? s.command ?? "";
+  const given = [...s.variables, ...s.headers];
+  return `<li class="key-row connector-row"><span class="key-top"><span class="key-name">${escapeHtml(s.name)}</span><span class="key-service">${escapeHtml(s.reach === "program" ? t("connectorsProgram") : t("connectorsOnline"))}</span></span>`
+    + (where ? `<span class="connector-where">${escapeHtml(where)}</span>` : "")
+    + (given.length ? `<span class="key-fields" title="${escapeHtml(t("connectorsGivenTip"))}"><span class="key-fields-label">${escapeHtml(t("connectorsGiven"))}</span>${given.map((n) => `<span class="key-field">${escapeHtml(n)}</span>`).join("")}</span>` : "")
+    + `</li>`;
+}
+
+/** Draws the connectors' tab: one block per computer, this one first (exported for the bench). @param {ConnectorsResponse | null} answer */
+export function connectorsHtml(answer) {
+  const computers = answer?.ok ? answer.computers.filter((c) => c.servers.length || c.account.length) : [];
+  if (!answer?.ok) return notice(t("connectorsUnreadable"), "", "warn");
+  if (!computers.length) return notice(t("connectorsEmpty"), "");
+  return computers
+    .map((c) => `<section class="connectors-computer"><h3>${escapeHtml(c.name)}${c.here ? ` <span class="connectors-here">${escapeHtml(t("connectorsHere"))}</span>` : ""}${c.at ? ` <small>${escapeHtml(t("connectorsAt", shortDate(c.at)))}</small>` : ""}</h3>`
+      + (c.servers.length ? `<h4>${escapeHtml(t("connectorsServers", c.servers.length))}</h4><ul class="connectors-list">${c.servers.map(serverLine).join("")}</ul>` : "")
+      + (c.account.length ? `<h4>${escapeHtml(t("connectorsAccount", c.account.length))}</h4><p class="meta connectors-note">${escapeHtml(t("connectorsAccountNote"))}</p><p class="connectors-account">${c.account.map((n) => `<span class="key-skill">${escapeHtml(n)}</span>`).join(" ")}</p>` : "")
+      + `</section>`)
+    .join("");
+}
+
+/** Shows one tab of the page; the connectors are read when their tab opens, and read again each time. @param {"keys" | "connectors"} tab */
+async function showTab(tab) {
+  page.tab = tab;
+  for (const b of document.querySelectorAll("#keys-tabs button")) {
+    const on = /** @type {HTMLElement} */ (b).dataset.tab === tab;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+  }
+  $("#keys-pane").hidden = tab !== "keys";
+  $("#connectors-pane").hidden = tab !== "connectors";
+  if (tab !== "connectors") return;
+  if (page.connectors) $("#connectors-body").innerHTML = connectorsHtml(page.connectors);
+  else $("#connectors-body").innerHTML = `<span class="keys-loading"><span class="keys-spinner" aria-hidden="true"></span>${escapeHtml(t("keysReading"))}</span>`;
+  const answer = await attempt(getConnectors());
+  if (answer?.ok || !page.connectors) page.connectors = answer;
+  if (page.tab === "connectors") $("#connectors-body").innerHTML = connectorsHtml(page.connectors);
+}
+
 /** Wires the keys page: its button, its filter, its list. */
 export function setUpKeys() {
-  $("#open-keys").addEventListener("click", () => openKeys());
+  $("#open-keys").addEventListener("click", () => { openKeys(); showTab(page.tab); });
+  $("#keys-tabs").addEventListener("click", (ev) => {
+    const tab = closest(ev, "button[data-tab]")?.dataset.tab;
+    if (tab === "keys" || tab === "connectors") showTab(tab);
+  });
   readAhead();
   $("#keys-close").addEventListener("click", closeKeys);
   $input("#keys-search").addEventListener("input", (ev) => { page.filter = /** @type {HTMLInputElement} */ (ev.target).value; drawKeys(); });

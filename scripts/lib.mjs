@@ -521,7 +521,7 @@ export const SAVE_MAX_BYTES = 50 * 1024 * 1024;
  * of the plugins): written by a program, whole, so saved at once like the
  * rest of what the programs write.
  */
-export const KEPT_FROM_PLATFORM = [/^executive\/computers\/[^/]+\.settings\.json$/, /^executive\/scheduled-tasks\/[^/]+\/SKILL\.md$/, /^executive\/plugins\.json$/];
+export const KEPT_FROM_PLATFORM = [/^executive\/computers\/[^/]+\.settings\.json$/, /^executive\/scheduled-tasks\/[^/]+\/SKILL\.md$/, /^executive\/plugins\.json$/, /^executive\/scheduled-tasks\.json$/, /^executive\/connectors\.json$/];
 export const isKeptFromPlatform = (rel) => KEPT_FROM_PLATFORM.some((re) => re.test(String(rel).replace(/\\/g, "/")));
 
 /** What the saves took until 2026-12-04; kept for a brain's own `ownership` rules, read below. */

@@ -89,6 +89,15 @@
         <button id="keys-close" data-i18n="back" data-i18n-tip="backTip">← Back to the brain</button>
         <h2 data-i18n="keysTitle">The AI's keys</h2>
       </div>
+      <!-- Two tabs (2026-12-05): the keys of the vault, and the services plugged into the AI. -->
+      <div id="keys-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="keys" class="active" aria-selected="true" data-i18n="keysTabKeys">Keys</button><button type="button" role="tab" data-tab="connectors" aria-selected="false" data-i18n="keysTabConnectors">Connectors</button>
+      </div>
+      <div id="connectors-pane" hidden>
+        <p class="meta keys-intro" data-i18n="connectorsIntro">The services plugged into your AI, as the brain lists them on each computer: what it takes to plug them in again elsewhere. Never a value.</p>
+        <div id="connectors-body"></div>
+      </div>
+      <div id="keys-pane">
       <p class="meta keys-intro" data-i18n="keysIntro">The keys your AI uses, as the brain lists them from your vault: what each is for and the skills that name it. Never a value.</p>
       <p id="keys-summary" class="meta"></p>
       <input id="keys-search" data-i18n-label="keysFilterLabel" data-i18n-placeholder="keysFilterPlaceholder" aria-label="Filter the keys" placeholder="Filter: a name, a service, a description" autocomplete="off" />
@@ -96,6 +105,7 @@
       <div id="keys-empty" hidden></div>
       <ul id="keys-list"></ul>
       <div id="keys-missing" hidden></div>
+      </div>
     </section>
 
     <section id="usage" hidden>

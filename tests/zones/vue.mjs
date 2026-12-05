@@ -466,6 +466,33 @@ async function main() {
     check("keys: a description that seems to hold a secret is held back, and said so", byName("ZONE_LEAK")?.withheld === true && byName("ZONE_LEAK").how === null && byName("ZONE_LEAK").what === null && byName("ZONE_LEAK").service === null && !byName("ZONE_API").withheld, JSON.stringify(byName("ZONE_LEAK")));
     check("keys: reading them never reads the vault again (the list and its date are left as they were)", readJ(keysFile)?.synced === SYNCED && !/keys\.mjs[^\n]*"sync"/.test(read(join(PLUGIN, "live", "server.mjs"))), String(readJ(keysFile)?.synced));
     check("keys: the route asks for the token, and its answer carries no path of the computer", (await ask("/api/keys", { noToken: true })).status === 401 && !/[A-Z]:[\\/]|\/Users\/|hvb-zone/.test(got.text));
+    // GET /api/connectors (2026-12-05): the services plugged into the AI, by
+    // computer, as the brain lists them. A list of the zone with values planted
+    // where none should be (written by hand).
+    {
+      const file = join(BRAIN, "executive", "connectors.json");
+      const none = await ask("/api/connectors");
+      check("connectors: with no list yet, the route answers an empty one", none.status === 200 && none.body?.ok === true && none.body.computers.length === 0 && !existsSync(file), none.text);
+      writeFileSync(file, JSON.stringify({ computers: {
+        "zone-desk": { at: "2026-12-05", servers: [
+          { name: "docs", reach: "http", url: "https://docs.example.test/mcp", headers: ["Authorization"], token: planted },
+          { name: "leaky", reach: "http", url: `https://leaky.example.test/mcp?key=${planted}`, variables: ["API_KEY"] },
+          { name: "local", reach: "program", command: "node", variables: ["REGION"], env: { API_KEY: planted } },
+        ], account: ["Mail", "Calendar"] },
+        "zone-laptop": { at: "2026-12-01", servers: [], account: [] },
+      } }, null, 2), "utf8");
+      const got2 = await ask("/api/connectors");
+      const desk = got2.body?.computers?.find((/** @type {any} */ c) => c.name === "zone-desk");
+      const server = (n) => desk?.servers?.find((/** @type {any} */ s) => s.name === n);
+      check("connectors: each computer has its servers (name, how each is reached, the names of what it is given) and the connectors of the account", got2.status === 200 && got2.body?.ok === true && got2.body.computers.length === 2 && desk?.at === "2026-12-05" && server("docs")?.url === "https://docs.example.test/mcp" && server("docs").headers.join() === "Authorization" && server("local")?.reach === "program" && server("local").command === "node" && desk.account.join() === "Mail,Calendar", got2.text.slice(0, 700));
+      const fields = new Set(["name", "reach", "url", "command", "variables", "headers"]);
+      const odd = (desk?.servers ?? []).flatMap((/** @type {any} */ s) => Object.keys(s).filter((k) => !fields.has(k)));
+      check("connectors: no value leaves, not even one written by hand in the list: an address that carries a key is not sent, no field but those of the contract", !got2.text.includes(planted) && server("leaky") && server("leaky").url === undefined && !odd.length, got2.text.slice(0, 700));
+      check("connectors: the route asks for the token, and its answer carries no path of the computer", (await ask("/api/connectors", { noToken: true })).status === 401 && !/[A-Z]:[\\/]|\/Users\/|hvb-zone/.test(got2.text));
+      const tab = read(join(PLUGIN, "live", "page", "index.html"));
+      const module = read(join(PLUGIN, "live", "page", "keys-page.js"));
+      check("connectors: the page has its two tabs, and the second reads the route when it opens", /id="keys-tabs"/.test(tab) && /data-tab="connectors"/.test(tab) && /id="connectors-pane" hidden/.test(tab) && /getConnectors\(\)/.test(module) && /export function connectorsHtml/.test(module));
+    }
     // The page: its button, its module, its words in both languages, its look.
     const pageOf = (f) => read(join(PLUGIN, "live", "page", f));
     const keysJs = pageOf("keys-page.js");

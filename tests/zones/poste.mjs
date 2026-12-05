@@ -289,7 +289,10 @@ try {
     check("on the computer they come from, nothing is missing", r.out?.ok && r.out.tasks.length === 0 && r.out.plugins.length === 0, r.raw);
     let step = stepOf(HOME2, "belongings");
     check("the start's step is to do on the computer that receives the brain, with how many of each", step.state === "todo" && step.tasks === 1 && step.plugins === 3, JSON.stringify(step));
-    check("and does not apply on the computer that made it", stepOf(HOME, "belongings").state === "na", JSON.stringify(stepOf(HOME, "belongings")));
+    step = stepOf(HOME, "belongings");
+    check("on the computer that made the brain nothing is missing, but its own tasks have no planning in the brain yet: to do, with how many", step.state === "todo" && step.tasks === 0 && step.plugins === 0 && step.unplanned === 2, JSON.stringify(step));
+    r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "platform-keep.mjs"), "planning-set"], { env: envOf(HOME), input: JSON.stringify([{ taskId: "weekly-review", cronExpression: "0 18 * * 0" }, { taskId: "monthly", cronExpression: "0 9 1 * *" }]), encoding: "utf8" });
+    check("once their planning is noted, the step does not apply there any more", stepOf(HOME, "belongings").state === "na", r.stdout + r.stderr);
     r = node("start.mjs", ["state"], { home: HOME2 });
     check("it is a step of the part of the executive floor, after the instructions", JSON.stringify(r.out?.parts?.find((p) => p.id === "executive")?.steps) === '["executive","instructions","belongings","keys"]', JSON.stringify(r.out?.parts?.find((p) => p.id === "executive")));
     r = node("platform-keep.mjs", ["restore-tasks", "--name", "monthly", "--name", "no-such-task"], { home: HOME2 });
@@ -307,6 +310,92 @@ try {
     homeOf(HOME4, "poste-d");
     step = stepOf(HOME4, "executive");
     check("on a computer where they are not placed yet, the step is to do", step.state === "todo" && step.unplaced >= 1, JSON.stringify(step));
+  }
+
+  // ------------------------------------------------------------------ the planning of the tasks
+  console.log("\nThe planning of the scheduled tasks is noted in the brain when it moves, by a hook after the platform's own tools");
+  {
+    const HOME5 = join(BASE, "home5");
+    homeOf(HOME5, "poste-e");
+    const task5 = (name, text) => {
+      mkdirSync(join(HOME5, ".claude", "scheduled-tasks", name), { recursive: true });
+      writeFileSync(join(HOME5, ".claude", "scheduled-tasks", name, "SKILL.md"), text, "utf8");
+    };
+    const hookTasks = (tool, input, response) => spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-tasks.mjs")], { env: envOf(HOME5), input: JSON.stringify({ tool_name: tool, tool_input: input, tool_response: response }), encoding: "utf8" });
+    const planning = () => node("platform-keep.mjs", ["planning"], { home: HOME5 }).out;
+    const T = "mcp__scheduled-tasks__";
+    task5("morning", "---\nname: morning\ndescription: Each morning.\n---\n\nMorning.\n");
+    task5("by-hand", "---\nname: by-hand\ndescription: Made by hand in the application.\n---\n\nHand.\n");
+    let r = hookTasks(`${T}create_scheduled_task`, { taskId: "morning", title: "The morning", description: "Each morning.", cronExpression: "0 9 * * 1", model: "a-model", prompt: "Morning." }, [{ type: "text", text: 'Scheduled task "morning" created.' }]);
+    let p = planning();
+    check("a task the AI created: its planning is noted (when, with which model, on), and the hook says nothing", r.status === 0 && !r.stdout.trim() && p?.tasks?.morning?.cron === "0 9 * * 1" && p.tasks.morning.model === "a-model" && p.tasks.morning.enabled === true && p.tasks.morning.title === "The morning", JSON.stringify(p));
+    check("its instructions are not kept twice: the planning holds no prompt", !read(join(BRAIN, "executive", "scheduled-tasks.json")).includes("Morning."));
+    check("a task made by hand in the application has no planning yet: it is named", p?.unplanned?.join() === "by-hand", JSON.stringify(p));
+    r = node("platform-keep.mjs", ["copy"], { home: HOME5 });
+    check("the copy says so too, and still copies its instructions", r.out?.tasks.unplanned?.join() === "by-hand" && existsSync(join(BRAIN, "executive", "scheduled-tasks", "by-hand", "SKILL.md")), r.raw);
+    check("the start's step is then to do on that computer, with how many", (() => { const s = node("start.mjs", ["state"], { home: HOME5 }).out?.steps?.find((x) => x.id === "belongings"); return s?.unplanned === 1 && s.state === "todo"; })());
+    hookTasks(`${T}update_scheduled_task`, { taskId: "morning", enabled: false }, "updated");
+    hookTasks(`${T}update_scheduled_task`, { taskId: "morning", fireAt: "2027-01-05T09:00:00+01:00" }, "updated");
+    p = planning();
+    check("a change keeps what it does not name, and a single moment replaces the cron", p?.tasks.morning.enabled === false && p.tasks.morning.fireAt === "2027-01-05T09:00:00+01:00" && p.tasks.morning.cron === undefined && p.tasks.morning.model === "a-model", JSON.stringify(p));
+    hookTasks(`${T}create_scheduled_task`, { taskId: "morning", cronExpression: "0 7 * * *", prompt: "x" }, 'The call is refused: the name "morning" is already in use; call again with "morning-2".');
+    check("a call the platform refused changes nothing", planning()?.tasks.morning.fireAt === "2027-01-05T09:00:00+01:00");
+    hookTasks("mcp__other__create_something", { taskId: "morning", cronExpression: "0 1 * * *" }, "created");
+    check("another tool is not read", planning()?.tasks.morning.cron === undefined);
+    // A listing carries the whole planning: what was done by hand is caught up with.
+    const listing = JSON.stringify([{ taskId: "morning", description: "Each morning.", cronExpression: "0 9 * * 1", enabled: true, model: "a-model", path: "x" }, { taskId: "by-hand", title: "By hand", description: "Made by hand.", cronExpression: "30 14 * * *", enabled: true }]);
+    hookTasks(`${T}list_scheduled_tasks`, {}, [{ type: "text", text: listing }]);
+    p = planning();
+    check("a listing of the tasks records the whole planning: nothing is left unknown", p?.tasks["by-hand"]?.cron === "30 14 * * *" && p.tasks.morning.cron === "0 9 * * 1" && p.unplanned.length === 0, JSON.stringify(p));
+    hookTasks(`${T}delete_scheduled_task`, { taskId: "by-hand" }, 'Scheduled task "by-hand" deleted. Its SKILL.md file was left in place.');
+    p = planning();
+    check("a task deleted leaves the planning, though its file is still on the disk", !p?.tasks["by-hand"] && p.gone.includes("by-hand") && existsSync(join(HOME5, ".claude", "scheduled-tasks", "by-hand", "SKILL.md")), JSON.stringify(p));
+    task5("by-hand", "---\nname: by-hand\ndescription: Changed after it was deleted.\n---\n\nHand.\n");
+    r = node("platform-keep.mjs", ["copy"], { home: HOME5 });
+    check("and the copy no longer feeds its instructions from that leftover file", r.out?.tasks.tasks === 1 && !read(join(BRAIN, "executive", "scheduled-tasks", "by-hand", "SKILL.md")).includes("Changed after"), r.raw);
+    r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "platform-keep.mjs"), "planning-set"], { env: envOf(HOME5), input: `Here are the tasks:\n${listing}\n`, encoding: "utf8" });
+    check("the same by a command, for a platform whose tools the hook does not know", JSON.parse(r.stdout).ok === true && planning()?.tasks["by-hand"]?.cron === "30 14 * * *" && !planning().gone.includes("by-hand"), r.stdout + r.stderr);
+    r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-tasks.mjs")], { env: envOf(HOME5), input: "not json", encoding: "utf8" });
+    check("the hook never fails, whatever it is handed", r.status === 0 && !r.stdout.trim() && !r.stderr.trim(), r.stdout + r.stderr);
+    // On a computer that receives the brain, the task comes with its planning.
+    r = node("platform-keep.mjs", ["missing"], { home: HOME2 });
+    const m = r.out?.tasks?.find((t) => t.name === "morning");
+    check("on another computer the task is offered with the planning the first one kept", m?.planning?.cron === "0 9 * * 1" && m.planning.model === "a-model" && m.planning.onComputer === "poste-e", JSON.stringify(m));
+    const kept = JSON.parse(read(join(BRAIN, "executive", "scheduled-tasks.json")));
+    check("the planning is kept by computer, and says what it is", Object.keys(kept.computers).includes("poste-e") && kept.computers["poste-e"].tasks.morning.cron === "0 9 * * 1" && /^When each scheduled task runs/.test(kept.what), JSON.stringify(kept).slice(0, 300));
+  }
+
+  // ------------------------------------------------------------------ the services plugged in
+  console.log("\nThe services plugged into the AI are listed in the brain, without a value");
+  {
+    const HOME6 = join(BASE, "home6");
+    homeOf(HOME6, "poste-f");
+    const secret = ["sk", "live", "x".repeat(30)].join("-");
+    writeFileSync(join(HOME6, ".claude.json"), JSON.stringify({
+      numStartups: 3,
+      mcpServers: {
+        docs: { type: "http", url: `https://docs.example.test/mcp?key=${secret}` },
+        files: { type: "http", url: "https://someone:pw@files.example.test/mcp", headers: { Authorization: `Bearer ${secret}` } },
+        local: { command: "node", args: ["server.mjs", "--token", secret], env: { SERVICE_TOKEN: secret, REGION: "eu" } },
+      },
+      claudeAiMcpEverConnected: ["claude.ai Mail", "claude.ai Calendar"],
+    }), "utf8");
+    let r = node("platform-keep.mjs", ["copy"], { home: HOME6 });
+    const file = join(BRAIN, "executive", "connectors.json");
+    const mine = JSON.parse(read(file)).computers["poste-f"];
+    const by = Object.fromEntries(mine.servers.map((s) => [s.name, s]));
+    check("the servers declared are listed: their name and how each is reached", r.out?.connectors.servers === 3 && by.docs.url === "https://docs.example.test/mcp" && by.docs.reach === "http" && by.local.reach === "program" && by.local.command === "node", r.raw);
+    check("never a value: an address loses its key and its sign-in, an argument that looks like a secret is left out, a variable is its name alone", !read(file).includes(secret) && !read(file).includes("pw@") && by.files.url === "https://files.example.test/mcp" && by.files.headers.join() === "Authorization" && by.local.variables.join() === "REGION,SERVICE_TOKEN" && by.local.args[2].startsWith("<left out"), read(file).slice(0, 900));
+    check("the connectors of the account that were plugged in once are named", mine.account.join() === "Calendar,Mail", JSON.stringify(mine.account));
+    check("a copy that changes nothing writes nothing", node("platform-keep.mjs", ["copy"], { home: HOME6 }).out?.connectors.changed === false);
+    writeFileSync(join(HOME2, ".claude.json"), JSON.stringify({ mcpServers: { docs: { type: "http", url: "https://docs.example.test/mcp" } }, claudeAiMcpEverConnected: ["claude.ai Mail"] }), "utf8");
+    r = node("platform-keep.mjs", ["missing"], { home: HOME2 });
+    check("on a computer that receives the brain, the services it does not have are offered, by their name", r.out?.connectors.servers.map((s) => s.name).join() === "files,local" && r.out.connectors.account.map((a) => a.name).join() === "Calendar" && r.out.connectors.servers[0].onComputer === "poste-f", JSON.stringify(r.out?.connectors));
+    r = node("platform-keep.mjs", ["connectors"]);
+    check("the brain says which services each computer has", r.out?.ok && r.out.computers["poste-f"]?.servers.length === 3, r.raw);
+    const git2 = spawnSync(process.execPath, [join(PLUGIN, "scripts", "save.mjs")], { env: envOf(HOME6), encoding: "utf8" });
+    const took = git("show", "--name-only", "--format=", "HEAD").stdout.split("\n").map((l) => l.trim()).filter(Boolean);
+    check("the two lists are saved at once with the rest of what the plugin copies", took.includes("executive/connectors.json") && took.includes("executive/scheduled-tasks.json"), `${git2.stdout}${git2.stderr}\n${took.join(", ")}`);
   }
 
   // ------------------------------------------------------------------ which computer runs it

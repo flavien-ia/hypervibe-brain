@@ -73,7 +73,7 @@ if (repo.state === "failed") {
 if (cfgNow.keepPlatform !== false && existsSync(join(ROOT, "executive"))) {
   try {
     const kept = copyAll();
-    for (const part of [kept.settings, kept.tasks, kept.plugins]) {
+    for (const part of [kept.settings, kept.tasks, kept.plugins, kept.connectors]) {
       if (part.ok !== false) continue;
       console.log(`NOT kept: ${part.error}`);
       process.exitCode = 1;

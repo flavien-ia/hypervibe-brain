@@ -529,6 +529,21 @@ body.page-open #build { display: none; }
    longer holds is pale, its mention left readable. Long names and texts wrap: nothing scrolls sideways. */
 #keys { position: fixed; inset: 0; z-index: 4; padding: 28px max(16px, calc(50vw - 460px)) 24px; overflow-x: hidden; overflow-y: auto; background: var(--bg); }
 .keys-intro { max-width: 700px; margin: 0 0 6px; }
+/* The two tabs of the page (2026-12-05): the keys, the services plugged in. */
+#keys-tabs { display: flex; gap: 5px; margin: 10px 0 14px; }
+#keys-tabs button { cursor: pointer; padding: 5px 14px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; }
+#keys-tabs button:hover { color: var(--text); }
+#keys-tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.connectors-computer { margin: 0 0 26px; }
+.connectors-computer h3 { margin: 0 0 8px; font-size: 15px; }
+.connectors-computer h3 small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+.connectors-computer h4 { margin: 14px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.connectors-here { padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 11px; font-weight: 400; vertical-align: 2px; }
+.connectors-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.connector-row { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+.connector-where { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.connectors-note { margin: 0 0 8px; max-width: 700px; }
+.connectors-account { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 #keys-summary { margin: 0 0 12px; font-variant-numeric: tabular-nums; }
 #keys-summary:empty { display: none; }
 #keys-search { box-sizing: border-box; width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
