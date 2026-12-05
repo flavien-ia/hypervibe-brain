@@ -231,6 +231,80 @@ try {
     node("instructions.mjs", ["link"]);
   }
 
+  // ------------------------------------------------------------------ another platform
+  console.log("\nA platform that follows no import line is given a copy of the instructions, kept up to date from the brain");
+  {
+    const HOME7 = join(BASE, "home7");
+    homeOf(HOME7, "poste-g");
+    const envC = { ...envOf(HOME7), HVBRAIN_HOST: "codex" };
+    const ins = (...args) => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "instructions.mjs"), ...args], { env: envC, encoding: "utf8" });
+      try { return JSON.parse(r.stdout.trim().split("\n").pop()); } catch { return { raw: r.stdout + r.stderr }; }
+    };
+    const lockC = (tool, input) => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: envC, input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
+      if (!r.stdout.trim()) return { decision: "pass", reason: "" };
+      const o = JSON.parse(r.stdout).hookSpecificOutput ?? {};
+      return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? "") };
+    };
+    const theirs = join(HOME7, ".codex", "AGENTS.md");
+    const other = "<!-- another-plugin:rules -->\n- a rule another plugin keeps\n<!-- /another-plugin:rules -->\n";
+    const original = `# My notes for this AI\n\nA note of my own.\n\n${other}`;
+    mkdirSync(dirname(theirs), { recursive: true });
+    writeFileSync(theirs, original, "utf8");
+    writeFileSync(join(BRAIN, "executive", "computers", "poste-g.md"), "# This computer\n\nIts tools are here.\n", "utf8");
+    const agentsText = () => read(agents).trim();
+    let s = ins("state");
+    check("the state says which platform it is, the file it reads, and that it is given a copy", s.host === "codex" && s.mode === "copy" && s.hostFile === fwd(theirs) && s.linked === false && s.claudeMdOwnLines === 2, JSON.stringify(s));
+    let d = lockC("Edit", { file_path: theirs, old_string: "A note of my own.", new_string: "Another note." });
+    check("until the copy is laid, the platform's file stays open", d.decision === "pass", JSON.stringify(d));
+    let r = ins("link");
+    let now = read(theirs);
+    check("the copy is laid at the top, in a block that says it is a copy and where to write", r.ok && r.mode === "copy" && now.startsWith("<!-- hypervibe-brain:instructions -->\n<!-- A copy, kept by Hypervibe Brain") && now.includes(fwd(agents)) && existsSync(r.copy ?? ""), now.slice(0, 400));
+    check("it holds the person's instructions, then this computer's file", now.includes(agentsText()) && now.includes("Its tools are here.") && now.indexOf(agentsText()) < now.indexOf("Its tools are here."), now.slice(0, 600));
+    check("what the file held is left to the letter below it: the person's own notes, another plugin's block", now.endsWith(`<!-- /hypervibe-brain:instructions -->\n\n${original}`), now.slice(-300));
+    check("laying it twice changes nothing", ins("link").unchanged === true && read(theirs) === now);
+    s = ins("state");
+    check("the state then says it is read, up to date, and counts as the person's own only what is theirs", s.linked === true && s.fresh === true && s.computerLinked === true && s.claudeMdOwnLines === 2, JSON.stringify(s));
+    // The brain changes: the copy follows.
+    writeFileSync(agents, `${read(agents)}\nNever a long dash.\n`, "utf8");
+    check("when the brain changes, the copy is said to be late", ins("state").fresh === false);
+    r = ins("refresh");
+    check("it is brought up to date, and the rest of the file does not move", r.refreshed === true && read(theirs).includes("Never a long dash.") && read(theirs).endsWith(`\n\n${original}`) && ins("refresh").refreshed === false && ins("state").fresh === true, read(theirs).slice(0, 300));
+    writeFileSync(agents, `${read(agents)}\nAlways a list of things to do.\n`, "utf8");
+    const saved = spawnSync(process.execPath, [join(PLUGIN, "scripts", "save.mjs")], { env: envC, encoding: "utf8" });
+    check("each save brings it up to date by itself", /copy of the person's instructions the AI reads was brought up to date/.test(saved.stdout) && read(theirs).includes("Always a list of things to do."), saved.stdout + saved.stderr);
+    // The lock.
+    d = lockC("Edit", { file_path: theirs, old_string: "Never a long dash.", new_string: "Never a long dash, nor a short one." });
+    check("a change in the copy is refused: it would be lost at the next save, the brain is where one writes", d.decision === "deny" && d.reason.includes(fwd(agents)) && /written again from the brain/.test(d.reason), JSON.stringify(d));
+    d = lockC("Edit", { file_path: theirs, old_string: "A note of my own.", new_string: "A note of my own, and a new rule." });
+    check("a change outside the blocks is refused too", d.decision === "deny", JSON.stringify(d));
+    d = lockC("Edit", { file_path: theirs, old_string: "- a rule another plugin keeps", new_string: "- a rule another plugin keeps, edited" });
+    check("a change inside another plugin's block goes through", d.decision === "pass", JSON.stringify(d));
+    d = lockC("Edit", { file_path: join(HOME7, ".claude", "CLAUDE.md"), old_string: "a", new_string: "b" });
+    check("another platform's file is not this one's to guard", d.decision === "pass", JSON.stringify(d));
+    // What the platform would read instead, and a file it finds large.
+    writeFileSync(join(HOME7, ".codex", "AGENTS.override.md"), "Read me first.\n", "utf8");
+    check("a file the platform reads before this one is named: the copy would not be read", ins("state").shadowedBy === fwd(join(HOME7, ".codex", "AGENTS.override.md")));
+    rmSync(join(HOME7, ".codex", "AGENTS.override.md"));
+    const before = read(agents);
+    writeFileSync(agents, `${before}\n${"A long rule that fills the file. ".repeat(1200)}\n`, "utf8");
+    ins("refresh");
+    s = ins("state");
+    check("a file larger than what the platform finds comfortable is said, with both sizes", s.large?.above === 32768 && s.large.bytes > 32768 && s.shadowedBy === undefined, JSON.stringify(s.large));
+    writeFileSync(agents, before, "utf8");
+    ins("refresh");
+    // Taking it off gives the file back as it was.
+    r = ins("unlink");
+    check("taking the copy off gives the file back as it was", r.ok && r.linked === false && read(theirs) === original && ins("unlink").unchanged === true, read(theirs).slice(0, 200));
+    check("with no copy laid, nothing is refreshed and nothing is written", ins("refresh").refreshed === false && read(theirs) === original);
+    // The same brain, read by Claude Code on another computer, is still brought in by a line.
+    s = node("instructions.mjs", ["state"]).out;
+    check("the original platform is untouched: it follows its lines", s?.host === "claude" && s.mode === "line" && s.linked === true && s.fresh === undefined, JSON.stringify(s));
+    git("checkout", "-q", "--", "executive/AGENTS.md");
+    rmSync(join(BRAIN, "executive", "computers", "poste-g.md"), { force: true });
+  }
+
   // ------------------------------------------------------------------ the copies
   console.log("\nWhat cannot be linked is copied into the brain at each save: the settings, the scheduled tasks, the list of the plugins");
   {

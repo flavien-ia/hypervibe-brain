@@ -23,9 +23,12 @@
 //   node scripts/hosts.mjs --all      every host the plugin knows
 
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HOME } from "./lib.mjs";
+
+// (Its own reading of the home, as lib.mjs has it: a lock imports this file and must start fast.)
+const HOME = process.env.HVBRAIN_HOME || homedir();
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PLUGIN = join(HERE, "..");

@@ -241,7 +241,9 @@ function keysFact(vault) {
  * THE PERSON'S INSTRUCTIONS IN THE BRAIN (2026-12-02, instructions.mjs): what
  * their global CLAUDE.md said of them, in <brain>/executive/AGENTS.md, read by
  * Claude Code through one line of that CLAUDE.md. Done once the file holds
- * something and the line is laid on this computer.
+ * something and the line is laid on this computer. On a platform that follows
+ * no such line (2026-12-05), the same state speaks of the copy laid in that
+ * platform's own file: the fields keep their names.
  */
 function instructionsFact() {
   try {

@@ -24,15 +24,24 @@
 // written by the person and their AI, as the CLAUDE.md was (the author's
 // choice, 2026-12-02).
 //
-// Inert until the line is laid: a person who keeps their CLAUDE.md as it is
-// sees no difference. It imports nothing of the plugin but the shared reading
+// WHATEVER THE PLATFORM (2026-12-05, hosts.json). The file is the one the
+// platform this plugin runs in reads: Claude Code's CLAUDE.md, where the brain
+// is brought in by a line, or another platform's AGENTS.md, where it is given
+// as a copy in a block. That copy is closed too: a change in it would be lost
+// at the next save, which writes the block again from the brain. A platform
+// whose tools this hook does not see is not guarded here; the note at the head
+// of the copy still says where to write.
+//
+// Inert until the line (or the copy) is laid: a person who keeps their file as
+// it is sees no difference. It imports nothing of the plugin but the shared reading
 // of paths and of a CLAUDE.md, to start fast. Run by hook-locks.mjs with the
 // other locks.
 
 import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { blockNames, holdsImport, importLineOf, outsideBlocks } from "./claude-md.mjs";
+import { blockNames, brainBlock, holdsImport, importLineOf, outsideBlocks } from "./claude-md.mjs";
+import { host, hostPath } from "./hosts.mjs";
 import { FILE_TOOL, HOME, commandOf, commandPaths, isShell, pathsOf, plainRead, spellings } from "./lock-paths.mjs";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -63,7 +72,8 @@ export function instructionsRefusal(input, settings) {
   const tool = String(input?.tool_name ?? "");
   const args = input?.tool_input ?? {};
   const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
-  const file = join(HOME, ".claude", "CLAUDE.md");
+  const file = hostPath("instructions") ?? join(HOME, ".claude", "CLAUDE.md");
+  const byLine = host().instructions?.imports === true;
   const target = spellings(file);
   const isFile = (list) => list.some((p) => target.includes(p));
   const command = commandOf(input);
@@ -82,14 +92,16 @@ export function instructionsRefusal(input, settings) {
     return null;
   }
   const agents = join(brain, "executive", "AGENTS.md");
-  if (!holdsImport(before, importLineOf(agents))) return null;
+  if (byLine ? !holdsImport(before, importLineOf(agents)) : brainBlock(before) === null) return null;
+  // What may not change: the text outside the plugins' blocks, and where the brain is given as a copy, that copy.
+  const guarded = (text) => `${outsideBlocks(text)}\n${byLine ? "" : brainBlock(text) ?? ""}`;
   if (byTool) {
     // A tool that names the file without writing a text in it (another server's): refused as a command is.
     if (FILE_TOOL.test(tool) && tool !== "NotebookEdit") {
       const then = after(tool, args, before);
       // (An edit that cannot apply fails by itself: nothing to refuse.)
       if (then === null && tool !== "Write") return null;
-      if (then !== null && outsideBlocks(then) === outsideBlocks(before) && blockNames(then).join("\n") === blockNames(before).join("\n")) return null;
+      if (then !== null && guarded(then) === guarded(before) && blockNames(then).join("\n") === blockNames(before).join("\n")) return null;
     }
   }
   const computer = String(settings?.computer ?? (process.env.HVBRAIN_COMPUTER || hostname())).trim().toLowerCase();
@@ -97,7 +109,9 @@ export function instructionsRefusal(input, settings) {
     "Refused: this person's instructions to their AI live in their brain, no longer in this file. " +
     `What is about the person (who they are, their rules, their conventions, how they like to work) is written in ${fwd(agents)}. ` +
     `What is about this computer (its tools, its paths, its installed programs) is written in ${fwd(join(brain, "executive", "computers", `${computer}.md`))}. ` +
-    "This file keeps only the lines that bring those two in and the blocks the plugins rewrite themselves (a change inside one of those blocks goes through). " +
+    (byLine
+      ? "This file keeps only the lines that bring those two in and the blocks the plugins rewrite themselves (a change inside one of those blocks goes through). "
+      : "This file keeps a copy of those two, written again from the brain at each save (a change in it would be lost), and the blocks other plugins rewrite themselves. ") +
     "Do not look for another way to write this file."
   );
 }
