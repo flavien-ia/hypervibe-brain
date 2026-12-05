@@ -148,6 +148,19 @@ export function goneHere() {
   return new Set(Object.keys(myPlanning()?.gone ?? {}));
 }
 
+/**
+ * A task that is gone is only remembered while its file is still on the disk
+ * (that is all the memory is for: the copy must not feed from that leftover
+ * file). Once the file is gone too, nothing of the task is kept.
+ * @param {string[]} files the tasks that have their file on this computer
+ */
+export function forgetGone(files) {
+  const p = myPlanning();
+  if (!p) return false;
+  for (const id of Object.keys(p.gone)) if (!files.includes(id)) delete p.gone[id];
+  return p.write();
+}
+
 /** Of the tasks that have their file on this computer, those whose planning the brain does not know. @param {string[]} here */
 export function unplanned(here) {
   const p = myPlanning();

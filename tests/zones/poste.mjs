@@ -355,6 +355,10 @@ try {
     check("and the copy no longer feeds its instructions from that leftover file", r.out?.tasks.tasks === 1 && !read(join(BRAIN, "executive", "scheduled-tasks", "by-hand", "SKILL.md")).includes("Changed after"), r.raw);
     r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "platform-keep.mjs"), "planning-set"], { env: envOf(HOME5), input: `Here are the tasks:\n${listing}\n`, encoding: "utf8" });
     check("the same by a command, for a platform whose tools the hook does not know", JSON.parse(r.stdout).ok === true && planning()?.tasks["by-hand"]?.cron === "30 14 * * *" && !planning().gone.includes("by-hand"), r.stdout + r.stderr);
+    hookTasks(`${T}delete_scheduled_task`, { taskId: "by-hand" }, "deleted");
+    rmSync(join(HOME5, ".claude", "scheduled-tasks", "by-hand"), { recursive: true, force: true });
+    node("platform-keep.mjs", ["copy"], { home: HOME5 });
+    check("a task deleted whose file has left the disk too is no longer remembered at all", !planning()?.gone.includes("by-hand") && !read(join(BRAIN, "executive", "scheduled-tasks.json")).includes("by-hand"), JSON.stringify(planning()));
     r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-tasks.mjs")], { env: envOf(HOME5), input: "not json", encoding: "utf8" });
     check("the hook never fails, whatever it is handed", r.status === 0 && !r.stdout.trim() && !r.stderr.trim(), r.stdout + r.stderr);
     // On a computer that receives the brain, the task comes with its planning.
@@ -396,6 +400,25 @@ try {
     const git2 = spawnSync(process.execPath, [join(PLUGIN, "scripts", "save.mjs")], { env: envOf(HOME6), encoding: "utf8" });
     const took = git("show", "--name-only", "--format=", "HEAD").stdout.split("\n").map((l) => l.trim()).filter(Boolean);
     check("the two lists are saved at once with the rest of what the plugin copies", took.includes("executive/connectors.json") && took.includes("executive/scheduled-tasks.json"), `${git2.stdout}${git2.stderr}\n${took.join(", ")}`);
+  }
+
+  // ------------------------------------------------------------------ the host
+  console.log("\nThe plugin knows which AI platform it runs in, and what that platform calls its own");
+  {
+    const hostOf = (id) => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hosts.mjs")], { env: { ...envOf(HOME), ...(id ? { HVBRAIN_HOST: id } : {}) }, encoding: "utf8" });
+      try { return JSON.parse(r.stdout); } catch { return { raw: r.stdout + r.stderr }; }
+    };
+    let h = hostOf("");
+    check("the original plugin runs in Claude Code, and names its folders from the person's home", h.here === "claude" && h.host?.places.skills === fwd(join(HOME, ".claude", "skills")) && h.host.places.instructions === fwd(join(HOME, ".claude", "CLAUDE.md")) && h.host.instructions.imports === true && h.host.headless.command === "claude", JSON.stringify(h).slice(0, 400));
+    h = hostOf("codex");
+    check("another platform has its own: its file of instructions, its skills, the program that starts it with nobody in front of it", h.here === "codex" && h.host?.places.instructions === fwd(join(HOME, ".codex", "AGENTS.md")) && h.host.instructions.imports === false && h.host.headless.command === "codex" && h.host.headless.args.join() === "exec", JSON.stringify(h).slice(0, 400));
+    check("what a platform does not have, or that is not known yet, is never guessed: it answers nothing", h.host?.places.scripts === null && h.host.places.tasks === null && h.host.places.conversations === null, JSON.stringify(h.host?.places));
+    check("a platform the plugin does not know falls back on the original", hostOf("no-such-host").here === "claude");
+    const all = JSON.parse(spawnSync(process.execPath, [join(PLUGIN, "scripts", "hosts.mjs"), "--all"], { env: envOf(HOME), encoding: "utf8" }).stdout);
+    check("five platforms are known, each with where it reads the person's instructions", all.hosts.map((x) => x.id).join() === "claude,codex,opencode,antigravity,vibe" && all.hosts.every((x) => x.places.instructions && x.headless?.command), JSON.stringify(all.hosts.map((x) => x.id)));
+    const mark = read(join(PLUGIN, "scripts", "hosts.mjs")).match(/PORT_MARK = "([^"]+)"/)?.[1];
+    check("the host is read from the file the porting engine leaves at the root of a ported plugin", mark === ".claude-plugin-to-codex.json" && !existsSync(join(PLUGIN, mark)), String(mark));
   }
 
   // ------------------------------------------------------------------ which computer runs it

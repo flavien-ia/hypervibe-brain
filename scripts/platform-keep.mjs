@@ -55,7 +55,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } fr
 import { join } from "node:path";
 import { HOME, ROOT, computerName, hasBrain, readJsonFile, writeFileAtomic } from "./lib.mjs";
 import { logEvent } from "./journal.mjs";
-import { connectorsElsewhere, connectorsKept, copyConnectors, goneHere, planningElsewhere, planningHere, planningSet, taskGone, unplanned } from "./platform-lists.mjs";
+import { connectorsElsewhere, connectorsKept, copyConnectors, forgetGone, goneHere, planningElsewhere, planningHere, planningSet, taskGone, unplanned } from "./platform-lists.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -146,6 +146,8 @@ function tasksHere() {
 
 /** The copy of each task's instructions. Adds and updates; takes nothing out. */
 export function copyTasks() {
+  // (A task deleted whose file has left the disk too is no longer remembered at all.)
+  forgetGone(tasksIn(TASKS));
   const here = tasksHere();
   const added = [];
   const updated = [];
