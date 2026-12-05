@@ -1187,7 +1187,7 @@ export function run(name, { sleptSince } = {}) {
   const claude = process.env.HVBRAIN_CLAUDE || "claude";
   const viaNode = /\.[cm]?js$/i.test(claude);
   const r = elsewhere
-    ? runJudgeOn({ id: host().id, systemFile, judgeFile: writeJudgeFile(name, rules), prompt, cwd: room(), timeoutMs: set.timeoutMin * 60_000, env: { ...judgeEnvironment(), HVBRAIN_DIR: ROOT, HVBRAIN_WHO: `ai:${name}` } })
+    ? runJudgeOn({ id: host().id, name, home: HOME, systemFile, judgeFile: writeJudgeFile(name, rules), prompt, cwd: room(), timeoutMs: set.timeoutMin * 60_000, env: { ...judgeEnvironment(), HVBRAIN_DIR: ROOT, HVBRAIN_WHO: `ai:${name}` } })
     : spawnSync(viaNode ? process.execPath : claude, [
     ...(viaNode ? [claude] : []),
     "-p", "--model", set.model, "--max-turns", String(set.maxTurns),
