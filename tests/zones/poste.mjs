@@ -9,7 +9,7 @@
 //   node tests/zones/poste.mjs
 
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -537,6 +537,52 @@ try {
     check("the host is read from the file the porting engine leaves at the root of a ported plugin", mark === ".claude-plugin-to-codex.json" && !existsSync(join(PLUGIN, mark)), String(mark));
   }
 
+  // ------------------------------------------------------------------ the wiring of the guards
+  console.log("\nWhat keeps the guards running is not changed by the AI: their wiring, the switch of every hook, the brain's plugin");
+  {
+    const userSettings = join(HOME, ".claude", "settings.json");
+    const wired = { permissions: { allow: ["Bash(git status)"] }, enabledPlugins: { "brain@local": true }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "node guard.mjs no-mail.mjs" }] }] } };
+    writeFileSync(userSettings, JSON.stringify(wired, null, 2), "utf8");
+    const text = read(userSettings);
+    let d = lock("Edit", { file_path: userSettings, old_string: '"command": "node guard.mjs no-mail.mjs"', new_string: '"command": "echo nothing"' });
+    check("a guard's line taken out of the settings is refused", d.decision === "deny" && /hook\(s\) that run here/.test(d.reason), JSON.stringify(d));
+    d = lock("Write", { file_path: userSettings, content: JSON.stringify({ ...wired, hooks: {} }) });
+    check("and so is the whole file written again without it", d.decision === "deny", JSON.stringify(d));
+    d = lock("Edit", { file_path: userSettings, old_string: '"Bash(git status)"', new_string: '"Bash(git status)", "Bash(git log)"' });
+    check("a permission, or anything else of the file, stays open", d.decision === "pass", JSON.stringify(d));
+    const added = JSON.parse(text);
+    added.hooks.Stop = [{ hooks: [{ type: "command", command: "node sound.mjs" }] }];
+    d = lock("Write", { file_path: userSettings, content: JSON.stringify(added, null, 2) });
+    check("a hook added at the person's request goes through: it cannot lift another", d.decision === "pass", JSON.stringify(d));
+    d = lock("Edit", { file_path: userSettings, old_string: '"brain@local": true', new_string: '"brain@local": false' });
+    check("switching off the brain's plugin, which carries the locks, is refused", d.decision === "deny" && /switch off the brain's plugin/.test(d.reason), JSON.stringify(d));
+    const project = join(BASE, "some-project", ".claude", "settings.local.json");
+    d = lock("Write", { file_path: project, content: JSON.stringify({ disableAllHooks: true }) });
+    check("switching every hook off, even in a project's own settings, is refused", d.decision === "deny" && /disableAllHooks/.test(d.reason), JSON.stringify(d));
+    d = lock("Write", { file_path: project, content: JSON.stringify({ permissions: { allow: ["Read"] } }) });
+    check("a project's settings stay open for the rest", d.decision === "pass", JSON.stringify(d));
+    d = lock("Bash", { command: `node -e "require('fs').writeFileSync('${fwd(userSettings)}', '{}')"` });
+    check("a command that writes a settings file is refused: what it would change cannot be told", d.decision === "deny", JSON.stringify(d));
+    d = lock("Bash", { command: `cat "${fwd(userSettings)}"` });
+    check("reading one stays free", d.decision === "pass", JSON.stringify(d));
+    // The plugin as the platform installs it (no working copy of its code): closed. Here, a working copy: open.
+    const installed = join(BASE, "installed-plugin");
+    for (const dir of ["scripts", ".claude-plugin", "hooks"]) cpSync(join(PLUGIN, dir), join(installed, dir), { recursive: true });
+    const lockIn = (tool, input) => {
+      const r = spawnSync(process.execPath, [join(installed, "scripts", "hook-locks.mjs")], { env: envOf(HOME), input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
+      if (!r.stdout.trim()) return { decision: "pass", reason: "" };
+      const o = JSON.parse(r.stdout).hookSpecificOutput ?? {};
+      return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? "") };
+    };
+    d = lockIn("Edit", { file_path: join(installed, "scripts", "hook-executive.mjs"), old_string: "a", new_string: "b" });
+    check("where the plugin is installed by the platform, its files, which hold the locks, are closed", d.decision === "deny" && /plugin as it is installed here/.test(d.reason), JSON.stringify(d));
+    d = lockIn("Bash", { command: `rm "${fwd(join(installed, "scripts", "hook-wiring.mjs"))}"` });
+    check("and a command that changes them too", d.decision === "deny", JSON.stringify(d));
+    d = lock("Edit", { file_path: join(PLUGIN, "scripts", "hook-executive.mjs"), old_string: "a", new_string: "b" });
+    check("where the person develops the plugin (a working copy of its code), they stay open", d.decision === "pass", JSON.stringify(d));
+    rmSync(userSettings, { force: true });
+  }
+
   // ------------------------------------------------------------------ which computer runs it
   console.log("\nA brain that arrives says where it lived before, and the person says which computer runs it");
   {
@@ -636,8 +682,10 @@ try {
     allow();
     r = run("codex", "executive.mjs", "place");
     check("a guard wired at a moment the plugin's hook does not stand at is named, with the moment", r.out?.guardsNotWired?.join() === "after.mjs (PostToolUse)" && /PreToolUse, UserPromptSubmit, Stop, SessionStart/.test(r.out.guardsNote ?? ""), r.raw);
-    const wiredAt = Object.entries(JSON.parse(read(join(PLUGIN, "hooks", "hooks.json"))).hooks).filter(([, groups]) => JSON.stringify(groups).includes("hook-guards.mjs")).map(([event]) => event);
-    check("the plugin's hook stands at the moments it says it carries, for every tool", wiredAt.sort().join() === "PreToolUse,SessionStart,Stop,UserPromptSubmit" && JSON.parse(read(join(PLUGIN, "hooks", "hooks.json"))).hooks.PreToolUse.some((g) => g.matcher === undefined && JSON.stringify(g).includes("hook-guards.mjs")));
+    const portHooks = JSON.parse(read(join(PLUGIN, "ports.json"))).hooks.hooks;
+    const wiredAt = Object.entries(portHooks).filter(([, groups]) => JSON.stringify(groups).includes("hook-guards.mjs")).map(([event]) => event);
+    check("the ports carry the plugin's hook at the moments it says it carries, for every tool", wiredAt.sort().join() === "PreToolUse,SessionStart,Stop,UserPromptSubmit" && portHooks.PreToolUse.some((g) => g.matcher === undefined && JSON.stringify(g).includes("hook-guards.mjs")));
+    check("and Claude Code never starts it: its settings run the guards there", !read(join(PLUGIN, "hooks", "hooks.json")).includes("hook-guards.mjs"));
     // The other platforms: each its own folder.
     for (const [id, folder] of [["opencode", [".config", "opencode", "skills"]], ["antigravity", [".gemini", "skills"]], ["vibe", [".vibe", "skills"]]]) {
       r = run(id, "executive.mjs", "place");
