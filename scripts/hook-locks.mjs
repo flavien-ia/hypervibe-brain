@@ -4,7 +4,9 @@
 // once the memory lives in the brain), the executive floor's
 // (hook-executive.mjs: the AI never writes a guard), the instructions'
 // (hook-instructions.mjs, 2026-12-04: once they live in the brain, the AI no
-// longer writes in the global CLAUDE.md outside the plugins' blocks), and since 2026-11-27 the
+// longer writes in the global CLAUDE.md outside the plugins' blocks), the
+// wiring's (hook-wiring.mjs, 2026-12-05: the AI unplugs no hook, switches no
+// hook off, switches off neither this plugin nor its installed files), and since 2026-11-27 the
 // two that keep the others standing (lock-paths.mjs): the plugin's own
 // settings on this computer are never written by the AI (a lock is lifted
 // there, a program approved there), and the gestures that lift a lock or
@@ -32,6 +34,7 @@ try {
   const { executiveRefusal, lockedBrain } = await import("./hook-executive.mjs");
   const { memoryRefusal } = await import("./hook-memory.mjs");
   const { instructionsRefusal } = await import("./hook-instructions.mjs");
+  const { wiringRefusal } = await import("./hook-wiring.mjs");
   const { READ_TOOL, chatApproval, deny, gestureRefusal, keyRefusal, readInput, readSettings, settingsRefusal } = await import("./lock-paths.mjs");
   try {
     const settings = readSettings();
@@ -46,7 +49,7 @@ try {
       out = await chatAsk(input);
     } else {
       // (A tool that only reads meets the lock of the keys alone: reading stays free everywhere else.)
-      const reason = READ_TOOL.test(String(input.tool_name ?? "")) ? keyRefusal(input) : gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain) ?? instructionsRefusal(input, settings);
+      const reason = READ_TOOL.test(String(input.tool_name ?? "")) ? keyRefusal(input) : gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
       if (reason) out = deny(reason);
     }
   } catch (e) {

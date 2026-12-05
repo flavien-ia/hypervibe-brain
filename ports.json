@@ -1,0 +1,51 @@
+{
+  "$comment": "What the ports of this plugin to other AI platforms need (claude-plugin-port). Claude Code ignores this file. hooks: carried by the ports only. hook-guards.mjs runs the person's own guards where no settings file wires them; in Claude Code its settings do that work, so the hook would only cost a process at every action.",
+  "hooks": {
+    "hooks": {
+      "PreToolUse": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-guards.mjs\"",
+              "timeout": 600
+            }
+          ]
+        }
+      ],
+      "Stop": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-guards.mjs\"",
+              "timeout": 60
+            }
+          ]
+        }
+      ],
+      "UserPromptSubmit": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-guards.mjs\"",
+              "timeout": 60
+            }
+          ]
+        }
+      ],
+      "SessionStart": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-guards.mjs\"",
+              "timeout": 60
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
