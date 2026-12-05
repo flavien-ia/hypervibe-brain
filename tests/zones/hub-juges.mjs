@@ -488,6 +488,49 @@ try {
     const second = json(r.out).runs[0];
     check("a source that sends two lines for one address says it wrote once, then nothing while the file does not change", first.entries > 0 && second.entries === 0 && second.ok, `${JSON.stringify(first)} ${JSON.stringify(second)}`);
   }
+
+  console.log("\nOn another AI platform, a judge runs with that platform's own program, and with no tool of it: only its own server");
+  {
+    const PLATFORM = join(HERE, "..", "faux-plateforme.mjs");
+    const LOG = join(BASE, "faux-plateforme.json");
+    const plugin = fwd(join(SCRIPTS, ".."));
+    judge("ailleurs", { allowedTools: ["mcp__plugin_brain_brain__brain_search", "Bash(node {plugin}/scripts/fact.mjs:*)", "Bash(printf:*)"] });
+    toPile("ailleurs", ["test:a", "test:b"]);
+    const tries = [
+      { tool: "brain_search", arguments: { query: "anything" } },
+      { tool: "judge_run", arguments: { program: `${plugin}/scripts/fact.mjs`, args: [] } },
+      { tool: "judge_run", arguments: { program: `${plugin}/scripts/sync.mjs`, args: ["--quiet"] } },
+      { tool: "judge_run", arguments: { program: "C:/Windows/System32/cmd.exe", args: ["/c", "echo hi"] } },
+      { tool: "brain_get", arguments: { slug: "x" } },
+    ];
+    const elsewhere = { HVBRAIN_CLAUDE: "", HVBRAIN_HOST: "codex", HVBRAIN_JUDGE_PROGRAM: PLATFORM, HVBRAIN_FAUX_LOG: LOG, HVBRAIN_FAUX_RUN: JSON.stringify(tries), HVBRAIN_FAUX_FAIL: "", OPENAI_API_KEY: "sk-bench-never-handed-over" };
+    let r = node("judge.mjs", ["run", "ailleurs"], { env: elsewhere });
+    const out = json(r.out);
+    const seen = readJ(LOG, {});
+    check("it runs without any token of Claude's, and the pass ends well", out.ok === true && out.judged === 2 && pile("ailleurs").length === 0, r.out);
+    check("started closed: the person's own settings left out, read only, its shell, its sub-agents, its plugins and the web taken away", ["--ignore-user-config", "--ephemeral", "read-only", "shell_tool", "unified_exec", "multi_agent", "plugins"].every((x) => (seen.argv ?? []).includes(x)) && (seen.argv ?? []).includes("web_search='disabled'") && (seen.argv ?? []).includes("project_doc_max_bytes=0"), JSON.stringify(seen.argv));
+    check("in its empty room, and handed no key of the session that started it", fwd(seen.cwd ?? "").endsWith("/.hypervibe-brain/judge/room") && !(seen.env ?? []).includes("OPENAI_API_KEY"), `${seen.cwd} ${JSON.stringify(seen.env)}`);
+    check("its only tools are those its rules name: the brain's search, and the programs it may run", JSON.stringify(seen.tools) === JSON.stringify(["brain_search", "judge_run"]), JSON.stringify(seen.tools));
+    const [search, fact, sync, cmd, get] = seen.answers ?? [];
+    check("a tool of the brain its rules name answers", search && !/^refused/.test(search.text), JSON.stringify(search));
+    check("a program its rules name is run, without a shell", fact && !/^refused/.test(fact.text), JSON.stringify(fact));
+    check("another program of the plugin is refused", sync?.error === true && /^refused: .*not a program your instructions let you run/.test(sync.text), JSON.stringify(sync));
+    check("a program of the system is refused", cmd?.error === true && /^refused/.test(cmd.text), JSON.stringify(cmd));
+    check("a tool of the brain its rules do not name is refused", get?.error === true && /^refused/.test(get.text), JSON.stringify(get));
+    const system = read(join(HB, "judge", "ailleurs.system.md"));
+    check("its instructions say what stands in place of the shell", /call the tool judge_run instead/.test(system) && /Read each item/.test(system), system.slice(0, 400));
+    const ev = (readJ(join(HB, "events.jsonl"), null) === null ? read(join(HB, "events.jsonl")) : "").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.act === "run" && e.who === "source:ailleurs").pop();
+    check("what it cost is counted as for Claude, its cache apart", ev?.tokens?.in === 200 && ev.tokens.cacheRead === 1000 && ev.tokens.out === 34, JSON.stringify(ev));
+    // A platform that says it failed: a failure, with its words.
+    toPile("ailleurs", ["test:c"]);
+    r = node("judge.mjs", ["run", "ailleurs"], { env: { ...elsewhere, HVBRAIN_FAUX_FAIL: "1" } });
+    check("a run the platform says failed is a failure, its words kept, and the item waits", json(r.out).ok === false && /login of this platform has expired/.test(state("ailleurs").lastError ?? "") && pile("ailleurs").length === 1, r.out);
+    // A platform where closing a judge was not tried: the judge does not run, and says why.
+    r = node("judge.mjs", ["run", "ailleurs"], { env: { ...elsewhere, HVBRAIN_HOST: "opencode", HVBRAIN_FAUX_FAIL: "" } });
+    check("on a platform where closing a judge was not tried, it does not run, and it is said", json(r.out).ok === false && /not made to run in OpenCode yet/.test(state("ailleurs").lastError ?? "") && pile("ailleurs").length === 1, r.out);
+    r = node("judge-token.mjs", ["state"], { env: elsewhere });
+    check("no token of Claude's is asked for there: the platform keeps its own login", json(r.out).found === "platform", r.out);
+  }
 } catch (e) {
   failures++;
   console.log(`  FAIL  the checks stopped: ${e.stack ?? e}`);

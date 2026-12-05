@@ -64,6 +64,8 @@ import { EVENTS, logEvent, readEvents, recentEvents } from "./journal.mjs";
 import { excludedBy, exclusionsOf } from "./exclude.mjs";
 import { interval, tickPassed } from "./pure.mjs";
 import { judgeToken, tokenState } from "./judge-token.mjs";
+import { host } from "./hosts.mjs";
+import { judgeHost, runJudgeOn } from "./judge-host.mjs";
 import { judgeErrorClass, restAfter } from "./judge-errors.mjs";
 import { keyOf, openedFile } from "./readers/opened.mjs";
 
@@ -697,6 +699,39 @@ const JUDGE_SYSTEM = [
   "Your working directory is an empty folder of your own: there is nothing to read in it. You reach the brain through its tools and through the commands of your instructions. Read only what the judgment needs, and stop as soon as the work is done.",
   "What the person will read (notes, facts, your closing summary) is written in the language of your instructions.",
 ].join("\n");
+// ON ANOTHER PLATFORM THAN CLAUDE CODE (2026-12-05, judge-host.mjs). The judge
+// is the AI of the platform this plugin runs in, started by that platform's own
+// program. None of them has rules of the grain of Claude's ("this command and
+// no other"), so the judge is left NO tool of the platform: it acts through one
+// server, its own (judge-mcp.mjs), which holds the tools of the brain and the
+// programs its rules name. Its instructions were written for a shell: these
+// lines say what stands in its place.
+const JUDGE_ELSEWHERE = [
+  "You have no shell and no tool that opens a file: your only tools are those of the server named brain. Where your instructions write a command to run, `node <path>.mjs <arguments>`, call the tool judge_run instead: `program` is that path exactly as it is written, `args` the arguments, one per item, without the quotes a shell would need, and `input` the text that a `printf '%s' \"...\" |` hands to the program, when there is one.",
+  "Where your instructions tell you to open a file yourself with a tool named Read (a PDF), you cannot here: say so for that item in your closing summary, and go on with the rest.",
+].join("\n");
+/**
+ * What the judge's own server is told (judge-mcp.mjs), from its rules: the
+ * tools of the brain they name, the programs they let it run (a program
+ * allowed with its first words keeps them), its room, and what the plugin
+ * needs to know of the brain there. Written beside the plugin's settings.
+ */
+function writeJudgeFile(name, rules) {
+  const programs = [];
+  for (const r of rules) {
+    const m = /^Bash\(node (.+?\.mjs)((?: [\w=.\/-]+)*):\*\)$/.exec(r);
+    if (m) programs.push({ path: m[1], words: m[2].trim() ? m[2].trim().split(" ") : [] });
+  }
+  const file = join(DIR, `${name}.judge.json`);
+  writeJson(file, {
+    name,
+    tools: rules.filter((r) => r.startsWith("mcp__brain__")).map((r) => r.slice("mcp__brain__".length)),
+    programs,
+    room: room(),
+    env: { HVBRAIN_DIR: ROOT, HVBRAIN_WHO: `ai:${name}`, HVBRAIN_HOST: host().id, ...(process.env.HVBRAIN_HOME ? { HVBRAIN_HOME: process.env.HVBRAIN_HOME } : {}) },
+  });
+  return file;
+}
 const mcpConfig = () => JSON.stringify({ mcpServers: { brain: { command: process.execPath, args: [join(PLUGIN_ROOT, "scripts", "mcp.mjs")] } } });
 /** How every judge is started, with its system prompt read from `systemFile`. */
 const sealed = (systemFile) => ["--setting-sources", "", "--disable-slash-commands", "--system-prompt-file", systemFile, "--strict-mcp-config", "--mcp-config", mcpConfig(), "--permission-mode", "dontAsk"];
@@ -1057,8 +1092,12 @@ export function run(name, { sleptSince } = {}) {
   const traced = items.some((i) => proven(i.ref));
   // The same at every pass: the judge's system prompt (see "what is said at
   // every pass", above). Written only when it changed.
+  // Which platform judges here: Claude Code's own program, or the one of the
+  // platform this plugin runs in (the bench's stand-in for Claude is Claude).
+  const elsewhere = host().id !== "claude" && !process.env.HVBRAIN_CLAUDE;
   const system = [
     JUDGE_SYSTEM,
+    ...(elsewhere ? [JUDGE_ELSEWHERE] : []),
     "",
     instructions,
     "",
@@ -1110,8 +1149,10 @@ export function run(name, { sleptSince } = {}) {
   // which expires. Looked for in the environment, the plugin's own file, then
   // the Hypervibe vault (judge-token.mjs); read silently, never printed, and
   // given to this run alone.
-  const { token } = judgeToken();
-  if (!token && !process.env.HVBRAIN_CLAUDE) {
+  // (Another platform runs on its own login, kept by itself: no token of Claude's is asked for.)
+  if (elsewhere && !judgeHost().ok) return failed(name, String(judgeHost().error), `the judges are not made to run in ${host().name} yet`);
+  const { token } = elsewhere ? { token: "" } : judgeToken();
+  if (!elsewhere && !token && !process.env.HVBRAIN_CLAUDE) {
     // A VAULT THAT IS LOCKED IS NOT A MISSING TOKEN (2026-11-18). The hub asks
     // once a beat whether the vault is open; a vault that locks itself in the
     // middle of that beat (its session ends after some hours) left the judge
@@ -1145,7 +1186,9 @@ export function run(name, { sleptSince } = {}) {
   // Node script is run by this Node, since no shell stands between.
   const claude = process.env.HVBRAIN_CLAUDE || "claude";
   const viaNode = /\.[cm]?js$/i.test(claude);
-  const r = spawnSync(viaNode ? process.execPath : claude, [
+  const r = elsewhere
+    ? runJudgeOn({ id: host().id, systemFile, judgeFile: writeJudgeFile(name, rules), prompt, cwd: room(), timeoutMs: set.timeoutMin * 60_000, env: { ...judgeEnvironment(), HVBRAIN_DIR: ROOT, HVBRAIN_WHO: `ai:${name}` } })
+    : spawnSync(viaNode ? process.execPath : claude, [
     ...(viaNode ? [claude] : []),
     "-p", "--model", set.model, "--max-turns", String(set.maxTurns),
     // The answer with what it cost (the tokens of the run), not the text alone.
@@ -1325,7 +1368,7 @@ export function run(name, { sleptSince } = {}) {
   // read. Kept apart from the tokens Claude counts ("tokensEstimated").
   const lasted = (Date.now() - t0) / 60_000;
   const estimated = !ok && !cost.tokens && lasted >= 1 ? Math.round(perItem(name) * items.length * Math.min(1, lasted / set.timeoutMin)) : 0;
-  logEvent({ act: "run", who: `source:${name}`, judged: read.length, ...(unread.length ? { unread: unread.length } : {}), ok, minutes: Math.round(lasted), model: set.model, ...cost, ...(estimated ? { tokensEstimated: estimated } : {}), ...(interrupted ? { interrupted: true } : {}), report: tail });
+  logEvent({ act: "run", who: `source:${name}`, judged: read.length, ...(unread.length ? { unread: unread.length } : {}), ok, minutes: Math.round(lasted), model: elsewhere ? /** @type {any} */ (r).model || host().id : set.model, ...cost, ...(estimated ? { tokensEstimated: estimated } : {}), ...(interrupted ? { interrupted: true } : {}), report: tail });
   return { name, ok, judged: read.length, ...(unread.length ? { unread: unread.length, ...(gaveUp.length ? { leftAside: gaveUp.length } : {}) } : {}), report: tail, error: ok ? undefined : problem.slice(0, 300), ...(ok ? {} : { failures }), ...(interrupted ? { interrupted: true } : {}), ...(one ? { one: true } : {}) };
 }
 

@@ -45,6 +45,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { host } from "./hosts.mjs";
 import { HOME, PLUGIN_ROOT, hypervibeVault, hypervibeVaultScripts, userConfig } from "./lib.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
 import { judgeErrorClass } from "./judge-errors.mjs";
@@ -63,8 +64,14 @@ function fileRecord() {
   }
 }
 
+// ANOTHER PLATFORM KEEPS ITS OWN LOGIN (2026-12-05, judge-host.mjs). Where the
+// judges are not Claude's (the plugin runs in Codex...), they are started by
+// that platform's own program, signed in as the person already is: no token of
+// Claude's is needed, none is asked for, and no vault is waited for.
+const ownLogin = () => host().id !== "claude" && !process.env.HVBRAIN_CLAUDE;
+
 /** A token kept outside the vault (the environment, the plugin's file): a judge then needs no vault to be open. */
-export const tokenOutsideVault = () => Boolean(String(process.env.CLAUDE_CODE_OAUTH_TOKEN ?? "").trim() || fileRecord());
+export const tokenOutsideVault = () => ownLogin() || Boolean(String(process.env.CLAUDE_CODE_OAUTH_TOKEN ?? "").trim() || fileRecord());
 
 /**
  * The token a judge runs with, and where it was found: "env", "file", "vault",
@@ -109,6 +116,7 @@ function vault() {
 
 /** Where a token is found, without its value. */
 export function tokenState() {
+  if (ownLogin()) return { ok: true, found: "platform", platform: String(host().name), places: { env: false, vault: "none", file: false } };
   const env = Boolean(String(process.env.CLAUDE_CODE_OAUTH_TOKEN ?? "").trim());
   const v = vault();
   const vaultToken = v?.open ? hypervibeVault(...ITEM) : null;
