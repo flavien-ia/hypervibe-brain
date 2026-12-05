@@ -23,6 +23,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ROOT, SAVE_MAX_BYTES, computerName, config, isDerived, isKeptFromPlatform, isOwned, isRunner, neverSaved, readVault, readWritten, requireBrain, setWritten, textProblem, userConfig, validate } from "./lib.mjs";
 import { adoptNewSkills } from "./executive.mjs";
+import { refresh as refreshInstructions } from "./instructions.mjs";
 import { copyAll } from "./platform-keep.mjs";
 import { sayHeld, suspects } from "./save-secrets.mjs";
 
@@ -83,6 +84,15 @@ if (cfgNow.adoptSkills !== false && existsSync(join(ROOT, "executive"))) {
   } catch (e) {
     console.log(`the skills made in the AI's own folder could not be looked at (${String(e?.message ?? e).slice(0, 160)})`);
   }
+}
+// WHERE THE AI'S PLATFORM READS A COPY OF THE PERSON'S INSTRUCTIONS (instructions.mjs,
+// 2026-12-05: a platform that follows no import line), the copy is brought up
+// to date with the brain. Nothing to do where a line is followed, nor where
+// no copy was ever laid.
+try {
+  if (refreshInstructions().refreshed) console.log("the copy of the person's instructions the AI reads was brought up to date");
+} catch (e) {
+  console.log(`the copy of the person's instructions could not be brought up to date (${String(e?.message ?? e).slice(0, 160)})`);
 }
 if (cfgNow.keepPlatform !== false && existsSync(join(ROOT, "executive"))) {
   try {

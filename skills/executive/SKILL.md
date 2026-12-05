@@ -124,7 +124,9 @@ What their global CLAUDE.md (`~/.claude/CLAUDE.md`) says of them lives in the br
 node "${CLAUDE_SKILL_DIR}/../../scripts/instructions.mjs" state
 ```
 
-`exists` and `lines`: what the brain holds of them; `linked`: whether the line is laid on this computer. `computerFile`, `computerFileExists`, `computerLinked`: the same for what is this computer's own, one file per computer (`executive/computers/<computer>.md`). `claudeMdLines`: the size of their CLAUDE.md; `claudeMdOwnLines`: what is left in it that is neither a line of the brain nor a plugin's block.
+`host` and `mode`: the AI platform this runs in, and how it reads the brain's files. `line`: it follows a line that names each file (Claude Code). `copy`: it follows none, so it is given a copy of their text in a block of its own file (`hostFile`), which each save brings up to date; `fresh` says whether the copy is. Everything below is the same in both, but for the words: where it says "the line", read "the copy" on such a platform, and where it says CLAUDE.md, read the platform's own file.
+
+`exists` and `lines`: what the brain holds of them; `linked`: whether the line (or the copy) is laid on this computer. `computerFile`, `computerFileExists`, `computerLinked`: the same for what is this computer's own, one file per computer (`executive/computers/<computer>.md`). `claudeMdLines`: the size of their CLAUDE.md; `claudeMdOwnLines`: what is left in it that is neither a line of the brain nor a plugin's block.
 
 **Bringing them in**, when `claudeMdOwnLines` is above zero: read their CLAUDE.md whole, and sort it in two.
 - **Theirs**, which goes into `executive/AGENTS.md`: who they are and what they do, their standing rules ("always", "never", the words they use), their conventions of writing and of code, where their memory lives, what they decided about how their AI works with them. Kept in their words, in their language, in the same order; nothing summarised away.
@@ -142,6 +144,8 @@ It lays `@<brain>/executive/AGENTS.md` at the top of their CLAUDE.md, then the l
 **Do the sorting before laying the line.** Once it is laid, the brain's plugin refuses you any write in that CLAUDE.md outside the plugins' blocks, and says where to write instead. So from then on: a rule the person gives in a conversation ("from now on...") that is about them goes into `executive/AGENTS.md`; one about this computer goes into its file. If something is still to take out of the CLAUDE.md after the line is laid, `unlink` takes the lines off (the file is open again), you finish, then `link` again.
 
 **On another computer**, the brain already holds their instructions: lay the line (`link`), then read that computer's CLAUDE.md with them, before or after as above: what repeats the AGENTS.md goes, what is that computer's own moves into its own file.
+
+**On a platform that reads a copy**, three more things. The copy is written again from the brain at each save: never write in it, write in the brain (the plugin refuses a change in the copy where it can see it). `shadowedBy`, when the state carries it: the platform reads another file first, so the copy would not be read; say which file, and decide with them what to do of it (bring its content into the brain, then remove it). `large`: the platform's file is larger than what that platform finds comfortable (it may warn at each conversation); say both sizes, and offer to shorten what is in the brain rather than the copy.
 
 There is no lock on the two files of the brain, on purpose: the person and their AI write them as they wrote their CLAUDE.md.
 

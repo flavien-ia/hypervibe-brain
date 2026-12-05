@@ -3,67 +3,231 @@
   "hosts": {
     "claude": {
       "name": "Claude Code",
-      "home": [".claude"],
-      "instructions": { "file": [".claude", "CLAUDE.md"], "imports": true },
-      "skills": [".claude", "skills"],
-      "scripts": [".claude", "scripts"],
-      "guards": { "wiring": "settings", "file": [".claude", "settings.json"] },
-      "headless": { "command": "claude", "args": ["-p"] },
-      "tasks": { "folder": [".claude", "scheduled-tasks"] },
-      "servers": { "file": [".claude.json"], "format": "json", "key": "mcpServers", "add": "claude mcp add --transport {reach} {name} {url}" },
-      "plugins": { "list": [".claude", "plugins", "installed_plugins.json"], "install": "claude plugin install {plugin}" },
-      "conversations": [".claude", "projects"]
+      "home": [
+        ".claude"
+      ],
+      "instructions": {
+        "file": [
+          ".claude",
+          "CLAUDE.md"
+        ],
+        "imports": true
+      },
+      "skills": [
+        ".claude",
+        "skills"
+      ],
+      "scripts": [
+        ".claude",
+        "scripts"
+      ],
+      "guards": {
+        "wiring": "settings",
+        "file": [
+          ".claude",
+          "settings.json"
+        ]
+      },
+      "headless": {
+        "command": "claude",
+        "args": [
+          "-p"
+        ]
+      },
+      "tasks": {
+        "folder": [
+          ".claude",
+          "scheduled-tasks"
+        ]
+      },
+      "servers": {
+        "file": [
+          ".claude.json"
+        ],
+        "format": "json",
+        "key": "mcpServers",
+        "add": "claude mcp add --transport {reach} {name} {url}"
+      },
+      "plugins": {
+        "list": [
+          ".claude",
+          "plugins",
+          "installed_plugins.json"
+        ],
+        "install": "claude plugin install {plugin}"
+      },
+      "conversations": [
+        ".claude",
+        "projects"
+      ]
     },
     "codex": {
       "name": "Codex",
-      "home": [".codex"],
-      "instructions": { "file": [".codex", "AGENTS.md"], "imports": false },
-      "skills": [".codex", "skills"],
+      "home": [
+        ".codex"
+      ],
+      "instructions": {
+        "file": [
+          ".codex",
+          "AGENTS.md"
+        ],
+        "imports": false,
+        "shadowedBy": [
+          ".codex",
+          "AGENTS.override.md"
+        ],
+        "warnBytes": 32768
+      },
+      "skills": [
+        ".codex",
+        "skills"
+      ],
       "scripts": null,
-      "guards": { "wiring": "plugin", "file": null },
-      "headless": { "command": "codex", "args": ["exec"] },
+      "guards": {
+        "wiring": "plugin",
+        "file": null
+      },
+      "headless": {
+        "command": "codex",
+        "args": [
+          "exec"
+        ]
+      },
       "tasks": null,
-      "servers": { "file": [".codex", "config.toml"], "format": "toml", "key": "mcp_servers", "add": null },
-      "plugins": { "list": [".agents", "plugins", "marketplace.json"], "install": null },
+      "servers": {
+        "file": [
+          ".codex",
+          "config.toml"
+        ],
+        "format": "toml",
+        "key": "mcp_servers",
+        "add": null
+      },
+      "plugins": {
+        "list": [
+          ".agents",
+          "plugins",
+          "marketplace.json"
+        ],
+        "install": null
+      },
       "conversations": null
     },
     "opencode": {
       "name": "OpenCode",
-      "home": [".config", "opencode"],
-      "instructions": { "file": [".config", "opencode", "AGENTS.md"], "imports": false },
-      "skills": [".config", "opencode", "skills"],
+      "home": [
+        ".config",
+        "opencode"
+      ],
+      "instructions": {
+        "file": [
+          ".config",
+          "opencode",
+          "AGENTS.md"
+        ],
+        "imports": false
+      },
+      "skills": [
+        ".config",
+        "opencode",
+        "skills"
+      ],
       "scripts": null,
-      "guards": { "wiring": "plugin", "file": null },
-      "headless": { "command": "opencode", "args": ["run"] },
+      "guards": {
+        "wiring": "plugin",
+        "file": null
+      },
+      "headless": {
+        "command": "opencode",
+        "args": [
+          "run"
+        ]
+      },
       "tasks": null,
-      "servers": { "file": [".config", "opencode", "opencode.json"], "format": "json", "key": "mcp", "add": null },
+      "servers": {
+        "file": [
+          ".config",
+          "opencode",
+          "opencode.json"
+        ],
+        "format": "json",
+        "key": "mcp",
+        "add": null
+      },
       "plugins": null,
       "conversations": null
     },
     "antigravity": {
       "name": "Antigravity",
-      "home": [".gemini"],
-      "instructions": { "file": [".gemini", "AGENTS.md"], "imports": false },
+      "home": [
+        ".gemini"
+      ],
+      "instructions": {
+        "file": [
+          ".gemini",
+          "AGENTS.md"
+        ],
+        "imports": false
+      },
       "skills": null,
       "scripts": null,
-      "guards": { "wiring": "plugin", "file": null },
-      "headless": { "command": "agy", "args": ["-p"] },
+      "guards": {
+        "wiring": "plugin",
+        "file": null
+      },
+      "headless": {
+        "command": "agy",
+        "args": [
+          "-p"
+        ]
+      },
       "tasks": null,
-      "servers": { "file": [".gemini", "config", "mcp_config.json"], "format": "json", "key": "mcpServers", "add": null },
-      "plugins": { "list": null, "install": null },
+      "servers": {
+        "file": [
+          ".gemini",
+          "config",
+          "mcp_config.json"
+        ],
+        "format": "json",
+        "key": "mcpServers",
+        "add": null
+      },
+      "plugins": {
+        "list": null,
+        "install": null
+      },
       "conversations": null
     },
     "vibe": {
       "name": "Mistral Vibe",
-      "home": [".vibe"],
-      "instructions": { "file": [".vibe", "AGENTS.md"], "imports": false },
+      "home": [
+        ".vibe"
+      ],
+      "instructions": {
+        "file": [
+          ".vibe",
+          "AGENTS.md"
+        ],
+        "imports": false
+      },
       "skills": null,
       "scripts": null,
-      "guards": { "wiring": "plugin", "file": null },
-      "headless": { "command": "vibe", "args": ["-p"] },
+      "guards": {
+        "wiring": "plugin",
+        "file": null
+      },
+      "headless": {
+        "command": "vibe",
+        "args": [
+          "-p"
+        ]
+      },
       "tasks": null,
       "servers": null,
-      "plugins": { "list": null, "install": null },
+      "plugins": {
+        "list": null,
+        "install": null
+      },
       "conversations": null
     }
   }
