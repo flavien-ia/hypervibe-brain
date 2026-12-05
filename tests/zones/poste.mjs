@@ -9,7 +9,7 @@
 //   node tests/zones/poste.mjs
 
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -121,6 +121,48 @@ try {
     check("a folder of its own on another computer is left as it is, and it is said", r.out?.ok === false && r.out.left?.some((l) => /^scripts:/.test(l)) && existsSync(join(HOME3, ".claude", "scripts", "mine.mjs")), r.raw);
     r = node("executive.mjs", ["adopt-scripts"], { home: HOME3 });
     check("and it is not poured over the scripts the brain holds already", r.out?.ok === false && /holds scripts already/.test(r.out?.error ?? "") && existsSync(join(HOME3, ".claude", "scripts", "mine.mjs")) && !existsSync(join(inBrain, "mine.mjs")), r.raw);
+  }
+
+  // ------------------------------------------------------------------ a skill made in the platform's folder
+  console.log("\nA skill made in the AI's own folder comes into the brain by itself, at the next save");
+  {
+    const skills = join(HOME, ".claude", "skills");
+    const inBrain = join(BRAIN, "executive", "skills");
+    const make = (name, { skillFile = true, minutesAgo = 20 } = {}) => {
+      mkdirSync(join(skills, name, "scripts"), { recursive: true });
+      if (skillFile) writeFileSync(join(skills, name, "SKILL.md"), `---\nname: ${name}\ndescription: A skill made in the platform's folder.\n---\n\n# ${name}\n`, "utf8");
+      writeFileSync(join(skills, name, "LEARNINGS.md"), "What was learnt.\n", "utf8");
+      writeFileSync(join(skills, name, "scripts", "run.mjs"), "console.log('run');\n", "utf8");
+      const when = new Date(Date.now() - minutesAgo * 60_000);
+      for (const f of [join(skills, name, "SKILL.md"), join(skills, name, "LEARNINGS.md"), join(skills, name, "scripts", "run.mjs")]) if (existsSync(f)) utimesSync(f, when, when);
+    };
+    make("made-here");
+    make("just-now", { minutesAgo: 0 });
+    make("account-skills", { skillFile: false });
+    make(".hidden");
+    let r = node("save.mjs");
+    check("the skill is moved into the brain with everything it holds, and linked back: it is called as before", r.code === 0 && /now lives in the brain: made-here/.test(r.raw) && existsSync(join(inBrain, "made-here", "SKILL.md")) && existsSync(join(inBrain, "made-here", "scripts", "run.mjs")) && isLink(join(skills, "made-here")) && read(join(skills, "made-here", "LEARNINGS.md")) === "What was learnt.\n", r.raw);
+    writeFileSync(join(skills, "made-here", "LEARNINGS.md"), "What was learnt.\nAnd one more thing.\n", "utf8");
+    check("from then on, what is written through the AI's own folder is written in the brain", read(join(inBrain, "made-here", "LEARNINGS.md")).includes("one more thing"));
+    check("it is approved on the computer where it was made: nothing waits", !node("executive.mjs", ["state"]).out?.pending?.some((p) => p.name === "made-here"));
+    check("a skill still being written is left for the next save", !isLink(join(skills, "just-now")) && !existsSync(join(inBrain, "just-now")));
+    check("a folder without a SKILL.md (the platform's own, or one other skills use) and a hidden folder are never moved", !isLink(join(skills, "account-skills")) && existsSync(join(skills, "account-skills", "LEARNINGS.md")) && !existsSync(join(inBrain, "account-skills")) && !existsSync(join(inBrain, ".hidden")));
+    // Its name is taken in the brain: said, nothing moved.
+    mkdirSync(join(inBrain, "taken"), { recursive: true });
+    writeFileSync(join(inBrain, "taken", "SKILL.md"), "---\nname: taken\ndescription: Already in the brain.\n---\n", "utf8");
+    make("taken");
+    r = node("save.mjs");
+    check("a skill whose name the brain holds already stays where it is, and it is said", /stays in the AI's own folder \(taken\)/.test(r.raw) && !isLink(join(skills, "taken")) && read(join(inBrain, "taken", "SKILL.md")).includes("Already in the brain"), r.raw);
+    rmSync(join(skills, "taken"), { recursive: true, force: true });
+    rmSync(join(inBrain, "taken"), { recursive: true, force: true });
+    // A brain that says no.
+    writeFileSync(join(BRAIN, "brain.json"), JSON.stringify({ lang: "en", format: "en", adoptSkills: false }), "utf8");
+    make("not-wanted");
+    node("save.mjs");
+    check("a brain that says no (adoptSkills: false) moves nothing", !isLink(join(skills, "not-wanted")) && !existsSync(join(inBrain, "not-wanted")));
+    writeFileSync(join(BRAIN, "brain.json"), JSON.stringify({ lang: "en", format: "en" }), "utf8");
+    rmSync(join(skills, "not-wanted"), { recursive: true, force: true });
+    rmSync(join(skills, "just-now"), { recursive: true, force: true });
   }
 
   // ------------------------------------------------------------------ the computer's file

@@ -886,6 +886,12 @@ export function hypervibeVaultScripts() {
   const own = join(PLUGIN_ROOT, "scripts", "vault", "vault.mjs");
   const sameHome = process.platform === "win32" ? resolve(HOME).toLowerCase() === resolve(homedir()).toLowerCase() : resolve(HOME) === resolve(homedir());
   if (sameHome && existsSync(own) && !vaults.includes(own)) vaults.push(own);
+  // THE VAULT'S ONE ADDRESS (2026-12-05, the module's home.mjs): ~/.hypervibe/vault, laid at
+  // the start of each session by whichever harness carries the newest module, whatever the AI
+  // platform. It is what a person's own skills and scripts name; listed here too, so that the
+  // brain finds the vault on a computer where no harness is registered in Claude Code.
+  const neutral = join(homedir(), ".hypervibe", "vault", "vault.mjs");
+  if (sameHome && existsSync(neutral) && !vaults.includes(neutral)) vaults.push(neutral);
   // THE NEWEST COPY ANSWERS FIRST (2026-11-29). Every harness carries the same vault
   // module (C:/DEV/hypervibe-vault upstream), and says which version in
   // scripts/vault/MODULE.json; with two harnesses of different ages installed, the

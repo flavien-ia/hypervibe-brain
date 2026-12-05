@@ -1,8 +1,9 @@
 {
   "module": "hypervibe-vault",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "files": {
     "contract.mjs": "sha256:bb1d75b9b3ca8bc734e61cb899f4a634fd76e0d4c00e69408090b77faa07c5c9",
+    "home.mjs": "sha256:a31c4c0bce18e18ffe243c5169cc59253f3931919fe68ef54383e82fc1c951ce",
     "i18n.mjs": "sha256:2a89929fbfdb6c2a86f59bf6fd7efaf0f97f381159e5c083905a810410fb98a4",
     "interactive.mjs": "sha256:214a8f42556f660407ef2399a05622456e298ea6a6a28eddc56e76389bfa7a57",
     "launch.mjs": "sha256:b87626407e11a6d3b4f8b402dd88383e8602149b4f5f5a3c845e273ae0f0ff5c",
@@ -21,10 +22,15 @@
     "providers/onepassword/install.mjs": "sha256:b9757415ef936964edc270c082fd79e62bae1bf4ab1ce1ffc8f675454551fd5f",
     "providers/onepassword/session.mjs": "sha256:7c9933da5bb249e21e01dff54cc213fab5529e02d93acdf81313cd9d3f9fb6d8",
     "push-summary.mjs": "sha256:7e447b77adfaee4e01e6c0683c7e97f1eafa5669b36ff678f9788a0103f29d02",
+    "seam/scripts/_env-line.mjs": "sha256:2c24d1de030da221d46d2ef062f685e3592470d4e2f9520711da1799b57dc77e",
+    "seam/scripts/open-url.mjs": "sha256:c94002c1413f10b5ec489a2244d487f84de90cdcd0fb52846ef68763571c987d",
+    "seam/scripts/push-env-vars.mjs": "sha256:961a9c151ed751842a9fd9f38ca1190252c630f2f9b1853cd8e5835aba8e7a71",
+    "seam/scripts/stack/contract.mjs": "sha256:2ef623f8226dcd236b895f63cfd30a403b8fc7b2582ec7190d4dbe4330d38999",
+    "seam/scripts/stack/resolve.mjs": "sha256:76df3f2f11ddb9bf7047dce4eb907cdc6ee22e60a7e7154d51e2072b2d3b21a4",
     "store-file-secret.mjs": "sha256:c9c975792dbc79c44ec734b6f7f6cb960baa3ebe0bca15eb3b6a1aea527ba6b1",
     "unlock-once.mjs": "sha256:41c3159ce9b5be982fe3fb9e216fd1e4d04e063e19591f4db0df80ca0ba15f92",
     "vault-rules.mjs": "sha256:592cee4f0f2db17ea2acf753f49437dff4640c038d9b60035ecf5f6ba971d130",
-    "vault.mjs": "sha256:d048c45e88b96e5e2f5df1cd8b7d57650b64a4d9426b34d65aa82598964516be"
+    "vault.mjs": "sha256:2f3c875cf6172e50052d0b4c1816e4158dc73c1a5c044bf0a7d546db469482df"
   },
   "host": {
     "scripts/_env-line.mjs": "sha256:2c24d1de030da221d46d2ef062f685e3592470d4e2f9520711da1799b57dc77e",

@@ -8,6 +8,7 @@
 //                                                    moves ~/.claude/hooks/<file> into the brain, and points the settings at it;
 //                                                    --with: a file it uses beside it (a window, a list), moved and locked with it
 //   node scripts/executive.mjs adopt-scripts         moves ~/.claude/scripts into the brain (executive/scripts), and links it back
+//   node scripts/executive.mjs adopt-new             brings in the skills made in the platform's folder since (the save does it by itself)
 //   node scripts/executive.mjs place                 puts back every link and every guard the brain holds AND the person approved here
 //   node scripts/executive.mjs trust guard|skill <name>   (in the person's own terminal) approves one, then places it
 //   node scripts/executive.mjs trust scripts scripts      the same for the folder of the person's scripts
@@ -896,6 +897,68 @@ export function adoptScripts() {
   };
 }
 
+/** The last time anything in a folder changed (its files, three levels deep at most). */
+function lastChange(dir, depth = 0) {
+  let latest = 0;
+  try {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name === ".git") continue;
+      const p = join(dir, e.name);
+      latest = Math.max(latest, e.isDirectory() && depth < 3 ? lastChange(p, depth + 1) : statSync(p).mtimeMs);
+    }
+  } catch {
+    // unreadable: counted as just changed, so it is left for the next time
+    return Date.now();
+  }
+  return latest;
+}
+
+/**
+ * A SKILL MADE IN THE PLATFORM'S FOLDER COMES INTO THE BRAIN BY ITSELF
+ * (2026-12-05, the person's decision). Once the floor exists, the person's
+ * skills live in the brain and the platform's folder only holds links to them.
+ * But a skill their AI makes is written where the platform looks
+ * (~/.claude/skills/<name>): it stayed there, on one computer, outside every
+ * save, until somebody thought of bringing it in. The save now does it: a
+ * folder of its own in the platform's skills that carries a SKILL.md is moved
+ * into the brain and linked back, exactly as `adopt-skill` does (a copy kept
+ * first, approved here since it was made here, a warning when it seems to hold
+ * a secret). Left alone: a folder without a SKILL.md at its root (the
+ * platform's own, such as the skills of the person's account, or a folder
+ * other skills use, which is a judgement), a hidden folder, a skill still
+ * being written (something in it changed in the last five minutes: the next
+ * save takes it), and a skill whose name the brain holds already (said).
+ * `"adoptSkills": false` in brain.json turns it off.
+ * @param {{ restMs?: number }} [o]
+ */
+export function adoptNewSkills({ restMs = 5 * 60_000 } = {}) {
+  const adopted = [];
+  const left = [];
+  if (!hasBrain() || !existsSync(FLOOR) || !existsSync(PLATFORM_SKILLS)) return { ok: true, adopted, left };
+  for (const d of readdirSync(PLATFORM_SKILLS, { withFileTypes: true })) {
+    const name = d.name;
+    const at = join(PLATFORM_SKILLS, name);
+    if (name.startsWith(".") || !/^[\w.-]+$/.test(name)) continue;
+    let st;
+    try {
+      st = lstatSync(at);
+    } catch {
+      continue;
+    }
+    if (st.isSymbolicLink() || !st.isDirectory() || !existsSync(join(at, "SKILL.md"))) continue;
+    if (lastChange(at) > Date.now() - restMs) {
+      left.push({ skill: name, why: "still being written: the next save takes it" });
+      continue;
+    }
+    const r = adoptSkill(name);
+    if (r.ok && !r.already) {
+      adopted.push(name);
+      logEvent({ act: "signal", who: "save", what: "skill-adopted", skill: name, ...(r.secrets ? { secrets: r.secrets.count } : {}) });
+    } else if (!r.ok) left.push({ skill: name, why: r.error });
+  }
+  return { ok: true, adopted, left };
+}
+
 export function adoptGuard(file, companions = []) {
   requireBrain();
   if (!/^[\w.-]+\.m?js$/.test(file)) return { ok: false, error: `not a guard's file name (a .mjs or .js file of ${fwd(PLATFORM_HOOKS)}): ${file}` };
@@ -1131,6 +1194,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
       out(adoptGuard(arg, companions));
     }
     else if (command === "adopt-scripts") out(adoptScripts());
+    else if (command === "adopt-new") out(adoptNewSkills({ restMs: process.argv.includes("--now") ? 0 : undefined }));
     else if (command === "place") out(place());
     else if (command === "switch") {
       const [, kind, name, to] = process.argv.slice(2).filter((x, i, all) => !x.startsWith("--") && all[i - 1] !== "--brain");
@@ -1140,7 +1204,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
     }
     // An approval is the person's own gesture, in a terminal of theirs (trust.mjs).
     else if (command === "trust" && arg && process.argv[4]) out(personAsks() ? trust(arg, process.argv[4]) : NOT_THE_PERSON());
-    else { console.log("usage: executive.mjs state | candidates | adopt-skill <name> | adopt-guard <file> | adopt-scripts | place | switch skill|harness <name> on|off | trust guard|skill|scripts <name> (see the top of scripts/executive.mjs)"); process.exitCode = 1; }
+    else { console.log("usage: executive.mjs state | candidates | adopt-skill <name> | adopt-guard <file> | adopt-scripts | adopt-new | place | switch skill|harness <name> on|off | trust guard|skill|scripts <name> (see the top of scripts/executive.mjs)"); process.exitCode = 1; }
   } catch (e) {
     out({ ok: false, error: String(e?.message ?? e) });
   }

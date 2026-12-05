@@ -84,6 +84,8 @@ Run it alone on its line, nothing chained to it: the platform shows them what wa
 
 ## Bring in what is left
 
+**A skill made since comes in by itself.** Once the floor exists, a skill you (or they) make in Claude Code's skills folder is moved into their brain at the next save and linked back, as soon as it has rested five minutes: nothing to do, and nothing to ask. So make a new skill where Claude Code looks for it, as usual. What the save leaves alone, and what this part is still for: a folder without a `SKILL.md` (a folder other skills use: `--shared`, a judgement), a skill whose name the brain holds already (the save says so: choose with them which one stays), and the hooks.
+
 Offer to bring in the skills and the hooks that are left, the person choosing (all of them, some, none). Say what it changes: the skill moves into their brain (a copy is kept first), Claude Code finds it as before, and from now on an improvement of the skill is an improvement in their brain. For a guard: it moves too, the settings run it from the brain, and **their AI can no longer change it**; they change it by hand, and approve it again after each change (see "What waits for their approval"). That is the point of a guard. Bringing one in from this computer is its approval here.
 
 For each skill agreed:

@@ -49,6 +49,21 @@ node scripts/executive.mjs switch harness <plugin@marketplace> on|off   # étein
 
 Rien n'est jamais supprimé sans copie : ce qui bouge est d'abord copié dans `~/.hypervibe-brain/backups/executive/<date>/`, réglages compris. Un garde-fou lancé autrement que par `node <fichier>` n'est pas déplacé : ce qui l'entoure se perdrait.
 
+## Une skill créée dans le dossier de l'IA entre toute seule dans le brain
+
+Décision du 5 décembre 2026. Les skills de la personne vivent dans le brain, et le dossier de la plateforme (`~/.claude/skills`) ne tient que des liens vers elles : écrire un fichier d'une skill « dans le dossier de Claude », son `LEARNINGS.md` par exemple, c'est donc déjà l'écrire dans le brain. Le chemin trompe, pas le rangement.
+
+Restait un trou : une skill **nouvelle**, que l'IA crée là où la plateforme la cherche. Elle restait sur un seul ordinateur, hors de toute sauvegarde, jusqu'à ce que quelqu'un pense à la faire entrer. **La sauvegarde le fait maintenant** (`executive.mjs adoptNewSkills`, appelé par `save.mjs`) : un vrai dossier de `~/.claude/skills` qui porte un `SKILL.md` est déplacé dans le brain et relié, exactement comme par `adopt-skill` (une copie d'abord, approuvé sur cet ordinateur puisqu'il y a été créé, un avertissement s'il semble contenir un secret). La sauvegarde le dit en une ligne, et le journal du brain le note.
+
+Ce qui n'est jamais déplacé :
+
+- un dossier sans `SKILL.md` à sa racine : c'est celui de la plateforme (les skills du compte de la personne), ou un dossier dont d'autres skills se servent, qui demande un jugement ;
+- un dossier caché ;
+- une skill encore en cours d'écriture (un de ses fichiers a bougé dans les cinq dernières minutes) : la sauvegarde suivante la prend ;
+- une skill dont le brain porte déjà le nom : c'est dit, rien ne bouge.
+
+`"adoptSkills": false` dans `brain.json` coupe ce comportement. Pas de verrou sur `~/.claude/skills` : interdire d'y créer une skill casserait la façon dont la plateforme et ses outils en créent ; la laisser se créer là puis la ranger donne le même résultat sans rien refuser.
+
 ## Une skill s'améliore, un garde-fou se protège
 
 L'IA peut modifier une skill de l'étage : c'est comme ça qu'une skill s'améliore. Elle ne peut ni modifier, ni déplacer, ni supprimer un garde-fou : une IA qui peut réécrire ce qui l'encadre n'est pas encadrée. Le hook `hook-executive.mjs` du plugin refuse ses écritures dans `executive/guards/` et dans `guards.json`. C'est la personne qui les change, à la main, et qui les approuve à nouveau après chaque changement.
@@ -185,6 +200,10 @@ Décision du 4 décembre 2026 : il n'y a pas d'installateur à part. Le seul ges
 - `belongings` (nouvelle) : ce que son autre ordinateur avait et que celui-ci n'a pas. `platform-keep.mjs missing` le dit : les tâches planifiées gardées dans le brain et absentes ici, les plugins de ses autres ordinateurs non installés ici, chacun avec d'où il vient. **Rien ne revient ni ne s'installe tout seul** : la personne voit les deux listes et choisit. Les tâches choisies reviennent par `restore-tasks --name ...` ; un plugin choisi s'installe par les commandes de la plateforme quand il vient d'un dépôt, et se téléverse à la main quand il vient d'un fichier. L'étape est à faire tant qu'il manque quelque chose, sans objet sur l'ordinateur d'origine, réglée dès que la personne a choisi (`start.mjs mark belongings done`).
 
 **Plusieurs ordinateurs.** La commande d'ajout d'un second ordinateur a disparu le même jour : le démarrage est la seule porte, et il passe la main à une skill interne (`_second-computer`). Quand un brain arrive sur un ordinateur, il dit lui-même où il a vécu (`computers.mjs state`, `known` : les ordinateurs qui ont écrit dedans, avec le dernier jour). Le démarrage pose alors une question : ce brain sert-il encore sur un autre ordinateur ? Si non, rien d'autre à décider, cet ordinateur devient le sien. Si oui, la personne dit lequel le fait tourner (`make-runner`, ou `make-runner --computer <nom>` pour laisser ce rôle à l'autre). Tous les ordinateurs restent complets : on y lit, on y écrit, et ils se retrouvent par la copie en ligne. Un seul fait tourner les sources, la recherche par le sens, la relecture et la lettre, parce que ce travail réécrit chaque nuit les mêmes fichiers et que les lecteurs de fond coûtent des jetons. Il reste un geste sur l'ordinateur d'origine, qu'on ne peut pas faire à distance : son propre accord pour se synchroniser.
+
+**Quelle IA, et ses conventions** (`scripts/hosts.json`, `hosts.mjs`, 5 décembre 2026). Le plugin est porté vers Codex, OpenCode, Antigravity et Mistral Vibe par le moteur de portage, qui réécrit son emballage mais ne peut pas savoir ce que font ses programmes. Ce qui diffère d'une IA à l'autre est donc écrit une fois, dans un petit fichier : où elle lit les consignes de la personne (et si elle suit une ligne d'import), où elle cherche ses skills, comment ses garde-fous sont branchés, quelle commande la lance sans fenêtre, où elle range ses serveurs. Le plugin sait dans quelle IA il tourne par le fichier que le moteur laisse à la racine d'un plugin porté ; sans lui, c'est l'original, Claude Code. **Une convention inconnue n'est jamais devinée** : la case reste vide et le programme dit ce qu'il ne peut pas faire là. À ce jour, seule cette table existe : les programmes nomment encore les dossiers de Claude Code en dur, et passeront par elle un à un.
+
+**Le coffre a une adresse unique** (`~/.hypervibe/vault`, module du coffre 1.2.0) : chaque harnais y pose sa copie au début de chaque session, la plus récente gagnant, quelle que soit l'IA. Le plugin du brain la compte parmi les copies qui peuvent répondre (`hypervibeVaultScripts`), en plus de celles des harnais enregistrés dans Claude Code.
 
 Brancher une autre IA que Claude Code suivra le même geste (le plugin installé dans cette IA, puis le démarrage), le jour où le plugin existera dans son format. Ce n'est pas fait.
 
