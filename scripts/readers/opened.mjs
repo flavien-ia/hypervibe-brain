@@ -18,8 +18,9 @@ import { join } from "node:path";
 /** One item, however it is written: a conversation by its id, a document by its address without its version. */
 export const keyOf = (ref) => {
   const s = String(ref ?? "").trim();
-  const session = /^claude:\/\/session\/([^#]+)/.exec(s);
-  if (session) return `claude://session/${session[1]}`;
+  // A conversation, whatever AI it was held with (readers/platforms.mjs).
+  const session = /^(claude|codex|opencode|antigravity):\/\/session\/([^#]+)/.exec(s);
+  if (session) return `${session[1]}://session/${session[2]}`;
   let bare = s.replace(/#[^/\\]*$/, "");
   try {
     bare = decodeURIComponent(bare);

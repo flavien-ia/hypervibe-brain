@@ -1,8 +1,8 @@
 {
   "name": "conversations",
   "description": {
-    "en": "The judge of the conversations with Claude Code: what is decided, settled or thought there enters the brain the same day, as sourced facts and seeds.",
-    "fr": "Le juge des conversations avec Claude Code : ce qui s'y décide, s'y règle ou s'y pense entre dans le brain le jour même, en faits sourcés et en graines."
+    "en": "The judge of the conversations with the person's AI (Claude Code, Codex, OpenCode, Antigravity): what is decided, settled or thought there enters the brain the same day, as sourced facts and seeds.",
+    "fr": "Le juge des conversations avec l'IA de la personne (Claude Code, Codex, OpenCode, Antigravity) : ce qui s'y décide, s'y règle ou s'y pense entre dans le brain le jour même, en faits sourcés et en graines."
   },
   "kind": "claude",
   "tools": [

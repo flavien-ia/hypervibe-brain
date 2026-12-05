@@ -489,6 +489,101 @@ try {
     check("a source that sends two lines for one address says it wrote once, then nothing while the file does not change", first.entries > 0 && second.entries === 0 && second.ok, `${JSON.stringify(first)} ${JSON.stringify(second)}`);
   }
 
+  console.log("\nThe conversations judge reads the person's conversations with every AI of this computer, each in its own format");
+  {
+    const { DatabaseSync } = await import("node:sqlite");
+    const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+    const room = fwd(join(HOME, ".hypervibe-brain", "judge", "room"));
+    // Codex: one file a session; what it adds itself as a message of the person is not theirs.
+    const day = join(HOME, ".codex", "sessions", "2026", "12", "05");
+    mkdirSync(day, { recursive: true });
+    const codexFile = (id, source, cwd, turns) => {
+      const lines = [{ timestamp: ago(200), type: "session_meta", payload: { id, cwd, source, originator: "codex" } }];
+      lines.push({ timestamp: ago(199), type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "# AGENTS.md instructions\nA rule of the person's own file." }] } });
+      turns.forEach(([u, a], i) => {
+        lines.push({ timestamp: ago(190 - i * 10), type: "event_msg", payload: { type: "item_completed", item: { type: "UserMessage", content: [{ type: "text", text: u }] } } });
+        lines.push({ timestamp: ago(189 - i * 10), type: "event_msg", payload: { type: "item_completed", item: { type: "AgentMessage", content: [{ type: "Text", text: "A step on the way." }] } } });
+        lines.push({ timestamp: ago(188 - i * 10), type: "event_msg", payload: { type: "item_completed", item: { type: "AgentMessage", content: [{ type: "Text", text: a }] } } });
+      });
+      writeFileSync(join(day, `rollout-2026-12-05T10-00-00-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`, "utf8");
+    };
+    const three = [["We keep the blue cover, because the printer said so.", "Noted: the blue cover."], ["And the price stays at twelve euros.", "Twelve euros."], ["Write it down for the book.", "Done."]];
+    codexFile("aaaaaaaa-0000-0000-0000-000000000001", "cli", "C:/work/book", three);
+    codexFile("aaaaaaaa-0000-0000-0000-000000000002", "exec", "C:/work/book", three);
+    codexFile("aaaaaaaa-0000-0000-0000-000000000003", "cli", room, three);
+    codexFile("aaaaaaaa-0000-0000-0000-000000000004", "cli", "C:/work/book", three.slice(0, 2));
+    // OpenCode: one base, its sessions, their messages, the text parts of each.
+    mkdirSync(join(HOME, ".local", "share", "opencode"), { recursive: true });
+    const oc = new DatabaseSync(join(HOME, ".local", "share", "opencode", "opencode.db"));
+    oc.exec("create table session (id text, parent_id text, directory text, title text, time_updated integer); create table message (id text, session_id text, time_created integer, data text); create table part (id text, message_id text, session_id text, time_created integer, data text);");
+    const ocSession = (id, parent, dir, agent) => {
+      oc.prepare("insert into session values (?, ?, ?, ?, ?)").run(id, parent, dir, "The garden plan", Date.now() - 100 * 60_000);
+      three.forEach(([u, a], i) => {
+        const t = Date.now() - (200 - i * 10) * 60_000;
+        oc.prepare("insert into message values (?, ?, ?, ?)").run(`${id}-u${i}`, id, t, JSON.stringify({ role: "user", time: { created: t }, agent }));
+        oc.prepare("insert into part values (?, ?, ?, ?, ?)").run(`${id}-pu${i}`, `${id}-u${i}`, id, t, JSON.stringify({ type: "text", text: u.replace("cover", "garden") }));
+        oc.prepare("insert into message values (?, ?, ?, ?)").run(`${id}-a${i}`, id, t + 1, JSON.stringify({ role: "assistant", time: { created: t + 1 }, agent }));
+        oc.prepare("insert into part values (?, ?, ?, ?, ?)").run(`${id}-pt${i}`, `${id}-a${i}`, id, t + 1, JSON.stringify({ type: "tool", tool: "read", state: { output: "a secret file's content" } }));
+        oc.prepare("insert into part values (?, ?, ?, ?, ?)").run(`${id}-pa${i}`, `${id}-a${i}`, id, t + 2, JSON.stringify({ type: "text", text: a }));
+      });
+    };
+    ocSession("ses_mine", null, "C:/work/garden", "build");
+    ocSession("ses_child", "ses_mine", "C:/work/garden", "build");
+    ocSession("ses_judge", null, "C:/elsewhere", "brain-judge");
+    oc.close();
+    // Antigravity: the base of its summaries, each side of a conversation with the step of each part.
+    mkdirSync(join(HOME, ".gemini", "antigravity-cli"), { recursive: true });
+    const ag = new DatabaseSync(join(HOME, ".gemini", "antigravity-cli", "conversation_summaries.db"));
+    ag.exec("create table conversation_summaries (conversation_id text, title text, last_modified_time text, workspace_uris text, agent_name text, parent_conversation_id text, nesting_depth integer); create table conversations_fts_content (id integer, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14);");
+    const agConv = (id, agent, depth) => {
+      const when = new Date(Date.now() - 100 * 60_000).toISOString().replace("T", " ").replace("Z", "+00:00");
+      ag.prepare("insert into conversation_summaries values (?, ?, ?, ?, ?, ?, ?)").run(id, "The trip to Lyon", when, JSON.stringify(["file:///C:/work/trip"]), agent, "", depth);
+      const users = ["We take the train, never the plane.", "Book the hotel near the station.", "Façade rouge, à garder."];
+      const answers = ["The train it is.", "Near the station.", "Gardée."];
+      const body = (list) => list.join("");
+      const offsets = (list, first) => {
+        let at = 0;
+        return JSON.stringify(list.map((t, i) => {
+          const o = [first + i * 2, at];
+          at += Buffer.byteLength(t, "utf8");
+          return o;
+        }));
+      };
+      ag.prepare("insert into conversations_fts_content (c0, c1, c8, c9, c13, c14) values (?, -1, '', '', '', '')").run(id);
+      ag.prepare("insert into conversations_fts_content (c0, c1, c8, c9, c13, c14) values (?, 0, ?, ?, ?, ?)").run(id, offsets(users, 0), offsets(answers, 1), body(users), body(answers));
+    };
+    agConv("ag-mine", "", 0);
+    agConv("ag-judge", "brain-judge-conversations", 0);
+    agConv("ag-sub", "research", 1);
+    ag.close();
+
+    const conv = (...a) => node(join("readers", "conversation.mjs"), a, { env: { HVBRAIN_NOTES_CACHE: "off" } });
+    let r = conv("--list", "--calm", "30");
+    const list = json(r.out);
+    const refs = list.map((c) => c.ref).sort();
+    check("the list holds the person's own conversations with Codex, OpenCode and Antigravity", refs.join() === ["antigravity://session/ag-mine", "codex://session/aaaaaaaa-0000-0000-0000-000000000001", "opencode://session/ses_mine"].sort().join(), r.out.slice(0, 600));
+    check("and leaves out a run with nobody in front of it, a judge's run or room, a sub-agent, and one with two messages of the person", !refs.some((x) => /0002|0003|0004|ses_child|ses_judge|ag-judge|ag-sub/.test(x)), JSON.stringify(refs));
+    check("each says which AI it was held with, and the folder it was held in", list.every((c) => c.platform && c.cwd) && list.find((c) => c.ref.startsWith("opencode"))?.cwd === "C:/work/garden", JSON.stringify(list));
+    r = conv(`codex://session/aaaaaaaa-0000-0000-0000-000000000001#${ago(170)}`, "--page", "1");
+    check("a Codex conversation reads as the person's messages and the AI's last answer after each", /CONVERSATION WITH CODEX/.test(r.out) && /We keep the blue cover/.test(r.out) && /Noted: the blue cover/.test(r.out) && !/A step on the way/.test(r.out), r.out.slice(0, 800));
+    check("without what Codex adds itself as a message of the person", !/AGENTS\.md instructions|A rule of the person's own file/.test(r.out), r.out.slice(0, 800));
+    r = conv("opencode://session/ses_mine", "--page", "1");
+    check("an OpenCode conversation reads the written parts, never a tool's output", /CONVERSATION WITH OPENCODE/.test(r.out) && /We keep the blue garden/.test(r.out) && /Twelve euros/.test(r.out) && !/secret file/.test(r.out), r.out.slice(0, 800));
+    r = conv("antigravity://session/ag-mine", "--page", "1");
+    const order = ["We take the train", "The train it is", "Book the hotel", "Near the station", "Façade rouge", "Gardée"].map((t) => r.out.indexOf(t));
+    check("an Antigravity conversation reads both sides in their order, accents kept", /CONVERSATION WITH ANTIGRAVITY/.test(r.out) && order.every((p, i) => p > 0 && (i === 0 || p > order[i - 1])), r.out.slice(0, 800));
+    r = conv("codex://session/not-there", "--page", "1");
+    check("a conversation that is gone is said gone, and counts as read", /no longer exists on this computer/.test(r.out), r.out);
+    // The watch puts them on the judge's pile, under their own address, saying which AI.
+    judge("conversations-ia");
+    r = mod(`import { watchConversations } from ${url("watch.mjs")}; console.log(JSON.stringify(watchConversations({ judge: "conversations-ia", calm: 30 })));`, [], { env: { HVBRAIN_DIR: BRAIN, HVBRAIN_NOTES_CACHE: "off" } });
+    const piled = pile("conversations-ia");
+    r = mod(`import { sourceProblem } from ${url("lib.mjs")}; const cfg = { sourceSchemes: ["dropbox://", "claude://"] }; console.log(JSON.stringify([sourceProblem("codex://session/abc", cfg), sourceProblem("antigravity://session/abc", cfg), sourceProblem("codex://session/abc", { sourceSchemes: ["dropbox://"] })]));`);
+    const sp = json(r.out);
+    check("a brain that follows the conversations with Claude Code follows those with the other AI, and only that brain", sp[0] === null && sp[1] === null && typeof sp[2] === "string", r.out);
+    check("the watch puts them on the judge's pile, each under its own address, its title naming the AI", piled.length === 3 && piled.some((i) => /^codex:\/\/session\/.+#/.test(i.ref) && /with Codex/.test(i.title)) && piled.some((i) => /^opencode:\/\//.test(i.ref) && /with OpenCode/.test(i.title)), JSON.stringify(piled).slice(0, 700));
+  }
+
   console.log("\nOn another AI platform, a judge runs with that platform's own program, and with no tool of it: only its own server");
   {
     const PLATFORM = join(HERE, "..", "faux-plateforme.mjs");

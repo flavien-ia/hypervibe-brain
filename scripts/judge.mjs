@@ -1088,7 +1088,8 @@ export function run(name, { sleptSince } = {}) {
   // transcript was left aside as unread (seen on a real brain).
   const proves = s.def.proof === true;
   const reads = { conversation: proves && rules.some((r) => r.includes("readers/conversation.mjs")), document: proves && rules.some((r) => r.includes("readers/document.mjs")) };
-  const proven = (ref) => (/^claude:\/\/session\//.test(String(ref)) ? reads.conversation : /^[a-z][a-z0-9+.-]*:\/\//i.test(String(ref)) && reads.document);
+  // (A conversation, whatever AI it was held with: readers/platforms.mjs.)
+  const proven = (ref) => (/^(claude|codex|opencode|antigravity):\/\/session\//.test(String(ref)) ? reads.conversation : /^[a-z][a-z0-9+.-]*:\/\//i.test(String(ref)) && reads.document);
   const traced = items.some((i) => proven(i.ref));
   // The same at every pass: the judge's system prompt (see "what is said at
   // every pass", above). Written only when it changed.

@@ -25,7 +25,7 @@ import { config, setUserConfig, userConfig } from "./lib.mjs";
 /** A root's name as every reader of addresses accepts it: two characters at least. */
 const NAME = /^[a-z][a-z0-9+.-]+$/;
 /** Names that already mean something else in a note's source. */
-const RESERVED = new Set(["http", "https", "file", "ftp", "mail", "mailto", "gmail", "claude", "source", "data"]);
+const RESERVED = new Set(["http", "https", "file", "ftp", "mail", "mailto", "gmail", "claude", "codex", "opencode", "antigravity", "vibe", "source", "data"]);
 const fwd = (p) => resolve(String(p)).replace(/\\/g, "/");
 const inside = (root, p) => {
   const rel = relative(root, p);

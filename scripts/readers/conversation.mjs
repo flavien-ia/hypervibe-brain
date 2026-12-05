@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// readers/conversation.mjs - A Claude Code conversation, condensed for a judge.
+// readers/conversation.mjs - A conversation of the person with their AI, condensed for a judge.
 //
 //   node scripts/readers/conversation.mjs <claude://session/<id>#<version> | id> [--since <ISO date>] [--page N]
+//   node scripts/readers/conversation.mjs <codex|opencode|antigravity>://session/<id>#<version> [--since <ISO date>] [--page N]
 //   node scripts/readers/conversation.mjs --list [--since <ISO date>] [--calm <minutes>]
 //   node scripts/readers/conversation.mjs --where <id> [<id> ...]
 //
@@ -34,11 +35,17 @@
 //
 // Reads only (and writes that cache). Born in the brain this plugin grew from
 // (2026-11-09), moved here on 2026-11-10 so that every brain has it.
+//
+// EVERY AI OF THIS COMPUTER (2026-12-05, readers/platforms.mjs). The
+// conversations with Codex, OpenCode and Antigravity kept on this computer are
+// listed and read too, by the same rules, each under an address of its own
+// (codex://session/<id>...). Claude Code's are read here as before.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { opened } from "./opened.mjs";
+import { NAMES, isOtherRef, listOthers, parseRef, readOther } from "./platforms.mjs";
 
 const PROJECTS = join(process.env.HVBRAIN_HOME || homedir(), ".claude", "projects");
 const PAGE = 20_000;
@@ -153,7 +160,7 @@ if (args.includes("--list") || args.includes("--lister")) {
     if (!k.last || Date.now() - k.last < calm) continue;
     // `cwd`: the folder of the project the conversation was held in. It is
     // what a judge's exclusions are checked against (2026-11-17).
-    list.push({ id: c.id, project: c.project, cwd: k.cwd, title: k.title, modified: new Date(k.last).toISOString(), messages: k.mine });
+    list.push({ id: c.id, ref: `claude://session/${c.id}`, platform: "Claude Code", project: c.project, cwd: k.cwd, title: k.title, modified: new Date(k.last).toISOString(), messages: k.mine });
   }
   if (useCache && (moved || Object.keys(next).length !== Object.keys(kept).length)) {
     try {
@@ -165,6 +172,12 @@ if (args.includes("--list") || args.includes("--lister")) {
     } catch {
       // a comfort, not a guarantee: the next listing reads what it must
     }
+  }
+  // The other AI platforms of this computer, by the same rules (platforms.mjs).
+  try {
+    list.push(...(await listOthers({ since, calm })));
+  } catch {
+    // a platform whose conversations cannot be read today: Claude Code's are listed all the same
   }
   console.log(JSON.stringify(list.sort((a, b) => a.modified.localeCompare(b.modified))));
   process.exit(0);
@@ -179,21 +192,24 @@ if (args.includes("--where")) {
 }
 
 const ref = args.find((a) => !a.startsWith("--")) ?? "";
-const id = ref.replace(/^claude:\/\/session\//, "").replace(/#.*$/, "");
-const found = conversations().find((x) => x.id === id);
-if (!found) {
-  console.log(`The conversation ${id} no longer exists on this computer (Claude Code erases its conversations after 30 days).`);
+const other = isOtherRef(ref) ? parseRef(ref) : null;
+const id = other ? other.id : ref.replace(/^claude:\/\/session\//, "").replace(/#.*$/, "");
+const key = other ? `${other.scheme}://session/${id}` : `claude://session/${id}`;
+const platform = other ? NAMES[other.scheme] : "Claude Code";
+const found = other ? null : conversations().find((c) => c.id === id);
+const x = other ? await readOther(ref) : found ? read(found.path) : null;
+if (!x) {
+  console.log(`The conversation ${id} no longer exists on this computer (${platform} may have erased it, or its base cannot be read).`);
   // Nothing is left to read: for the judge that asked, it is read.
-  opened(`claude://session/${id}`);
+  opened(key);
   process.exit(0);
 }
-const x = read(found.path);
 const since = Date.parse(val("--since", "--depuis") ?? "") || 0;
 const kept = x.exchanges.filter((m) => !since || Date.parse(m.at) > since);
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n)} [...]` : s);
 const head = [
-  `CONVERSATION: ${x.title || "(untitled)"}`,
-  `PROJECT: ${x.cwd || found.project}`,
+  `CONVERSATION WITH ${platform.toUpperCase()}: ${x.title || "(untitled)"}`,
+  `PROJECT: ${x.cwd || found?.project || "?"}`,
   `FROM ${x.exchanges[0]?.at?.slice(0, 16) ?? "?"} TO ${x.exchanges.at(-1)?.at?.slice(0, 16) ?? "?"}`,
   ...(since ? [`(only what follows ${new Date(since).toISOString().slice(0, 16)})`] : []),
 ].join("\n");
@@ -211,5 +227,5 @@ if (current || !pages.length) pages.push(current);
 const n = Math.min(Math.max(1, Number(val("--page") ?? 1) || 1), pages.length);
 // The page a judge opens is kept (opened.mjs): a conversation counts as read
 // once each of its pages was.
-opened(`claude://session/${id}`, n, pages.length);
+opened(key, n, pages.length);
 console.log(`${head}\nPAGE ${n}/${pages.length}${n < pages.length ? `: read page ${n + 1} next (--page ${n + 1})` : ": the last one"}${kept.length ? "" : "\n(nothing new since that date)"}\n\n${pages[n - 1]}`);
