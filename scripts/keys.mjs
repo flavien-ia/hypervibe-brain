@@ -29,6 +29,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { hostPath } from "./hosts.mjs";
 import { HOME, ROOT, hypervibeVaultScripts, readJsonFile, requireBrain, writeJsonAtomic } from "./lib.mjs";
 import { writeRulesBlock } from "./rules-block.mjs";
 import { sayFindings, scanSecrets } from "./secret-scan.mjs";
@@ -176,7 +177,7 @@ function skillFolders() {
   /** @type {{ skill: string, dir: string }[]} */
   const out = [];
   const floor = join(ROOT, "executive", "skills");
-  const own = join(HOME, ".claude", "skills");
+  const own = hostPath("skills") ?? join(HOME, ".claude", "skills");
   for (const [base, prefix] of [[floor, ""], [own, ""]]) {
     let names = [];
     try { names = readdirSync(base); } catch { names = []; }

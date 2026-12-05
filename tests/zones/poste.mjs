@@ -557,6 +557,93 @@ try {
     r = node("computers.mjs", ["make-runner", "--take-over"], { home: HOME2 });
     check("this computer replaces the other one: it runs the brain from now on", r.out?.ok && r.out.runner === "poste-b" && node("computers.mjs", ["state"]).out?.isRunner === false, r.raw);
   }
+
+  // ------------------------------------------------------------------ another platform's folders
+  console.log("\nOn another platform, the person's skills are linked where that platform reads them, and their scripts where the skills name them");
+  {
+    const HOME8 = join(BASE, "home8");
+    homeOf(HOME8, "poste-h");
+    const run = (id, script, ...args) => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", script), ...args], { env: { ...envOf(HOME8), HVBRAIN_HOST: id }, encoding: "utf8" });
+      let out = null;
+      try { out = JSON.parse(r.stdout); } catch {
+        try { out = JSON.parse(r.stdout.trim().split("\n").pop()); } catch { out = null; }
+      }
+      return { out, raw: r.stdout + r.stderr };
+    };
+    const theirs = join(HOME8, ".codex", "skills");
+    let r = run("codex", "executive.mjs", "place");
+    check("what arrives waits for the person there too, whatever the platform: nothing is linked before", r.out?.pending?.some((p) => p.kind === "skill" && p.name === "made-here") && r.out.pending.some((p) => p.kind === "scripts") && !existsSync(join(theirs, "made-here")), r.raw);
+    // The person's gesture: the platform shows them what waits (the lock asks), then they allow.
+    const shown = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
+    check("the person is asked in the conversation, as on any platform", /"permissionDecision":\s*"ask"/.test(shown.stdout), shown.stdout + shown.stderr);
+    r = run("codex", "trust.mjs", "chat");
+    check("approved: the skill is linked in that platform's own folder of skills, not in another's", r.out?.ok === true && isLink(join(theirs, "made-here")) && existsSync(join(theirs, "made-here", "SKILL.md")) && !existsSync(join(HOME8, ".claude", "skills", "made-here")), r.raw);
+    check("the scripts answer at the address the skills name them by, since that platform has no folder of its own for them", isLink(join(HOME8, ".claude", "scripts")) && existsSync(join(HOME8, ".claude", "scripts", "tool.mjs")));
+    r = run("codex", "executive.mjs", "state");
+    check("the floor says it is in place there, and how that platform's guards are wired", r.out?.skills?.find((s) => s.folder === "made-here")?.placed === "linked" && r.out.scripts.placed === "linked" && r.out.guardsWiring === "plugin", JSON.stringify(r.out?.scripts));
+    r = run("codex", "executive.mjs", "switch", "skill", "made-here", "off");
+    check("a skill switched off leaves that platform's folder, and the answer names the platform", r.out?.ok === true && !existsSync(join(theirs, "made-here")) && /^Codex stops listing it/.test(r.out.effect ?? ""), r.raw);
+    r = run("codex", "executive.mjs", "switch", "skill", "made-here", "on");
+    check("switched on again, it is back there", r.out?.ok === true && isLink(join(theirs, "made-here")), r.raw);
+    check("nothing was written in a settings file that platform does not read", !existsSync(join(HOME8, ".codex", "settings.json")) && !existsSync(join(HOME8, ".claude", "settings.json")));
+    // The brain's own rules go in the file that platform reads.
+    spawnSync(process.execPath, [join(PLUGIN, "scripts", "rules-block.mjs")], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, encoding: "utf8" });
+    check("the brain's own rules are written in the file that platform reads, and not in another's", existsSync(join(HOME8, ".codex", "AGENTS.md")) && read(join(HOME8, ".codex", "AGENTS.md")).includes("<!-- hypervibe-brain:rules -->") && !existsSync(join(HOME8, ".claude", "CLAUDE.md")));
+    // The person's guards: carried by the plugin where no settings file wires them.
+    const guardsDir = join(BRAIN, "executive", "guards");
+    const manifestFile = join(BRAIN, "executive", "guards.json");
+    const guardText = (word) => `// no-${word}.mjs - Refuses a command that holds the word ${word}.\nimport { readFileSync } from "node:fs";\nconst input = JSON.parse(readFileSync(0, "utf8") || "{}");\nif (String(input?.tool_input?.command ?? "").includes("${word}")) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "the word ${word}" } }));\n`;
+    mkdirSync(guardsDir, { recursive: true });
+    writeFileSync(join(guardsDir, "no-forbidden.mjs"), guardText("forbidden"), "utf8");
+    const manifestBefore = existsSync(manifestFile) ? JSON.parse(read(manifestFile)) : {};
+    writeFileSync(manifestFile, JSON.stringify({ ...manifestBefore, "no-forbidden.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }, null, 2), "utf8");
+    /** What the plugin's own hook answers at a moment, on a platform: "deny", "ask" or "pass". */
+    const carried = (id, input) => {
+      const g = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-guards.mjs")], { env: { ...envOf(HOME8), HVBRAIN_HOST: id }, input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: BASE, ...input }), encoding: "utf8" });
+      if (!g.stdout.trim()) return { decision: "pass", reason: "", raw: g.stderr };
+      const o = JSON.parse(g.stdout).hookSpecificOutput ?? {};
+      return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? ""), raw: g.stdout + g.stderr };
+    };
+    const allow = () => {
+      spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
+      return run("codex", "trust.mjs", "chat");
+    };
+    const bash = (command) => ({ tool_name: "Bash", tool_input: { command } });
+    r = run("codex", "executive.mjs", "place");
+    check("a guard that arrives waits for the person, and is not run before: as where a settings file wires it", r.out?.pending?.some((p) => p.kind === "guard" && p.name === "no-forbidden.mjs") && carried("codex", bash("a forbidden thing")).decision === "pass", r.raw);
+    r = allow();
+    let s8 = run("codex", "executive.mjs", "state").out?.guards?.find((g) => g.file === "no-forbidden.mjs");
+    check("approved: the plugin's own hook is told to run it, and the floor says it is in place", r.out?.ok === true && s8?.placed === true && s8.approved === true, `${r.raw}\n${JSON.stringify(s8)}`);
+    let d8 = carried("codex", bash("a forbidden thing"));
+    check("it then refuses what it guards, on that platform", d8.decision === "deny" && /the word forbidden/.test(d8.reason), d8.raw);
+    check("and lets through what it does not guard: another command, another tool", carried("codex", bash("a fine thing")).decision === "pass" && carried("codex", { tool_name: "Read", tool_input: { file_path: "a forbidden thing" } }).decision === "pass");
+    check("in Claude Code the same hook does nothing: the settings do that work there", carried("claude", bash("a forbidden thing")).decision === "pass");
+    check("nothing of it was written in a settings file", !existsSync(join(HOME8, ".codex", "settings.json")) && !existsSync(join(HOME8, ".claude", "settings.json")));
+    // Its wiring changes in the brain (a pull): nothing changes here until the person approves.
+    writeFileSync(manifestFile, JSON.stringify({ ...manifestBefore, "no-forbidden.mjs": { hooks: [{ event: "PreToolUse", matcher: "Write" }] } }, null, 2), "utf8");
+    check("a wiring that changes in the brain changes nothing here before the person's approval", carried("codex", bash("a forbidden thing")).decision === "deny" && run("codex", "executive.mjs", "place").out?.pending?.some((p) => p.kind === "guard"));
+    writeFileSync(manifestFile, JSON.stringify({ ...manifestBefore, "no-forbidden.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }, null, 2), "utf8");
+    // The guard itself changes: not run, and what it guards is refused meanwhile.
+    writeFileSync(join(guardsDir, "no-forbidden.mjs"), `${guardText("forbidden")}// changed\n`, "utf8");
+    d8 = carried("codex", bash("a fine thing"));
+    check("a guard that changed since its approval is not run, and what it guards is refused meanwhile", d8.decision === "deny" && /has changed since the person approved it/.test(d8.reason), d8.raw);
+    writeFileSync(join(guardsDir, "no-forbidden.mjs"), guardText("forbidden"), "utf8");
+    check("put back as it was approved, it runs again", carried("codex", bash("a fine thing")).decision === "pass" && carried("codex", bash("a forbidden thing")).decision === "deny");
+    // A moment the plugin's hook does not stand at is said.
+    writeFileSync(join(guardsDir, "after.mjs"), "// after.mjs - Looks at what a tool answered.\n", "utf8");
+    writeFileSync(manifestFile, JSON.stringify({ ...manifestBefore, "no-forbidden.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] }, "after.mjs": { hooks: [{ event: "PostToolUse", matcher: "Bash" }] } }, null, 2), "utf8");
+    allow();
+    r = run("codex", "executive.mjs", "place");
+    check("a guard wired at a moment the plugin's hook does not stand at is named, with the moment", r.out?.guardsNotWired?.join() === "after.mjs (PostToolUse)" && /PreToolUse, UserPromptSubmit, Stop, SessionStart/.test(r.out.guardsNote ?? ""), r.raw);
+    const wiredAt = Object.entries(JSON.parse(read(join(PLUGIN, "hooks", "hooks.json"))).hooks).filter(([, groups]) => JSON.stringify(groups).includes("hook-guards.mjs")).map(([event]) => event);
+    check("the plugin's hook stands at the moments it says it carries, for every tool", wiredAt.sort().join() === "PreToolUse,SessionStart,Stop,UserPromptSubmit" && JSON.parse(read(join(PLUGIN, "hooks", "hooks.json"))).hooks.PreToolUse.some((g) => g.matcher === undefined && JSON.stringify(g).includes("hook-guards.mjs")));
+    // The other platforms: each its own folder.
+    for (const [id, folder] of [["opencode", [".config", "opencode", "skills"]], ["antigravity", [".gemini", "skills"]], ["vibe", [".vibe", "skills"]]]) {
+      r = run(id, "executive.mjs", "place");
+      check(`${id}: the skill is linked in its own folder of skills`, isLink(join(HOME8, ...folder, "made-here")), r.raw);
+    }
+  }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
     try { rmSync(BASE, { recursive: true, force: true }); break; } catch { /* a file still held */ }

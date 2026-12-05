@@ -169,7 +169,10 @@
         ],
         "imports": false
       },
-      "skills": null,
+      "skills": [
+        ".gemini",
+        "skills"
+      ],
       "scripts": null,
       "guards": {
         "wiring": "plugin",
@@ -210,7 +213,10 @@
         ],
         "imports": false
       },
-      "skills": null,
+      "skills": [
+        ".vibe",
+        "skills"
+      ],
       "scripts": null,
       "guards": {
         "wiring": "plugin",
