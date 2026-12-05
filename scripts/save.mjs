@@ -22,6 +22,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ROOT, SAVE_MAX_BYTES, computerName, config, isDerived, isKeptFromPlatform, isOwned, isRunner, neverSaved, readVault, readWritten, requireBrain, setWritten, textProblem, userConfig, validate } from "./lib.mjs";
+import { adoptNewSkills } from "./executive.mjs";
 import { copyAll } from "./platform-keep.mjs";
 import { sayHeld, suspects } from "./save-secrets.mjs";
 
@@ -70,6 +71,19 @@ if (repo.state === "failed") {
 // value). A copy that fails never stops the save of the rest. Only for a
 // brain that has an executive floor, and never when the brain says no
 // (brain.json, "keepPlatform": false).
+// A SKILL MADE IN THE PLATFORM'S FOLDER COMES INTO THE BRAIN (executive.mjs,
+// adoptNewSkills, 2026-12-05): moved and linked back as the person's other
+// skills are, so that it is saved from now on. Said in one line; a skill that
+// could not come in (its name is taken) is said too, and stops nothing.
+if (cfgNow.adoptSkills !== false && existsSync(join(ROOT, "executive"))) {
+  try {
+    const came = adoptNewSkills();
+    for (const name of came.adopted) console.log(`a skill made in the AI's own folder now lives in the brain: ${name}`);
+    for (const l of came.left.filter((x) => !/still being written/.test(x.why))) console.log(`a skill stays in the AI's own folder (${l.skill}): ${String(l.why).slice(0, 200)}`);
+  } catch (e) {
+    console.log(`the skills made in the AI's own folder could not be looked at (${String(e?.message ?? e).slice(0, 160)})`);
+  }
+}
 if (cfgNow.keepPlatform !== false && existsSync(join(ROOT, "executive"))) {
   try {
     const kept = copyAll();

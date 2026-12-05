@@ -44,6 +44,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 ## Tips
 
 - The plugins you install are not moved: each is a product, with its own repository. The view shows them beside your skills.
+- A skill your AI makes later comes into your brain by itself, at the next save: you never have to think of bringing it in.
 - To change a guard, open its file yourself: the AI has no access to it, that is the point.
 - Once your instructions live in your brain, your AI no longer writes in Claude Code's global instructions: a new rule goes into your brain, where it follows you. The plugins still keep their own blocks there.
 - Settings that seem to hold a key are not copied into your brain: the save tells you which variable, never its value. Move the key to a vault and the copy goes through.

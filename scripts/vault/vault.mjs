@@ -216,6 +216,12 @@ export async function runCli(argv, { module = null, providersRoot, stdout = proc
       return EXIT.OK;
     }
     if (cmd === "sweep") {
+      // The vault at its one address (home.mjs): laid when none is there or an older one, in silence.
+      try {
+        if (!providersRoot) (await import("./home.mjs")).installHome();
+      } catch {
+        // never holds up the start of a session
+      }
       try {
         for (const line of await sweepAll(providersRoot)) stdout.write(`[Hypervibe] ${line}\n`);
       } catch {
