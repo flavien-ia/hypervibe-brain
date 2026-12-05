@@ -778,7 +778,12 @@ export function sourceProblem(source, cfg = config()) {
   const schemes = cfg.sourceSchemes;
   if (!Array.isArray(schemes) || !schemes.length) return null;
   const s = String(source ?? "").trim();
-  return schemes.some((p) => s.startsWith(p)) ? null : `source in a form this brain does not follow (expected: ${schemes.join(", ")}): ${s.slice(0, 120)}`;
+  // A CONVERSATION WITH ANOTHER AI IS A CONVERSATION (2026-12-05): a brain that
+  // follows the conversations with Claude Code ("claude://") follows those with
+  // Codex, OpenCode and Antigravity, which the conversations judge now reads
+  // (readers/platforms.mjs), without its list having to name each AI.
+  const covered = (p) => s.startsWith(p) || (p === "claude://" && /^(codex|opencode|antigravity):\/\/session\//.test(s));
+  return schemes.some(covered) ? null : `source in a form this brain does not follow (expected: ${schemes.join(", ")}): ${s.slice(0, 120)}`;
 }
 
 /**

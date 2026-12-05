@@ -61,6 +61,11 @@ function requireJudge(judge) {
  * that lifting the exclusion later lets in only what is said from then on.
  * @returns {{ report: string, fresh: number, resumed: number, excluded: number }}
  */
+/** A conversation's reference, whatever AI it was held with: its address without its date, and its date. */
+const SESSION = /^((?:claude|codex|opencode|antigravity):\/\/session\/[^#]+)#(.+)$/;
+/** The AI a conversation was held with, said in its title on the pile when it is not Claude Code. */
+const with_ = (c, french) => (c.platform && c.platform !== "Claude Code" ? (french ? ` avec ${c.platform}` : ` with ${c.platform}`) : "");
+
 export function watchConversations({ judge = "conversations", calm, from, cap } = {}) {
   requireJudge(judge);
   const floor = Date.parse(from ?? "") || 0;
@@ -69,9 +74,10 @@ export function watchConversations({ judge = "conversations", calm, from, cap } 
   const list = JSON.parse(r.stdout);
 
   // Up to where each conversation was read: the references already judged.
+  // (Keyed by the conversation's address without its date, whatever AI it was held with.)
   const readUntil = new Map();
   for (const ref of Object.keys(readJson(join(ROOT, "sources", judge, "seen.json"), {}))) {
-    const m = /^claude:\/\/session\/([^#]+)#(.+)$/.exec(ref);
+    const m = SESSION.exec(ref);
     if (m && (!readUntil.has(m[1]) || m[2] > readUntil.get(m[1]))) readUntil.set(m[1], m[2]);
   }
 
@@ -83,7 +89,8 @@ export function watchConversations({ judge = "conversations", calm, from, cap } 
   let excluded = 0;
   for (const c of list) {
     if (floor && Date.parse(c.modified) < floor) continue;
-    const until = readUntil.get(c.id);
+    const base = c.ref ?? `claude://session/${c.id}`;
+    const until = readUntil.get(base);
     if (until && until >= c.modified) continue;
     if (fresh + resumed >= limit) {
       more = true;
@@ -92,10 +99,10 @@ export function watchConversations({ judge = "conversations", calm, from, cap } 
     const name = String(c.title || (french ? "sans titre" : "untitled")).slice(0, 100);
     // The judge's instructions name this wording ("already read until"): keep the two in step.
     const title = french
-      ? `Conversation « ${name} » (${c.messages} messages de la personne)${until ? `, déjà lue jusqu'au ${until}` : ""}`
-      : `Conversation "${name}" (${c.messages} messages from the person)${until ? `, already read until ${until}` : ""}`;
+      ? `Conversation « ${name} »${with_(c, true)} (${c.messages} messages de la personne)${until ? `, déjà lue jusqu'au ${until}` : ""}`
+      : `Conversation "${name}"${with_(c, false)} (${c.messages} messages from the person)${until ? `, already read until ${until}` : ""}`;
     // A newer state of a conversation that already waits replaces it in the pile.
-    const a = add(judge, `claude://session/${c.id}#${c.modified}`, title, { replace: true, path: c.cwd, name: c.project });
+    const a = add(judge, `${base}#${c.modified}`, title, { replace: true, path: c.cwd, name: c.project });
     if (a.added && !a.replaced) until ? resumed++ : fresh++;
     else if (a.reason === "excluded") excluded++;
   }
@@ -255,7 +262,7 @@ export function conversationsBacklog({ judge = "conversations", days = 30, calm,
   const seen = Object.keys(readJson(join(ROOT, "sources", judge, "seen.json"), {}));
   const readUntil = new Map();
   for (const ref of seen) {
-    const m = /^claude:\/\/session\/([^#]+)#(.+)$/.exec(ref);
+    const m = SESSION.exec(ref);
     if (m && (!readUntil.has(m[1]) || m[2] > readUntil.get(m[1]))) readUntil.set(m[1], m[2]);
   }
   const patterns = exclusionsOf(judge);
@@ -264,9 +271,10 @@ export function conversationsBacklog({ judge = "conversations", days = 30, calm,
   let waiting = 0;
   for (const c of JSON.parse(r.stdout)) {
     if (Date.parse(c.modified) < Date.parse(from)) continue;
-    const until = readUntil.get(c.id);
+    const base = c.ref ?? `claude://session/${c.id}`;
+    const until = readUntil.get(base);
     if (until && until >= c.modified) continue;
-    const ref = `claude://session/${c.id}#${c.modified}`;
+    const ref = `${base}#${c.modified}`;
     if (patterns.length && excludedBy(patterns, { path: c.cwd, name: c.project, address: ref }) !== null) continue;
     if (onPile.has(ref)) waiting++;
     else items++;
