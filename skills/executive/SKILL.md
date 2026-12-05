@@ -28,6 +28,8 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" candidates
 
 In a few lines: how many skills and guards live in the brain, how many are left in Claude Code's folders, and anything not in place (a skill `missing` while it is on, a guard not wired). A skill that is off (`on: false`) is not a problem: say it in one line, with the harnesses that are off. The plugins are shown, not moved: each is a product with its own repository.
 
+**On another AI platform than Claude Code** (`guardsWiring: "plugin"`): their skills are linked in that platform's own folder of skills, their scripts where the skills name them, and their guards are run by this plugin itself, with the same rules (approved once on this computer, refused when one changed). Read "Claude Code" below as the platform this runs in. One limit to say when `place` answers `guardsNotWired`: there the plugin runs a guard before an action, when a message is sent, at the end of an answer and at the start of a session; a guard wired at another moment is not run at that moment, name it to the person.
+
 **A skill that seems to hold a secret** (`secrets.count` above zero): say which skill, which file and line, and what kind (a password, a key), never the value, and do not print the line. It works as before; their brain is saved and synchronised, so offer to move the value where secrets belong (a vault, a settings file kept out of the brain) and leave only its name in the skill. A false alarm (an example, a placeholder that looks real): say so and move on.
 
 ## Switch off and on

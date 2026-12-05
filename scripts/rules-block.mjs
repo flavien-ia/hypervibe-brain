@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // rules-block.mjs - The brain's rules for the person's AI, kept by the plugin
-// in their global CLAUDE.md (~/.claude/CLAUDE.md), between two marks. What
+// in the file of instructions the AI platform reads (hosts.json: Claude Code's
+// global CLAUDE.md, another platform's own AGENTS.md), between two marks. What
 // must be there without being looked for: a rule so that a skill that writes
 // data a source of the brain reads is never forgotten by the hub (P7, phase
 // H), and, once the memory of the AI lives in the brain (memory.mjs lock on),
@@ -15,6 +16,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { hostPath } from "./hosts.mjs";
 import { HOME, PLUGIN_ROOT, userConfig, writeFileAtomic } from "./lib.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
 
@@ -97,7 +99,7 @@ const keysLines = (/** @type {string} */ l) => {
   return [keysRule(l), l === "fr" ? `  Au coffre, par service : ${list}.` : `  In the vault, by service: ${list}.`];
 };
 
-export function writeRulesBlock({ lang, file = join(HOME, ".claude", "CLAUDE.md"), dry = false } = {}) {
+export function writeRulesBlock({ lang, file = hostPath("instructions") ?? join(HOME, ".claude", "CLAUDE.md"), dry = false } = {}) {
   const l = lang ?? (userConfig().brain ? brainLang(userConfig().brain) : osLang());
   const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), approvalRule(l), ...keysLines(l), CLOSE].join("\n");
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";

@@ -107,9 +107,11 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { CARRIED_MOMENTS, carriedOf } from "./hook-guards.mjs";
+import { host, hostPath } from "./hosts.mjs";
 import { logEvent } from "./journal.mjs";
-import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
+import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, setUserConfig, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
 import { noteSwitch } from "./reload-reminder.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
 import { NOT_THE_PERSON, approval, approve, guardPending, guardPrint, personAsks, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
@@ -120,9 +122,32 @@ export const GUARDS = join(FLOOR, "guards");
 export const MANIFEST = join(FLOOR, "guards.json");
 export const SWITCHES = join(FLOOR, "switches.json");
 export const SCRIPTS = join(FLOOR, "scripts");
+// WHATEVER THE PLATFORM (2026-12-05, hosts.json). The person's skills are
+// linked in the folder of the AI platform this plugin runs in: each platform
+// reads its own. Their scripts are another matter: a skill names a script by
+// the address it had where the skill was written, so a platform that has no
+// folder of its own for them is given that same address (Claude Code's), and
+// every path written in a skill goes on working whatever the AI. The guards,
+// their settings and the plugins below are Claude Code's own (PLATFORM). On a
+// platform that has no settings file this program may write, the guards are
+// CARRIED BY THE PLUGIN (hook-guards.mjs): `place` records, in the settings of
+// the brain on this computer, each guard the person approved here with its
+// moments and its patterns of tools, and the plugin's own hook runs them from
+// that record, through the same launcher. Nothing is written in a file the
+// platform does not read.
+const HOST = host();
+const HOST_NAME = String(HOST.name);
+/** How this platform comes to see a change in its folder of skills. */
+const SEES = HOST.id === "claude" ? "in the session under way (it watches its skills folder; /reload-skills or the next session otherwise)" : "at its next session";
+/** Whether the person's guards are wired in a settings file of this platform (Claude Code), which this program writes. */
+const WIRED_IN_SETTINGS = HOST.guards?.wiring === "settings";
+/** One line of a guard's wiring, as it is recorded and compared. */
+const wiringLine = (h) => JSON.stringify([h.event, h.matcher ?? null, h.timeout ?? null]);
+/** What the plugin's own hook is told to run for a guard: its file and its wiring, as approved here. */
+const carriedRecord = (file, g) => ({ path: fwd(join(GUARDS, file)), hooks: g.hooks.map((h) => ({ event: h.event, ...(h.matcher !== undefined ? { matcher: h.matcher } : {}), ...(h.timeout ? { timeout: h.timeout } : {}) })) });
 const PLATFORM = join(HOME, ".claude");
-const PLATFORM_SKILLS = join(PLATFORM, "skills");
-const PLATFORM_SCRIPTS = join(PLATFORM, "scripts");
+const PLATFORM_SKILLS = hostPath("skills") ?? join(PLATFORM, "skills");
+const PLATFORM_SCRIPTS = hostPath("scripts") ?? hostPath("scripts", "claude") ?? join(PLATFORM, "scripts");
 const PLATFORM_HOOKS = join(PLATFORM, "hooks");
 const SETTINGS = join(PLATFORM, "settings.json");
 const INSTALLED = join(PLATFORM, "plugins", "installed_plugins.json");
@@ -307,13 +332,18 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
   } catch {
     settings = {};
   }
+  const carriedHere = WIRED_IN_SETTINGS ? {} : carriedOf(userConfig(), ROOT);
   const guards = Object.entries(manifest).map(([file, g]) => {
     const invalid = wiringProblem(file, g);
     const hooks = invalid ? [] : g.hooks;
+    const kept = new Set((carriedHere[file]?.path === fwd(join(GUARDS, file)) ? carriedHere[file].hooks ?? [] : []).map(wiringLine));
     const wired = hooks.map((h) => ({
       ...h,
-      // In place: the settings run it through the launcher, which checks its fingerprint at each run.
-      placed: (settings.hooks?.[h.event] ?? []).some((group) => (group.matcher ?? "") === (h.matcher ?? "") && (group.hooks ?? []).some((x) => viaLauncher(x.command, file))),
+      // In place: the settings run it through the launcher, which checks its fingerprint at each run;
+      // where the plugin carries the guards, its own hook stands at that moment and was told of this line.
+      placed: WIRED_IN_SETTINGS
+        ? (settings.hooks?.[h.event] ?? []).some((group) => (group.matcher ?? "") === (h.matcher ?? "") && (group.hooks ?? []).some((x) => viaLauncher(x.command, file)))
+        : CARRIED_MOMENTS.includes(h.event) && kept.has(wiringLine(h)),
     }));
     const present = !invalid && existsSync(join(GUARDS, file));
     // Why it waits for the person: a line that is not well formed, a file that is gone, a fingerprint that is not the approved one.
@@ -325,7 +355,7 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
   // The launcher the settings run is kept equal to the plugin's own, and put
   // back when it is gone (an update of the plugin may have changed it; without
   // it a wired guard would not run at all).
-  if (guards.some((g) => g.placed)) {
+  if (WIRED_IN_SETTINGS && guards.some((g) => g.placed)) {
     try {
       writeLauncher();
     } catch {
@@ -345,6 +375,8 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
     skills: skills.map((s) => ({ ...s, file: fwd(join(SKILLS, s.folder, "SKILL.md")) })),
     shared,
     guards,
+    // How the person's guards reach this platform: "settings" (wired by this program in the platform's settings), or "plugin".
+    guardsWiring: WIRED_IN_SETTINGS ? "settings" : String(HOST.guards?.wiring ?? "none"),
     scripts,
     pending,
     ...(pending.length ? { approve: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window` } : {}),
@@ -600,21 +632,21 @@ export function switchSkill(name, to) {
       skill: folder,
       switch: "off",
       here: now === "missing" ? "unlinked" : now === "other" ? "left" : "linked",
-      effect: "Claude Code stops listing it in the session under way (it watches its skills folder; /reload-skills otherwise); the skill stays in the brain, untouched, and another AI plugged into the brain is no longer served it",
-      ...(now === "other" ? { left: `${at} is a folder of its own, not a link to the brain: left as it is, Claude Code still reads that one` } : {}),
+      effect: `${HOST_NAME} stops listing it ${SEES}; the skill stays in the brain, untouched, and another AI plugged into the brain is no longer served it`,
+      ...(now === "other" ? { left: `${at} is a folder of its own, not a link to the brain: left as it is, ${HOST_NAME} still reads that one` } : {}),
       ...(now === "linked" ? { error: `the link ${at} could not be removed` } : {}),
     };
   }
   writeSwitches((s) => s.skills.delete(folder));
   logEvent({ act: "signal", who: asker(), what: "switched", kind: "skill", name: folder, to: "on" });
   const was = placement(folder);
-  if (was === "linked") return { ok: true, skill: folder, switch: "on", here: "linked", effect: "Claude Code lists it as before" };
+  if (was === "linked") return { ok: true, skill: folder, switch: "on", here: "linked", effect: `${HOST_NAME} lists it as before` };
   if (was === "other") return { ok: true, skill: folder, switch: "on", here: "left", left: `${at} is a folder of its own, not a link to the brain: left as it is` };
   // Never linked without the person's approval on this computer (trust.mjs).
   const why = skillPending(folder);
-  if (why) return { ok: true, skill: folder, switch: "on", here: "pending", pending: { kind: "skill", name: folder, why }, approve: TRUST_WINDOW(), effect: "it is on in the brain, and waits for the person's approval on this computer before Claude Code is shown it: the approval is theirs to give, in a terminal of their own" };
+  if (why) return { ok: true, skill: folder, switch: "on", here: "pending", pending: { kind: "skill", name: folder, why }, approve: TRUST_WINDOW(), effect: `it is on in the brain, and waits for the person's approval on this computer before ${HOST_NAME} is shown it: the approval is theirs to give, in a terminal of their own` };
   link(folder);
-  return { ok: placement(folder) === "linked", skill: folder, switch: "on", here: "linked", effect: "Claude Code lists it again in the session under way (it watches its skills folder; /reload-skills or the next session otherwise)" };
+  return { ok: placement(folder) === "linked", skill: folder, switch: "on", here: "linked", effect: `${HOST_NAME} lists it again ${SEES}` };
 }
 
 /**
@@ -842,7 +874,7 @@ export function scriptsState() {
 
 /** The link the platform reads, to the scripts in the brain. */
 function linkScripts() {
-  mkdirSync(PLATFORM, { recursive: true });
+  mkdirSync(dirname(PLATFORM_SCRIPTS), { recursive: true });
   symlinkSync(resolve(SCRIPTS), PLATFORM_SCRIPTS, "junction");
 }
 
@@ -856,7 +888,7 @@ export function adoptScripts() {
   requireBrain();
   const was = placementOf(PLATFORM_SCRIPTS, SCRIPTS);
   if (was === "linked") return { ok: true, already: true, in: fwd(SCRIPTS) };
-  if (was === "missing") return { ok: false, error: `no folder of scripts in ${fwd(PLATFORM)} (${fwd(PLATFORM_SCRIPTS)}): nothing to bring in` };
+  if (was === "missing") return { ok: false, error: `no folder of scripts at ${fwd(PLATFORM_SCRIPTS)}: nothing to bring in` };
   if (lstatSync(PLATFORM_SCRIPTS).isSymbolicLink()) return { ok: false, error: `${fwd(PLATFORM_SCRIPTS)} is a link to ${fwd(readlinkSync(PLATFORM_SCRIPTS))}: it is someone else's, left as it is` };
   if (!lstatSync(PLATFORM_SCRIPTS).isDirectory()) return { ok: false, error: `${fwd(PLATFORM_SCRIPTS)} is not a folder: nothing moved` };
   if (existsSync(SCRIPTS) && readdirSync(SCRIPTS).length) return { ok: false, error: `the brain holds scripts already (${fwd(SCRIPTS)}): nothing moved. Bring the files of ${fwd(PLATFORM_SCRIPTS)} into it by hand, remove that folder, then run place` };
@@ -1097,14 +1129,31 @@ export function place() {
       done.push("scripts");
     }
   }
-  const settings = readSettings();
+  const settings = WIRED_IN_SETTINGS ? readSettings() : {};
   let changed = false;
   const manifest = readManifest();
+  /** @type {string[]} the guards this platform does not run at one of their moments */
+  const unwired = [];
+  // Where the plugin carries the guards: what its hook was told to run so far, and what changes now.
+  const carriedNow = WIRED_IN_SETTINGS ? {} : carriedOf(userConfig(), ROOT);
+  /** @type {Record<string, any>} */
+  const carriedNext = {};
   const tail = (file) => `/${fwd(GUARDS).split("/").slice(-2).join("/")}/${file}`.toLowerCase();
   for (const g of now.guards) {
     // Never wired: a line that is not well formed, a guard the person did not approve as it stands.
     if (g.pending) { pending.push({ kind: "guard", name: g.file, why: g.pending }); continue; }
     const file = g.file;
+    if (!WIRED_IN_SETTINGS) {
+      const record = carriedRecord(file, manifest[file]);
+      if (JSON.stringify(carriedNow[file] ?? null) !== JSON.stringify(record)) {
+        carriedNext[file] = record;
+        done.push(`guard ${file}`);
+      }
+      // A moment the plugin's hook does not stand at: said, never passed over in silence.
+      const out = [...new Set(manifest[file].hooks.map((h) => h.event).filter((e) => !CARRIED_MOMENTS.includes(e)))];
+      if (out.length) unwired.push(`${file} (${out.join(", ")})`);
+      continue;
+    }
     for (const h of manifest[file].hooks) {
       settings.hooks ??= {};
       const groups = (settings.hooks[h.event] ??= []);
@@ -1126,10 +1175,20 @@ export function place() {
     }
   }
   // The launcher the settings run, kept equal to the plugin's own.
-  if (now.guards.some((g) => !g.pending)) writeLauncher();
+  if (WIRED_IN_SETTINGS && now.guards.some((g) => !g.pending)) writeLauncher();
   if (changed) {
     backup("settings.json", SETTINGS);
     writeFileAtomic(SETTINGS, `${JSON.stringify(settings, null, 2)}\n`);
+  }
+  if (Object.keys(carriedNext).length) {
+    // (One key a brain, whatever the spelling it had before; a guard recorded earlier stays.)
+    setUserConfig((c) => {
+      const all = { ...(c.carriedGuards ?? {}) };
+      const before = carriedOf(c, ROOT);
+      for (const k of Object.keys(all)) if (carriedOf({ carriedGuards: { [k]: all[k] } }, ROOT) === all[k]) delete all[k];
+      all[fwd(ROOT)] = { ...before, ...carriedNext };
+      return { carriedGuards: all };
+    });
   }
   // THE HARNESSES ARE ONLY SAID (2026-11-27): one that is off in the brain
   // while installed and on on this computer is named, with the command that
@@ -1143,6 +1202,7 @@ export function place() {
     done,
     ...(left.length ? { left } : {}),
     ...(pending.length ? { pending, approve: TRUST_WINDOW() } : {}),
+    ...(unwired.length ? { guardsNotWired: unwired, guardsNote: `in ${HOST_NAME} the plugin runs the person's guards itself, at these moments only: ${CARRIED_MOMENTS.join(", ")}. A guard wired at another moment is not run there at that moment: say it to the person before they rely on it` } : {}),
     ...(off.skills.size ? { skillsOff: [...off.skills].sort() } : {}),
     ...(off.error ? { switchesError: off.error } : {}),
     ...(offer.length
