@@ -41,7 +41,32 @@ const BRAIN = join(BASE, "brain");
 const FR = !process.argv.includes("--en");
 const say = (fr, en) => console.log(FR ? fr : en);
 
-rmSync(BASE, { recursive: true, force: true });
+// A VIEW OF AN EARLIER TRIAL STILL RUNNING (its window closed without Ctrl+C):
+// it holds the port and the files of the folder. It is asked who it is with
+// the token of that trial, and stopped only if it says so itself.
+try {
+  const old = JSON.parse(readFileSync(join(HB, "live-token.json"), "utf8")).token;
+  const said = await (await fetch(`http://127.0.0.1:${PORT}/api/ping`, { headers: { "x-brain-token": old }, signal: AbortSignal.timeout(2000) })).text();
+  const pid = Number(JSON.parse(said.split("\n")[2] ?? "{}").pid);
+  if (said.startsWith("brain-live") && Number.isInteger(pid) && pid > 0) {
+    process.kill(pid);
+    await new Promise((r) => setTimeout(r, 800));
+  }
+} catch {
+  // no earlier trial answers: nothing to stop
+}
+for (let tries = 0; ; tries++) {
+  try {
+    rmSync(BASE, { recursive: true, force: true });
+    break;
+  } catch (e) {
+    if (tries >= 10) {
+      console.error(FR ? `Le dossier de l'essai précédent est encore tenu par un programme (${BASE}) : ferme la fenêtre de l'essai précédent, puis relance.` : `The folder of the earlier trial is still held by a program (${BASE}): close the earlier trial's window, then run this again.`);
+      process.exit(1);
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
 mkdirSync(HOME, { recursive: true });
 const env = {
   ...process.env, HVBRAIN_HOME: HOME, HVBRAIN_DIR: "", HVBRAIN_HOST: "", HVBRAIN_ACCESS: "off", HVBRAIN_VAULT: "off", HVBRAIN_NO_WINDOW: "1", HVBRAIN_NO_OPEN: "1", HVBRAIN_OPEN: "off", HVBRAIN_CLAUDE: "no-claude-for-the-trial", HVBRAIN_WHO: "", HVBRAIN_RULES_BLOCK: "off", HVBRAIN_SUGGEST: "off",
@@ -89,12 +114,19 @@ const server = spawn(process.execPath, [join(PLUGIN, "live", "server.mjs")], { c
 const stop = () => {
   server.kill();
   setTimeout(() => {
-    rmSync(BASE, { recursive: true, force: true });
+    try {
+      rmSync(BASE, { recursive: true, force: true });
+    } catch {
+      // a file still held: the next trial removes it
+    }
     process.exit(0);
   }, 400);
 };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
+// (The terminal's window closed: the view of the trial goes with it.)
+process.on("SIGHUP", stop);
+process.on("exit", () => server.kill());
 const ADDRESS = `http://127.0.0.1:${PORT}`;
 let token = "";
 for (let i = 0; i < 80 && !token; i++) {
