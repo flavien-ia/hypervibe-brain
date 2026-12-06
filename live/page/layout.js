@@ -119,7 +119,10 @@ export function arrangePanels() {
     put("--alerts-max", tall ? room : null);
     alerts.classList.toggle("squeezed", tall);
     const notices = shown(alerts) ? alerts.getBoundingClientRect() : null;
-    put("--accord-bottom", accord && notices ? H - notices.top + GAP : null);
+    // In the middle of the page: above the notices, and above the activity panel when it reaches that far.
+    const reached = accord && below.right + GAP > (W - banner.offsetWidth) / 2;
+    const under = Math.min(notices ? notices.top : H, reached ? below.top : H);
+    put("--accord-bottom", accord && under < H ? H - under + GAP : null);
     // The building, at the right: above the notices when they stand under it.
     const building = shown(build) ? build.getBoundingClientRect() : null;
     const over = notices && building && sideBySide(notices, building) && notices.top - GAP < building.top + natural(build);

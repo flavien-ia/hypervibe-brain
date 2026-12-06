@@ -891,12 +891,12 @@ const fr = {
   accordFailed: "Ça n’a pas marché : rien n’a été autorisé. Réessaie.",
   accordChangedMeanwhile: "Un élément a changé pendant ta lecture : rien n’a été autorisé. Relis ce qui est affiché, puis autorise.",
   accordCancelled: "Tu as fermé la fenêtre de ton ordinateur : rien n’a été autorisé.",
-  accordSetupTitle: "Dire oui avec le geste de ton ordinateur",
-  accordSetupText: "Active-le, et plus rien de ton brain ne tourne tout seul sans ton empreinte digitale, ton visage ou le code de ton ordinateur. Aucun programme ne peut alors dire oui à ta place.",
+  accordSetupTitle: "Valide les actions sensibles d’un geste",
+  accordSetupText: "Ton empreinte, ton visage ou le code de ton ordinateur suffit. C’est plus sûr, et plus facile.",
   accordSetupButton: "Activer",
   accordSetupDone: "C’est activé. À partir de maintenant, ton accord se donne ici, avec ton geste.",
   accordSetupUnavailable: "Cet ordinateur n’a ni lecteur d’empreinte, ni caméra, ni code que ton navigateur puisse utiliser. Ton accord se donne dans une conversation avec ton IA : dis-lui « approuve ce qui attend dans mon brain ».",
-  accordWithoutGesture: "Pour l’instant, ton accord se donne dans une conversation avec ton IA : dis-lui « approuve ce qui attend dans mon brain ».",
+  accordWithoutGesture: "Sans l’activer, ton accord se donne dans une conversation avec ton IA.",
   accordKeyChanged: (what) => (what === "replaced" ? "La clé qui prouve que c’est toi sur cet ordinateur n’est pas celle que tu as activée ici. Un programme a pu la remplacer. Demande à ton IA quoi faire avant d’autoriser quoi que ce soit." : "La clé qui prouve que c’est toi sur cet ordinateur a disparu ou ne se lit plus. Rien de ton brain ne tourne tout seul en attendant. Demande à ton IA comment la remettre."),
 };
 
