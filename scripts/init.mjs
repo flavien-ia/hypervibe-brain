@@ -158,6 +158,15 @@ const result = { ok: true, dir: dir.replace(/\\/g, "/"), lang, format, domains, 
 // the creation, for the person to choose another place or to close this one.
 const openTo = writableByOthers(dir);
 if (openTo) result.folderWritableBy = openTo;
+// The brain's folder is declared to the AI platform as a folder the AI works
+// in (access.mjs), for the person to be told in one sentence. Never a failure
+// of the creation.
+try {
+  const access = (await import("./access.mjs")).grantAccess();
+  if (access.changed) result.access = { declared: true, in: access.file };
+} catch {
+  // the brain's server tries again at its next start
+}
 if (!args.includes("--no-git")) {
   const git = (a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
   try {
