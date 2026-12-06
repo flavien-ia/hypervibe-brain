@@ -2,7 +2,7 @@
 //
 // A Hypervibe harness chooses each of its capabilities (a vault, a host, a database...) through
 // scripts/stack/: contract.mjs says what they agree on, resolve.mjs which module answers. The vault
-// module (C:/DEV/hypervibe-vault/vault) asks those two files for its provider. A plugin that carries
+// module (C:/DEV/HYPERVIBE/vault/vault) asks those two files for its provider. A plugin that carries
 // the vault and nothing else of the harness (Hypervibe Brain) gets this reduced pair instead, from
 // the module's host/ folder: the vault is its only capability, and what is written here is, word for
 // word in its values, what the harness's own contract says of the vault. A harness never receives

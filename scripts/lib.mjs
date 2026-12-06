@@ -898,7 +898,7 @@ export function hypervibeVaultScripts() {
   const neutral = join(homedir(), ".hypervibe", "vault", "vault.mjs");
   if (sameHome && existsSync(neutral) && !vaults.includes(neutral)) vaults.push(neutral);
   // THE NEWEST COPY ANSWERS FIRST (2026-11-29). Every harness carries the same vault
-  // module (C:/DEV/hypervibe-vault upstream), and says which version in
+  // module (C:/DEV/HYPERVIBE/vault upstream), and says which version in
   // scripts/vault/MODULE.json; with two harnesses of different ages installed, the
   // newer copy is the one asked. A copy without MODULE.json predates the module and
   // comes last; the registry's order breaks a tie.
