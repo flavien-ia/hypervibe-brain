@@ -902,6 +902,7 @@ const fr = {
   accordSetupDone: "C’est activé. À partir de maintenant, ton accord se donne ici, avec ton geste.",
   accordSecondGesture: "C’est activé. Encore un geste, pour ce que tu avais déjà autorisé.",
   accordOneMore: "C’est activé, et il reste un geste : clique sur « Autoriser » ci-dessus, pour ce que tu avais déjà autorisé. Rien de ton brain ne tourne tout seul en attendant.",
+  accordLastGesture: "C’est activé. Un dernier geste : lis la liste ci-dessous, puis « Autoriser ». Rien de ton brain ne tourne tout seul en attendant.",
   accordViewOpened: "Ton brain est ouvert dans sa propre fenêtre. Tu peux fermer celle-ci.",
   accordSetupUnavailable: "Cet ordinateur n’a ni lecteur d’empreinte, ni caméra, ni code que ton navigateur puisse utiliser. Ton accord se donne dans une conversation avec ton IA : dis-lui « approuve ce qui attend dans mon brain ».",
   accordWithoutGesture: "Sans l’activer, ton accord se donne dans une conversation avec ton IA.",
