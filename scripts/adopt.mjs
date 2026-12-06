@@ -38,4 +38,13 @@ const cfg = JSON.parse(readFileSync(join(dir, "brain.json"), "utf8"));
 // approved by the rule of before.
 const known = current && resolve(current) === resolve(dir);
 setUserConfig((c) => ({ brain: dir, ...(known || Object.keys(c.trustSince ?? {}).some((k) => resolve(k) === resolve(dir)) ? {} : { trustSince: { ...(c.trustSince ?? {}), [dir]: new Date().toISOString() } }) }));
-out({ ok: true, dir, name: cfg.name, lang: cfg.lang ?? null, stage: cfg.stage ?? null });
+// The brain's folder is declared to the AI platform as a folder the AI works
+// in (access.mjs); the folder of a brain this one replaces is taken away.
+let access = null;
+try {
+  const r = (await import("./access.mjs")).grantAccess();
+  if (r.changed) access = { declared: true, in: r.file };
+} catch {
+  // the brain's server tries again at its next start
+}
+out({ ok: true, dir, name: cfg.name, lang: cfg.lang ?? null, stage: cfg.stage ?? null, ...(access ? { access } : {}) });

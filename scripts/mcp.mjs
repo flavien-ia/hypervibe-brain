@@ -37,6 +37,13 @@ if (BRAIN && process.env.HVBRAIN_RULES_BLOCK !== "off") {
   import("./rules-block.mjs").then((m) => m.writeRulesBlock()).catch(() => {});
 }
 
+// The brain's folder declared to the platform as a folder the AI works in
+// (access.mjs): once for a brain that was there before this was done at its
+// creation, never after the person took it away, never a failure.
+if (BRAIN && process.env.HVBRAIN_ACCESS !== "off") {
+  import("./access.mjs").then((m) => m.grantAccess()).catch(() => {});
+}
+
 // The computer's own journals keep ninety days (lib.mjs, purgeLocalJournals):
 // looked at once a day at most, a few seconds after the start, never in the way.
 setTimeout(() => import("./lib.mjs").then((m) => m.purgeLocalJournals()).catch(() => {}), 5000).unref();

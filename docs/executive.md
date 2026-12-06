@@ -82,6 +82,24 @@ Ses limites, dites franchement :
 - Il lit le texte d'une commande : un nom qu'aucun texte de la commande ne contient (fabriqué par un programme que la commande lance, ou par un motif comme `exec*/gu*`) lui échappe.
 - Un programme qui ne démarre pas du tout, ou que la plateforme arrête parce qu'il est trop lent, ne refuse rien.
 
+## Le dossier du brain est un dossier de travail pour l'IA
+
+Depuis le 6 décembre 2026 (`scripts/access.mjs`). Pour la plateforme, le brain est un dossier hors de celui où une conversation travaille : chaque modification que l'IA y faisait à la main (une skill qu'elle améliore, une fiche qu'elle corrige, une ligne des consignes) était demandée à la personne, dans tous les projets. Un brain est fait pour être écrit par l'IA de la personne. Son dossier est donc déclaré à la plateforme comme un dossier de travail de plus, pour toutes les conversations de l'ordinateur (dans Claude Code : `permissions.additionalDirectories`, dans les réglages du compte).
+
+- **Ce que ça change** : une modification dans le brain est traitée comme une modification dans le dossier de la conversation. Elle est demandée ou non selon le mode que la personne a choisi, jamais plus.
+- **Ce que ça n'ouvre pas** : rien n'est autorisé « toujours », le mode de la personne n'est pas touché. Les garde-fous et leur branchement restent fermés à l'IA par le verrou du plugin, et un garde-fou qui a changé est refusé à son lancement suivant par son lanceur, quels que soient les hooks chargés dans la session. Ce qui tourne tout seul et a changé attend l'accord de la personne, comme avant. Les accords et les réglages du plugin ne sont pas dans le brain (`~/.hypervibe-brain`) : ils ne sont pas déclarés.
+- **Posé tout seul, une fois** : à la création d'un brain (`init.mjs`), quand un brain devient celui de l'ordinateur (`adopt.mjs`), et il suit un brain déplacé (`move.mjs`). Un brain qui était là avant le reçoit une fois, au démarrage du serveur du brain (`HVBRAIN_ACCESS=off` l'en empêche). Rien n'est demandé : le démarrage le dit en une phrase.
+- **Respecté ensuite** : ce que le plugin a posé est noté dans les réglages de l'ordinateur (`access`). Une entrée que la personne retire à la main n'est pas remise. `access.mjs off` retire ce que le plugin a posé (jamais un dossier que la personne avait déclaré elle-même) et le garde retiré, `access.mjs on` le remet, `access.mjs state` dit où on en est.
+- **Seulement le brain de l'ordinateur** : le programme ne prend aucun dossier en argument, et ni `HVBRAIN_DIR` ni `--brain` ne le détournent. Un dossier qui contient le dossier personnel (le dossier personnel lui-même, un dossier au-dessus, un disque entier où un `brain.json` aurait été posé) n'est jamais déclaré.
+- **Sans casse** : le dossier de la plateforme n'est jamais créé, des réglages illisibles ne sont jamais réécrits, et une copie du fichier est gardée avant chaque changement (`~/.hypervibe-brain/backups/access/`).
+- **Dans une autre plateforme** (Codex, OpenCode, Antigravity, Mistral Vibe), rien n'est déclaré pour l'instant : chacune a son propre réglage, pas encore relevé.
+
+**Une skill se modifie à son adresse dans le brain.** Le dossier de la plateforme (`~/.claude/skills/<nom>`) n'est qu'un lien vers elle, et la plateforme protège son propre dossier : une modification passée par le lien est demandée à chaque fois, quel que soit le réglage. Le bloc de règles du plugin le dit à l'IA dès que le brain garde des skills ou des scripts (`scripts/rules-block.mjs`).
+
+Limite dite : la déclaration vaut pour les outils de fichiers de la plateforme. Elle ne change rien à ce qu'une commande du terminal peut écrire, qui dépend du mode de la personne comme avant.
+
+Tests : `tests/zones/acces.mjs`.
+
 ## Allumer et éteindre
 
 Depuis le 27 novembre 2026, la personne peut éteindre une de ses skills, ou un harnais entier, sans rien perdre : la skill reste dans le brain, le plugin reste installé. Trois mots à ne pas confondre :

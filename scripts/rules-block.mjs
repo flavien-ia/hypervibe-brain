@@ -99,9 +99,34 @@ const keysLines = (/** @type {string} */ l) => {
   return [keysRule(l), l === "fr" ? `  Au coffre, par service : ${list}.` : `  In the vault, by service: ${list}.`];
 };
 
+// A SKILL IS CHANGED WHERE IT LIVES (2026-12-06): said once the brain keeps the
+// person's skills or scripts (executive.mjs). The platform's own folder holds
+// only a link to each, and the platform protects that folder: a change made
+// through the link is asked to the person each time, where the same change at
+// the skill's address in the brain is a change in a folder the AI works in
+// (access.mjs). The brain's folder is written whole.
+const skillsLines = (/** @type {string} */ l) => {
+  try {
+    const brain = userConfig().brain;
+    if (!brain) return [];
+    const floor = join(String(brain), "executive");
+    if (!existsSync(join(floor, "skills")) && !existsSync(join(floor, "scripts"))) return [];
+    const at = String(brain).replaceAll("\\", "/").replace(/\/+$/, "");
+    const linked = hostPath("skills");
+    const platform = linked ? `~/${linked.slice(HOME.length).replaceAll("\\", "/").replace(/^\/+/, "")}` : "~/.claude/skills";
+    return [
+      l === "fr"
+        ? `- **Une skill ou un script de la personne se modifie à son adresse dans le brain** (\`${at}/executive/skills/<nom>/\`, \`${at}/executive/scripts/\`), jamais par le dossier de la plateforme (\`${platform}/<nom>\`), qui n'est qu'un lien vers elle : la plateforme protège son propre dossier et ferait confirmer chaque modification.`
+        : `- **A skill or a script of the person's is changed at its address in the brain** (\`${at}/executive/skills/<name>/\`, \`${at}/executive/scripts/\`), never through the platform's folder (\`${platform}/<name>\`), which is only a link to it: the platform protects its own folder and would have each change confirmed.`,
+    ];
+  } catch {
+    return [];
+  }
+};
+
 export function writeRulesBlock({ lang, file = hostPath("instructions") ?? join(HOME, ".claude", "CLAUDE.md"), dry = false } = {}) {
   const l = lang ?? (userConfig().brain ? brainLang(userConfig().brain) : osLang());
-  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), approvalRule(l), ...keysLines(l), CLOSE].join("\n");
+  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), ...skillsLines(l), approvalRule(l), ...keysLines(l), CLOSE].join("\n");
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";
   const nl = before.includes("\r\n") ? "\r\n" : "\n";
   const t = before.replace(/\r\n/g, "\n");
@@ -111,7 +136,7 @@ export function writeRulesBlock({ lang, file = hostPath("instructions") ?? join(
   // taken for the block and deleted: the person's own rules, without a copy.
   // Such a mark is now taken away with the lines after it that are the block's
   // own, and nothing else: what the plugin did not write is never removed.
-  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), ...keysLines("fr"), ...keysLines("en"), keysRule("fr"), keysRule("en"), approvalRule("fr"), approvalRule("en")]);
+  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), ...skillsLines("fr"), ...skillsLines("en"), ...keysLines("fr"), ...keysLines("en"), keysRule("fr"), keysRule("en"), approvalRule("fr"), approvalRule("en")]);
   let text = t;
   for (;;) {
     const i = text.indexOf(OPEN);

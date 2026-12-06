@@ -186,6 +186,16 @@ try {
   done.executive = String(e?.message ?? e).slice(0, 200);
 }
 
+// The folder the AI platform was told the AI works in follows the brain
+// (access.mjs): the old place is taken away, the new one declared, unless the
+// person had taken it away.
+try {
+  const access = (await import("./access.mjs")).grantAccess();
+  if (access.changed) done.access = true;
+} catch {
+  // the brain's server tries again at its next start
+}
+
 done.written = json("written.json", rekey);
 done.folded = json("events-folded.json", rekey);
 
