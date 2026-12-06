@@ -27,6 +27,18 @@ Le verrou refuse cette commande sous toute autre forme : enchaînée ou redirig�
 
 **La fenêtre, en secours.** Quand aucune confirmation ne peut être montrée (les hooks du plugin ne sont pas chargés, un autre outil que Claude Code, une session qui saute les confirmations), `node scripts/trust.mjs window` ouvre un terminal à la personne. Il montre chaque chose en attente dans les mêmes mots, et demande oui ou non : Entrée seule n'est plus une réponse (elle laissait tout en attente à qui la prenait pour un oui), et « détails » montre d'abord les fichiers et les outils. Les commandes qui approuvent depuis un terminal (`trust.mjs approve`, `trust.mjs guide`, `sources.mjs trust`, `executive.mjs trust`) refusent de tourner sans clavier devant elles, et le verrou du plugin les refuse à l'IA.
 
+**Ce qui attend pour la même raison est demandé une fois** (6 décembre 2026). Un fichier partagé du brain avait changé de deux lignes ; douze sources s'en servaient, et le terminal posait douze questions à la suite. Les deux chemins regroupent maintenant ce qui attend par cause :
+
+- **Un fichier a changé.** Les choses dont les fichiers approuvés ont changé sont regroupées par les fichiers qui ont changé. La cause est dite une fois : le fichier, son dernier enregistrement, les lignes retirées et ajoutées depuis l'approbation (huit au plus, « détails » montre le reste), puis la liste de ce qui s'en sert, avec ce que chacun dit faire. Un oui approuve le lot.
+- **C'est nouveau sur cet ordinateur.** Ce qui n'a jamais été approuvé ici est regroupé par genre : les garde-fous, les skills, les programmes, les dossiers suivis.
+- **Le reste est demandé seul.** Une entrée du registre des données surtout : où partent les clés se lit entrée par entrée, jamais dans un lot.
+
+Dans le terminal, un lot se répond par oui, non, détails ou « choisir », qui pose alors la question pour chaque chose du lot. Dans la conversation, la confirmation montre huit causes au plus, et Autoriser approuve tout ce qu'elles contiennent ; le reste est demandé la fois suivante.
+
+Quels fichiers ont changé se lit dans les empreintes gardées fichier par fichier avec chaque approbation (`prints`, depuis le 6 décembre 2026) : c'est exact, et un brain sans git le sait aussi. Une approbation d'avant cette règle n'en a pas : git dit alors quels fichiers ont bougé depuis sa date. Ce qui a changé dans un fichier, seul git le sait : les lignes sont comparées à l'enregistrement dont le fichier était celui approuvé. `node scripts/trust.mjs state --causes` donne ces causes en JSON.
+
+Ce qu'un brain écrit (une description, un nom, le sujet d'un enregistrement, une ligne de code) est montré sur une ligne, sans caractère de commande : un texte arrivé par une synchronisation ne pilote ni le terminal ni la confirmation.
+
 **Quand personne n'est là.** La sauvegarde du soir ne compte plus une chose qui attend un accord comme une panne : son mail le dit en clair (« Le programme « x » a changé, ou il est nouveau sur cet ordinateur ») et donne la phrase à dire à Claude. La relecture de la semaine fait de même en tête de sa lettre, et n'essaie jamais d'approuver elle-même.
 
 Ce qui échappe encore : un programme que l'IA écrirait et lancerait peut, comme pour les autres verrous, écrire le ticket ou les réglages sous un nom qu'aucune commande ne contient (`docs/executive.md`). La confirmation protège contre l'IA qui suit les règles et contre un texte lu qui voudrait la faire approuver, pas contre un programme écrit pour contourner les verrous.
@@ -88,3 +100,4 @@ Une suggestion glissée devant l'IA dit ce qu'est chaque fiche : « validée »,
 - `scripts/hook-guard.mjs` : le lanceur des garde-fous.
 - `scripts/executive.mjs`, `scripts/sources.mjs`, `scripts/judge.mjs`, `scripts/fetch.mjs`, `scripts/health.mjs`, `scripts/watch.mjs` : chacun demande l'approbation de ce qu'il lance.
 - `tests/zones/securite.mjs` : une vérification au moins par point de l'audit.
+- `tests/zones/accords.mjs` : ce qui attend est demandé par cause, dans le terminal et dans la conversation.

@@ -31,6 +31,7 @@
 // brain), a change waits for the person.
 //
 //   node scripts/trust.mjs state                 what waits for an approval on this computer
+//   node scripts/trust.mjs state --causes        the same, by cause: what waits for one reason is asked at once (see "the causes")
 //   node scripts/trust.mjs chat                  approves, in a conversation, what the person allowed in the
 //                                                platform's confirmation (see "approving in the conversation")
 //   node scripts/trust.mjs window [--dry]        opens a terminal of the person's on `guide`
@@ -117,16 +118,23 @@ export function approve(list, how) {
       // for this approval (a judge's backlog is not agreed by it, judge.mjs).
       const before = trusted[keyOf(kind, name)];
       const renewed = Boolean(before?.hash) && before.hash === record?.hash;
-      trusted[keyOf(kind, name)] = { ...record, at, how, ...(renewed ? { renewed: true } : {}) };
+      // EACH FILE'S OWN FINGERPRINT (2026-12-06), beside the one of the whole:
+      // what changed since is then known file by file, on a brain without git too
+      // (see "the causes"). Read here, once, and not at each check of the whole.
+      const prints = Array.isArray(record?.files) ? { prints: filePrints(record.files) } : {};
+      trusted[keyOf(kind, name)] = { ...record, ...prints, at, how, ...(renewed ? { renewed: true } : {}) };
     }
     return { trusted };
   });
   for (const [kind, name] of list) logEvent({ act: "signal", who: how === "person" ? "person" : "trust", what: "approved", kind, ...(name === undefined ? {} : { name: String(name) }), how });
 }
 
+/** The fingerprint of each file by itself, by its path in the brain. @param {string[]} files */
+export const filePrints = (files) => Object.fromEntries([...files].map(fwd).sort().map((f) => [f, printFiles(ROOT, [f])]));
+
 // ------------------------------------------------------------ what a program runs
 
-const SCRIPT = /\.(mjs|cjs|js|ps1|py|sh|cmd|bat)$/i;
+const SCRIPT =/\.(mjs|cjs|js|ps1|py|sh|cmd|bat)$/i;
 const CODE = /\.(mjs|cjs|js)$/i;
 /**
  * THE FILES A PROGRAM OF THE BRAIN RUNS WITH (2026-11-27): itself, and every
@@ -560,7 +568,8 @@ function toolsInWords(tools, L) {
  * by the terminal.
  */
 function plain(item, L) {
-  const first = (t) => String(t ?? "").split(/(?<=[.!?])\s/)[0].trim();
+  // (Its first sentence, without the full stop the line itself ends with.)
+  const first = (t) => safe(String(t ?? "").split(/(?<=[.!?])\s/)[0]).trim().replace(/\.+$/, "");
   const said = (t) => (t ? `${L.does} ${first(t)}` : L.saysNothing);
   let what;
   let does;
@@ -568,18 +577,13 @@ function plain(item, L) {
   let kept;
   const extra = [];
   if (item.kind === "guard") {
-    what = L.aGuard(item.file);
+    what = L.aGuard(safe(item.file));
     does = item.what ? said(item.what.split("\n")[0]) : L.saysNothing;
     kept = approval("guard", item.file);
-    try {
-      const manifest = readJson(join(ROOT, "executive", "guards.json")) ?? {};
-      files = guardPrint(item.file, manifest[item.file]).files;
-    } catch {
-      files = [];
-    }
+    files = filesOfItem(item);
     extra.push(`${L.when} ${item.hooks.map((h) => `${h.event}${h.matcher ? ` (${h.matcher})` : ""}`).join(", ") || "?"}`);
   } else if (item.kind === "skill") {
-    what = L.aSkill(item.name);
+    what = L.aSkill(safe(item.name));
     does = said(item.description);
     kept = approval("skill", item.folder);
   } else if (item.kind === "scripts") {
@@ -587,31 +591,31 @@ function plain(item, L) {
     does = L.scriptsDo;
     kept = approval("scripts", "scripts");
   } else if (item.kind === "source") {
-    what = item.sourceKind === "judge" ? L.aJudge(item.name) : L.aProgram(item.name);
+    what = item.sourceKind === "judge" ? L.aJudge(safe(item.name)) : L.aProgram(safe(item.name));
     does = said(item.description);
     files = item.files ?? [];
     kept = approval("source", item.name);
     if (item.allowedTools) extra.push(`${L.tools} ${toolsInWords(item.allowedTools, L)}`);
   } else if (item.kind === "data") {
-    what = L.aData(item.scheme);
-    does = item.hosts?.length ? `${L.speaksTo} ${item.hosts.join(", ")}` : L.saysNothing;
+    what = L.aData(safe(item.scheme));
+    does = item.hosts?.length ? `${L.speaksTo} ${safe(item.hosts.join(", "))}` : L.saysNothing;
     kept = approval("data", item.scheme);
     // What leaves the computer is the point here: always said, never on request only.
-    if (item.secrets?.length) does += `. ${L.sends} ${item.secrets.join(", ")}`;
+    if (item.secrets?.length) does += `. ${L.sends} ${safe(item.secrets.join(", "))}`;
     if (item.paths?.length) extra.push(`${L.opens} ${item.paths.join(", ")}`);
   } else {
-    what = L.aFolder(item.folder);
+    what = L.aFolder(safe(item.folder));
     does = L.folderDoes;
   }
   let why = L.whyNew;
   if (item.why && item.why !== "never approved on this computer") {
-    const c = changesSince(files, kept?.at);
+    const c = changedOf(item);
     const day = (d) => L.day(d);
     why = c.files.length
-      ? `${L.whyChanged(kept?.at ? day(kept.at.slice(0, 10)) : "")} ${c.files.join(", ")}${c.when ? ` (${L.lastChange(day(c.when), c.subject)})` : ""}${c.uncommitted ? ` ${L.notCommitted}` : ""}.`
+      ? `${L.whyChanged(kept?.at ? day(kept.at.slice(0, 10)) : "")} ${safe(c.files.join(", "))}${c.when ? ` (${L.lastChange(day(c.when), safe(c.subject))})` : ""}${c.uncommitted ? ` ${L.notCommitted}` : ""}.`
       : `${L.whyChanged(kept?.at ? day(kept.at.slice(0, 10)) : "")} ${WHY_FR[item.why] && L === SAY.fr ? WHY_FR[item.why] : item.why}.`;
   }
-  return { what, does, why, detail: [...extra, ...(files.length ? [`${L.files} ${files.join(", ")}`] : [])] };
+  return { what, does, why, detail: [...extra, ...(files.length ? [`${L.files} ${files.join(", ")}`] : [])].map(safe) };
 }
 
 /** Everything that waits, as one list of things with their kind. */
@@ -624,6 +628,169 @@ function itemsOf(p) {
     ...p.data.map((d) => ({ kind: "data", ...d })),
     ...p.watch.map((f) => ({ kind: "watch", folder: f, why: "never approved on this computer" })),
   ];
+}
+
+// ------------------------------------------------------------ the causes
+
+// WHAT WAITS IS ASKED BY CAUSE (2026-12-06). One shared file of a brain
+// changed by two lines; twelve sources ran with it, and the terminal asked
+// twelve questions in a row, each naming the same file. What waits for the
+// same reason is now ONE question: the cause is said once (the file that
+// changed, what changed in it), then what runs with it, and one yes approves
+// the lot. The person may still choose among them. The causes:
+//   - "changed": the things whose approved files changed are grouped by the
+//     files that changed (the same ones: one group);
+//   - "new": what was never approved on this computer, by kind (the guards,
+//     the skills, the programs, the watched folders): a brain that arrives;
+//   - "alone": everything else is asked by itself. A data entry above all:
+//     where keys are sent is read entry by entry, never in a lot.
+// WHICH FILES CHANGED is read from the fingerprints kept file by file with
+// the approval (approve(), "prints"): exact, and it needs no git. An approval
+// of before that rule has none: git says which files moved since its date.
+// WHAT CHANGED IN A FILE is git's to say, when the brain has it: the lines
+// removed and added since the save whose file was the approved one.
+
+/** A text of the brain as a terminal or a confirmation shows it: on one line, with no character that drives a screen. */
+const safe = (t) => String(t ?? "").replace(/[\x00-\x1f\x7f-\x9f]+/g, (m) => (/[\n\r\t]/.test(m) ? " " : ""));
+/** The files one thing that waits runs with (a guard, a source), as they are now. */
+function filesOfItem(item) {
+  try {
+    if (item.kind === "guard") return guardPrint(item.file, (readJson(join(ROOT, "executive", "guards.json")) ?? {})[item.file]).files;
+    if (item.kind === "source") return item.files ?? sourcePrint(item.name).files;
+  } catch {
+    // unreadable: no file to name
+  }
+  return [];
+}
+/** @type {Map<string, { files: string[], when?: string, subject?: string, uncommitted?: boolean }>} */
+const changedMemo = new Map();
+/** The files of one thing that changed since its approval (read once a run). */
+function changedOf(item) {
+  const key = `${item.kind}::${nameOf(item)}`;
+  const known = changedMemo.get(key);
+  if (known) return known;
+  const kept = item.kind === "watch" ? null : approval(item.kind, nameOf(item));
+  const files = filesOfItem(item);
+  let out;
+  if (kept?.prints && typeof kept.prints === "object") {
+    const now = filePrints(files);
+    const changed = [...new Set([...Object.keys(kept.prints), ...Object.keys(now)])].filter((f) => kept.prints[f] !== now[f]).sort();
+    const said = changed.length ? changesSince(changed, kept.at) : { files: [] };
+    out = { files: changed, ...(said.when ? { when: said.when, subject: said.subject } : {}), ...(said.uncommitted ? { uncommitted: true } : {}) };
+  } else out = changesSince(files, kept?.at);
+  changedMemo.set(key, out);
+  return out;
+}
+
+/**
+ * The lines removed and added in files since their approval, as git knows
+ * them. For each file, the save to compare with is the latest one whose file
+ * is the approved one (its fingerprint); without a fingerprint, or when the
+ * approved file was never saved as it was, the last save before the approval.
+ * @param {string[]} files paths relative to the brain
+ * @param {{ prints?: Record<string, string>, since?: string }} approved
+ * @returns {{ added: number, removed: number, lines: string[] } | null} null: git does not say
+ */
+export function linesChanged(files, approved) {
+  if (!files.length) return null;
+  const git = (args) => spawnSync("git", ["-C", ROOT, ...args], { encoding: "utf8", timeout: 8_000, windowsHide: true, maxBuffer: 8_000_000 });
+  const commit = (text) => (/^[0-9a-f]{7,64}$/.test(String(text ?? "").trim()) ? String(text).trim() : null);
+  let byDate;
+  const before = () => (byDate ??= approved?.since ? commit(git(["rev-list", "-1", `--before=${approved.since}`, "HEAD"]).stdout) : null);
+  let added = 0;
+  let removed = 0;
+  const lines = [];
+  for (const file of files) {
+    let base = null;
+    const print = approved?.prints?.[file];
+    if (print) {
+      for (const c of String(git(["log", "-n", "30", "--format=%H", "--", file]).stdout ?? "").split(/\r?\n/).map(commit).filter(Boolean)) {
+        const then = git(["show", `${c}:./${file}`]);
+        if (then.status === 0 && sha256(`${file}\n${sha256(String(then.stdout).replace(/\r\n/g, "\n"))}\n`) === print) {
+          base = c;
+          break;
+        }
+      }
+    }
+    base ??= before();
+    if (!base) continue;
+    const d = git(["diff", "--no-color", "--no-ext-diff", "-U0", base, "--", file]);
+    if (d.status !== 0) continue;
+    for (const l of String(d.stdout ?? "").split(/\r?\n/)) {
+      if (!/^[+-]/.test(l) || /^(\+\+\+|---)( |$)/.test(l)) continue;
+      if (l[0] === "+") added++;
+      else removed++;
+      if (lines.length < 40) lines.push(`${l[0]} ${safe(l.slice(1)).trim().slice(0, 160)}`);
+    }
+  }
+  return added + removed ? { added, removed, lines } : null;
+}
+
+/**
+ * Everything that waits, by cause (see above), in the order things are asked.
+ * @param {Awaited<ReturnType<typeof pending>>} [p]
+ * @returns {Promise<{ why: "changed" | "new" | "alone", kind?: string, files?: string[], when?: string, subject?: string, uncommitted?: boolean, added?: number, removed?: number, lines?: string[], items: any[] }[]>}
+ */
+export async function causes(p) {
+  const all = itemsOf(p ?? (await pending()));
+  /** @type {Map<string, any>} */
+  const groups = new Map();
+  let alone = 0;
+  for (const item of all) {
+    const fresh = !item.why || item.why === "never approved on this computer";
+    let key = `alone:${alone++}`;
+    let group = { why: "alone", items: [] };
+    if (item.kind !== "data" && item.kind !== "scripts") {
+      if (fresh) {
+        key = `new:${item.kind}`;
+        group = { why: "new", kind: item.kind, items: [] };
+      } else {
+        const c = changedOf(item);
+        if (c.files.length) {
+          key = `changed:${c.files.join("|")}`;
+          group = { why: "changed", files: c.files, ...(c.when ? { when: c.when, subject: c.subject } : {}), ...(c.uncommitted ? { uncommitted: true } : {}), items: [] };
+        }
+      }
+    }
+    if (!groups.has(key)) groups.set(key, group);
+    groups.get(key).items.push(item);
+  }
+  for (const g of groups.values()) {
+    if (g.why !== "changed") continue;
+    // (Compared with the approval of the first thing of the group: the same files changed for all.)
+    const kept = approval(g.items[0].kind, nameOf(g.items[0]));
+    const said = linesChanged(g.files, { prints: kept?.prints, since: kept?.at });
+    if (said) Object.assign(g, said);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * One cause that holds several things, in the words a person reads: its
+ * title, what follows it (what changed, then each thing with what it says it
+ * does), and what `details` adds. Shared by the terminal and the conversation.
+ */
+function groupWords(group, L) {
+  const each = group.items.map((it) => plain(it, L));
+  const list = each.map((w, i) => `${i + 1}. ${w.what}. ${w.does}.`);
+  const detail = [];
+  const body = [];
+  let title;
+  if (group.why === "changed") {
+    title = `${L.groupChanged(group.files.map(safe))}${group.when ? ` (${L.lastChange(L.day(group.when), safe(group.subject))})` : ""}${group.uncommitted ? ` ${L.notCommitted}` : ""}.`;
+    if (group.lines?.length) {
+      body.push(L.whatChanged(group.removed, group.added), ...group.lines.slice(0, 8).map((l) => `  ${l}`));
+      if (group.added + group.removed > 8) body.push(`  ${L.moreLines(group.added + group.removed - 8)}`);
+      if (group.lines.length > 8) detail.push(L.whatChanged(group.removed, group.added), ...group.lines.map((l) => `  ${l}`));
+    }
+    body.push(L.groupRuns(group.items.length));
+  } else {
+    title = L.groupNew[group.kind](group.items.length);
+    if (group.kind === "skill") body.push(L.skillNote);
+  }
+  body.push(...list);
+  each.forEach((w, i) => detail.push(`${i + 1}. ${w.what}`, ...(w.detail.length ? w.detail.map((l) => `   ${l}`) : ["   -"])));
+  return { title, body, detail, each };
 }
 
 // ------------------------------------------------------------ approving in the conversation
@@ -679,15 +846,23 @@ export async function chatAsk(input) {
   if (!hasBrain()) return answer("deny", "No brain is set up on this computer: nothing waits for an approval.");
   const mode = String(input?.permission_mode ?? "");
   if (NO_CONFIRMATION.has(mode)) {
-    return answer("deny", `This session skips the confirmations (${mode}), so the person cannot be asked here. Open the window instead, where they answer in a terminal of their own: node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window. Tell them to type "oui" (or "yes") for each thing they approve.`);
+    return answer("deny", `This session skips the confirmations (${mode}), so the person cannot be asked here. Open the window instead, where they answer in a terminal of their own: node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window. Tell them to type "oui" (or "yes") to each question they agree to: what waits for the same reason is asked at once.`);
   }
   const p = await pending();
   if (!p.count) return answer("deny", "Nothing waits for the person's approval on this computer: there is nothing to approve.");
   const items = itemsOf(p);
-  const shown = items.slice(0, 8);
-  const lines = shown.map((it, i) => {
-    const w = plain(it, L);
-    return `${i + 1}. ${w.what}. ${w.does}. ${w.why}`;
+  // BY CAUSE (2026-12-06, see "the causes"): a cause is said once, with what
+  // changed, then what runs with it. Eight causes at most are shown at once,
+  // and the ticket holds every thing of the causes shown: Allow approves them.
+  const groups = (await causes(p)).slice(0, 8);
+  const shown = groups.flatMap((g) => g.items);
+  const lines = groups.flatMap((g, i) => {
+    if (g.items.length === 1) {
+      const w = plain(g.items[0], L);
+      return [`${i + 1}. ${w.what}. ${w.does}. ${w.why}`];
+    }
+    const w = groupWords(g, L);
+    return [`${i + 1}. ${w.title}`, ...w.body.map((l) => `   ${l}`)];
   });
   const more = items.length - shown.length;
   const ticket = { brain: fwd(ROOT), at: new Date().toISOString(), until: new Date(Date.now() + TICKET_MINUTES * 60_000).toISOString(), items: shown.map((it) => ({ kind: it.kind, name: nameOf(it), print: printOf(it) })) };
@@ -755,13 +930,28 @@ const SAY = {
     intro: [
       "Some programs of your brain are new on this computer, or have changed. For your safety, they do not run until you say yes.",
       "For each one, type yes to approve it or no to leave it stopped, then press Enter. Type details to see its files and tools first.",
+      "When several wait for the same reason, they are asked together: yes approves them all, choose lets you decide one by one.",
     ],
     ask: "  Approve it? (yes / no / details) ",
     again: "  Type yes, no or details.",
-    skillsAtOnce: (names) => [`${names.length} of your skills wait to be shown to Claude on this computer:`, `  ${names.join(", ")}`, "  A skill runs nothing by itself: Claude follows it when you call it."],
-    askAll: "  Approve them all at once? (yes / no: see them one by one) ",
+    askGroup: "  Approve them all? (yes / no / choose / details) ",
+    againGroup: "  Type yes, no, choose or details.",
+    askOne: (i, what) => `  ${i}. ${what}: approve it? (yes / no) `,
+    againOne: "  Type yes or no.",
+    groupChanged: (files) => (files.length === 1 ? `The file ${files[0]} has changed since your approval` : `${files.length} files have changed since your approval (${files.join(", ")})`),
+    whatChanged: (removed, added) => `What changed (${removed} line${removed === 1 ? "" : "s"} removed, ${added} added):`,
+    moreLines: (n) => `... and ${n} more line${n === 1 ? "" : "s"}`,
+    groupRuns: (n) => `${n} things of your brain run with it, and wait for your approval to run again:`,
+    groupNew: {
+      guard: (n) => `${n} guards are new on this computer:`,
+      skill: (n) => `${n} of your skills wait to be shown to your AI on this computer:`,
+      source: (n) => `${n} programs of your brain are new on this computer:`,
+      watch: (n) => `${n} watched folders are new on this computer:`,
+    },
+    skillNote: "A skill runs nothing by itself: your AI follows it when you call it.",
     yes: /^\s*(y|yes|o|oui)\s*$/i,
     no: /^\s*(n|no|non)\s*$/i,
+    choose: /^\s*(c|choose|choisir)\s*$/i,
     details: /^\s*(d|details?|détails?|detail)\s*$/i,
     done: (n, left) => (left ? `${n} approved. ${left} left stopped: they will not run until you approve them.` : `${n} approved. Everything runs again.`),
     reopen: (line) => `To come back to it later: in a Claude conversation, say "approve what waits in my brain". Or paste this in a terminal: ${line}`,
@@ -804,13 +994,28 @@ const SAY = {
     intro: [
       "Des programmes de votre brain sont nouveaux sur cet ordinateur, ou ont changé. Par sécurité, ils ne tournent pas tant que vous n'avez pas dit oui.",
       "Pour chacun, tapez oui pour l'approuver ou non pour le laisser à l'arrêt, puis Entrée. Tapez détails pour voir d'abord ses fichiers et ses outils.",
+      "Quand plusieurs attendent pour la même raison, ils sont demandés ensemble : oui les approuve tous, choisir vous laisse décider un par un.",
     ],
     ask: "  L'approuver ? (oui / non / détails) ",
     again: "  Tapez oui, non ou détails.",
-    skillsAtOnce: (names) => [`${names.length} de vos skills attendent d'être montrées à Claude sur cet ordinateur :`, `  ${names.join(", ")}`, "  Une skill ne lance rien toute seule : Claude la suit quand vous l'appelez."],
-    askAll: "  Les approuver toutes d'un coup ? (oui / non : les voir une par une) ",
+    askGroup: "  Tout approuver ? (oui / non / choisir / détails) ",
+    againGroup: "  Tapez oui, non, choisir ou détails.",
+    askOne: (i, what) => `  ${i}. ${what} : l'approuver ? (oui / non) `,
+    againOne: "  Tapez oui ou non.",
+    groupChanged: (files) => (files.length === 1 ? `Le fichier ${files[0]} a changé depuis votre accord` : `${files.length} fichiers ont changé depuis votre accord (${files.join(", ")})`),
+    whatChanged: (removed, added) => `Ce qui a changé (${removed} ligne${removed > 1 ? "s" : ""} retirée${removed > 1 ? "s" : ""}, ${added} ajoutée${added > 1 ? "s" : ""}) :`,
+    moreLines: (n) => `... et ${n} autre${n > 1 ? "s" : ""} ligne${n > 1 ? "s" : ""}`,
+    groupRuns: (n) => `${n} éléments de votre brain s'en servent, et attendent votre accord pour tourner de nouveau :`,
+    groupNew: {
+      guard: (n) => `${n} garde-fous sont nouveaux sur cet ordinateur :`,
+      skill: (n) => `${n} de vos skills attendent d'être montrées à votre IA sur cet ordinateur :`,
+      source: (n) => `${n} programmes de votre brain sont nouveaux sur cet ordinateur :`,
+      watch: (n) => `${n} dossiers suivis sont nouveaux sur cet ordinateur :`,
+    },
+    skillNote: "Une skill ne lance rien toute seule : votre IA la suit quand vous l'appelez.",
     yes: /^\s*(o|oui|y|yes)\s*$/i,
     no: /^\s*(n|non|no)\s*$/i,
+    choose: /^\s*(c|choisir|choose)\s*$/i,
     details: /^\s*(d|d[ée]tails?|details?)\s*$/i,
     done: (n, left) => (left ? `${n} approuvé(s). ${left} reste(nt) à l'arrêt : ${left === 1 ? "il ne tournera pas" : "ils ne tourneront pas"} tant que vous ne l'aurez pas approuvé.` : `${n} approuvé(s). Tout tourne de nouveau.`),
     reopen: (line) => `Pour y revenir plus tard : dans une conversation Claude, dites « approuve ce qui attend dans mon brain ». Ou collez ceci dans un terminal : ${line}`,
@@ -858,7 +1063,7 @@ const lang = () => {
   return l === "fr" ? "fr" : "en";
 };
 
-/** Shows each thing that waits and asks the person, one by one. In a terminal only. */
+/** Shows what waits and asks the person, cause by cause (see "the causes"). In a terminal only. */
 async function guide() {
   const W = SAY[lang()];
   const p = await pending();
@@ -869,56 +1074,108 @@ async function guide() {
   }
   console.log(`${W.intro.join("\n")}\n`);
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const ask = (q) => new Promise((done) => rl.question(q, done));
+  // THE ANSWERS, LINE BY LINE (2026-12-06). At a keyboard a line typed before
+  // its question is dropped: nothing is approved by an answer given ahead.
+  // Without one (a bench, on a throwaway home) the lines arrive at once and
+  // are kept in their order. WHEN THE ANSWERS END (a window closed, a bench
+  // out of lines), the asking stops there: what was not answered stays waiting.
+  const typed = Boolean(process.stdin.isTTY);
+  /** @type {string[]} */
+  const ahead = [];
+  /** @type {((a: string | null) => void) | null} */
+  let waiter = null;
+  let ended = false;
+  rl.on("line", (l) => {
+    if (waiter) waiter(l);
+    else if (!typed) ahead.push(l);
+  });
+  rl.on("close", () => {
+    ended = true;
+    waiter?.(null);
+  });
+  /** @param {string} q @returns {Promise<string | null>} the line answered, or null once the answers ended */
+  const ask = (q) =>
+    new Promise((done) => {
+      if (ahead.length) {
+        console.log(q);
+        return void done(/** @type {string} */ (ahead.shift()));
+      }
+      if (ended) return void done(null);
+      waiter = (a) => {
+        waiter = null;
+        done(a);
+      };
+      rl.setPrompt(q);
+      rl.prompt();
+    });
   // ENTER ALONE IS NO ANSWER (2026-11-29): it left everything waiting for a
-  // person who took it for a yes. Only yes, no or details are taken.
-  const answer = async (q, detail) => {
+  // person who took it for a yes. Only the answers the question names are taken.
+  /** @returns {Promise<boolean | "choose" | null>} null: the answers ended */
+  const answer = async (q, { detail, choose, again = W.again } = {}) => {
     for (;;) {
-      const a = String(await ask(q));
+      const a = await ask(q);
+      if (a === null) return null;
       if (W.yes.test(a)) return true;
       if (W.no.test(a)) return false;
+      if (choose && W.choose.test(a)) return "choose";
       if (detail && W.details.test(a)) {
         console.log(detail.length ? detail.map((l) => `  ${l}`).join("\n") : "  -");
         continue;
       }
-      console.log(W.again);
+      console.log(again);
     }
-  };
-  let approved = 0;
-  let n = 0;
-  const one = async (item, yes) => {
-    n++;
-    const w = plain(item, W);
-    console.log(`${n}/${p.count}  ${w.what}\n  ${w.does}.\n  ${w.why}`);
-    if (await answer(W.ask, w.detail)) {
-      await yes();
-      approved++;
-    }
-    console.log("");
   };
   const executive = p.guards.length || p.skills.length || p.scripts.length ? await import("./executive.mjs") : null;
-  for (const g of p.guards) await one({ kind: "guard", ...g }, () => executive.trust("guard", g.file));
-  // Many skills at once (a computer that has just received the brain): one yes for all, or one by one.
-  let skills = p.skills;
-  if (skills.length > 3) {
-    console.log(W.skillsAtOnce(skills.map((s) => s.name)).join("\n"));
-    if (await answer(W.askAll)) {
-      for (const s of skills) executive.trust("skill", s.folder);
-      approved += skills.length;
-      n += skills.length;
-      skills = [];
+  /** Approves one thing; says why when it could not be. */
+  const yes = (item) => {
+    let r = null;
+    if (item.kind === "guard") r = executive.trust("guard", item.file);
+    else if (item.kind === "skill") r = executive.trust("skill", item.folder);
+    else if (item.kind === "scripts") r = executive.trust("scripts", "scripts");
+    else if (item.kind === "source") approveSource(item.name, "person");
+    else if (item.kind === "data") approve([["data", item.scheme, dataPrint(registry()[item.scheme])]], "person");
+    else approveWatch([item.folder], "person");
+    if (r?.ok === false) console.log(`  ${safe(r.error)}`);
+    return r?.ok !== false;
+  };
+  // BY CAUSE (see "the causes"): what waits for the same reason is one question.
+  const groups = await causes(p);
+  let approved = 0;
+  let stopped = false;
+  for (const [g, group] of groups.entries()) {
+    if (stopped) break;
+    const head = `${g + 1}/${groups.length}  `;
+    if (group.items.length === 1) {
+      const w = plain(group.items[0], W);
+      console.log(`${head}${w.what}\n  ${w.does}.\n  ${w.why}`);
+      const a = await answer(W.ask, { detail: w.detail });
+      if (a === null) stopped = true;
+      else if (a && yes(group.items[0])) approved++;
+      console.log("");
+      continue;
+    }
+    const w = groupWords(group, W);
+    console.log(`${head}${w.title}\n${w.body.map((l) => `  ${l}`).join("\n")}`);
+    const a = await answer(W.askGroup, { detail: w.detail, choose: true, again: W.againGroup });
+    if (a === null) stopped = true;
+    else if (a === true) {
+      for (const item of group.items) if (yes(item)) approved++;
+    } else if (a === "choose") {
+      for (const [i, item] of group.items.entries()) {
+        const one = await answer(W.askOne(i + 1, w.each[i].what), { again: W.againOne });
+        if (one === null) {
+          stopped = true;
+          break;
+        }
+        if (one && yes(item)) approved++;
+      }
     }
     console.log("");
   }
-  for (const s of skills) await one({ kind: "skill", ...s }, () => executive.trust("skill", s.folder));
-  for (const s of p.scripts) await one({ kind: "scripts", ...s }, () => executive.trust("scripts", "scripts"));
-  for (const s of p.sources) await one({ ...s, kind: "source", sourceKind: s.kind }, () => approveSource(s.name, "person"));
-  for (const d of p.data) await one({ kind: "data", ...d }, () => approve([["data", d.scheme, dataPrint(registry()[d.scheme])]], "person"));
-  for (const f of p.watch) await one({ kind: "watch", folder: f, why: "never approved on this computer" }, () => approveWatch([f], "person"));
   const left = p.count - approved;
   console.log(W.done(approved, left));
   if (left) console.log(W.reopen(handLine()));
-  await ask(W.close);
+  if (!stopped) await ask(W.close);
   rl.close();
   return { ok: true, approved, left };
 }
@@ -964,11 +1221,17 @@ async function main() {
     console.log(JSON.stringify(o, null, 2));
     if (o.ok === false) process.exitCode = 1;
   };
-  if (a[0] === "state") out(await pending());
+  if (a[0] === "state" && a.includes("--causes")) {
+    // What waits, by cause: what a page or a status shows instead of one line a thing.
+    const p = await pending();
+    const thing = (i) => `${i.kind}:${nameOf(i)}`;
+    out({ ok: true, count: p.count, causes: (await causes(p)).map(({ items, ...c }) => ({ ...c, things: items.map(thing) })) });
+  } else if (a[0] === "state") out(await pending());
   else if (a[0] === "chat") out(hasBrain() ? await chatApprove() : { ok: false, error: "no brain set up on this computer yet" });
   else if (a[0] === "window") out({ ...openWindow(a.includes("--dry")), waiting: (await pending()).count });
   else if (a[0] === "guide") {
-    if (process.stdin.isTTY && process.stdout.isTTY) await guide();
+    // (A bench answers it without a keyboard, on its throwaway home: personAsks.)
+    if (personAsks()) await guide();
     else {
       console.error(SAY[lang()].noTty);
       process.exitCode = 1;
