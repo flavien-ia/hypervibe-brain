@@ -32,7 +32,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .check input { width: 12px; height: 12px; margin: 0; accent-color: #9aa0d0; cursor: pointer; }
 /* A layer that could not be loaded says so for a few seconds, to the right of its name. */
 .check-error { margin-left: auto; color: #ff8a8a; font-size: 10.5px; }
-#recenter { position: fixed; right: 14px; bottom: 14px; z-index: 5; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); }
+#recenter { position: fixed; right: 14px; bottom: 14px; z-index: 5; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 50%; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); }
 #recenter:hover { color: var(--text); border-color: #9aa0d0; }
 #activity-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 0; border: 0; background: none; text-align: left; font-weight: 600; }
 .chevron { width: 8px; height: 8px; flex: none; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin-top: -4px; transition: transform 0.15s; }
@@ -66,9 +66,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* How the two floors are seen (Executive view, 2026-11-22). */
 #floors { position: fixed; right: 62px; bottom: 14px; z-index: 5; display: flex; align-items: flex-end; gap: 8px; }
 #floors[hidden] { display: none; }
-#floors-reset { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel, rgba(18, 19, 38, 0.92)); color: var(--muted); cursor: pointer; }
+#floors-reset { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 50%; background: var(--panel, rgba(18, 19, 38, 0.92)); color: var(--muted); cursor: pointer; }
 #floors-reset:hover, #floors-tools:hover { color: var(--text); border-color: #9aa0d0; }
-#floors-tools { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel, rgba(18, 19, 38, 0.92)); color: var(--muted); cursor: pointer; }
+#floors-tools { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 50%; background: var(--panel, rgba(18, 19, 38, 0.92)); color: var(--muted); cursor: pointer; }
 #floors-tools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #floors-tools .as-rings, #floors-tools.rings .as-floor { display: none; }
 #floors-tools.rings .as-rings { display: block; }
@@ -144,12 +144,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bullet { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 
 #filters { width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); backdrop-filter: blur(8px); overflow: hidden; }
-#filters-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; border: 0; background: none; padding: 6px 10px; color: var(--text); font-size: 12px; cursor: pointer; }
-#filters-head:hover { background: rgba(255, 255, 255, 0.05); }
-#filters-arrow { transition: transform 0.2s; color: var(--muted); }
-#filters.closed #filters-arrow { transform: rotate(-90deg); }
-#filters.closed #filters-body { display: none; }
-#filters-body { display: flex; flex-direction: column; gap: 6px; padding: 2px 8px 9px; }
+/* Closed, the box is not drawn: its button stands beside the views (#open-filters), and the box opens under it. */
+#filters.closed { display: none; }
+#filters-body { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 9px; }
 #filters .check { background: none; padding: 2px 2px; }
 .filter-title { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
 .filter-title svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
@@ -221,10 +218,15 @@ body.dimmed #background { opacity: 0.1; }
 .history-link { color: inherit; text-decoration: none; cursor: pointer; }
 .history-link:hover { text-decoration: underline; }
 /* Redo the territories: a small round button to the right of the views, outside their width (nothing moves when it appears). */
-#views-row { position: relative; }
-#redo-territories { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); cursor: pointer; }
+/* The views, then the round buttons that go with them: the filters, and the territories cut again. The switch keeps
+   the width of the column; the buttons stand at its right. */
+#views-row { position: relative; display: flex; align-items: center; gap: 6px; }
+#views-row #views { flex: 0 0 100%; }
+#open-filters, #redo-territories { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); cursor: pointer; }
 #redo-territories[hidden] { display: none; }
-#redo-territories:hover { color: var(--text); border-color: #9aa0d0; }
+#open-filters:hover, #redo-territories:hover { color: var(--text); border-color: #9aa0d0; }
+#open-filters[aria-expanded="true"] { color: var(--text); border-color: #9aa0d0; }
+#open-filters svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #redo-territories svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #redo-territories.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -289,7 +291,7 @@ body.dimmed #background { opacity: 0.1; }
 /* Folded, the activity panel is a round button: its border lights up on hover, like the others. */
 #activity.folded:hover, #activity.folded:focus-within { border-color: #9aa0d0; }
 /* The buttons of the index and of the keys, next to the search at the top. */
-#open-index, #open-keys { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); cursor: pointer; }
+#open-index, #open-keys { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--panel); color: var(--muted); backdrop-filter: blur(8px); cursor: pointer; }
 #open-index:hover, #open-keys:hover { color: var(--text); border-color: #9aa0d0; }
 #open-index svg, #open-keys svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 #open-index circle { fill: currentColor; stroke: none; }
@@ -597,7 +599,6 @@ body.page-open #build { display: none; }
    root; a property it does not set leaves the panel where these rules alone
    put it. What is given less than its height scrolls ("squeezed"). */
 #filters { display: flex; flex-direction: column; max-height: var(--filters-max, none); }
-#filters-head { flex: none; }
 #filters-body { min-height: 0; }
 #filters.squeezed #filters-body { overflow-y: auto; }
 #alerts { right: var(--alerts-right, 70px); max-height: var(--alerts-max, none); }
@@ -608,6 +609,7 @@ body.page-open #build { display: none; }
   /* One column at the top: the views and the index, the search, then the filters across the width. */
   #left { display: contents; }
   #views-row { order: 1; margin-right: auto; }
+  #views-row #views { flex: 0 1 auto; }
   #open-index, #open-keys { order: 2; }
   #install { order: 3; }
   .search { order: 4; flex: 1 1 100%; margin-left: 0; }

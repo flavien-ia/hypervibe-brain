@@ -2724,6 +2724,24 @@ const server = createServer(async (req, res) => {
           return void res.end();
         }
       }
+      // ASKED FOR FROM THE OTHER NAME OF THIS COMPUTER (2026-12-06). The view
+      // lives at 127.0.0.1 and its accord page at localhost: two sites for a
+      // browser, which does not send a page's cookie (SameSite=Strict) with
+      // a navigation the other site started, even right after a code gave
+      // it. The person then read "this window is not connected" for four
+      // seconds, each way. The document asks for itself again instead
+      // (again.js: the same address, marked), a navigation of its own that
+      // carries the cookie. Nothing is given by this: with no cookie the
+      // second time, it is the screen that says how to open the view.
+      if (!known && req.headers["sec-fetch-site"] === "cross-site" && query.get("again") === null) {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        return void res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Second brain</title><script src="/again.js"></script><noscript><meta http-equiv="refresh" content="0;url=${p}?again=1"></noscript></head><body style="background:#1a1611"></body></html>`);
+      }
+      // (Asked again and known: the mark leaves the address.)
+      if (known && query.get("again") !== null) {
+        res.writeHead(302, { location: p, "cache-control": "no-store" });
+        return void res.end();
+      }
       if (!known) {
         lastUnconnected = Date.now();
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });

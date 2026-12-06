@@ -85,7 +85,7 @@ let token = "";
  * One request, written as its sender would: where it connects (the address by
  * number, or ::1), the Host and the Origin it says, the token or a cookie.
  * @param {string} method @param {string} path
- * @param {{ to?: string, host?: string, origin?: string | null, token?: boolean, cookie?: string, body?: unknown, type?: string }} [o]
+ * @param {{ to?: string, host?: string, origin?: string | null, token?: boolean, cookie?: string, body?: unknown, type?: string, headers?: Record<string, string> }} [o]
  */
 const call = (method, path, o = {}) =>
   new Promise((done) => {
@@ -95,6 +95,7 @@ const call = (method, path, o = {}) =>
       ...(o.origin === null ? {} : { origin: o.origin ?? DOOR }),
       ...(o.token === false ? {} : { "x-brain-token": token }),
       ...(o.cookie ? { cookie: o.cookie } : {}),
+      ...(o.headers ?? {}),
       ...(method === "POST" ? { "content-type": o.type ?? "application/json", "content-length": Buffer.byteLength(body) } : {}),
     };
     const req = request({ host: o.to ?? "127.0.0.1", port: PORT, method, path, headers, timeout: 20_000 }, (res) => {
@@ -169,6 +170,15 @@ try {
   check("the same code a second time gives nothing", !(await call("GET", `/accord.html?code=${code}`, { token: false, origin: null })).headers["set-cookie"]);
   page = await call("GET", "/accord.html", { token: false, cookie, origin: null });
   check("with its cookie: the page, its script and its one button", page.status === 200 && page.text.includes('src="accord.js"') && page.text.includes('id="allow"') && /frame-ancestors 'none'/.test(String(page.headers["content-security-policy"])), page.text.slice(0, 200));
+  // From the view at 127.0.0.1 to this page at localhost (and back), a browser sends no cookie with the navigation: the document asks for itself again.
+  const crossed = { "sec-fetch-site": "cross-site" };
+  page = await call("GET", "/accord.html", { token: false, origin: null, headers: crossed });
+  check("reached from the other name of this computer, without its cookie: it asks for itself again, and is given nothing", page.status === 200 && page.text.includes('src="/again.js"') && !page.headers["set-cookie"] && !page.text.includes(token) && !page.text.includes("accord.js"), page.text.slice(0, 300));
+  check("the file that asks again keeps what follows the #", (await call("GET", "/again.js", { token: false, origin: null })).text.includes("?again=1${location.hash}"));
+  page = await call("GET", "/accord.html?again=1", { token: false, cookie, origin: null, headers: crossed });
+  check("asked again with its cookie: the page, at its address without the mark", page.status === 302 && page.headers.location === "/accord.html" && !page.headers["set-cookie"], JSON.stringify(page.headers));
+  page = await call("GET", "/accord.html?again=1", { token: false, origin: null, headers: crossed });
+  check("asked again without a cookie: the screen that says how to open the view, never a loop", page.status === 200 && !page.text.includes("again.js") && !page.text.includes("accord.js") && !page.headers["set-cookie"], page.text.slice(0, 200));
   const main = (await call("GET", "/index.html", { token: false, cookie, origin: null })).text;
   check("the view's own page carries the banner, hidden until something waits", /<section id="accord-banner" hidden/.test(main) && main.includes('id="accord-banner-open"'));
   for (const file of ["/accord.js", "/accord-banner.js"]) check(`${file} is served`, (await call("GET", file, { token: false, origin: null })).status === 200);

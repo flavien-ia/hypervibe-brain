@@ -890,7 +890,6 @@ async function layoutChecks(PAGE, load) {
         "#activity": panel("activity", { top: activityTop, left: 10, width: 320, height: H - 10 - activityTop }),
         "#open-settings": panel("open-settings", { height: 40, width: 40, left: 11 }),
         "#filters": panel("filters", { top: 53, left: 10, width: 228, height: 420, frame: 2 }),
-        "#filters-head": panel("filters-head", { height: 28 }),
         "#filters-body": panel("filters-body", { height: 390, content: 390 }),
         "#alerts": panel("alerts", { hidden: true }), "#build": panel("build", { hidden: true }), "#welcome": panel("welcome", { hidden: true }), "#floors": panel("floors", { hidden: true }),
         "#views-row": panel("views-row", { top: 10, height: 37 }), ".search": panel("search", { top: 10, height: 32 }), "#open-index": panel("open-index", { top: 10, height: 34 }), "#open-keys": panel("open-keys", { top: 10, height: 34 }), "#install": panel("install", { hidden: true }),
@@ -917,7 +916,6 @@ async function layoutChecks(PAGE, load) {
       "#activity": panel("activity", { top: 410, left: 10, width: 301, height: 180 }),
       "#open-settings": panel("open-settings", { height: 40, width: 40, left: 11 }),
       "#filters": panel("filters", { top: 94, left: 10, width: 355, height: 420, frame: 2 }),
-      "#filters-head": panel("filters-head", { height: 28 }),
       "#filters-body": panel("filters-body", { height: 390, content: 390 }),
       "#alerts": panel("alerts", { height: 220, content: 220 }), "#build": panel("build", { height: 300, content: 298, frame: 2 }), "#welcome": panel("welcome", { height: 110, content: 110 }), "#floors": panel("floors", { hidden: true }),
     };

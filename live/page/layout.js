@@ -54,7 +54,7 @@ export function arrangePanels() {
   if (document.body.classList.contains("page-open")) return;
   const H = innerHeight, W = innerWidth;
   const narrow = NARROW.matches;
-  const activity = $("#activity"), wheel = $("#open-settings"), filters = $("#filters"), head = $("#filters-head"), body = $("#filters-body");
+  const activity = $("#activity"), wheel = $("#open-settings"), filters = $("#filters"), body = $("#filters-body");
   const alerts = $("#alerts"), build = $("#build"), welcome = $("#welcome"), floors = $("#floors");
 
   // On a narrow window the floors stand above the button that recentres:
@@ -70,9 +70,12 @@ export function arrangePanels() {
   const wheelTop = below.top - GAP - wheel.offsetHeight;
 
   // The filters box goes down at most to what stands under it (`edge`); its body scrolls past that.
-  const top = filters.getBoundingClientRect().top;
-  const frame = filters.offsetHeight - filters.clientHeight;
+  // (Closed, the box is not drawn at all, since 2026-12-06 its button stands beside the views: what stands
+  // under the bar then starts under the bar itself.)
   const closed = filters.classList.contains("closed");
+  const underBar = () => Math.max(0, ...["#views-row", ".search", "#open-index", "#open-keys", "#install"].map((s) => $(s)).filter((el) => el && shown(el)).map((el) => el.getBoundingClientRect().bottom));
+  const top = closed ? underBar() : filters.getBoundingClientRect().top;
+  const frame = closed ? 0 : filters.offsetHeight - filters.clientHeight;
   let edge = wheelTop - GAP;
 
   if (narrow) {
@@ -86,7 +89,7 @@ export function arrangePanels() {
     const sum = (/** @type {number[]} */ list) => list.reduce((a, b) => a + b, 0);
     const gaps = GAP * Math.max(0, stack.length - 1);
     const bodyLeast = closed ? 0 : Math.min(natural(body), FILTERS_LEAST);
-    const above = top + frame + head.offsetHeight + GAP;
+    const above = top + frame + GAP;
     const room = Math.max(0, edge - above - (edge - above - gaps - bodyLeast >= sum(least) ? bodyLeast : 0) - gaps);
     const share = sum(want) > room ? Math.max(0, room - sum(least)) / (sum(want) - sum(least) || 1) : 1;
     for (const el of [alerts, build, welcome]) {
@@ -125,8 +128,8 @@ export function arrangePanels() {
 
   // The filters box: down to the edge, its body scrolling past it.
   const space = edge - top;
-  const tight = !closed && frame + head.offsetHeight + natural(body) > space;
-  put("--filters-max", tight ? Math.max(space, frame + head.offsetHeight) : null);
+  const tight = !closed && frame + natural(body) > space;
+  put("--filters-max", tight ? Math.max(space, frame) : null);
   filters.classList.toggle("squeezed", tight);
 }
 

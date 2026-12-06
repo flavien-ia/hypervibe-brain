@@ -41,12 +41,18 @@
     details.more dl { margin: 6px 0 0; font-size: 13px; }
     details.more dt { color: var(--muted); margin-top: 6px; }
     details.more dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-    #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px; border-top: 1px solid var(--border); background: var(--panel); backdrop-filter: blur(8px); }
-    #bar[hidden] { display: none; }
-    #bar .inner { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+    /* (Its own name: "#bar" is the top bar of the view, which the theme places.) */
+    #accord-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px; border-top: 1px solid var(--border); background: var(--panel); backdrop-filter: blur(8px); }
+    #accord-bar[hidden] { display: none; }
+    #accord-bar .inner { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
     #hint { flex: 1; min-width: 200px; margin: 0; color: var(--muted); font-size: 13.5px; }
     button.main { border: 0; border-radius: 9px; padding: 11px 20px; background: var(--green); color: #10131f; font: inherit; font-weight: 700; cursor: pointer; }
     button.main:disabled { opacity: 0.45; cursor: default; }
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 6px; }
+    .top h1 { margin: 0; }
+    button.back { border: 1px solid var(--border); border-radius: 999px; padding: 8px 16px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+    button.back:hover { border-color: rgba(255, 255, 255, 0.35); }
+    button.back.main { border: 0; border-radius: 9px; padding: 11px 20px; background: var(--green); color: #10131f; font-weight: 700; }
     #result { margin: 0 0 18px; padding: 12px 16px; border: 1px solid var(--border); border-left: 3px solid var(--green); border-radius: 10px; background: var(--panel); }
     #result.failed { border-left-color: var(--red); }
     #result[hidden], .notice[hidden], .setup[hidden] { display: none; }
@@ -54,7 +60,10 @@
 </head>
 <body class="accord-page">
   <main>
-    <h1 id="title" data-i18n="accordPageTitle">What waits for your OK</h1>
+    <div class="top">
+      <h1 id="title" data-i18n="accordPageTitle">What waits for your OK</h1>
+      <button class="back" id="back" type="button" data-i18n="accordBack">Back to my brain</button>
+    </div>
     <p class="meta" id="meta" data-i18n="accordLoading">Reading what waits…</p>
     <p class="notice" id="key-notice" hidden></p>
     <p id="result" hidden role="status" aria-live="polite"></p>
@@ -65,7 +74,7 @@
     </section>
     <div id="causes"></div>
   </main>
-  <div id="bar" hidden>
+  <div id="accord-bar" hidden>
     <div class="inner">
       <p id="hint" data-i18n="accordAllowHint">Your computer will ask for your fingerprint, your face or its code.</p>
       <button class="main" id="allow" type="button">Allow</button>
