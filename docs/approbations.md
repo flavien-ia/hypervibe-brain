@@ -79,7 +79,11 @@ La vue en direct dit maintenant ce qui attend. Un **bandeau** sous sa barre anno
 
 Cela renverse, pour l'accord seulement, la décision du 27 novembre 2026 (aucune route de la vue ne donnait d'accord, parce qu'une route ne distingue pas la personne d'un programme de son compte) : ce que ces routes reçoivent n'est pas un clic mais une signature, revérifiée à chaque lancement. Aucune route ne met toujours un garde-fou en pause.
 
-Un essai à la main, avec le vrai geste de l'ordinateur sur un brain jetable : `node tests/essai-accord.mjs`.
+**Un brain qui arrive** (rien de ce qui attend n'a jamais été autorisé sur l'ordinateur) a son premier écran : ce qu'il apporte, en une phrase (« Ce brain arrive avec 12 programmes, 3 garde-fous et 35 skills »), et deux choix, « Tout autoriser » ou « Choisir », qui montre la liste par cause. Le démarrage d'un brain qui arrive y mène (`/brain:start`, « A brain that arrives on a computer »).
+
+**Ouvrir la page depuis une conversation** : `node scripts/live.mjs accord` démarre la vue si besoin et ouvre la page d'accord dans le navigateur, avec son code. Les refus qui demandent le geste (le lanceur d'un garde-fou, la confirmation dans la conversation, le terminal) donnent cette commande à l'IA, et `trust.mjs state` la donne dans `page` dès que quelque chose attend.
+
+Un essai à la main, avec le vrai geste de l'ordinateur sur un brain jetable : `node tests/essai-accord.mjs` (`--arrival` pour le premier écran d'un brain qui arrive).
 
 ## Un garde-fou n'est plus lancé directement
 

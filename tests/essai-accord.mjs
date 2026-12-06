@@ -1,7 +1,11 @@
 // tests/essai-accord.mjs - The accord page tried BY HAND, with the real gesture
 // of the computer, on a THROWAWAY brain. Never run by the bench:
 //
-//   node tests/essai-accord.mjs [--en] [--port <n>] [--no-open]
+//   node tests/essai-accord.mjs [--en] [--arrival] [--port <n>] [--no-open]
+//
+// --arrival: the brain of the trial has just arrived on the computer (nothing
+// of it was ever allowed here): the accord page then shows its first screen,
+// what the brain brings and two choices, allow everything or choose.
 //
 // WHY (2026-12-06). The bench plays the authenticator itself: it checks every
 // refusal, and cannot check that a real browser, with the real reader of a
@@ -65,12 +69,14 @@ source("notes", FR ? "Lit les notes prises dans la journée." : "Reads the notes
 git("init", "-q");
 git("add", "-A");
 git("commit", "-q", "-m", FR ? "Les trois lectures du soir" : "The three evening readings");
-// Approved in the terminal, before any key: what a computer in service looks like.
-node("trust.mjs", ["guide"], "oui\noui\noui\n");
-// Then the shared file changes (two lines), a program arrives, and a guard.
-writeFileSync(join(BRAIN, "scripts", "vault.mjs"), 'export const VAULT = "~/.hypervibe/vault/vault.mjs";\nexport const call = (name) => `node ${VAULT} get ${name}`;\n', "utf8");
-git("add", "-A");
-git("commit", "-q", "-m", FR ? "Le coffre a une adresse unique" : "The vault has one address");
+if (!process.argv.includes("--arrival")) {
+  // Approved in the terminal, before any key: what a computer in service looks like.
+  node("trust.mjs", ["guide"], "oui\noui\noui\n");
+  // Then the shared file changes (two lines), a program arrives, and a guard.
+  writeFileSync(join(BRAIN, "scripts", "vault.mjs"), 'export const VAULT = "~/.hypervibe/vault/vault.mjs";\nexport const call = (name) => `node ${VAULT} get ${name}`;\n', "utf8");
+  git("add", "-A");
+  git("commit", "-q", "-m", FR ? "Le coffre a une adresse unique" : "The vault has one address");
+}
 source(FR ? "meteo" : "weather", FR ? "Note le temps qu'il fait chaque matin." : "Notes the weather every morning.", false);
 mkdirSync(join(BRAIN, "executive", "guards"), { recursive: true });
 writeFileSync(join(BRAIN, "executive", "guards", "send-guard.mjs"), `// ${FR ? "Rien ne part sans la personne : refuse toute commande d'envoi." : "Nothing is sent without the person: refuses any sending command."}\nimport { readFileSync } from "node:fs";\nconst input = JSON.parse(readFileSync(0, "utf8"));\nif (String(input.tool_input?.command ?? "").includes("send")) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "no" } }));\n`, "utf8");

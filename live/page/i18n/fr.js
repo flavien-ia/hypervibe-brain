@@ -885,6 +885,16 @@ const fr = {
   accordPaths: "Il ouvre",
   accordAllow: (n) => (n === 1 ? "Autoriser" : `Autoriser ces ${n} éléments`),
   accordAllowNone: "Coche au moins un élément",
+  // Un brain qui arrive sur un ordinateur : ce qu’il apporte, puis deux choix.
+  accordArrivalTitle: (parts) => {
+    const words = parts.map(([kind, n]) => ({ source: `${n} programme${s(n)}`, guard: `${n} garde-fou${s(n)}`, skill: `${n} skill${s(n)}`, data: `${n} source${s(n)} de données`, watch: `${n} dossier${s(n)} suivi${s(n)}`, scripts: "tes scripts" }[kind] ?? `${n}`));
+    return `Ce brain arrive avec ${words.length > 1 ? `${words.slice(0, -1).join(", ")} et ${words.at(-1)}` : (words[0] ?? "")}`;
+  },
+  accordArrivalText: "Ils tourneraient tout seuls sur cet ordinateur. Autorise tout d’un geste, ou choisis.",
+  accordArrivalTextNoGesture: "Ils tourneraient tout seuls sur cet ordinateur. Aucun ne tourne tant que tu n’as pas dit oui.",
+  accordAllowAll: "Tout autoriser",
+  accordChoose: "Choisir",
+  accordSeeDetail: "Voir le détail",
   accordAllowHint: "Ton ordinateur va te demander ton empreinte digitale, ton visage ou son code.",
   accordWaiting: "En attente de ton geste…",
   accordDone: (n) => (n === 1 ? "Autorisé. Ça tourne de nouveau." : `${n} autorisés. Ça tourne de nouveau.`),

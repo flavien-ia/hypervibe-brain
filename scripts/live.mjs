@@ -15,6 +15,8 @@
 //   node scripts/live.mjs on [--dry-run]    start it with the session, and now
 //   node scripts/live.mjs off [--dry-run]   no longer with the session, and stop it
 //   node scripts/live.mjs open [--dry-run]  start it if needed, then open its window
+//   node scripts/live.mjs accord [--dry-run] start it if needed, then open the page where the person gives
+//                                           their accord to what waits (see THE ACCORD PAGE)
 //   node scripts/live.mjs state             one JSON line: installed, running, port, brain, version
 //                                           (turnedOff: the person turned it off, and when)
 //   node scripts/live.mjs start | stop      the server alone, the session's startup untouched
@@ -584,11 +586,34 @@ async function open() {
   return { ...started, opened: plan.how };
 }
 
-const commands = { on, off, open, state, start, stop };
+/**
+ * THE ACCORD PAGE (2026-12-06, live/server.mjs "the person's accord"): what
+ * waits for the person's accord on this computer, and the computer's own
+ * gesture to give it. It lives at the NAME localhost (the gesture is bound to
+ * it; the browser refuses it at 127.0.0.1), so it is opened with a code like
+ * the view itself, in a window of the browser (never the installed app, whose
+ * address is the view's). What follows the "#" tells the page where the view
+ * lives, for its way back.
+ */
+async function accord() {
+  const page = `http://localhost:${PORT}/accord.html`;
+  if (DRY) {
+    const w = await who();
+    if (refusal(w)) return { ok: false, error: refusal(w), port: PORT };
+    return { ok: true, dryRun: true, wouldStart: w.kind === "free", wouldOpen: "accord", url: page };
+  }
+  const started = await start();
+  if (!started.ok) return started;
+  const code = /[?&]code=([0-9a-f]{16,})/.exec(await addressWithCode())?.[1];
+  openWindow(await windowPlan(`${page}${code ? `?code=${code}` : ""}#back=${encodeURIComponent(VIEW_URL.replace(/\/$/, ""))}`, { app: false }));
+  return { ...started, opened: "accord", url: page };
+}
+
+const commands = { on, off, open, accord, state, start, stop };
 if (commands[command]) {
   out(await commands[command]());
   // (The window's browser was started detached: nothing holds this script.)
 } else {
-  console.log("usage: live.mjs on | off | open | state | start | stop   [--dry-run]");
+  console.log("usage: live.mjs on | off | open | accord | state | start | stop   [--dry-run]");
   process.exitCode = 2;
 }

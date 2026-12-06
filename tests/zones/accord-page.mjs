@@ -183,6 +183,9 @@ try {
   check("the view's own page carries the banner, hidden until something waits", /<section id="accord-banner" hidden/.test(main) && main.includes('id="accord-banner-open"'));
   for (const file of ["/accord.js", "/accord-banner.js"]) check(`${file} is served`, (await call("GET", file, { token: false, origin: null })).status === 200);
 
+  r = node("live.mjs", ["accord", "--dry-run"], { env: { HVBRAIN_DIR: BRAIN } });
+  check("the plugin opens the page for the person from a conversation (live.mjs accord), at localhost", json(r.out)?.ok === true && json(r.out).wouldOpen === "accord" && json(r.out).url === `${DOOR}/accord.html` && json(r.out).wouldStart === false, r.all);
+
   console.log("\nWhat waits, for the banner and the page");
   check("without the token: nothing is said", (await call("GET", "/api/accord/state", { token: false, origin: null })).status === 401);
   let s = await state();

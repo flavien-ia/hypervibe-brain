@@ -34,6 +34,26 @@ let busy = false;
 const unticked = new Set();
 /** Whether this computer can ask for the person's own gesture in this browser; null while not known. @type {boolean | null} */
 let canGesture = null;
+/** On the first screen of a brain that arrives: whether the person asked to choose (the list is then shown). */
+let choosing = false;
+
+/**
+ * A BRAIN THAT ARRIVES (2026-12-06): nothing of what waits was ever allowed on
+ * this computer. Its first screen says what the brain brings, in one
+ * sentence, with two choices: allow everything, or choose (the list by cause,
+ * as for anything else that waits).
+ */
+const arriving = () => Boolean(state && state.count >= 2 && state.causes.every((c) => c.things.every((x) => x.fresh)));
+/** What an arriving brain brings, counted by kind, in the order it is said. @returns {[string, number][]} */
+function brought() {
+  /** @type {Map<string, number>} */
+  const counts = new Map();
+  for (const thing of (state?.causes ?? []).flatMap((c) => c.things)) {
+    const kind = thing.kind === "judge" ? "source" : thing.kind;
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return ["source", "guard", "skill", "data", "watch", "scripts"].filter((k) => counts.has(k)).map((k) => [k, counts.get(k) ?? 0]);
+}
 
 const atDoor = () => location.hostname === "localhost";
 /** @param {ArrayBuffer | ArrayBufferView | null} buffer */
@@ -70,6 +90,8 @@ function say(text, failed = false) {
   box.hidden = !text;
 }
 
+/** Everything that waits, by its name for the server. */
+const everything = () => (state?.causes ?? []).flatMap((c) => c.things.map((x) => x.thing));
 /** The things ticked now, by their name for the server. */
 const ticked = () => (state?.causes ?? []).flatMap((c) => c.things.map((x) => x.thing)).filter((x) => !unticked.has(x));
 
@@ -155,7 +177,7 @@ function drawBar() {
   const bar = $("#accord-bar");
   const button = /** @type {HTMLButtonElement} */ ($("#allow"));
   const n = ticked().length;
-  bar.hidden = !state?.count || !state.keys.registered || Boolean(state.keys.changed) || !atDoor();
+  bar.hidden = !state?.count || !state.keys.registered || Boolean(state.keys.changed) || !atDoor() || (arriving() && !choosing);
   button.disabled = busy || n === 0;
   button.textContent = busy ? t("accordWaiting") : n === 0 ? t("accordAllowNone") : t("accordAllow", n);
 }
@@ -183,6 +205,24 @@ function draw() {
     button.disabled = busy;
     // Until the gesture is on, what waits is still said yes to in a conversation.
     if (canGesture && state.count) setup.append(Object.assign(el("p", t("accordWithoutGesture")), { id: "setup-meanwhile" }));
+  }
+  // A brain that arrives: its first screen, until the person asks to choose.
+  const arrive = atDoor() && arriving();
+  if (!arrive) choosing = false;
+  const first = arrive && !choosing;
+  $("#arrival").hidden = !first;
+  causes.hidden = first;
+  // (The first screen says it itself: the line under the title would say it twice.)
+  $("#meta").hidden = first;
+  if (first) {
+    const yes = state.keys.registered && !state.keys.changed;
+    $("#arrival-title").textContent = t("accordArrivalTitle", brought());
+    $("#arrival-text").textContent = yes ? t("accordArrivalText") : t("accordArrivalTextNoGesture");
+    const all = /** @type {HTMLButtonElement} */ ($("#allow-all"));
+    all.hidden = !yes;
+    all.disabled = busy;
+    all.textContent = busy ? t("accordWaiting") : t("accordAllowAll");
+    $("#choose").textContent = yes ? t("accordChoose") : t("accordSeeDetail");
   }
   let n = 0;
   for (const cause of state.causes) {
@@ -240,9 +280,13 @@ async function turnOn() {
   await refresh();
 }
 
-/** Says yes to what is ticked: one question to the server, one gesture, one answer. */
-async function allow() {
-  const things = ticked();
+/**
+ * Says yes to what is ticked (or to everything, from the first screen of a
+ * brain that arrives): one question to the server, one gesture, one answer.
+ * @param {boolean} [all]
+ */
+async function allow(all = false) {
+  const things = all ? everything() : ticked();
   if (busy || !things.length) return;
   busy = true;
   say("");
@@ -296,7 +340,12 @@ async function start() {
   await startLanguage({ fresh: true });
   $("#back").addEventListener("click", back);
   $("#setup-button").addEventListener("click", turnOn);
-  $("#allow").addEventListener("click", allow);
+  $("#allow").addEventListener("click", () => allow());
+  $("#allow-all").addEventListener("click", () => allow(true));
+  $("#choose").addEventListener("click", () => {
+    choosing = true;
+    draw();
+  });
   await refresh();
   try {
     canGesture = atDoor() && Boolean(window.PublicKeyCredential) && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
