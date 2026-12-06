@@ -121,9 +121,18 @@ export const approval = (kind, name) => {
   const record = approvalOf(cfg, keyOf(kind, name));
   return record && !accordProblem(cfg, presenceHere(cfg), keyOf(kind, name), record) ? record : null;
 };
-/** Why a thing waits when no approval stands for it: never asked here, or approved without the gesture this computer asks for. */
+/**
+ * Why a thing waits when it is as it was approved here, and that approval
+ * does not stand: it bears no gesture of this computer, which asks for one.
+ * ONLY WHAT DID NOT CHANGE IS SAID SO (2026-12-06). A thing that changed
+ * since its approval is said changed first, whether that approval stands or
+ * not: the person reads what changed in it before saying yes. Said otherwise,
+ * it went with "nothing changed in them", into the one question asked right
+ * after the gesture is turned on.
+ */
 export const NEEDS_GESTURE = "approved here without this computer's own gesture, which it now asks for";
-const never = (kind, name) => (keptApproval(kind, name) ? NEEDS_GESTURE : "never approved on this computer");
+/** Why a thing that is as it was approved waits, or null when its approval stands. */
+const stands = (kind, name) => (approval(kind, name) ? null : NEEDS_GESTURE);
 /**
  * Keeps approvals: `list` is [kind, name, record] each. `how` says where each
  * came from ("person", "adopted", "installed", "migration"), in the settings
@@ -247,12 +256,12 @@ export function guardPrint(file, entry) {
 }
 /** Why a guard is not approved as it stands, or null. */
 export function guardPending(file, entry) {
-  const kept = approval("guard", file);
-  if (!kept) return never("guard", file);
+  const kept = keptApproval("guard", file);
+  if (!kept) return "never approved on this computer";
   const now = guardPrint(file, entry);
   if (kept.hash !== now.hash || canonical(kept.files) !== canonical(now.files)) return "changed since its approval";
   if (kept.wiring !== now.wiring) return "its wiring (when it runs, on which tools) changed since its approval";
-  return null;
+  return stands("guard", file);
 }
 
 /** The fingerprint of a folder of the floor: every file of it. */
@@ -287,9 +296,9 @@ export function skillPrint(name) {
  * is asked before the platform is shown a skill it did not have.
  */
 export function skillPending(name) {
-  const kept = approval("skill", name);
-  if (!kept) return never("skill", name);
-  return kept.hash === skillPrint(name).hash ? null : "changed since its approval";
+  const kept = keptApproval("skill", name);
+  if (!kept) return "never approved on this computer";
+  return kept.hash === skillPrint(name).hash ? stands("skill", name) : "changed since its approval";
 }
 
 /**
@@ -305,9 +314,9 @@ export const scriptsPrint = () => ({ hash: folderPrint(join(ROOT, "executive", "
 export const scriptsCount = () => folderPrint(join(ROOT, "executive", "scripts")).count;
 /** Why the scripts may not be LINKED as they stand, or null. */
 export function scriptsPending() {
-  const kept = approval("scripts", "scripts");
-  if (!kept) return never("scripts", "scripts");
-  return kept.hash === scriptsPrint().hash ? null : "changed since its approval";
+  const kept = keptApproval("scripts", "scripts");
+  if (!kept) return "never approved on this computer";
+  return kept.hash === scriptsPrint().hash ? stands("scripts", "scripts") : "changed since its approval";
 }
 
 // ------------------------------------------------------------ the sources
@@ -345,9 +354,9 @@ export function sourceTrusted(name) {
 /** Why a source that runs alone is not approved as it stands, or null. */
 export function sourcePending(name) {
   settle();
-  const kept = approval("source", name);
-  if (!kept) return never("source", name);
-  return kept.hash === sourcePrint(name).hash ? null : "changed since its approval";
+  const kept = keptApproval("source", name);
+  if (!kept) return "never approved on this computer";
+  return kept.hash === sourcePrint(name).hash ? stands("source", name) : "changed since its approval";
 }
 export const approveSource = (name, how) => approve([["source", name, sourcePrint(name)]], how);
 
@@ -399,9 +408,9 @@ const needsApproval = (def) => Boolean(def) && def.adapter !== "catalogue";
 export function dataPending(scheme, def = registry()[scheme]) {
   if (!needsApproval(def)) return null;
   settle();
-  const kept = approval("data", scheme);
-  if (!kept) return never("data", scheme);
-  return kept.hash === dataPrint(def).hash ? null : "it names another service, other keys or another file than when it was approved";
+  const kept = keptApproval("data", scheme);
+  if (!kept) return "never approved on this computer";
+  return kept.hash === dataPrint(def).hash ? stands("data", scheme) : "it names another service, other keys or another file than when it was approved";
 }
 /** What a tool answers for a data entry that waits: why, and what to do. */
 export const dataRefusal = (scheme, why) => `the data source "${scheme}://" is not read: ${why}. An entry of the brain's registry (brain.json, data) says where keys are sent, so each one is approved by the person on each computer, in a terminal of theirs (/brain:status says what waits)`;
@@ -620,27 +629,27 @@ function plain(item, L) {
   if (item.kind === "guard") {
     what = L.aGuard(safe(item.file));
     does = item.what ? said(item.what.split("\n")[0]) : L.saysNothing;
-    kept = approval("guard", item.file);
+    kept = keptApproval("guard", item.file);
     files = filesOfItem(item);
     extra.push(`${L.when} ${item.hooks.map((h) => `${h.event}${h.matcher ? ` (${h.matcher})` : ""}`).join(", ") || "?"}`);
   } else if (item.kind === "skill") {
     what = L.aSkill(safe(item.name));
     does = said(item.description);
-    kept = approval("skill", item.folder);
+    kept = keptApproval("skill", item.folder);
   } else if (item.kind === "scripts") {
     what = L.theScripts(item.files ?? 0);
     does = L.scriptsDo;
-    kept = approval("scripts", "scripts");
+    kept = keptApproval("scripts", "scripts");
   } else if (item.kind === "source") {
     what = item.sourceKind === "judge" ? L.aJudge(safe(item.name)) : L.aProgram(safe(item.name));
     does = said(item.description);
     files = item.files ?? [];
-    kept = approval("source", item.name);
+    kept = keptApproval("source", item.name);
     if (item.allowedTools) extra.push(`${L.tools} ${toolsInWords(item.allowedTools, L)}`);
   } else if (item.kind === "data") {
     what = L.aData(safe(item.scheme));
     does = item.hosts?.length ? `${L.speaksTo} ${safe(item.hosts.join(", "))}` : L.saysNothing;
-    kept = approval("data", item.scheme);
+    kept = keptApproval("data", item.scheme);
     // What leaves the computer is the point here: always said, never on request only.
     if (item.secrets?.length) does += `. ${L.sends} ${safe(item.secrets.join(", "))}`;
     if (item.paths?.length) extra.push(`${L.opens} ${item.paths.join(", ")}`);
@@ -784,7 +793,7 @@ function changedOf(item) {
   const key = `${item.kind}::${nameOf(item)}`;
   const known = changedMemo.get(key);
   if (known) return known;
-  const kept = item.kind === "watch" ? null : approval(item.kind, nameOf(item));
+  const kept = item.kind === "watch" ? null : keptApproval(item.kind, nameOf(item));
   const files = filesOfItem(item);
   let out;
   if (kept?.prints && typeof kept.prints === "object") {
@@ -877,7 +886,7 @@ export async function causes(p) {
   for (const g of groups.values()) {
     if (g.why !== "changed") continue;
     // (Compared with the approval of the first thing of the group: the same files changed for all.)
-    const kept = approval(g.items[0].kind, nameOf(g.items[0]));
+    const kept = keptApproval(g.items[0].kind, nameOf(g.items[0]));
     const said = linesChanged(g.files, { prints: kept?.prints, since: kept?.at });
     if (said) Object.assign(g, said);
   }

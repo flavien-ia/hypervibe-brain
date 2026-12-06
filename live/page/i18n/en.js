@@ -913,16 +913,11 @@ const en = {
   accordPaths: "It opens",
   accordAllow: (n) => (n === 1 ? "Allow" : `Allow these ${n}`),
   accordAllowNone: "Tick at least one item",
-  // A brain that arrives on a computer: what it brings, then two choices.
+  // A brain that arrives on a computer: what it brings, said first.
   accordArrivalTitle: (parts) => {
     const words = parts.map(([kind, n]) => ({ source: `${n} program${n === 1 ? "" : "s"}`, guard: `${n} guard${n === 1 ? "" : "s"}`, skill: `${n} skill${n === 1 ? "" : "s"}`, data: `${n} source${n === 1 ? "" : "s"} of data`, watch: `${n} watched folder${n === 1 ? "" : "s"}`, scripts: "your scripts" }[kind] ?? `${n}`));
     return `This brain arrives with ${words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? "")}`;
   },
-  accordArrivalText: "They would run by themselves on this computer. Allow everything with one gesture, or choose.",
-  accordArrivalTextNoGesture: "They would run by themselves on this computer. None of them runs until you say yes.",
-  accordAllowAll: "Allow everything",
-  accordChoose: "Choose",
-  accordSeeDetail: "See the detail",
   accordAllowHint: "Your computer will ask for your fingerprint, your face or its code.",
   accordWaiting: "Waiting for your gesture…",
   accordDone: (n) => (n === 1 ? "Allowed. It runs again." : `${n} allowed. They run again.`),

@@ -249,6 +249,16 @@ try {
   check("and a program is not approved", trustedHere("mail") === false);
   const causes = json(node("trust.mjs", ["state", "--causes"]).out)?.causes ?? [];
   check("it is one question for all of it, not one per thing", causes.length === 1 && causes[0].why === "gesture" && causes[0].things.length === 3, JSON.stringify(causes.map((c) => [c.why, c.things])));
+  {
+    // Approved before the gesture, then changed: said changed, with what changed, never among "nothing changed in them".
+    const before = read(join(SRC("notes"), "run.mjs"));
+    writeFileSync(join(SRC("notes"), "run.mjs"), 'console.log("notes, and something more");\n', "utf8");
+    const now = json(node("trust.mjs", ["state", "--causes"]).out)?.causes ?? [];
+    const gesture = now.find((c) => c.why === "gesture");
+    const changed = now.find((c) => c.why === "changed");
+    check("a thing approved before the gesture that changed since is said changed, never among what did not change", gesture?.things?.join() === "guard:send-guard.mjs,source:mail" && changed?.things?.join() === "source:notes" && changed.files?.join() === "sources/notes/run.mjs", JSON.stringify(now.map((c) => [c.why, c.things, c.files])));
+    writeFileSync(join(SRC("notes"), "run.mjs"), before, "utf8");
+  }
   r = node("trust.mjs", ["guide"], { input: "yes\nyes\nyes\n" });
   check("the terminal no longer approves on this computer: it says where the gesture is given", waiting() === "guard:send-guard.mjs,source:mail,source:notes" && /gesture/.test(r.all), r.all);
 
