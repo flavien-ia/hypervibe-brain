@@ -240,7 +240,7 @@ async function main() {
   if (printFiles(root, /** @type {string[]} */ (files)) !== record.hash) refuse(`Refused: the guard ${file} of the brain's executive floor has changed since the person approved it on this computer, so it was not run, and what it guards is refused meanwhile. ${ask}`);
   // On a computer that asks for the person's own gesture, the approval must bear it (see "the gesture").
   const unsigned = accordProblem(settings, presenceOf(dir, settings), `${root}::guard::${file}`, record);
-  if (unsigned) refuse(`Refused: the guard ${file} of the brain's executive floor does not bear the person's own gesture on this computer (${unsigned}), so it was not run, and what it guards is refused meanwhile. Tell the person, in their words: this computer asks for their own gesture (their fingerprint, their face or its code) before anything runs by itself; they give it on the page of their brain's live view, where what waits is shown (/brain:live). Do not look for another way to do what was refused.`);
+  if (unsigned) refuse(`Refused: the guard ${file} of the brain's executive floor does not bear the person's own gesture on this computer (${unsigned}), so it was not run, and what it guards is refused meanwhile. Tell the person, in their words: this computer asks for their own gesture (their fingerprint, their face or its code) before anything runs by itself; they give it on the page of their brain's live view, where what waits is shown${settings.pluginRoot ? ` (you may open it for them: node "${fwd(join(String(settings.pluginRoot), "scripts", "live.mjs"))}" accord)` : " (/brain:live)"}. Do not look for another way to do what was refused.`);
   let text = "";
   try {
     text = readFileSync(guard, "utf8");

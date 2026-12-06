@@ -96,9 +96,11 @@ export const NOT_THE_PERSON = () => ({
   byHand: handLine(),
 });
 /** What a terminal's approval answers on a computer that asks for the gesture: typed here, it bears none and would not stand. */
-export const GESTURE_ONLY = () => ({ ok: false, error: `this computer asks for the person's own gesture, and an approval typed in a terminal bears none: it would not stand, so nothing was approved. Tell the person, in their words: ${SAY.en.gestureOnly}` });
+export const GESTURE_ONLY = () => ({ ok: false, error: `this computer asks for the person's own gesture, and an approval typed in a terminal bears none: it would not stand, so nothing was approved. Tell the person, in their words: ${SAY.en.gestureOnly} You may open that page for them: ${accordLine()}` });
 /** Why a terminal's approval is not taken here, or null: it is not the person who asks, or this computer asks for the gesture. */
 export const noTerminalApproval = () => (!personAsks() ? NOT_THE_PERSON() : presenceHere().required ? GESTURE_ONLY() : null);
+/** The command that opens the accord page of the live view for the person (live.mjs accord). */
+export const accordLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "live.mjs"))}" accord`;
 const handLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" guide`;
 
 // ------------------------------------------------------------ the approvals
@@ -554,7 +556,9 @@ export async function pending() {
   } catch (e) {
     out.presenceError = String(e?.message ?? e).slice(0, 200);
   }
-  if (out.count) out.how = gesture ? { gesture: "the person gives their own gesture (their fingerprint, their face or the computer's code) on the page of their brain's live view, where what waits is shown (/brain:live). Neither the terminal nor a confirmation in the conversation approves on this computer" } : { chat: chatLine(), window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
+  // (The accord page shows what waits on any computer: where the gesture is not on, it offers to turn it on.)
+  if (out.count) out.page = accordLine();
+  if (out.count) out.how = gesture ? { gesture: "the person gives their own gesture (their fingerprint, their face or the computer's code) on the page of their brain's live view, where what waits is shown. Neither the terminal nor a confirmation in the conversation approves on this computer", open: accordLine() } : { chat: chatLine(), window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
   return out;
 }
 
@@ -968,7 +972,7 @@ export async function chatAsk(input) {
   const p = await pending();
   if (!p.count) return answer("deny", "Nothing waits for the person's approval on this computer: there is nothing to approve.");
   // The platform's confirmation is a click: on a computer that asks for the person's own gesture, it gives no accord.
-  if (presenceHere().required) return answer("deny", `This computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${L.gestureOnly}`);
+  if (presenceHere().required) return answer("deny", `This computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${L.gestureOnly} You may open that page for them: ${accordLine()}`);
   const items = itemsOf(p);
   // BY CAUSE (2026-12-06, see "the causes"): a cause is said once, with what
   // changed, then what runs with it. Eight causes at most are shown at once,
@@ -999,7 +1003,7 @@ export async function chatAsk(input) {
  * what the ticket shows, each thing only if it is still as it was shown.
  */
 async function chatApprove() {
-  if (hasBrain() && presenceHere().required) return { ok: false, error: `this computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${SAY[lang()].gestureOnly}` };
+  if (hasBrain() && presenceHere().required) return { ok: false, error: `this computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${SAY[lang()].gestureOnly} You may open that page for them: ${accordLine()}` };
   const file = TICKET();
   const t = readJsonFile(file, null).value;
   // Taken at once, whatever follows: a ticket serves once.

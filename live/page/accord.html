@@ -26,6 +26,14 @@
     .setup button.main { padding: 16px 52px; border-radius: 14px; background: #ffe500; font-size: 19px; }
     .setup button.main[hidden] { display: none; }
     .setup #setup-meanwhile { margin: 20px auto 0; font-size: 13px; }
+    /* A brain that arrives: what it brings, said in one sentence, and two choices. */
+    .arrival { margin: 0 0 22px; padding: 24px 24px 22px; text-align: center; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+    .arrival[hidden], #causes[hidden] { display: none; }
+    .arrival h2 { font-size: 20px; margin: 0 0 8px; }
+    .arrival p { max-width: 520px; margin: 0 auto 18px; color: var(--muted); }
+    .arrival .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .arrival button.main { padding: 13px 34px; font-size: 16px; }
+    .arrival button.main[hidden] { display: none; }
     .cause { margin: 0 0 16px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
     .cause h2 { font-size: 16px; margin: 0 0 4px; overflow-wrap: anywhere; }
     .cause .when { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
@@ -75,6 +83,14 @@
       <h2 data-i18n="accordSetupTitle">Confirm sensitive actions with one gesture</h2>
       <p id="setup-text" data-i18n="accordSetupText"></p>
       <button class="main" id="setup-button" type="button" data-i18n="accordSetupButton">Turn it on</button>
+    </section>
+    <section class="arrival" id="arrival" hidden>
+      <h2 id="arrival-title"></h2>
+      <p id="arrival-text"></p>
+      <div class="choices">
+        <button class="main" id="allow-all" type="button" data-i18n="accordAllowAll">Allow everything</button>
+        <button class="back" id="choose" type="button" data-i18n="accordChoose">Choose</button>
+      </div>
     </section>
     <div id="causes"></div>
   </main>
