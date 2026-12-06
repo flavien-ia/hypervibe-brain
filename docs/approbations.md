@@ -47,6 +47,27 @@ Trois gestes approuvent d'eux-mêmes, parce que la personne vient de les demande
 
 `node scripts/trust.mjs state` liste ce qui attend. `/brain:status` le dit en premier.
 
+## Le geste de la personne (6 décembre 2026)
+
+Un accord était une ligne dans un fichier du compte (`~/.hypervibe-brain/config.json`), tenue loin de l'IA par un verrou du plugin. Tout programme du compte pouvait écrire cette ligne, et le verrou est un hook : le 6 décembre 2026, il n'était pas chargé dans une session. La personne a demandé un accord qu'aucun programme ne peut donner à sa place, sans rien de plus lourd que ce qu'elle fait déjà pour ouvrir son ordinateur (ni clé à brancher, ni droits d'administrateur).
+
+**Le geste.** L'ordinateur garde lui-même une clé qu'il n'utilise qu'après le geste de la personne : Windows Hello, Touch ID ou le code de l'ordinateur, par WebAuthn avec vérification de l'utilisateur. Sa moitié publique est enregistrée une fois (`~/.hypervibe-brain/presence.json`). À partir de là :
+
+- ce qui attend est demandé en un **lot** : chaque chose par sa clé et l'empreinte de ce qui serait approuvé ;
+- le geste signe un défi fait de ce lot et d'un nombre tiré pour la question ;
+- la signature est gardée avec le lot dans les réglages (`accords`), et chaque accord nomme la sienne ;
+- **elle est revérifiée chaque fois que la chose va tourner** : par le lanceur des garde-fous avant chaque lancement, par `trust.mjs` pour une source, une skill, une entrée de données, un dossier suivi. Rien ne dépend d'un hook chargé dans la session.
+
+Un ordinateur sans clé continue comme avant : le terminal et la confirmation dans la conversation y approuvent. Sur un ordinateur qui a une clé, ils n'approuvent plus rien et disent où le geste se donne. Ce qui avait été approuvé avant la clé attend le geste une fois, en une seule question (`state --causes`, cause `gesture`). Les gestes qui approuvaient d'eux-mêmes (faire entrer une skill, installer une source standard) y attendent aussi le geste.
+
+**La porte** (`scripts/presence.mjs`) donne un défi et reprend ce que le navigateur rend après le geste. La page qui porte les deux vit dans la vue en direct, à l'adresse `http://localhost:<port>` : WebAuthn connaît un nom, pas l'adresse `127.0.0.1`. Les défis vivent dans la mémoire du programme qui les a donnés, deux minutes, et ne servent qu'une fois. La porte vérifie à chaque fois : la sorte de réponse, le défi, la page (celle de cet ordinateur, port compris), le site, la personne présente **et** vérifiée, la signature par une clé enregistrée ici. Avant d'approuver, elle relit ce qui a été montré : si un fichier a changé entre la question et le geste, rien n'est approuvé.
+
+**Une seconde clé** (un autre lecteur, un nouveau code) s'enregistre avec le geste d'une clé déjà là. Une personne qui a perdu toutes ses clés les retire depuis son clavier (`presence.mjs reset`), ce qu'un programme ne peut pas faire pour elle ; les accords tiennent alors comme sur un ordinateur sans clé, jusqu'à un nouvel enregistrement.
+
+**Un fichier de clés illisible ou disparu ferme** : rien ne tient tant que la personne n'y est pas revenue. Les réglages retiennent quelles clés la porte a enregistrées ; un fichier qui ne correspond plus (`replaced`) ou qui a disparu (`gone`) est dit en premier par tout ce qui dit ce qui attend (`trust.mjs state`, champ `presence`).
+
+**Jusqu'à la page d'accord** (livraison suivante), aucune clé ne peut être enregistrée hors des tests : ce socle ne change rien sur un ordinateur en service.
+
 ## Un garde-fou n'est plus lancé directement
 
 Les réglages de la plateforme ne lancent plus le fichier du brain. Ils lancent un petit programme posé à côté des réglages du plugin (`~/.hypervibe-brain/guard.mjs`, copie de `scripts/hook-guard.mjs`), qui vérifie l'empreinte du garde-fou à chaque lancement. Si elle correspond, il le lance (dans le même programme pour un module, sans démarrage de plus). Sinon il ne le lance pas, et il refuse l'action gardée, avec un message qui dit à l'IA quoi transmettre à la personne. Un garde-fou réécrit ne décide donc jamais, et une action qu'il aurait arrêtée ne passe pas pendant l'attente.
@@ -94,6 +115,11 @@ Une suggestion glissée devant l'IA dit ce qu'est chaque fiche : « validée »,
 - **Ce que la plateforme laisse passer sous une règle `Bash(node ...:*)` n'a pas pu être vérifié sur le vrai programme** le 27 novembre 2026 (sa connexion avait expiré sur l'ordinateur de l'essai). `tests/essai-regles-claude.mjs` fait cet essai à la main, sur une commande sans effet. Les refus ci-dessus ne dépendent pas de sa réponse, sauf un : une substitution de commande dans un argument (`--body "$(...)"`), qu'aucun programme ne peut distinguer d'un texte.
 - **Les réglages de la plateforme** (`~/.claude/settings.json`) ne sont pas verrouillés : d'autres outils doivent pouvoir les changer. Une IA pourrait y débrancher un garde-fou. `executive.mjs state` le montre alors comme non branché.
 
+- **Le geste ne protège pas d'un programme écrit exprès pour tromper.** La clé publique est un fichier du compte : un tel programme peut y mettre sa propre clé et tout signer à nouveau, ou montrer à la personne une page à lui. C'est dit (`replaced`, `gone`), pas empêché : c'est le prix d'un accord sans clé à brancher ni droits d'administrateur, choisi le 6 décembre 2026.
+- **Un accord signé vaut pour ce qui a été signé.** Un fichier remis exactement dans un état déjà approuvé, avec l'accord de l'époque, tient à nouveau : c'était approuvé.
+- **Un brain déplacé redemande le geste une fois** : la signature porte le dossier du brain.
+- **La vérification du geste n'a été faite que sur un poste** (Chrome, Windows Hello, le 6 décembre 2026). Un poste avec un code seul, un poste sans rien, Mac, Linux, Firefox et Safari restent à vérifier.
+
 ## Fichiers et vérifications
 
 - `scripts/trust.mjs` : les empreintes, les approbations, la fenêtre de la personne.
@@ -101,3 +127,6 @@ Une suggestion glissée devant l'IA dit ce qu'est chaque fiche : « validée »,
 - `scripts/executive.mjs`, `scripts/sources.mjs`, `scripts/judge.mjs`, `scripts/fetch.mjs`, `scripts/health.mjs`, `scripts/watch.mjs` : chacun demande l'approbation de ce qu'il lance.
 - `tests/zones/securite.mjs` : une vérification au moins par point de l'audit.
 - `tests/zones/accords.mjs` : ce qui attend est demandé par cause, dans le terminal et dans la conversation.
+- `scripts/presence.mjs` : la porte du geste (enregistrer une clé, donner un défi, reprendre la réponse, dire si la clé a changé).
+- `scripts/hook-guard.mjs`, « the gesture » : ce qui est signé et la vérification de la signature, sans rien importer du plugin.
+- `tests/zones/presence.mjs` : les attaques, écrites avant le code (réglages écrits directement, tout le compte lu, rejeu, porte appelée directement, autre clé, autre port, autre site, texte réécrit, lot changé entre la question et le geste, seconde clé sans le geste de la première, clé remplacée ou retirée).

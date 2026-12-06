@@ -545,14 +545,14 @@ export function keyRefusal(input) {
 export function settingsRefusal(input) {
   const tool = String(input?.tool_name ?? "");
   const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
-  const locked = ["config.json", "guard.mjs", "approval-ticket.json"].flatMap((f) => spellings(join(SETTINGS_DIR, f)));
+  const locked = ["config.json", "guard.mjs", "approval-ticket.json", "presence.json"].flatMap((f) => spellings(join(SETTINGS_DIR, f)));
   const folder = spellings(SETTINGS_DIR);
   const aims = (list) => list.some((p) => locked.includes(p));
   const command = commandOf(input);
   let aimed = pathsOf(isShell(tool) ? {} : input).some((p) => aims(spellings(p, cwd)));
   if (!aimed && command) {
     const { paths, folders } = commandPaths(command, cwd);
-    const named = paths.some(aims) || (/\.hypervibe-brain/i.test(command) && /(config\.json|guard\.mjs|approval-ticket\.json)/i.test(command)) || (folders.some((f) => f.some((p) => folder.includes(p))) && /(config\.json|guard\.mjs|approval-ticket\.json)/i.test(command));
+    const named = paths.some(aims) || (/\.hypervibe-brain/i.test(command) && /(config\.json|guard\.mjs|approval-ticket\.json|presence\.json)/i.test(command)) || (folders.some((f) => f.some((p) => folder.includes(p))) && /(config\.json|guard\.mjs|approval-ticket\.json|presence\.json)/i.test(command));
     aimed = named && !plainRead(command, (target) => !aims(spellings(target, cwd)), cwd);
     // The folder itself renamed, moved or removed: the locks and the approvals would go with it.
     if (!aimed) aimed = MOVES.test(command) && paths.some((list) => list.some((p) => folder.includes(p)));

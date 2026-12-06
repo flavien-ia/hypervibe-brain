@@ -99,7 +99,7 @@ import { logEvent } from "./journal.mjs";
 import { interval, tickPassed } from "./pure.mjs";
 import { keepBefore } from "./before.mjs";
 import { ensureRoot } from "./roots.mjs";
-import { NOT_THE_PERSON, approveSource, personAsks, runsAlone, sourceTrusted } from "./trust.mjs";
+import { approveSource, noTerminalApproval, runsAlone, sourceTrusted } from "./trust.mjs";
 
 requireBrain();
 const args = process.argv.slice(2);
@@ -579,8 +579,8 @@ if (command === "list") {
 } else if (command === "trust") {
   if (!def(name) || !runsAlone(def(name))) fail(`no script, step or judge named "${name}"`);
   // The person's own gesture, in a terminal of theirs (trust.mjs).
-  if (!personAsks()) {
-    out(NOT_THE_PERSON());
+  if (noTerminalApproval()) {
+    out(noTerminalApproval());
     process.exit(1);
   }
   approveSource(name, "person");
