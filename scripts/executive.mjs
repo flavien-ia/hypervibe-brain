@@ -114,7 +114,7 @@ import { logEvent } from "./journal.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, setUserConfig, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
 import { noteSwitch } from "./reload-reminder.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
-import { NOT_THE_PERSON, approval, approve, guardPending, guardPrint, personAsks, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
+import { approve, keptApproval, noTerminalApproval, guardPending, guardPrint, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
 
 export const FLOOR = join(ROOT, "executive");
 export const SKILLS = join(FLOOR, "skills");
@@ -412,9 +412,9 @@ function migrate() {
   const list = [];
   const commands = Object.values(settings.hooks ?? {}).flatMap((groups) => (Array.isArray(groups) ? groups : []).flatMap((g) => (g?.hooks ?? []).map((h) => String(h?.command ?? ""))));
   const old = Object.entries(manifest).filter(([file, g]) => !wiringProblem(file, g) && existsSync(join(GUARDS, file)) && commands.some((c) => straight(c, file)));
-  for (const [file, g] of old) if (!approval("guard", file)) list.push(["guard", file, guardPrint(file, g)]);
+  for (const [file, g] of old) if (!keptApproval("guard", file)) list.push(["guard", file, guardPrint(file, g)]);
   if (existsSync(SKILLS)) {
-    for (const d of readdirSync(SKILLS, { withFileTypes: true })) if (d.isDirectory() && placement(d.name) === "linked" && !approval("skill", d.name)) list.push(["skill", d.name, skillPrint(d.name)]);
+    for (const d of readdirSync(SKILLS, { withFileTypes: true })) if (d.isDirectory() && placement(d.name) === "linked" && !keptApproval("skill", d.name)) list.push(["skill", d.name, skillPrint(d.name)]);
   }
   if (!list.length && !old.length) return [];
   try {
@@ -1263,7 +1263,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
       else out(kind === "skill" ? switchSkill(name, to) : switchHarness(name, to, { confirmed: process.argv.includes("--confirmed") }));
     }
     // An approval is the person's own gesture, in a terminal of theirs (trust.mjs).
-    else if (command === "trust" && arg && process.argv[4]) out(personAsks() ? trust(arg, process.argv[4]) : NOT_THE_PERSON());
+    else if (command === "trust" && arg && process.argv[4]) out(noTerminalApproval() ?? trust(arg, process.argv[4]));
     else { console.log("usage: executive.mjs state | candidates | adopt-skill <name> | adopt-guard <file> | adopt-scripts | adopt-new | place | switch skill|harness <name> on|off | trust guard|skill|scripts <name> (see the top of scripts/executive.mjs)"); process.exitCode = 1; }
   } catch (e) {
     out({ ok: false, error: String(e?.message ?? e) });

@@ -46,7 +46,7 @@ import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, setUserConfig, sha256, userConfig } from "./lib.mjs";
-import { approvalOf, printFiles } from "./hook-guard.mjs";
+import { accordProblem, approvalOf, presenceOf, printFiles } from "./hook-guard.mjs";
 import { logEvent } from "./journal.mjs";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -95,18 +95,41 @@ export const NOT_THE_PERSON = () => ({
   error: "an approval is the person's own gesture: it is never run for them. Ask them in the conversation with `trust.mjs chat` (the platform shows them what waits and they allow it), or, where no confirmation can be shown, open a terminal of theirs with `trust.mjs window`",
   byHand: handLine(),
 });
+/** What a terminal's approval answers on a computer that asks for the gesture: typed here, it bears none and would not stand. */
+export const GESTURE_ONLY = () => ({ ok: false, error: `this computer asks for the person's own gesture, and an approval typed in a terminal bears none: it would not stand, so nothing was approved. Tell the person, in their words: ${SAY.en.gestureOnly}` });
+/** Why a terminal's approval is not taken here, or null: it is not the person who asks, or this computer asks for the gesture. */
+export const noTerminalApproval = () => (!personAsks() ? NOT_THE_PERSON() : presenceHere().required ? GESTURE_ONLY() : null);
 const handLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" guide`;
 
 // ------------------------------------------------------------ the approvals
 
-/** The approval kept for one thing, or null. */
-export const approval = (kind, name) => approvalOf(userConfig(), keyOf(kind, name));
+// THE PERSON'S OWN GESTURE (2026-12-06, hook-guard.mjs "the gesture",
+// presence.mjs). On a computer that holds a key of presence, an approval
+// STANDS only with the gesture's signature over exactly what was approved:
+// one written without it (by the terminal, by a gesture that approves what it
+// brings in, by a program) is kept, and counts for nothing until the person
+// gives the gesture. Checked here each time something asks, never once for all.
+/** The keys of presence of this computer, and whether the gesture is asked. */
+export const presenceHere = (cfg = userConfig()) => presenceOf(join(HOME, ".hypervibe-brain"), cfg);
+/** What is kept for one thing, whether it stands or not, or null. */
+export const keptApproval = (kind, name) => approvalOf(userConfig(), keyOf(kind, name));
+/** The approval that STANDS for one thing, or null. */
+export const approval = (kind, name) => {
+  const cfg = userConfig();
+  const record = approvalOf(cfg, keyOf(kind, name));
+  return record && !accordProblem(cfg, presenceHere(cfg), keyOf(kind, name), record) ? record : null;
+};
+/** Why a thing waits when no approval stands for it: never asked here, or approved without the gesture this computer asks for. */
+export const NEEDS_GESTURE = "approved here without this computer's own gesture, which it now asks for";
+const never = (kind, name) => (keptApproval(kind, name) ? NEEDS_GESTURE : "never approved on this computer");
 /**
  * Keeps approvals: `list` is [kind, name, record] each. `how` says where each
  * came from ("person", "adopted", "installed", "migration"), in the settings
- * and in the brain's journal.
+ * and in the brain's journal. `signed` is the accord a gesture gave for the
+ * whole list (presence.mjs): each approval names it, and it is kept beside.
+ * @param {[string, string | undefined, any][]} list @param {string} how @param {{ id: string, accord: any }} [signed]
  */
-export function approve(list, how) {
+export function approve(list, how, signed) {
   if (!list.length) return;
   const at = new Date().toISOString();
   setUserConfig((c) => {
@@ -122,9 +145,13 @@ export function approve(list, how) {
       // what changed since is then known file by file, on a brain without git too
       // (see "the causes"). Read here, once, and not at each check of the whole.
       const prints = Array.isArray(record?.files) ? { prints: filePrints(record.files) } : {};
-      trusted[keyOf(kind, name)] = { ...record, ...prints, at, how, ...(renewed ? { renewed: true } : {}) };
+      trusted[keyOf(kind, name)] = { ...record, ...prints, at, how, ...(renewed ? { renewed: true } : {}), ...(signed ? { accord: signed.id } : {}) };
     }
-    return { trusted };
+    if (!signed && !c.accords) return { trusted };
+    // The accords: the new one, and those an approval still names (the others are of approvals that were replaced).
+    const named = new Set(Object.values(trusted).map((r) => r?.accord).filter(Boolean));
+    const accords = Object.fromEntries(Object.entries({ ...(c.accords ?? {}), ...(signed ? { [signed.id]: signed.accord } : {}) }).filter(([id]) => named.has(id)));
+    return { trusted, accords };
   });
   for (const [kind, name] of list) logEvent({ act: "signal", who: how === "person" ? "person" : "trust", what: "approved", kind, ...(name === undefined ? {} : { name: String(name) }), how });
 }
@@ -219,7 +246,7 @@ export function guardPrint(file, entry) {
 /** Why a guard is not approved as it stands, or null. */
 export function guardPending(file, entry) {
   const kept = approval("guard", file);
-  if (!kept) return "never approved on this computer";
+  if (!kept) return never("guard", file);
   const now = guardPrint(file, entry);
   if (kept.hash !== now.hash || canonical(kept.files) !== canonical(now.files)) return "changed since its approval";
   if (kept.wiring !== now.wiring) return "its wiring (when it runs, on which tools) changed since its approval";
@@ -259,7 +286,7 @@ export function skillPrint(name) {
  */
 export function skillPending(name) {
   const kept = approval("skill", name);
-  if (!kept) return "never approved on this computer";
+  if (!kept) return never("skill", name);
   return kept.hash === skillPrint(name).hash ? null : "changed since its approval";
 }
 
@@ -277,7 +304,7 @@ export const scriptsCount = () => folderPrint(join(ROOT, "executive", "scripts")
 /** Why the scripts may not be LINKED as they stand, or null. */
 export function scriptsPending() {
   const kept = approval("scripts", "scripts");
-  if (!kept) return "never approved on this computer";
+  if (!kept) return never("scripts", "scripts");
   return kept.hash === scriptsPrint().hash ? null : "changed since its approval";
 }
 
@@ -317,7 +344,7 @@ export function sourceTrusted(name) {
 export function sourcePending(name) {
   settle();
   const kept = approval("source", name);
-  if (!kept) return "never approved on this computer";
+  if (!kept) return never("source", name);
   return kept.hash === sourcePrint(name).hash ? null : "changed since its approval";
 }
 export const approveSource = (name, how) => approve([["source", name, sourcePrint(name)]], how);
@@ -371,7 +398,7 @@ export function dataPending(scheme, def = registry()[scheme]) {
   if (!needsApproval(def)) return null;
   settle();
   const kept = approval("data", scheme);
-  if (!kept) return "never approved on this computer";
+  if (!kept) return never("data", scheme);
   return kept.hash === dataPrint(def).hash ? null : "it names another service, other keys or another file than when it was approved";
 }
 /** What a tool answers for a data entry that waits: why, and what to do. */
@@ -517,7 +544,17 @@ export async function pending() {
   }
   out.watch = watchPending().map(fwd);
   out.count = out.guards.length + out.skills.length + out.scripts.length + out.sources.length + out.data.length + out.watch.length;
-  if (out.count) out.how = { chat: chatLine(), window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
+  // THE KEYS OF PRESENCE (presence.mjs): said when the gesture is asked here, and FIRST when the key file is not what the door wrote.
+  let gesture = false;
+  try {
+    const { presenceState } = await import("./presence.mjs");
+    const ps = presenceState();
+    gesture = ps.required;
+    if (ps.registered || ps.changed) out.presence = { registered: ps.registered, required: ps.required, ...(ps.changed ? { changed: ps.changed, say: PRESENCE_SAY[ps.changed.what] ?? PRESENCE_SAY.replaced } : {}) };
+  } catch (e) {
+    out.presenceError = String(e?.message ?? e).slice(0, 200);
+  }
+  if (out.count) out.how = gesture ? { gesture: "the person gives their own gesture (their fingerprint, their face or the computer's code) on the page of their brain's live view, where what waits is shown (/brain:live). Neither the terminal nor a confirmation in the conversation approves on this computer" } : { chat: chatLine(), window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
   return out;
 }
 
@@ -608,7 +645,8 @@ function plain(item, L) {
     does = L.folderDoes;
   }
   let why = L.whyNew;
-  if (item.why && item.why !== "never approved on this computer") {
+  if (item.why === NEEDS_GESTURE) why = L.whyGesture;
+  else if (item.why && item.why !== "never approved on this computer") {
     const c = changedOf(item);
     const day = (d) => L.day(d);
     why = c.files.length
@@ -626,8 +664,44 @@ function itemsOf(p) {
     ...(p.scripts ?? []).map((s) => ({ kind: "scripts", ...s })),
     ...p.sources.map((s) => ({ ...s, kind: "source", sourceKind: s.kind })),
     ...p.data.map((d) => ({ kind: "data", ...d })),
-    ...p.watch.map((f) => ({ kind: "watch", folder: f, why: "never approved on this computer" })),
+    ...p.watch.map((f) => ({ kind: "watch", folder: f, why: (keptApproval("watch")?.folders ?? []).map(spelled).includes(spelled(f)) ? NEEDS_GESTURE : "never approved on this computer" })),
   ];
+}
+
+/** What to tell the person when the keys of presence are not what the door registered (in English: the AI passes it on in their words). */
+const PRESENCE_SAY = {
+  replaced: "Tell the person first, before anything else: the key that proves their presence on this computer is not the one they registered through their brain's page. A program may have replaced it, and what it approved cannot be told from what they approved. They take the keys away from their own keyboard (presence.mjs reset), register their gesture again, and read what waits before saying yes.",
+  gone: "Tell the person first, before anything else: a key that proves their presence was registered on this computer and its file is gone. Nothing of their brain runs by itself meanwhile. They take what is left away from their own keyboard (presence.mjs reset), then register their gesture again.",
+  unreadable: "Tell the person first, before anything else: the file of the keys that prove their presence on this computer cannot be read. Nothing of their brain runs by itself meanwhile. They take the keys away from their own keyboard (presence.mjs reset), then register their gesture again.",
+};
+
+/**
+ * THE LOT A GESTURE APPROVES (presence.mjs): the things that wait now (all, or
+ * those named "kind:name"), each with the approval that would be kept for it
+ * as it stands at this instant. Read twice, at the question and at the
+ * answer: what changed in between approves nothing.
+ * @param {string[]} [things]
+ */
+export async function lotOf(things) {
+  const p = await pending();
+  const manifest = readJson(join(ROOT, "executive", "guards.json")) ?? {};
+  const thing = (i) => `${i.kind}:${nameOf(i)}`;
+  // (A guard whose line of guards.json is not well formed is never approved: it waits for the person to put the line right.)
+  const all = itemsOf(p).filter((i) => i.kind !== "guard" || i.why === guardPending(i.file, manifest[i.file]));
+  if (things !== undefined && (!Array.isArray(things) || !things.length || things.some((x) => !all.some((i) => thing(i) === String(x))))) return { ok: false, why: "one of the things named does not wait for an approval on this computer (or nothing was named)" };
+  const wanted = things === undefined ? all : all.filter((i) => things.map(String).includes(thing(i)));
+  if (!wanted.length) return { ok: false, why: "nothing waits for an approval on this computer" };
+  /** @type {[string, string | undefined, any][]} */
+  const list = [];
+  const folders = wanted.filter((i) => i.kind === "watch").map((i) => i.folder);
+  for (const i of wanted) if (i.kind !== "watch") list.push([i.kind, nameOf(i), printOf(i)]);
+  if (folders.length) {
+    // One approval holds every watched folder: those that stand, and those of this lot.
+    const now = watchList();
+    const keep = new Set([...(approval("watch")?.folders ?? []), ...folders].map(spelled));
+    list.push(["watch", undefined, { folders: now.filter((x) => keep.has(spelled(x))).map(fwd) }]);
+  }
+  return { ok: true, list, things: wanted.map(thing).sort(), keyOf };
 }
 
 // ------------------------------------------------------------ the causes
@@ -729,7 +803,7 @@ export function linesChanged(files, approved) {
 /**
  * Everything that waits, by cause (see above), in the order things are asked.
  * @param {Awaited<ReturnType<typeof pending>>} [p]
- * @returns {Promise<{ why: "changed" | "new" | "alone", kind?: string, files?: string[], when?: string, subject?: string, uncommitted?: boolean, added?: number, removed?: number, lines?: string[], items: any[] }[]>}
+ * @returns {Promise<{ why: "changed" | "new" | "alone" | "gesture", kind?: string, files?: string[], when?: string, subject?: string, uncommitted?: boolean, added?: number, removed?: number, lines?: string[], items: any[] }[]>}
  */
 export async function causes(p) {
   const all = itemsOf(p ?? (await pending()));
@@ -740,7 +814,11 @@ export async function causes(p) {
     const fresh = !item.why || item.why === "never approved on this computer";
     let key = `alone:${alone++}`;
     let group = { why: "alone", items: [] };
-    if (item.kind !== "data" && item.kind !== "scripts") {
+    if (item.why === NEEDS_GESTURE) {
+      // Approved here before the computer asked for the gesture, and unchanged since: one question for all of it.
+      key = "gesture";
+      group = { why: "gesture", items: [] };
+    } else if (item.kind !== "data" && item.kind !== "scripts") {
       if (fresh) {
         key = `new:${item.kind}`;
         group = { why: "new", kind: item.kind, items: [] };
@@ -784,6 +862,8 @@ function groupWords(group, L) {
       if (group.lines.length > 8) detail.push(L.whatChanged(group.removed, group.added), ...group.lines.map((l) => `  ${l}`));
     }
     body.push(L.groupRuns(group.items.length));
+  } else if (group.why === "gesture") {
+    title = L.groupGesture(group.items.length);
   } else {
     title = L.groupNew[group.kind](group.items.length);
     if (group.kind === "skill") body.push(L.skillNote);
@@ -850,6 +930,8 @@ export async function chatAsk(input) {
   }
   const p = await pending();
   if (!p.count) return answer("deny", "Nothing waits for the person's approval on this computer: there is nothing to approve.");
+  // The platform's confirmation is a click: on a computer that asks for the person's own gesture, it gives no accord.
+  if (presenceHere().required) return answer("deny", `This computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${L.gestureOnly}`);
   const items = itemsOf(p);
   // BY CAUSE (2026-12-06, see "the causes"): a cause is said once, with what
   // changed, then what runs with it. Eight causes at most are shown at once,
@@ -880,6 +962,7 @@ export async function chatAsk(input) {
  * what the ticket shows, each thing only if it is still as it was shown.
  */
 async function chatApprove() {
+  if (hasBrain() && presenceHere().required) return { ok: false, error: `this computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${SAY[lang()].gestureOnly}` };
   const file = TICKET();
   const t = readJsonFile(file, null).value;
   // Taken at once, whatever follows: a ticket serves once.
@@ -942,6 +1025,9 @@ const SAY = {
     whatChanged: (removed, added) => `What changed (${removed} line${removed === 1 ? "" : "s"} removed, ${added} added):`,
     moreLines: (n) => `... and ${n} more line${n === 1 ? "" : "s"}`,
     groupRuns: (n) => `${n} things of your brain run with it, and wait for your approval to run again:`,
+    groupGesture: (n) => `${n} things were approved on this computer before it asked for your own gesture. Nothing changed in them; they wait for it once:`,
+    whyGesture: "Why it asks: it was approved here before this computer asked for your own gesture.",
+    gestureOnly: "This computer asks for your own gesture (your fingerprint, your face or its code) before anything of your brain runs by itself. It is given on the page of your brain's live view, where what waits is shown: in a conversation, say \"open my brain's view\". Nothing was approved here.",
     groupNew: {
       guard: (n) => `${n} guards are new on this computer:`,
       skill: (n) => `${n} of your skills wait to be shown to your AI on this computer:`,
@@ -1006,6 +1092,9 @@ const SAY = {
     whatChanged: (removed, added) => `Ce qui a changé (${removed} ligne${removed > 1 ? "s" : ""} retirée${removed > 1 ? "s" : ""}, ${added} ajoutée${added > 1 ? "s" : ""}) :`,
     moreLines: (n) => `... et ${n} autre${n > 1 ? "s" : ""} ligne${n > 1 ? "s" : ""}`,
     groupRuns: (n) => `${n} éléments de votre brain s'en servent, et attendent votre accord pour tourner de nouveau :`,
+    groupGesture: (n) => `${n} éléments ont été autorisés sur cet ordinateur avant qu'il ne demande votre geste. Rien n'y a changé ; ils l'attendent une fois :`,
+    whyGesture: "Pourquoi il demande : il a été autorisé ici avant que cet ordinateur ne demande votre geste.",
+    gestureOnly: "Cet ordinateur demande votre geste (votre empreinte digitale, votre visage ou son code) avant que quoi que ce soit de votre brain tourne tout seul. Il se donne sur la page de la vue de votre brain, où ce qui attend est montré : dans une conversation, dites « ouvre la vue de mon brain ». Rien n'a été autorisé ici.",
     groupNew: {
       guard: (n) => `${n} garde-fous sont nouveaux sur cet ordinateur :`,
       skill: (n) => `${n} de vos skills attendent d'être montrées à votre IA sur cet ordinateur :`,
@@ -1071,6 +1160,12 @@ async function guide() {
   if (!p.count) {
     console.log(W.none);
     return { ok: true, approved: 0, left: 0 };
+  }
+  // ON A COMPUTER THAT ASKS FOR THE GESTURE, the terminal approves nothing: an
+  // answer typed here bears no gesture, and would not stand (see the top).
+  if (presenceHere().required) {
+    console.log(`${W.gestureOnly}\n`);
+    return { ok: true, approved: 0, left: p.count };
   }
   console.log(`${W.intro.join("\n")}\n`);
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -1237,7 +1332,7 @@ async function main() {
       process.exitCode = 1;
     }
   } else if (a[0] === "approve" && (a[1] === "data" || a[1] === "watch") && a[2]) {
-    if (!personAsks()) out(NOT_THE_PERSON());
+    if (noTerminalApproval()) out(noTerminalApproval());
     else if (!hasBrain()) out({ ok: false, error: "no brain set up on this computer yet" });
     else if (a[1] === "data") {
       const all = registry();

@@ -46,6 +46,7 @@ const SUITES = [
   ["zone: security (the locks, the approvals, the vault)", join(ROOT, "tests", "zones", "securite.mjs")],
   ["zone: the approvals, asked by cause", join(ROOT, "tests", "zones", "accords.mjs")],
   ["zone: the brain's folder, declared to the platform", join(ROOT, "tests", "zones", "acces.mjs")],
+  ["zone: the person's own gesture, and what a program tries without it", join(ROOT, "tests", "zones", "presence.mjs")],
   ["zone: the index and the search",join(ROOT, "tests", "zones", "index-recherche.mjs")],
   ["zone: the memory of the notes and the forgetting", join(ROOT, "tests", "zones", "oubli.mjs")],
   ["zone: the usage and the limits", join(ROOT, "tests", "zones", "usage.mjs")],
