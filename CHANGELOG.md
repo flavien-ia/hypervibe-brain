@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.20.1 (2026-12-06)
+
+The accord page, after its first evening of use.
+
+- **A thing that changed is always shown as changed.** Once the computer's gesture was turned on, what had been allowed before waited for it, and a program that had changed since was put among "nothing changed in them", then allowed with the rest without its changed lines being shown. It now stays under "this file has changed", with what changed in it, and the gesture asked right after turning it on covers only what truly did not change.
+- **The accord page has a key of its own.** A cookie knows a name, never a port: the one 0.20.0 gave the page at `localhost` was the view's own key, sent by the browser to every other server opened at `localhost` (a project you develop, a remote server reached through a tunnel). The page now has its own key, good for its own routes only; the view's key is only ever given at `127.0.0.1`, and the one left at `localhost` is taken away at your next visit.
+- **Two gestures, never three.** Turning the gesture on is one; saying yes is the other. When only what you had allowed before waits, that yes is asked at once; when something new or changed waits too, the list holds everything, ticked, and its one button says yes to all of it.
+- **The button is in the page, at its top.** It was in a bar at the bottom of the window, out of sight when the window was taller than the screen. It now stays in view while the list scrolls.
+- **The list is always shown.** A brain that arrives says first what it brings, in one sentence, above the list: no separate screen hides what you are saying yes to.
+- **"Back to my brain" opens your brain in its own window** (its installed app when there is one), and closes the accord page.
+- To update: `/brain:update`, or upload the new zip.
+
 ## 0.20.0 (2026-12-06)
 
 Your OK is asked once per cause, the live view shows what waits, and your yes can be your computer's own gesture. Your brain also serves the AI you use, not only Claude Code.
