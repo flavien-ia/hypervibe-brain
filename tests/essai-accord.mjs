@@ -1,7 +1,10 @@
 // tests/essai-accord.mjs - The accord page tried BY HAND, with the real gesture
 // of the computer, on a THROWAWAY brain. Never run by the bench:
 //
-//   node tests/essai-accord.mjs [--en] [--arrival] [--port <n>] [--no-open]
+//   node tests/essai-accord.mjs [--en] [--arrival | --in-service] [--port <n>] [--no-open]
+//
+// --in-service: everything was allowed before the gesture and nothing changed
+// since: turning the gesture on then asks the second gesture at once.
 //
 // --arrival: the brain of the trial has just arrived on the computer (nothing
 // of it was ever allowed here): the accord page then shows its first screen,
@@ -96,18 +99,25 @@ source(FR ? "lecture" : "reading", FR ? "Lit les articles mis de côté." : "Rea
 git("init", "-q");
 git("add", "-A");
 git("commit", "-q", "-m", FR ? "Les trois lectures du soir" : "The three evening readings");
+// --in-service: everything was allowed before the gesture, and nothing changed since (the author's own
+// computer on the evening of 2026-12-06): turning the gesture on then asks the second gesture at once.
+const IN_SERVICE = process.argv.includes("--in-service");
 if (!process.argv.includes("--arrival")) {
   // Approved in the terminal, before any key: what a computer in service looks like.
   node("trust.mjs", ["guide"], "oui\noui\noui\n");
+}
+if (!process.argv.includes("--arrival") && !IN_SERVICE) {
   // Then the shared file changes (two lines), a program arrives, and a guard.
   writeFileSync(join(BRAIN, "scripts", "vault.mjs"), 'export const VAULT = "~/.hypervibe/vault/vault.mjs";\nexport const call = (name) => `node ${VAULT} get ${name}`;\n', "utf8");
   git("add", "-A");
   git("commit", "-q", "-m", FR ? "Le coffre a une adresse unique" : "The vault has one address");
 }
-source(FR ? "meteo" : "weather", FR ? "Note le temps qu'il fait chaque matin." : "Notes the weather every morning.", false);
-mkdirSync(join(BRAIN, "executive", "guards"), { recursive: true });
-writeFileSync(join(BRAIN, "executive", "guards", "send-guard.mjs"), `// ${FR ? "Rien ne part sans la personne : refuse toute commande d'envoi." : "Nothing is sent without the person: refuses any sending command."}\nimport { readFileSync } from "node:fs";\nconst input = JSON.parse(readFileSync(0, "utf8"));\nif (String(input.tool_input?.command ?? "").includes("send")) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "no" } }));\n`, "utf8");
-writeFileSync(join(BRAIN, "executive", "guards.json"), JSON.stringify({ "send-guard.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }, null, 2), "utf8");
+if (!IN_SERVICE) {
+  source(FR ? "meteo" : "weather", FR ? "Note le temps qu'il fait chaque matin." : "Notes the weather every morning.", false);
+  mkdirSync(join(BRAIN, "executive", "guards"), { recursive: true });
+  writeFileSync(join(BRAIN, "executive", "guards", "send-guard.mjs"), `// ${FR ? "Rien ne part sans la personne : refuse toute commande d'envoi." : "Nothing is sent without the person: refuses any sending command."}\nimport { readFileSync } from "node:fs";\nconst input = JSON.parse(readFileSync(0, "utf8"));\nif (String(input.tool_input?.command ?? "").includes("send")) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "no" } }));\n`, "utf8");
+  writeFileSync(join(BRAIN, "executive", "guards.json"), JSON.stringify({ "send-guard.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }, null, 2), "utf8");
+}
 
 // ---- its view, on a port of its own
 const server = spawn(process.execPath, [join(PLUGIN, "live", "server.mjs")], { cwd: BASE, env, stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
