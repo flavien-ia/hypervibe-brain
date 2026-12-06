@@ -77,12 +77,18 @@ export function arrangePanels() {
   const top = closed ? underBar() : filters.getBoundingClientRect().top;
   const frame = closed ? 0 : filters.offsetHeight - filters.clientHeight;
   let edge = wheelTop - GAP;
+  // What waits for the person's accord (accord-banner.js) is said at the bottom: above the notices on a wide
+  // window, the first of the column on a narrow one.
+  const banner = $("#accord-banner");
+  const accord = Boolean(banner) && shown(banner);
 
   if (narrow) {
     // One column: the notices stack up from the settings button, under the
     // filters. When they do not fit, the filters keep a little of their body
     // (none at all if even that is too much) and the notices share what is
     // left, each one keeping at least a line and scrolling.
+    put("--accord-bottom", accord ? H - edge : null);
+    if (accord) edge -= banner.offsetHeight + GAP;
     const stack = [alerts, build, welcome].filter(shown);
     const want = stack.map(natural);
     const least = want.map((h) => Math.min(h, NOTICE_LEAST));
@@ -113,6 +119,7 @@ export function arrangePanels() {
     put("--alerts-max", tall ? room : null);
     alerts.classList.toggle("squeezed", tall);
     const notices = shown(alerts) ? alerts.getBoundingClientRect() : null;
+    put("--accord-bottom", accord && notices ? H - notices.top + GAP : null);
     // The building, at the right: above the notices when they stand under it.
     const building = shown(build) ? build.getBoundingClientRect() : null;
     const over = notices && building && sideBySide(notices, building) && notices.top - GAP < building.top + natural(build);
@@ -143,7 +150,7 @@ export function setUpLayout() {
     asked = true;
     queueMicrotask(() => { asked = false; arrangePanels(); });
   };
-  const panels = ["#bar", "#filters", "#activity", "#alerts", "#build", "#welcome", "#floors"].map((s) => $(s));
+  const panels = ["#bar", "#filters", "#activity", "#alerts", "#build", "#welcome", "#floors", "#accord-banner"].map((s) => $(s)).filter(Boolean);
   const sizes = new ResizeObserver(soon);
   // An attribute written again with the value it had changes nothing: never
   // a reason to place again (the placing itself writes classes, and must not

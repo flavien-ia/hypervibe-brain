@@ -853,7 +853,7 @@ const fr = {
   legendKeysTitle: "Recherche et clavier",
   legendKeysText: "La recherche, en haut, trouve une fiche par son titre ; <kbd>/</kbd> y mène. Les flèches choisissent un résultat, <kbd>Entrée</kbd> l’ouvre et vole vers lui. <kbd>Échap</kbd> ferme la couche du dessus, et elle seule : dans la recherche, ses résultats ; ailleurs une bulle d’aide, puis la légende ou les réglages, puis la fiche ouverte, puis l’index, les clés ou la consommation. Sur une fiche ouverte, <kbd>V</kbd> valide une graine et <kbd>N</kbd> ouvre la graine suivante.",
   // L’accord de la personne (accord.html, accord-banner.js) : ce qui tournerait tout seul sur cet ordinateur, dit en mots simples.
-  accordBanner: (n) => (n === 1 ? "1 chose attend ton accord" : `${n} choses attendent ton accord`),
+  accordBanner: (n) => (n === 1 ? "1 élément attend ton accord" : `${n} éléments attendent ton accord`),
   accordBannerOpen: "Voir et autoriser",
   accordBannerKey: "La clé qui prouve que c’est toi a changé sur cet ordinateur",
   accordBannerKeyOpen: "Voir",
@@ -889,7 +889,7 @@ const fr = {
   accordWaiting: "En attente de ton geste…",
   accordDone: (n) => (n === 1 ? "Autorisé. Ça tourne de nouveau." : `${n} autorisés. Ça tourne de nouveau.`),
   accordFailed: "Ça n’a pas marché : rien n’a été autorisé. Réessaie.",
-  accordChangedMeanwhile: "Quelque chose a changé pendant ta lecture : rien n’a été autorisé. Relis ce qui est affiché, puis autorise.",
+  accordChangedMeanwhile: "Un élément a changé pendant ta lecture : rien n’a été autorisé. Relis ce qui est affiché, puis autorise.",
   accordCancelled: "Tu as fermé la fenêtre de ton ordinateur : rien n’a été autorisé.",
   accordSetupTitle: "Dire oui avec le geste de ton ordinateur",
   accordSetupText: "Active-le, et plus rien de ton brain ne tourne tout seul sans ton empreinte digitale, ton visage ou le code de ton ordinateur. Aucun programme ne peut alors dire oui à ta place.",

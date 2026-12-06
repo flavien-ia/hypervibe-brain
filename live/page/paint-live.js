@@ -14,6 +14,7 @@ import { CONTACT_COLOR, LINE_MS, NO_END_MS, PING_MS, READ_MS, SELECTION, atTool,
 import { SEED_COLOR } from "./validate.js";
 import { filteredNotes, picking } from "./filtering.js";
 import { glowSkills } from "./executive.js";
+import { placeMiddle } from "./setup.js";
 import { colors, fadeOf } from "./theme.js";
 
 /** @typedef {import("./state.js").Point} Point */
@@ -74,6 +75,8 @@ export function onLiveMarks(fn) { markListener = fn; }
 export function paintLive() {
   const layout = state.layout;
   if (!layout) return;
+  // (The notice of the middle follows the map: setup.js.)
+  placeMiddle();
   // The chosen note changed since the last background: its white title must
   // leave the background (this canvas writes it in yellow), else it is written twice.
   if ((state.paintedSelection ?? null) !== (state.selection ?? null)) paintBackground();
