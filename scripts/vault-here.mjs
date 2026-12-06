@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // vault-here.mjs - Which copy of the Hypervibe vault answers on this computer, and its sweep.
 //
-// The brain carries the vault module (scripts/vault, upstream C:/DEV/hypervibe-vault), and so does
+// The brain carries the vault module (scripts/vault, upstream C:/DEV/HYPERVIBE/vault), and so does
 // every Hypervibe harness. They share one state (~/.hypervibe: the session, the choice of vault),
 // and the newest copy answers (lib.mjs hypervibeVaultScripts). The skills that set the vault up or
 // open it (/brain:_vault) ask here which folder to use.
