@@ -5,7 +5,7 @@
 //
 // --arrival: the brain of the trial has just arrived on the computer (nothing
 // of it was ever allowed here): the accord page then shows its first screen,
-// what the brain brings and two choices, allow everything or choose.
+// what the brain brings said first, above the list and its one button.
 //
 // WHY (2026-12-06). The bench plays the authenticator itself: it checks every
 // refusal, and cannot check that a real browser, with the real reader of a
@@ -66,6 +66,8 @@ writeFileSync(join(BRAIN, "scripts", "vault.mjs"), 'export const VAULT = "~/.old
 source(FR ? "courrier" : "mail", FR ? "Lit le courrier du jour et en garde ce qui compte." : "Reads the mail of the day and keeps what matters.", true);
 source("agenda", FR ? "Lit les rendez-vous de la semaine." : "Reads the appointments of the week.", true);
 source("notes", FR ? "Lit les notes prises dans la journée." : "Reads the notes taken during the day.", true);
+// (A program that does not use the shared file: allowed before the gesture and unchanged since, it shows the second gesture that comes at once after "Turn it on".)
+source(FR ? "lecture" : "reading", FR ? "Lit les articles mis de côté." : "Reads the saved articles.", false);
 git("init", "-q");
 git("add", "-A");
 git("commit", "-q", "-m", FR ? "Les trois lectures du soir" : "The three evening readings");

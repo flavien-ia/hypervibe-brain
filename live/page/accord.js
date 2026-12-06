@@ -34,14 +34,13 @@ let busy = false;
 const unticked = new Set();
 /** Whether this computer can ask for the person's own gesture in this browser; null while not known. @type {boolean | null} */
 let canGesture = null;
-/** On the first screen of a brain that arrives: whether the person asked to choose (the list is then shown). */
-let choosing = false;
-
 /**
  * A BRAIN THAT ARRIVES (2026-12-06): nothing of what waits was ever allowed on
- * this computer. Its first screen says what the brain brings, in one
- * sentence, with two choices: allow everything, or choose (the list by cause,
- * as for anything else that waits).
+ * this computer. The page says first, in one sentence, what the brain brings.
+ * The list stays under it, with the one button above it, as for anything else
+ * that waits: a first screen of its own, with "allow everything" and the list
+ * one click away, hid what the person was saying yes to (the person's
+ * judgement, 2026-12-06).
  */
 const arriving = () => Boolean(state && state.count >= 2 && state.causes.every((c) => c.things.every((x) => x.fresh)));
 /** What an arriving brain brings, counted by kind, in the order it is said. @returns {[string, number][]} */
@@ -177,7 +176,7 @@ function drawBar() {
   const bar = $("#accord-bar");
   const button = /** @type {HTMLButtonElement} */ ($("#allow"));
   const n = ticked().length;
-  bar.hidden = !state?.count || !state.keys.registered || Boolean(state.keys.changed) || !atDoor() || (arriving() && !choosing);
+  bar.hidden = !state?.count || !state.keys.registered || Boolean(state.keys.changed) || !atDoor();
   button.disabled = busy || n === 0;
   button.textContent = busy ? t("accordWaiting") : n === 0 ? t("accordAllowNone") : t("accordAllow", n);
 }
@@ -190,7 +189,7 @@ function draw() {
   const keyNotice = $("#key-notice");
   keyNotice.hidden = !state.keys.changed;
   if (state.keys.changed) keyNotice.textContent = t("accordKeyChanged", state.keys.changed.what);
-  $("#meta").textContent = !atDoor() ? t("accordWrongAddress") : state.count ? t("accordIntro") : t("accordNone");
+  $("#meta").textContent = !atDoor() ? t("accordWrongAddress") : !state.count ? t("accordNone") : arriving() ? `${t("accordArrivalTitle", brought())}. ${t("accordIntro")}` : t("accordIntro");
   // With nothing left to say yes to, the way back to the brain is the one thing to do here.
   $("#back").classList.toggle("main", !state.count);
   // The gesture is not on yet: offered where the computer can give it, else the way that works here is said.
@@ -205,24 +204,6 @@ function draw() {
     button.disabled = busy;
     // Until the gesture is on, what waits is still said yes to in a conversation.
     if (canGesture && state.count) setup.append(Object.assign(el("p", t("accordWithoutGesture")), { id: "setup-meanwhile" }));
-  }
-  // A brain that arrives: its first screen, until the person asks to choose.
-  const arrive = atDoor() && arriving();
-  if (!arrive) choosing = false;
-  const first = arrive && !choosing;
-  $("#arrival").hidden = !first;
-  causes.hidden = first;
-  // (The first screen says it itself: the line under the title would say it twice.)
-  $("#meta").hidden = first;
-  if (first) {
-    const yes = state.keys.registered && !state.keys.changed;
-    $("#arrival-title").textContent = t("accordArrivalTitle", brought());
-    $("#arrival-text").textContent = yes ? t("accordArrivalText") : t("accordArrivalTextNoGesture");
-    const all = /** @type {HTMLButtonElement} */ ($("#allow-all"));
-    all.hidden = !yes;
-    all.disabled = busy;
-    all.textContent = busy ? t("accordWaiting") : t("accordAllowAll");
-    $("#choose").textContent = yes ? t("accordChoose") : t("accordSeeDetail");
   }
   let n = 0;
   for (const cause of state.causes) {
@@ -364,11 +345,6 @@ async function start() {
   $("#back").addEventListener("click", back);
   $("#setup-button").addEventListener("click", turnOn);
   $("#allow").addEventListener("click", () => allow());
-  $("#allow-all").addEventListener("click", () => allow(true));
-  $("#choose").addEventListener("click", () => {
-    choosing = true;
-    draw();
-  });
   await refresh();
   try {
     canGesture = atDoor() && Boolean(window.PublicKeyCredential) && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
