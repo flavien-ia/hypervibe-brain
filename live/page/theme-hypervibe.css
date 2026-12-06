@@ -443,10 +443,14 @@
 :root[data-theme="hypervibe"] .notice.warn .say,
 :root[data-theme="hypervibe"] .held-box small { color: var(--hv-cream); }
 /* What floats over the map: the design system's Notification, the night with its border, the colour of its state in a halo. */
-:root[data-theme="hypervibe"] #welcome .notice { border-color: var(--hv-border); border-radius: 20px; background: color-mix(in srgb, var(--hv-surface) 85%, transparent); }
 :root[data-theme="hypervibe"] #alerts .notice { border-color: var(--hv-border); border-radius: 20px; background-color: var(--hv-surface); box-shadow: var(--hv-shadow-float); }
-:root[data-theme="hypervibe"] #alerts .notice.warn,
-:root[data-theme="hypervibe"] #welcome .notice.warn { background-image: radial-gradient(circle at 0 0, rgba(255, 229, 0, 0.28), rgba(255, 229, 0, 0) 60%); }
+:root[data-theme="hypervibe"] #alerts .notice.warn { background-image: radial-gradient(circle at 0 0, rgba(255, 229, 0, 0.28), rgba(255, 229, 0, 0) 60%); }
+/* The notice of the middle stands in the brain's own circle, without a box (2026-12-06); on one column it is a panel
+   of the bottom again, drawn as the others. */
+@media (max-width: 760px) {
+  :root[data-theme="hypervibe"] #welcome .notice { border-color: var(--hv-border); border-radius: 20px; background: color-mix(in srgb, var(--hv-surface) 85%, transparent); }
+  :root[data-theme="hypervibe"] #welcome .notice.warn { background-image: radial-gradient(circle at 0 0, rgba(255, 229, 0, 0.28), rgba(255, 229, 0, 0) 60%); }
+}
 :root[data-theme="hypervibe"] .held-note,
 :root[data-theme="hypervibe"] .exclude-note,
 :root[data-theme="hypervibe"] .setting-card .saved { color: var(--hv-teal); }

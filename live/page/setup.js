@@ -19,7 +19,8 @@ import { attempt, getSetup } from "./api.js";
 import { $ } from "./dom.js";
 import { escapeHtml } from "./format.js";
 import { t } from "./i18n.js";
-import { state } from "./state.js";
+import { WORLD } from "./map.js";
+import { state, toScreen } from "./state.js";
 
 /** @typedef {import("./i18n/en.js").Dictionary} Dictionary */
 
@@ -86,6 +87,35 @@ export function drawMiddle() {
   shown.middle = middle;
   welcome.innerHTML = middle;
   welcome.hidden = !middle;
+  placed = "";
+  placeMiddle();
+}
+
+/** The width the notice of the middle is written at (style.css, #welcome). */
+const MIDDLE_WIDTH = 300;
+/** Where the notice of the middle was placed last: written again only when it changes. */
+let placed = "";
+/**
+ * THE NOTICE OF THE MIDDLE STANDS IN THE BRAIN'S OWN CIRCLE (2026-12-06). It
+ * was fixed in the middle of the window: the person moved the map and the
+ * words stayed behind, over nothing. It now follows the centre of the brain
+ * and its zoom, as if written on the map: at the framing that shows the whole
+ * brain it takes at most seven tenths of the circle's width, then grows and
+ * shrinks with it. Called at each paint of the map (paint-live.js); the
+ * stylesheet reads the three values (a narrow window keeps its column).
+ */
+export function placeMiddle() {
+  if (!shown.middle || typeof document === "undefined") return;
+  const centre = toScreen({ x: WORLD / 2, y: WORLD / 2 });
+  const base = state.baseScale || state.camera.k || 1;
+  const scale = Math.min(1.15, (0.7 * WORLD * base) / MIDDLE_WIDTH) * (state.camera.k / base);
+  const now = `${Math.round(centre.x)}|${Math.round(centre.y)}|${scale.toFixed(3)}`;
+  if (now === placed) return;
+  placed = now;
+  const style = document.documentElement.style;
+  style.setProperty("--welcome-x", `${Math.round(centre.x)}px`);
+  style.setProperty("--welcome-y", `${Math.round(centre.y)}px`);
+  style.setProperty("--welcome-scale", scale.toFixed(3));
 }
 
 /** Writes the notices of the map from what the page knows: in its middle, and at its bottom. */

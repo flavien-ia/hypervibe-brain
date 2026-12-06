@@ -19,9 +19,13 @@
     h1 { font-size: 24px; margin: 0 0 6px; }
     .meta { color: var(--muted); margin: 0 0 22px; }
     .notice { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--red); border-radius: 10px; background: var(--panel); }
-    .setup { margin: 0 0 22px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
-    .setup h2 { font-size: 17px; margin: 0 0 6px; }
-    .setup p { margin: 0 0 12px; color: var(--muted); }
+    /* Turning the gesture on comes first, and apart from the list: its own frame, its words in the middle, one large button. */
+    .setup { margin: 6px 0 34px; padding: 30px 24px 28px; text-align: center; border: 1px solid #ffe500; border-radius: 18px; background: radial-gradient(circle at 50% 0, rgba(255, 229, 0, 0.16), rgba(255, 229, 0, 0) 70%), var(--panel); box-shadow: 0 0 0 5px rgba(255, 229, 0, 0.07); }
+    .setup h2 { font-size: 22px; margin: 0 0 10px; }
+    .setup p { max-width: 520px; margin: 0 auto 22px; color: var(--muted); }
+    .setup button.main { padding: 16px 52px; border-radius: 14px; background: #ffe500; font-size: 19px; }
+    .setup button.main[hidden] { display: none; }
+    .setup #setup-meanwhile { margin: 20px auto 0; font-size: 13px; }
     .cause { margin: 0 0 16px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
     .cause h2 { font-size: 16px; margin: 0 0 4px; overflow-wrap: anywhere; }
     .cause .when { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
