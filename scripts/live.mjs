@@ -592,8 +592,8 @@ async function open() {
  * gesture to give it. It lives at the NAME localhost (the gesture is bound to
  * it; the browser refuses it at 127.0.0.1), so it is opened with a code like
  * the view itself, in a window of the browser (never the installed app, whose
- * address is the view's). What follows the "#" tells the page where the view
- * lives, for its way back.
+ * address is the view's). Its way back asks the view's server to open the
+ * view in its own window.
  */
 async function accord() {
   const page = `http://localhost:${PORT}/accord.html`;
@@ -605,7 +605,7 @@ async function accord() {
   const started = await start();
   if (!started.ok) return started;
   const code = /[?&]code=([0-9a-f]{16,})/.exec(await addressWithCode())?.[1];
-  openWindow(await windowPlan(`${page}${code ? `?code=${code}` : ""}#back=${encodeURIComponent(VIEW_URL.replace(/\/$/, ""))}`, { app: false }));
+  openWindow(await windowPlan(`${page}${code ? `?code=${code}` : ""}`, { app: false }));
   return { ...started, opened: "accord", url: page };
 }
 

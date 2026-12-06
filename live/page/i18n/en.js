@@ -933,6 +933,9 @@ const en = {
   accordSetupText: "Your fingerprint, your face or your computer's code is enough. It is safer, and easier.",
   accordSetupButton: "Turn it on",
   accordSetupDone: "It is on. From now on, your OK is given here, with your gesture.",
+  accordSecondGesture: "It is on. One more gesture, for what you had already allowed.",
+  accordOneMore: "It is on, and one gesture is left: click “Allow” above, for what you had already allowed. Nothing of your brain runs by itself until then.",
+  accordViewOpened: "Your brain is open in its own window. You can close this one.",
   accordSetupUnavailable: "This computer has no fingerprint reader, no camera and no code that your browser can use. Your OK is given in a conversation with your AI: tell it “approve what waits in my brain”.",
   accordWithoutGesture: "Without it, your OK is given in a conversation with your AI.",
   /** @param {string} what @returns {string} */

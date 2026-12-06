@@ -4,8 +4,11 @@
 // as a program would:
 //   - the view listens on ::1 as on 127.0.0.1 (a browser reaches "localhost"
 //     by ::1 first: the place is not left to another program);
-//   - the accord page is one of the view's documents: no token for the
-//     asking, its cookie against a code, at the name localhost;
+//   - the accord page is one of the view's documents: nothing for the
+//     asking, a key OF ITS OWN against a code at the name localhost (a cookie
+//     knows a name, never a port: the view's token must not be sent to every
+//     other server opened at localhost), good for its own routes and no other;
+//   - the view's token is only ever given at the address by number;
 //   - what waits is given by cause, as facts a page words;
 //   - the routes of the gesture ask for the token, are POST only, take JSON
 //     only, and answer only to the page at localhost, port included;
@@ -165,8 +168,24 @@ try {
   check("asked for with neither a cookie nor a code: no token, a screen that says how to open the view", page.status === 200 && !page.headers["set-cookie"] && !page.text.includes(token) && !page.text.includes("accord.js"), page.text.slice(0, 200));
   const code = (await call("POST", "/api/code", { host: `127.0.0.1:${PORT}`, origin: `http://127.0.0.1:${PORT}`, body: {} })).body?.code;
   page = await call("GET", `/accord.html?code=${code}`, { token: false, origin: null });
-  const cookie = String(page.headers["set-cookie"]?.[0] ?? "").split(";")[0];
-  check("with a code the view asked for, at localhost: its cookie, and the address without the code", page.status === 302 && page.headers.location === "/accord.html" && cookie.startsWith(`brain-live-${PORT}=`), JSON.stringify(page.headers));
+  const keys = page.headers["set-cookie"] ?? [];
+  const cookie = String(keys[0] ?? "").split(";")[0];
+  check("with a code the view asked for, at localhost: a key of its own, never the view's token, and the address without the code", page.status === 302 && page.headers.location === "/accord.html" && /^brain-accord-\d+=[0-9a-f]{64}$/.test(cookie) && !keys.join().includes(token), JSON.stringify(page.headers));
+  check("and the view's token, if that name still carried it, is taken away", new RegExp(`^brain-live-${PORT}=;`).test(String(keys[1] ?? "")) && /Max-Age=0/.test(String(keys[1] ?? "")), JSON.stringify(keys));
+  check("that key opens what waits", (await call("GET", "/api/accord/state", { token: false, cookie, origin: null })).status === 200);
+  check("and nothing else of the view: not the map, not a code, not the keys", (await Promise.all([call("GET", "/api/map", { token: false, cookie, origin: null }), call("POST", "/api/code", { token: false, cookie, body: {} }), call("GET", "/api/keys", { token: false, cookie, origin: null })])).every((x) => x.status === 401));
+  check("a key that is not the page's own opens nothing", (await call("GET", "/api/accord/state", { token: false, cookie: `brain-accord-${PORT}=${"0".repeat(64)}`, origin: null })).status === 401);
+  // At the name localhost, the accord page is the one document: the view itself is asked for again at the address by number.
+  let other = await call("GET", "/index.html", { token: false, origin: null });
+  check("another document asked for at localhost is sent to the address by number, with nothing given", other.status === 302 && other.headers.location === `http://127.0.0.1:${PORT}/index.html` && !other.headers["set-cookie"], JSON.stringify(other.headers));
+  const fresh = (await call("POST", "/api/code", { host: `127.0.0.1:${PORT}`, origin: `http://127.0.0.1:${PORT}`, body: {} })).body?.code;
+  other = await call("GET", `/?code=${fresh}`, { token: false, origin: null });
+  check("its code goes with it, untouched", other.status === 302 && other.headers.location === `http://127.0.0.1:${PORT}/?code=${fresh}` && !other.headers["set-cookie"], JSON.stringify(other.headers));
+  other = await call("GET", `/?code=${fresh}`, { token: false, origin: null, host: `127.0.0.1:${PORT}` });
+  check("and serves there: the view's token is given at the address by number, and only there", other.status === 302 && String(other.headers["set-cookie"]).startsWith(`brain-live-${PORT}=${token}`), JSON.stringify(other.headers));
+  // A page of version 0.20.0 still carries the view's token at localhost: let in once more, it leaves with its own key.
+  other = await call("GET", "/accord.html", { token: false, cookie: `brain-live-${PORT}=${token}`, origin: null });
+  check("a page that still carries the view's token at localhost gets the page, its own key, and loses the token there", other.status === 200 && other.text.includes('src="accord.js"') && /^brain-accord-/.test(String(other.headers["set-cookie"]?.[0])) && /Max-Age=0/.test(String(other.headers["set-cookie"]?.[1])), JSON.stringify(other.headers["set-cookie"]));
   check("the same code a second time gives nothing", !(await call("GET", `/accord.html?code=${code}`, { token: false, origin: null })).headers["set-cookie"]);
   page = await call("GET", "/accord.html", { token: false, cookie, origin: null });
   check("with its cookie: the page, its script and its one button", page.status === 200 && page.text.includes('src="accord.js"') && page.text.includes('id="allow"') && /frame-ancestors 'none'/.test(String(page.headers["content-security-policy"])), page.text.slice(0, 200));
@@ -179,7 +198,7 @@ try {
   check("asked again with its cookie: the page, at its address without the mark", page.status === 302 && page.headers.location === "/accord.html" && !page.headers["set-cookie"], JSON.stringify(page.headers));
   page = await call("GET", "/accord.html?again=1", { token: false, origin: null, headers: crossed });
   check("asked again without a cookie: the screen that says how to open the view, never a loop", page.status === 200 && !page.text.includes("again.js") && !page.text.includes("accord.js") && !page.headers["set-cookie"], page.text.slice(0, 200));
-  const main = (await call("GET", "/index.html", { token: false, cookie, origin: null })).text;
+  const main = (await call("GET", "/index.html", { host: `127.0.0.1:${PORT}`, origin: null })).text;
   check("the view's own page carries the banner, hidden until something waits", /<section id="accord-banner" hidden/.test(main) && main.includes('id="accord-banner-open"'));
   for (const file of ["/accord.js", "/accord-banner.js"]) check(`${file} is served`, (await call("GET", file, { token: false, origin: null })).status === 200);
 
@@ -199,7 +218,7 @@ try {
   check("(put back: nothing waits, read afresh)", (await state())?.count === 0);
 
   console.log("\nThe routes of the gesture answer only to the page at localhost");
-  const routes = ["/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord"];
+  const routes = ["/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"];
   check("each is a POST, never a GET", (await Promise.all(routes.map((p) => call("GET", p, { origin: null })))).every((x) => x.status === 405));
   check("each asks for the view's token", (await Promise.all(routes.map((p) => call("POST", p, { token: false, body: {} })))).every((x) => x.status === 401));
   const begin = "/api/accord/register/begin";
@@ -243,9 +262,11 @@ try {
   check("what was shown changed before the gesture: nothing approved, and the page is told why", x.body?.ok === false && x.body.code === "changed" && trustedHere("notes") === false, x.text);
   x = await call("POST", "/api/accord/begin", { body: { things: ["source:nowhere"] } });
   check("a lot that names nothing that waits is not opened", x.body?.ok === false, x.text);
-  x = await call("POST", "/api/accord/begin", { body: {} });
-  x = await call("POST", "/api/accord", { body: answer(x.body.challenge) });
-  check("everything that waits, in one gesture: nothing waits any more", x.body?.ok === true && trustedHere("notes") === true && (await state())?.count === 0, x.text);
+  x = await call("POST", "/api/accord/view", { token: false, cookie, body: {} });
+  check("the page's way back asks the server to open the view in its own window (a bench opens nothing)", x.status === 200 && x.body?.ok === true && x.body.dryRun === true, x.text);
+  x = await call("POST", "/api/accord/begin", { token: false, cookie, body: {} });
+  x = await call("POST", "/api/accord", { token: false, cookie, body: answer(x.body.challenge) });
+  check("everything that waits, in one gesture, with the page's own key alone: nothing waits any more", x.body?.ok === true && trustedHere("notes") === true && (await state())?.count === 0, x.text);
 } catch (e) {
   check(`the checks stopped: ${e?.stack ?? e}`, false, log.slice(-600));
 } finally {
