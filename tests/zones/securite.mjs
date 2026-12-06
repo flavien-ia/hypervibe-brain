@@ -174,7 +174,9 @@ try {
     writeFileSync(join(HOME2, ".claude", "settings.json"), JSON.stringify({ model: "x" }), "utf8");
     r = node("adopt.mjs", ["--dir", BRAIN], { env: { HVBRAIN_HOME: HOME2 } });
     r = exec(["place"], HOME2);
-    check("on a computer that receives the brain, place wires no guard and links no skill: both wait for the person", r.json?.done?.length === 0 && r.json.pending?.length === 2 && JSON.stringify(settingsOf(HOME2)) === JSON.stringify({ model: "x" }) && !existsSync(join(HOME2, ".claude", "skills", "essai")), r.all);
+    // (All the settings gained there is the brain's folder, declared by the adoption as a folder of work: access.mjs. No hook.)
+    const s2 = settingsOf(HOME2);
+    check("on a computer that receives the brain, place wires no guard and links no skill: both wait for the person", r.json?.done?.length === 0 && r.json.pending?.length === 2 && s2.model === "x" && !("hooks" in s2) && Object.keys(s2).sort().join() === "model,permissions" && Object.keys(s2.permissions).join() === "additionalDirectories" && s2.permissions.additionalDirectories.length === 1 && !existsSync(join(HOME2, ".claude", "skills", "essai")), `${r.all} ${JSON.stringify(s2)}`);
     check("and a hook that would be wired by hand there is refused by the launcher (never approved here)", (() => {
       mkdirSync(join(HOME2, ".hypervibe-brain"), { recursive: true });
       writeFileSync(join(HOME2, ".hypervibe-brain", "guard.mjs"), read(join(SCRIPTS, "hook-guard.mjs")), "utf8");
