@@ -704,6 +704,43 @@ export async function lotOf(things) {
   return { ok: true, list, things: wanted.map(thing).sort(), keyOf };
 }
 
+/**
+ * WHAT WAITS, FOR A PAGE (the live view's accord page): by cause, each thing
+ * with what a person needs to decide, as facts and not as sentences (the page
+ * words them in the person's language): what it is, what it says it does,
+ * the files it runs with, what a judge may use, where a data entry sends
+ * keys. Read afresh at each call: a page stays open for hours.
+ */
+export async function causesForPage() {
+  changedMemo.clear();
+  const p = await pending();
+  const first = (text) => safe(String(text ?? "").split("\n")[0]).trim().slice(0, 300);
+  const groups = await causes(p);
+  return {
+    ok: true,
+    count: p.count,
+    ...(p.presence ? { presence: p.presence } : {}),
+    causes: groups.map(({ items, ...c }) => ({
+      ...c,
+      ...(c.files ? { files: c.files.map(safe) } : {}),
+      ...(c.subject ? { subject: safe(c.subject) } : {}),
+      ...(c.lines ? { lines: c.lines.slice(0, 40).map((l) => String(l).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]+/g, "")) } : {}),
+      things: items.map((i) => ({
+        thing: `${i.kind}:${nameOf(i)}`,
+        kind: i.kind === "source" && i.sourceKind === "judge" ? "judge" : i.kind,
+        name: safe(i.kind === "skill" ? (i.name ?? i.folder) : nameOf(i)),
+        says: first(i.kind === "guard" ? i.what : i.description),
+        fresh: !i.why || i.why === "never approved on this computer",
+        ...(i.kind === "guard" ? { moments: (i.hooks ?? []).map((h) => safe(`${h.event}${h.matcher ? ` (${h.matcher})` : ""}`)) } : {}),
+        ...(i.kind === "guard" || i.kind === "source" ? { files: filesOfItem(i).map(safe) } : {}),
+        ...(i.kind === "scripts" ? { count: i.files ?? 0 } : {}),
+        ...(Array.isArray(i.allowedTools) ? { tools: i.allowedTools.map(safe).slice(0, 40) } : {}),
+        ...(i.kind === "data" ? { hosts: (i.hosts ?? []).map(safe), secrets: (i.secrets ?? []).map(safe), paths: (i.paths ?? []).map(safe) } : {}),
+      })),
+    })),
+  };
+}
+
 // ------------------------------------------------------------ the causes
 
 // WHAT WAITS IS ASKED BY CAUSE (2026-12-06). One shared file of a brain

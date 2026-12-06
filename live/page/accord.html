@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-theme="hypervibe">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- The person's accord, in its own window (accord.html, opened by the view
+       at http://localhost:<port> with a code: accord-banner.js). What would
+       run by itself on this computer, by cause, in plain words, and one
+       button: the computer's own gesture says yes (accord.js). Its texts come
+       from the dictionary, its colours from the design of the view. -->
+  <title data-i18n="accordPageTitle">What waits for your OK</title>
+  <link rel="stylesheet" href="base.css" />
+  <link rel="stylesheet" href="theme-hypervibe.css" />
+  <script src="theme-early.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 140px; }
+    h1 { font-size: 24px; margin: 0 0 6px; }
+    .meta { color: var(--muted); margin: 0 0 22px; }
+    .notice { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--red); border-radius: 10px; background: var(--panel); }
+    .setup { margin: 0 0 22px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+    .setup h2 { font-size: 17px; margin: 0 0 6px; }
+    .setup p { margin: 0 0 12px; color: var(--muted); }
+    .cause { margin: 0 0 16px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+    .cause h2 { font-size: 16px; margin: 0 0 4px; overflow-wrap: anywhere; }
+    .cause .when { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
+    .cause .uses { margin: 12px 0 6px; color: var(--muted); font-size: 13.5px; }
+    details.changed { margin: 8px 0 0; }
+    details.changed summary, details.more summary { cursor: pointer; color: var(--muted); font-size: 13.5px; }
+    .diff { margin: 8px 0 0; padding: 10px 12px; max-height: 260px; overflow: auto; background: #0e0f1e; border: 1px solid var(--border); border-radius: 6px; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+    .diff .plus { color: #9be89b; background: rgba(126, 227, 107, 0.08); display: block; }
+    .diff .minus { color: #ff9e9e; background: rgba(255, 138, 138, 0.08); display: block; }
+    ul.things { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    ul.things li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+    ul.things input { margin: 4px 0 0; width: 17px; height: 17px; flex: none; cursor: pointer; accent-color: var(--green); }
+    ul.things label { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+    .thing-body { min-width: 0; flex: 1; }
+    .what, .says { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
+    details.more { margin: 6px 0 0; }
+    details.more dl { margin: 6px 0 0; font-size: 13px; }
+    details.more dt { color: var(--muted); margin-top: 6px; }
+    details.more dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px; border-top: 1px solid var(--border); background: var(--panel); backdrop-filter: blur(8px); }
+    #bar[hidden] { display: none; }
+    #bar .inner { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+    #hint { flex: 1; min-width: 200px; margin: 0; color: var(--muted); font-size: 13.5px; }
+    button.main { border: 0; border-radius: 9px; padding: 11px 20px; background: var(--green); color: #10131f; font: inherit; font-weight: 700; cursor: pointer; }
+    button.main:disabled { opacity: 0.45; cursor: default; }
+    #result { margin: 0 0 18px; padding: 12px 16px; border: 1px solid var(--border); border-left: 3px solid var(--green); border-radius: 10px; background: var(--panel); }
+    #result.failed { border-left-color: var(--red); }
+    #result[hidden], .notice[hidden], .setup[hidden] { display: none; }
+  </style>
+</head>
+<body class="accord-page">
+  <main>
+    <h1 id="title" data-i18n="accordPageTitle">What waits for your OK</h1>
+    <p class="meta" id="meta" data-i18n="accordLoading">Reading what waits…</p>
+    <p class="notice" id="key-notice" hidden></p>
+    <p id="result" hidden role="status" aria-live="polite"></p>
+    <section class="setup" id="setup" hidden>
+      <h2 data-i18n="accordSetupTitle">Say yes with your computer's own gesture</h2>
+      <p id="setup-text" data-i18n="accordSetupText"></p>
+      <button class="main" id="setup-button" type="button" data-i18n="accordSetupButton">Turn it on</button>
+    </section>
+    <div id="causes"></div>
+  </main>
+  <div id="bar" hidden>
+    <div class="inner">
+      <p id="hint" data-i18n="accordAllowHint">Your computer will ask for your fingerprint, your face or its code.</p>
+      <button class="main" id="allow" type="button">Allow</button>
+    </div>
+  </div>
+  <script type="module" src="accord.js"></script>
+</body>
+</html>

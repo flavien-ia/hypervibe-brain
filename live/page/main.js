@@ -29,6 +29,7 @@
 import "./tooltip.js";
 import { startIcons } from "./icones-hypervibe.js";
 import { setUpActivity, updateActivity, updateUsageToday } from "./activity.js";
+import { setUpAccordBanner } from "./accord-banner.js";
 import { accessRefused } from "./api.js";
 import { arrange } from "./arrange.js";
 import { setUpBuild } from "./build.js";
@@ -114,6 +115,7 @@ async function start() {
     loadSetup();
     loadJudges();
     setUpBuild();
+    setUpAccordBanner();
   } catch {
     // The server does not answer: say so rather than spin for ever.
     // IT TRIES AGAIN (2026-11-21, audit 18). One route that failed while the

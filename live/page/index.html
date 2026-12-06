@@ -242,6 +242,12 @@
       <button id="install" hidden data-i18n="install" data-i18n-tip="installTip">Install the app</button>
     </header>
 
+    <!-- What waits for the person's OK on this computer (accord-banner.js): hidden while nothing waits. -->
+    <section id="accord-banner" hidden role="status" aria-live="polite">
+      <span id="accord-banner-text"></span>
+      <button id="accord-banner-open" type="button"></button>
+    </section>
+
     <!-- The building of the brain, while /brain:start goes on (build.js): hidden otherwise. -->
     <section id="build" hidden aria-live="polite"></section>
 

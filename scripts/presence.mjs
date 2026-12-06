@@ -210,7 +210,7 @@ export async function finishAccord(response, { origin }) {
   const { lotOf, approve } = await import("./trust.mjs");
   const lot = await lotOf(entry.things);
   const now = lot.ok ? lot.list.map(([kind, name, record]) => [lot.keyOf(kind, name), recordPrint(record)]) : [];
-  if (!lot.ok || accordChallenge(entry.nonce, now) !== taken.challenge) return no("what was shown changed since the question: nothing was approved. Ask again, and read what changed");
+  if (!lot.ok || accordChallenge(entry.nonce, now) !== taken.challenge) return { ok: false, code: "changed", why: "what was shown changed since the question: nothing was approved. Ask again, and read what changed" };
   const id = randomBytes(9).toString("base64url");
   approve(lot.list, "person", { id, accord: { at: new Date().toISOString(), keyId: String(key.id), nonce: entry.nonce, items: entry.items, origin, clientDataJSON: String(response.clientDataJSON), authenticatorData: String(response.authenticatorData), signature: String(response.signature) } });
   // The floor's own things are put in place once approved (a guard wired, a skill linked).
