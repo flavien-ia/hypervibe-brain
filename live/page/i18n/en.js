@@ -919,12 +919,12 @@ const en = {
   accordFailed: "It did not work: nothing was allowed. Try again.",
   accordChangedMeanwhile: "Something changed while you were reading: nothing was allowed. Read again what is shown, then allow.",
   accordCancelled: "You closed your computer's window: nothing was allowed.",
-  accordSetupTitle: "Say yes with your computer's own gesture",
-  accordSetupText: "Turn this on, and nothing of your brain runs by itself without your fingerprint, your face or your computer's code. No program can then say yes in your place.",
+  accordSetupTitle: "Confirm sensitive actions with one gesture",
+  accordSetupText: "Your fingerprint, your face or your computer's code is enough. It is safer, and easier.",
   accordSetupButton: "Turn it on",
   accordSetupDone: "It is on. From now on, your OK is given here, with your gesture.",
   accordSetupUnavailable: "This computer has no fingerprint reader, no camera and no code that your browser can use. Your OK is given in a conversation with your AI: tell it “approve what waits in my brain”.",
-  accordWithoutGesture: "For now, your OK is given in a conversation with your AI: tell it “approve what waits in my brain”.",
+  accordWithoutGesture: "Without it, your OK is given in a conversation with your AI.",
   /** @param {string} what @returns {string} */
   accordKeyChanged: (what) => (what === "replaced" ? "The key that proves it is you on this computer is not the one you turned on here. A program may have replaced it. Ask your AI what to do before you allow anything." : "The key that proves it is you on this computer is gone or cannot be read. Nothing of your brain runs by itself meanwhile. Ask your AI how to put it back."),
 };
