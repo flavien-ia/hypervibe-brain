@@ -268,9 +268,19 @@ async function turnOn() {
   // (and nothing else: what is new or changed is still read first) is asked
   // right away. Where the browser will not ask twice in a row, the page says
   // that one gesture is left, and that nothing runs until then.
+  // TWO GESTURES, NEVER THREE (2026-12-06, the person's judgement). Turning
+  // the gesture on is one (the computer makes its key: that answer signs
+  // nothing of what waits), saying yes is the other. When only what was
+  // allowed before waits, that yes is asked at once. When something else
+  // waits too (new, or changed: read first), nothing is asked by itself: the
+  // list below holds everything, ticked, and its one button says yes to all
+  // of it at once.
   if (on) {
-    const already = (state?.causes ?? []).filter((c) => c.why === "gesture").flatMap((c) => c.things.map((x) => x.thing));
-    if (already.length) await allow(false, already);
+    const causes = state?.causes ?? [];
+    const already = causes.filter((c) => c.why === "gesture").flatMap((c) => c.things.map((x) => x.thing));
+    const others = causes.some((c) => c.why !== "gesture");
+    if (already.length && !others) await allow(false, already);
+    else if (others) say(t("accordLastGesture"));
   }
 }
 
