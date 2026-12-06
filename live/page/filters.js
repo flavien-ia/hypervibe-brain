@@ -227,10 +227,10 @@ function setUpFilters() {
   });
 }
 
-/** The box of the filters opens and closes; it remembers. */
+/** The box of the filters opens and closes, from the round button beside the views; it remembers. */
 function setUpFold() {
   const box = $("#filters");
-  const head = $("#filters-head");
+  const head = $("#open-filters");
   if (recall("filters") === "closed") box.classList.add("closed");
   // Restored closed, the box also says so to screen readers.
   head.setAttribute("aria-expanded", String(!box.classList.contains("closed")));

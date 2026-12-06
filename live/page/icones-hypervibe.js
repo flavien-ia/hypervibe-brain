@@ -143,6 +143,7 @@ export function iconInDrawing(name, { x, y, size, color }) {
 /** @type {[selector: string, icon: string][]} */
 const SWAPS = [
   ["#redo-territories > svg", "boucle"],
+  ["#open-filters > svg", "filtrer"],
   ["#open-index > svg", "menu"],
   ["#open-keys > svg", "cle"],
   ["#open-settings > svg", "reglages"],

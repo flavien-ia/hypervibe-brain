@@ -152,7 +152,7 @@ function causeCard(cause, from) {
 
 /** The bar at the bottom: the one button, and what the computer will ask. */
 function drawBar() {
-  const bar = $("#bar");
+  const bar = $("#accord-bar");
   const button = /** @type {HTMLButtonElement} */ ($("#allow"));
   const n = ticked().length;
   bar.hidden = !state?.count || !state.keys.registered || Boolean(state.keys.changed) || !atDoor();
@@ -169,6 +169,8 @@ function draw() {
   keyNotice.hidden = !state.keys.changed;
   if (state.keys.changed) keyNotice.textContent = t("accordKeyChanged", state.keys.changed.what);
   $("#meta").textContent = !atDoor() ? t("accordWrongAddress") : state.count ? t("accordIntro") : t("accordNone");
+  // With nothing left to say yes to, the way back to the brain is the one thing to do here.
+  $("#back").classList.toggle("main", !state.count);
   // The gesture is not on yet: offered where the computer can give it, else the way that works here is said.
   const setup = $("#setup");
   const offer = atDoor() && !state.keys.registered && !state.keys.changed;
@@ -269,8 +271,30 @@ async function allow() {
   await refresh();
 }
 
+/**
+ * Back to the view of the brain. The view opened this page in a window of its
+ * own: closing it shows the view again. A page opened another way goes to the
+ * view itself, at the address the view said it lives at (in this page's
+ * address, after "#back="), else at the address by number.
+ */
+function back() {
+  const said = decodeURIComponent((/#back=([^&]+)/.exec(location.hash) ?? [])[1] ?? "");
+  const view = new RegExp(`^http://(127\\.0\\.0\\.1|localhost):${location.port}$`).test(said) ? said : `http://127.0.0.1:${location.port}`;
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.focus();
+      window.close();
+    }
+  } catch {
+    // another window, or none: the address below
+  }
+  // (A window the browser did not let close is still here an instant later.)
+  setTimeout(() => { location.href = `${view}/`; }, 200);
+}
+
 async function start() {
   await startLanguage({ fresh: true });
+  $("#back").addEventListener("click", back);
   $("#setup-button").addEventListener("click", turnOn);
   $("#allow").addEventListener("click", allow);
   await refresh();

@@ -886,6 +886,7 @@ const en = {
   accordBannerKey: "The key that proves it is you has changed on this computer",
   accordBannerKeyOpen: "See",
   accordPageTitle: "What waits for your OK",
+  accordBack: "Back to my brain",
   accordIntro: "Each thing below would run by itself on this computer. None of them runs until you say yes.",
   accordNone: "Nothing waits. Everything that runs by itself on this computer has your OK.",
   accordLoading: "Reading what waits…",

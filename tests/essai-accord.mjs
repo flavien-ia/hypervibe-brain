@@ -1,7 +1,7 @@
 // tests/essai-accord.mjs - The accord page tried BY HAND, with the real gesture
 // of the computer, on a THROWAWAY brain. Never run by the bench:
 //
-//   node tests/essai-accord.mjs [--en]
+//   node tests/essai-accord.mjs [--en] [--port <n>] [--no-open]
 //
 // WHY (2026-12-06). The bench plays the authenticator itself: it checks every
 // refusal, and cannot check that a real browser, with the real reader of a
@@ -27,11 +27,13 @@ import { fileURLToPath } from "node:url";
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPTS = join(PLUGIN, "scripts");
-const BASE = join(tmpdir(), "hvb-essai-accord");
+// (--port: another port than the trial's own, for two trials side by side; each has its folder.)
+const asked = Number(process.argv[process.argv.indexOf("--port") + 1]);
+const PORT = process.argv.includes("--port") && Number.isInteger(asked) && asked > 1024 && asked < 65536 && asked !== 47615 ? asked : 47699;
+const BASE = join(tmpdir(), PORT === 47699 ? "hvb-essai-accord" : `hvb-essai-accord-${PORT}`);
 const HOME = join(BASE, "home");
 const HB = join(HOME, ".hypervibe-brain");
 const BRAIN = join(BASE, "brain");
-const PORT = 47699;
 const FR = !process.argv.includes("--en");
 const say = (fr, en) => console.log(FR ? fr : en);
 

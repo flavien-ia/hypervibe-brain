@@ -30,7 +30,8 @@ async function openAccord() {
   } catch {
     code = "";
   }
-  const address = `http://localhost:${location.port}/accord.html${code ? `?code=${encodeURIComponent(code)}` : ""}`;
+  // (After "#back=": where this view lives, for the page's way back. A fragment is never sent to the server.)
+  const address = `http://localhost:${location.port}/accord.html${code ? `?code=${encodeURIComponent(code)}` : ""}#back=${encodeURIComponent(location.origin)}`;
   if (!window.open(address, "brain-accord")) location.href = address;
 }
 

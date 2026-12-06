@@ -858,6 +858,7 @@ const fr = {
   accordBannerKey: "La clé qui prouve que c’est toi a changé sur cet ordinateur",
   accordBannerKeyOpen: "Voir",
   accordPageTitle: "Ce qui attend ton accord",
+  accordBack: "Revenir à mon brain",
   accordIntro: "Chaque élément ci-dessous tournerait tout seul sur cet ordinateur. Aucun ne tourne tant que tu n’as pas dit oui.",
   accordNone: "Rien n’attend. Tout ce qui tourne tout seul sur cet ordinateur a ton accord.",
   accordLoading: "Lecture de ce qui attend…",
