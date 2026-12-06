@@ -2063,6 +2063,79 @@ function showInFileManager(target) {
   }
 }
 
+// ---------------------------------------------------------------- the person's accord
+
+// THE ACCORD PAGE (2026-12-06, the person's decision; scripts/presence.mjs).
+// Until then no route of this view gave an accord nor paused a guard,
+// "because this route cannot tell the person from a program of their account"
+// (2026-11-27, see /api/executive/switch below). That reason is lifted for the
+// accord, and for it only. What these routes take is not a click: it is the
+// signature of a key the computer uses only after the person's own gesture (a
+// fingerprint, a face, the computer's code), checked by the plugin when it
+// arrives and checked again each time the approved thing is about to run
+// (hook-guard.mjs). Calling a route opens nothing: without the gesture there
+// is no signature, and a signature serves for one question only. A guard is
+// still never PAUSED from here.
+//
+// THE PAGE LIVES AT localhost. WebAuthn knows a name, never the address
+// 127.0.0.1 (measured on 2026-12-06: "This is an invalid domain", with no
+// window shown). The cookie of 127.0.0.1 is not sent to that name: the view
+// asks for a code (THE TOKEN) and opens the accord page with it, which gets
+// its own cookie. The routes that begin or take a gesture answer only to that
+// page: its Host and its Origin, port included.
+//
+// THE SAME DOOR ON ::1. A browser reaches "localhost" by ::1 first: a server
+// that listened on 127.0.0.1 alone left that place to any other program of
+// the computer, which could then have served a page of its own under the
+// name the gesture is bound to. The view listens on both (below).
+const LOCAL_HOST = `localhost:${PORT}`;
+const LOCAL_ORIGIN = `http://localhost:${PORT}`;
+/** @type {Promise<{ P: any, T: any }> | null} the plugin's door of the gesture and its approvals, loaded once */
+let accordModules = null;
+function loadAccord() {
+  accordModules ??= Promise.all([import(pathToFileURL(script("presence.mjs")).href), import(pathToFileURL(script("trust.mjs")).href)]).then(([P, T]) => ({ P, T }));
+  accordModules.catch(() => { accordModules = null; });
+  return accordModules;
+}
+/** What waits for the person's accord, by cause, and where the keys of presence stand: for the banner and the accord page. */
+async function accordState() {
+  const { P, T } = await loadAccord();
+  return { ...(await T.causesForPage()), lang: language(BRAIN), keys: P.presenceState(), door: LOCAL_ORIGIN };
+}
+/** A small JSON body, or null (another kind of body, too long, not an object). @param {Request} req */
+async function jsonBody(req) {
+  if (!String(req.headers["content-type"] ?? "").includes("application/json")) return null;
+  let body = "";
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 100_000) return null;
+  }
+  try {
+    const o = JSON.parse(body || "{}");
+    return o && typeof o === "object" && !Array.isArray(o) ? o : null;
+  } catch {
+    return null;
+  }
+}
+/**
+ * The routes of the gesture: a question (begin) and its answer, for a key
+ * registered and for an accord.
+ * @param {string} p @param {Request} req
+ * @returns {Promise<{ status?: number, body: Record<string, unknown> }>}
+ */
+async function accordRoute(p, req) {
+  // Only the brain's own page at localhost: the gesture is bound to that name and to this port.
+  if (String(req.headers.host ?? "").toLowerCase() !== LOCAL_HOST || req.headers.origin !== LOCAL_ORIGIN) return { status: 403, body: { ok: false, code: "door" } };
+  const body = await jsonBody(req);
+  if (!body) return { status: 415, body: { ok: false, code: "json" } };
+  const { P } = await loadAccord();
+  const at = { origin: LOCAL_ORIGIN };
+  if (p === "/api/accord/register/begin") return { body: P.beginRegistration() };
+  if (p === "/api/accord/register") return { body: P.finishRegistration(body, at) };
+  if (p === "/api/accord/begin") return { body: await P.beginAccord(Array.isArray(body.things) ? body.things.map(String).slice(0, 500) : undefined) };
+  return { body: await P.finishAccord(body, at) };
+}
+
 // ---------------------------------------------------------------- HTTP
 
 /** @type {Record<string, string>} */
@@ -2149,7 +2222,7 @@ function refusal(req, path) {
   return null;
 }
 /** Everything that writes, starts a process or calls a tool: never by a GET. (POST /api/settings is told apart from its GET in the route.) */
-const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch"]);
+const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord"]);
 
 // WHAT EVERY ANSWER CARRIES (2026-11-21, audit 2). The page could be shown in
 // an invisible frame of another site, whose clicks then fell on its buttons
@@ -2166,7 +2239,7 @@ const PROTECTION = [
   ["cross-origin-resource-policy", "same-origin"],
 ];
 /** The page's own documents: served to who carries the cookie, or brings a code (see THE TOKEN). */
-const DOCUMENTS = new Set(["/", "/index.html", "/history.html", "/legend.html"]);
+const DOCUMENTS = new Set(["/", "/index.html", "/history.html", "/legend.html", "/accord.html"]);
 
 const server = createServer(async (req, res) => {
   for (const [name, value] of PROTECTION) res.setHeader(name, value);
@@ -2221,6 +2294,12 @@ const server = createServer(async (req, res) => {
     }
     // A code for one opening of the window (scripts/live.mjs, which showed the token).
     if (p === "/api/code") return sendJson(res, { ok: true, code: newCode(), ms: CODE_MS }, { noStore: true });
+    // The person's accord (see "the person's accord"): what waits, then the questions and the answers of the gesture.
+    if (p === "/api/accord/state") return sendJson(res, await accordState(), { noStore: true });
+    if (p.startsWith("/api/accord") && EFFECT_ROUTES.has(p)) {
+      const answer = await accordRoute(p, req);
+      return sendJson(res, answer.body, { status: answer.status ?? 200, noStore: true });
+    }
     if (p === "/api/setup") return sendJson(res, readSetup(), { noStore: true });
     if (p === "/api/start") return sendJson(res, await readStart(), { noStore: true });
     // The words of this brain, for a page that does not draw the map (the
@@ -2662,6 +2741,16 @@ const server = createServer(async (req, res) => {
   }
 });
 
+// THE SAME DOOR ON ::1 (see "the person's accord"): a second listener, the same
+// answers. A computer without that address, or where it is taken, keeps its
+// view: it is said in the log, and the accord page may not open there.
+const server6 = createServer(/** @type {any} */ (server.listeners("request")[0]));
+let port6Tries = 0;
+server6.on("error", (/** @type {NodeJS.ErrnoException} */ e) => {
+  if (e.code === "EADDRINUSE" && (port6Tries += 1) <= 40) return void setTimeout(() => server6.listen(PORT, "::1"), 250);
+  console.error(`the view does not listen on [::1]:${PORT} (${e.code ?? e.message}): the accord page may not open on this computer`);
+});
+
 // The mark of a successor: --restart (--relance until 2026-11-10: a server of
 // before that date, restarting itself into this code, still passes the old one).
 const RESTART_FLAGS = ["--restart", "--relance"];
@@ -2757,6 +2846,8 @@ function watchCode() {
     // on 2026-11-08: a successor in too much of a hurry stopped, and nobody
     // served the page any more).
     for (const res of subscribers) res.end();
+    server6.closeAllConnections?.();
+    if (server6.listening) server6.close();
     server.closeAllConnections?.();
     server.close(async () => {
       const flags = process.argv.slice(2).filter((a) => !RESTART_FLAGS.includes(a));
@@ -2786,6 +2877,8 @@ function watchCode() {
       console.error(`restart failed: the successor does not answer, this server goes on (${why})`);
       restarting = false;
       server.listen(PORT, "127.0.0.1");
+      port6Tries = 0;
+      server6.listen(PORT, "::1");
     });
   };
   const self = join(HERE, "server.mjs");
@@ -2890,6 +2983,7 @@ watchBrain();
 watchCode();
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`${new Date().toISOString()}  ${words().listening(`http://127.0.0.1:${PORT}`)} (plugin ${VERSION}, ${PLUGIN})`);
+  server6.listen(PORT, "::1");
   readPageAhead();
   // The territories of a brain that has none yet, or that grew while no server ran: made now, by the server itself (a reading never cuts).
   setImmediate(() => keepTerritories({ tell: true }));

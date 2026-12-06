@@ -66,7 +66,20 @@ Un ordinateur sans clé continue comme avant : le terminal et la confirmation da
 
 **Un fichier de clés illisible ou disparu ferme** : rien ne tient tant que la personne n'y est pas revenue. Les réglages retiennent quelles clés la porte a enregistrées ; un fichier qui ne correspond plus (`replaced`) ou qui a disparu (`gone`) est dit en premier par tout ce qui dit ce qui attend (`trust.mjs state`, champ `presence`).
 
-**Jusqu'à la page d'accord** (livraison suivante), aucune clé ne peut être enregistrée hors des tests : ce socle ne change rien sur un ordinateur en service.
+### La page d'accord et le bandeau de la vue
+
+La vue en direct dit maintenant ce qui attend. Un **bandeau** sous sa barre annonce « N choses attendent ton accord » (`live/page/accord-banner.js`, lu à l'ouverture, chaque minute et au retour de la fenêtre) ; son bouton ouvre la **page d'accord** (`live/page/accord.html`, `accord.js`).
+
+- **Par cause** : la cause est dite une fois (le fichier qui a changé, la dernière modification, ce qui a changé dedans), puis ce qui s'en sert, chaque élément coché. Ce qui est nouveau sur l'ordinateur est regroupé par sorte. Un seul bouton dit oui à ce qui est coché.
+- **En mots simples** : la page ne parle ni d'empreinte ni d'approbation. Elle dit ce qui tournerait tout seul sur cet ordinateur, ce que chaque élément est, et ce qu'il dit faire ; ses fichiers, ses outils et, pour une source de données, où partent les clés, sont dans ses détails. Le serveur donne des faits (`GET /api/accord/state`, `trust.mjs` `causesForPage`), la page les met en mots dans la langue du brain.
+- **Le oui est le geste de l'ordinateur** : la page demande un défi pour ce qui est coché (`POST /api/accord/begin`), le navigateur demande le geste, la page rend la réponse (`POST /api/accord`). Pendant la demande, le bouton attend : un second clic annulerait le premier geste.
+- **Activer le geste** se fait sur la même page, une fois (`POST /api/accord/register/begin`, puis `/api/accord/register`). Sur un ordinateur qui ne peut pas le donner dans ce navigateur, la page le dit et renvoie à la conversation (« approuve ce qui attend dans mon brain »), qui reste la façon d'approuver sur un ordinateur sans clé.
+- **La page vit à `localhost`.** WebAuthn connaît un nom, pas l'adresse `127.0.0.1` (mesuré le 6 décembre 2026 : refus sans aucune fenêtre). Le cookie de la vue n'y est pas envoyé : la vue demande un code à usage unique et ouvre la page avec. Les routes du geste ne répondent qu'à cette page : son `Host` et son `Origin`, port compris. Elles demandent le jeton de la vue, sont en POST et ne prennent que du JSON.
+- **La vue écoute aussi sur `::1`.** Un navigateur joint `localhost` par `::1` d'abord : un serveur qui n'écoutait que sur `127.0.0.1` laissait cette place à un autre programme, qui aurait pu servir sa propre page sous le nom auquel le geste est lié.
+
+Cela renverse, pour l'accord seulement, la décision du 27 novembre 2026 (aucune route de la vue ne donnait d'accord, parce qu'une route ne distingue pas la personne d'un programme de son compte) : ce que ces routes reçoivent n'est pas un clic mais une signature, revérifiée à chaque lancement. Aucune route ne met toujours un garde-fou en pause.
+
+Un essai à la main, avec le vrai geste de l'ordinateur sur un brain jetable : `node tests/essai-accord.mjs`.
 
 ## Un garde-fou n'est plus lancé directement
 
@@ -129,4 +142,7 @@ Une suggestion glissée devant l'IA dit ce qu'est chaque fiche : « validée »,
 - `tests/zones/accords.mjs` : ce qui attend est demandé par cause, dans le terminal et dans la conversation.
 - `scripts/presence.mjs` : la porte du geste (enregistrer une clé, donner un défi, reprendre la réponse, dire si la clé a changé).
 - `scripts/hook-guard.mjs`, « the gesture » : ce qui est signé et la vérification de la signature, sans rien importer du plugin.
+- `live/server.mjs`, « the person's accord » : les routes du geste et l'écoute sur `::1` ; `live/page/accord.html`, `accord.js`, `accord-banner.js` : la page et le bandeau.
+- `tests/zones/accord-page.mjs` : la page d'accord demandée par HTTP sur un vrai serveur (le document et son code, ce qui attend, les refus de la porte, le parcours entier).
+- `tests/essai-accord.mjs` : l'essai à la main, jamais lancé par le banc.
 - `tests/zones/presence.mjs` : les attaques, écrites avant le code (réglages écrits directement, tout le compte lu, rejeu, porte appelée directement, autre clé, autre port, autre site, texte réécrit, lot changé entre la question et le geste, seconde clé sans le geste de la première, clé remplacée ou retirée).
