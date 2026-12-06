@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.20.0 (2026-12-06)
+
+Your OK is asked once per cause, the live view shows what waits, and your yes can be your computer's own gesture. Your brain also serves the AI you use, not only Claude Code.
+
+- **What waits for your OK is asked once per cause.** One shared file of your brain changed, twelve programs ran with it, and you were asked twelve questions in a row. It is now one question: the file that changed, what changed in it, what runs with it, and one yes. You may still choose among them. The terminal and the confirmation in the conversation both work this way.
+- **The live view says what waits, and has a page where you say yes.** A banner at the bottom of the map ("5 items wait for your OK") opens the accord page: each cause said once, each item in plain words (what it is, what it says it does), everything ticked, one button.
+- **Your yes can be your computer's own gesture.** On the accord page, turn it on once. From then on, what runs by itself on that computer needs your fingerprint, your face or the computer's code (Windows Hello, Touch ID). The gesture signs exactly what you were shown, and that signature is checked again each time the thing is about to run: a program that writes an approval in your settings obtains nothing. There is no key to plug in and no administrator right to give. A computer where you do not turn it on goes on as before. Checked so far on Windows with Chrome; `docs/approbations.md` says what it does not protect from.
+- **A brain that arrives says what it brings.** "This brain arrives with 12 programs, 3 guards and 35 skills": allow everything, or choose. `/brain:start` opens that page when your brain arrives on a computer.
+- **Your AI works in your brain as in the folder of a conversation.** In Claude Code, your brain's folder is declared as one more folder of work, once: your AI improves a skill or corrects a note there without a question at each change, as your own mode says. What guards it stays closed to it. If you would rather be asked each time: `node scripts/access.mjs off`.
+- **Your brain serves the AI you use.** The plugin knows which AI platform it runs in (Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe). Your instructions, your skills, your scripts and your guards are placed where each platform reads them, and the judges run on that platform's own program.
+- **The conversations judge reads your conversations with every AI of the computer**: Codex, OpenCode and Antigravity beside Claude Code.
+- **Your brain keeps when each scheduled task runs and which services are plugged into your AI.** The keys page of the view shows these services (their names and addresses, never a value).
+- **A skill made in your AI's own folder comes into your brain by itself.**
+- **What keeps your guards running is closed to your AI**: it can no longer take a hook out of Claude Code's settings, switch every hook off, or disable the brain's plugin.
+- **In the live view**: the filters open from a round button beside the views, every icon button of the map is round, and the notice of an empty brain stands inside the brain's own circle and follows the map.
+- To update: `/brain:update`, or upload the new zip.
+
 ## 0.19.0 (2026-12-04)
 
 Everything your AI uses now lives in your brain, and `/brain:start` is the one door, on any computer.
