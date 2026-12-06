@@ -57,7 +57,7 @@
 
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, watch, watchFile } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
@@ -266,6 +266,36 @@ function hasToken(req) {
 }
 /** What the page is given against a code (and again at each visit it already carries it): the token, for this address only, for a year. */
 const tokenCookie = () => `${COOKIE}=${token()}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict`;
+
+// THE ACCORD PAGE HAS A KEY OF ITS OWN (2026-12-06). It lives at the name
+// localhost (see "the person's accord"), and a cookie knows a name, never a
+// port: one given at localhost is sent by the browser to EVERY server the
+// person opens at localhost, whatever its port (a project they develop, a
+// remote server reached through a tunnel). The view's token must not travel
+// there: with it, anything reads the notes and acts on the view. So the view's
+// token is only ever given at 127.0.0.1, and the accord page gets another key,
+// drawn from the token and good for nothing else than its own routes: what
+// waits, the questions and answers of the gesture (which open nothing without
+// the gesture's signature), and the way back to the view. A page that still
+// carries the view's token at localhost (given there by version 0.20.0) is
+// rid of it at its next visit.
+const ACCORD_COOKIE = `brain-accord-${PORT}`;
+const accordKey = () => createHmac("sha256", token()).update("the accord page").digest("hex");
+/** @param {Request} req @returns {boolean} whether a request carries the accord page's own key (its cookie) */
+function hasAccordKey(req) {
+  const expected = Buffer.from(accordKey());
+  let cookie = "";
+  for (const part of String(req.headers.cookie ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === ACCORD_COOKIE) cookie = part.slice(i + 1).trim();
+  }
+  const given = Buffer.from(cookie);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+/** What the accord page is given at localhost: its own key, and the view's token taken away from that name. */
+const accordCookies = () => [`${ACCORD_COOKIE}=${accordKey()}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict`, `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict`];
+/** The routes the accord page's own key opens, and no other. */
+const ACCORD_ROUTES = new Set(["/api/accord/state", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view", "/api/vocabulary"]);
 
 /**
  * The token's file for the person alone. Its mode says so where the system
@@ -2118,6 +2148,21 @@ async function jsonBody(req) {
   }
 }
 /**
+ * THE WAY BACK TO THE VIEW (2026-12-06). The accord page lives at localhost,
+ * in a window of the browser; the view lives at 127.0.0.1, most often in its
+ * installed app. A page cannot bring another window in front: the page asks
+ * here, and the view is opened the way the person opens it (the plugin's
+ * live.mjs open: the installed app when there is one, else a window of the
+ * browser, with its code). The page then closes itself. A bench opens nothing.
+ */
+async function openView() {
+  const dry = process.env.HVBRAIN_OPEN === "off" || process.env.HVBRAIN_NO_OPEN === "1";
+  const answer = await askPlugin(PLUGIN, BRAIN, "live.mjs", ["open", ...(dry ? ["--dry-run"] : [])]);
+  if (!answer.ok) console.error(`accord: the view was not opened (${answer.code}: ${answer.error})`);
+  return { ok: Boolean(answer.ok), ...(dry ? { dryRun: true } : {}) };
+}
+
+/**
  * The routes of the gesture: a question (begin) and its answer, for a key
  * registered and for an accord.
  * @param {string} p @param {Request} req
@@ -2132,6 +2177,7 @@ async function accordRoute(p, req) {
   const at = { origin: LOCAL_ORIGIN };
   if (p === "/api/accord/register/begin") return { body: P.beginRegistration() };
   if (p === "/api/accord/register") return { body: P.finishRegistration(body, at) };
+  if (p === "/api/accord/view") return { body: await openView() };
   if (p === "/api/accord/begin") return { body: await P.beginAccord(Array.isArray(body.things) ? body.things.map(String).slice(0, 500) : undefined) };
   return { body: await P.finishAccord(body, at) };
 }
@@ -2222,7 +2268,7 @@ function refusal(req, path) {
   return null;
 }
 /** Everything that writes, starts a process or calls a tool: never by a GET. (POST /api/settings is told apart from its GET in the route.) */
-const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord"]);
+const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
 
 // WHAT EVERY ANSWER CARRIES (2026-11-21, audit 2). The page could be shown in
 // an invisible frame of another site, whose clicks then fell on its buttons
@@ -2267,7 +2313,8 @@ const server = createServer(async (req, res) => {
       return void res.end();
     }
     // THE TOKEN (see above): everything under /api/ but the ping, and the logos.
-    if (((p.startsWith("/api/") && p !== "/api/ping") || p === "/logos.json") && !hasToken(req)) {
+    // (The accord page shows its own key instead, good for its own routes only: see THE ACCORD PAGE HAS A KEY OF ITS OWN.)
+    if (((p.startsWith("/api/") && p !== "/api/ping") || p === "/logos.json") && !hasToken(req) && !(ACCORD_ROUTES.has(p) && hasAccordKey(req))) {
       // A PAGE OPENED BEFORE THE TOKEN EXISTED (or whose cookie was removed)
       // reconnects its stream without it: it is told to reload, which gives
       // it its cookie. Refused outright, its stream would stop for good, and
@@ -2714,13 +2761,26 @@ const server = createServer(async (req, res) => {
     // cookie (no script reads it, no other site's request carries it), and
     // the same address without the code. With its cookie already: the page,
     // and the cookie for another year. With neither: how to open the view.
+    /** What a document is given with its page: the view's token, or at localhost the accord page's own key. @type {string | string[]} */
+    let cookies = tokenCookie();
     if (DOCUMENTS.has(p)) {
       const code = query.get("code");
-      const known = hasToken(req);
+      // THE VIEW'S TOKEN IS NEVER GIVEN AT THE NAME localhost (see THE ACCORD
+      // PAGE HAS A KEY OF ITS OWN). There, the accord page is the one
+      // document: any other is asked for again at the address by number,
+      // with its code untouched.
+      const atName = String(req.headers.host ?? "").toLowerCase() === LOCAL_HOST;
+      if (atName && p !== "/accord.html") {
+        res.writeHead(302, { location: `http://127.0.0.1:${PORT}${p}${code !== null ? `?code=${encodeURIComponent(code)}` : ""}`, "cache-control": "no-store" });
+        return void res.end();
+      }
+      // (A page that still carries the view's token there is let in once more, and leaves with its own key.)
+      const known = atName ? hasAccordKey(req) || hasToken(req) : hasToken(req);
+      if (atName) cookies = accordCookies();
       if (code !== null) {
         const good = spendCode(code);
         if (good || known) {
-          res.writeHead(302, { location: p, "cache-control": "no-store", ...(good ? { "set-cookie": tokenCookie() } : {}) });
+          res.writeHead(302, { location: p, "cache-control": "no-store", ...(good ? { "set-cookie": cookies } : {}) });
           return void res.end();
         }
       }
@@ -2748,7 +2808,7 @@ const server = createServer(async (req, res) => {
         return void res.end(notConnectedPage());
       }
     }
-    res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream", "cache-control": "no-store", ...(DOCUMENTS.has(p) ? { "set-cookie": tokenCookie() } : {}) });
+    res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream", "cache-control": "no-store", ...(DOCUMENTS.has(p) ? { "set-cookie": cookies } : {}) });
     res.end(body);
   } catch (e) {
     // The detail stays in the server's log: an error message often carries a

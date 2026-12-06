@@ -251,6 +251,7 @@ const cancelled = (e) => e instanceof DOMException && (e.name === "NotAllowedErr
 /** Turns the gesture on: the computer makes a key of its own, kept behind the person's gesture. */
 async function turnOn() {
   if (busy) return;
+  let on = false;
   busy = true;
   say("");
   draw();
@@ -272,24 +273,37 @@ async function turnOn() {
     const response = /** @type {AuthenticatorAttestationResponse | undefined} */ (made?.response);
     if (!made || !response) throw new Error("no key");
     const answer = await post("/api/accord/register", { id: made.id, publicKey: b64u(response.getPublicKey()), alg: response.getPublicKeyAlgorithm(), clientDataJSON: b64u(response.clientDataJSON), authenticatorData: b64u(response.getAuthenticatorData()) });
-    say(answer.ok ? t("accordSetupDone") : t("accordFailed"), !answer.ok);
+    on = Boolean(answer.ok);
+    say(on ? t("accordSetupDone") : t("accordFailed"), !on);
   } catch (e) {
     say(cancelled(e) ? t("accordCancelled") : t("accordFailed"), true);
   }
   busy = false;
   await refresh();
+  // THE SECOND GESTURE COMES AT ONCE (2026-12-06). From the instant the
+  // gesture is on, what was allowed before waits for it, and nothing of the
+  // brain runs by itself meanwhile: the person who turned it on and left the
+  // page had everything stopped without knowing. What was already allowed
+  // (and nothing else: what is new or changed is still read first) is asked
+  // right away. Where the browser will not ask twice in a row, the page says
+  // that one gesture is left, and that nothing runs until then.
+  if (on) {
+    const already = (state?.causes ?? []).filter((c) => c.why === "gesture").flatMap((c) => c.things.map((x) => x.thing));
+    if (already.length) await allow(false, already);
+  }
 }
 
 /**
  * Says yes to what is ticked (or to everything, from the first screen of a
  * brain that arrives): one question to the server, one gesture, one answer.
  * @param {boolean} [all]
+ * @param {string[]} [only] right after the gesture was turned on: what was already allowed, and nothing else
  */
-async function allow(all = false) {
-  const things = all ? everything() : ticked();
+async function allow(all = false, only) {
+  const things = only ?? (all ? everything() : ticked());
   if (busy || !things.length) return;
   busy = true;
-  say("");
+  say(only ? t("accordSecondGesture") : "");
   draw();
   try {
     const question = await post("/api/accord/begin", { things });
@@ -307,33 +321,42 @@ async function allow(all = false) {
     if (!given || !response) throw new Error("no answer");
     const answer = await post("/api/accord", { id: given.id, clientDataJSON: b64u(response.clientDataJSON), authenticatorData: b64u(response.authenticatorData), signature: b64u(response.signature) });
     if (answer.ok) say(t("accordDone", (answer.approved ?? things).length));
-    else say(answer.code === "changed" ? t("accordChangedMeanwhile") : t("accordFailed"), true);
+    else say(answer.code === "changed" ? t("accordChangedMeanwhile") : only ? t("accordOneMore") : t("accordFailed"), true);
   } catch (e) {
-    say(cancelled(e) ? t("accordCancelled") : t("accordFailed"), true);
+    say(only ? t("accordOneMore") : cancelled(e) ? t("accordCancelled") : t("accordFailed"), true);
   }
   busy = false;
   await refresh();
 }
 
 /**
- * Back to the view of the brain. The view opened this page in a window of its
- * own: closing it shows the view again. A page opened another way goes to the
- * view itself, at the address the view said it lives at (in this page's
- * address, after "#back="), else at the address by number.
+ * Back to the view of the brain, in the view's own window.
  */
-function back() {
-  const said = decodeURIComponent((/#back=([^&]+)/.exec(location.hash) ?? [])[1] ?? "");
-  const view = new RegExp(`^http://(127\\.0\\.0\\.1|localhost):${location.port}$`).test(said) ? said : `http://127.0.0.1:${location.port}`;
+async function back() {
+  const button = /** @type {HTMLButtonElement} */ ($("#back"));
+  button.disabled = true;
+  // THE VIEW'S OWN WINDOW (2026-12-06). The view lives at 127.0.0.1, most
+  // often in its installed app; this page is a window of the browser, at
+  // localhost. Showing the view HERE put the brain in the wrong window, at the
+  // wrong address. The server is asked to open the view the way the person
+  // opens it (its app when it is installed), then this window closes.
+  let opened = false;
   try {
-    if (window.opener && !window.opener.closed) {
-      window.opener.focus();
-      window.close();
-    }
+    opened = Boolean((await post("/api/accord/view", {})).ok);
   } catch {
-    // another window, or none: the address below
+    opened = false;
   }
-  // (A window the browser did not let close is still here an instant later.)
-  setTimeout(() => { location.href = `${view}/`; }, 200);
+  if (opened) {
+    window.close();
+    // (A window the browser did not let close is still here an instant later: it says the brain is open elsewhere.)
+    setTimeout(() => {
+      say(t("accordViewOpened"));
+      button.disabled = false;
+    }, 600);
+    return;
+  }
+  // The view could not be opened for the person: this window goes to it, at its own address.
+  location.href = `http://127.0.0.1:${location.port}/`;
 }
 
 async function start() {

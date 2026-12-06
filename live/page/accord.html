@@ -15,7 +15,7 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
-    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 140px; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 60px; }
     h1 { font-size: 24px; margin: 0 0 6px; }
     .meta { color: var(--muted); margin: 0 0 22px; }
     .notice { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--red); border-radius: 10px; background: var(--panel); }
@@ -53,11 +53,12 @@
     details.more dl { margin: 6px 0 0; font-size: 13px; }
     details.more dt { color: var(--muted); margin-top: 6px; }
     details.more dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-    /* (Its own name: "#bar" is the top bar of the view, which the theme places.) */
-    #accord-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px; border-top: 1px solid var(--border); background: var(--panel); backdrop-filter: blur(8px); }
+    /* The one button, IN the page and at its top (2026-12-06): a bar at the bottom of the window was out of the screen
+       when the window was taller than the screen, and the person did not see it. It stays in sight while the list scrolls. */
+    #accord-bar { position: sticky; top: 8px; z-index: 3; margin: 0 0 18px; padding: 14px 16px; border: 1px solid #ffe500; border-radius: 14px; background: var(--panel); backdrop-filter: blur(8px); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
     #accord-bar[hidden] { display: none; }
-    #accord-bar .inner { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-    #hint { flex: 1; min-width: 200px; margin: 0; color: var(--muted); font-size: 13.5px; }
+    #hint { flex: 1; min-width: 220px; margin: 0; color: var(--muted); font-size: 13.5px; }
+    #accord-bar button.main { background: #ffe500; padding: 12px 26px; font-size: 16px; }
     button.main { border: 0; border-radius: 9px; padding: 11px 20px; background: var(--green); color: #10131f; font: inherit; font-weight: 700; cursor: pointer; }
     button.main:disabled { opacity: 0.45; cursor: default; }
     .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 6px; }
@@ -92,14 +93,12 @@
         <button class="back" id="choose" type="button" data-i18n="accordChoose">Choose</button>
       </div>
     </section>
-    <div id="causes"></div>
-  </main>
-  <div id="accord-bar" hidden>
-    <div class="inner">
+    <div id="accord-bar" hidden>
       <p id="hint" data-i18n="accordAllowHint">Your computer will ask for your fingerprint, your face or its code.</p>
       <button class="main" id="allow" type="button">Allow</button>
     </div>
-  </div>
+    <div id="causes"></div>
+  </main>
   <script type="module" src="accord.js"></script>
 </body>
 </html>
