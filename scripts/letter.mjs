@@ -46,7 +46,8 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HOME, ROOT, config, hypervibeVault, loadEnv, readJsonFile, requireBrain, today, writeFileAtomic } from "./lib.mjs";
+import { HOME, ROOT, config, hypervibeVault, loadEnv, readJsonFile, requireBrain, today, userConfig, writeFileAtomic } from "./lib.mjs";
+import { presenceOf } from "./hook-guard.mjs";
 import { brainLang } from "./i18n.mjs";
 import { judgeErrorClass } from "./judge-errors.mjs";
 
@@ -80,6 +81,7 @@ const WORDS = {
     approvalSay: "Dans une conversation Claude, dites :",
     approvalPrompt: "> Approuve ce qui attend dans mon brain.",
     approvalThen: "Claude vous montre alors ce qui a changé, dans une demande de confirmation : relisez-la, puis cliquez sur Autoriser.",
+    approvalThenGesture: "Claude ouvre alors la page d'accord de votre brain, qui montre ce qui a changé : relisez, cliquez sur Autoriser, puis donnez votre geste à votre ordinateur (votre empreinte digitale, votre visage ou son code). Si la vue de votre brain est déjà ouverte, le bandeau en bas de sa page y mène aussi.",
     quote: (s) => `« ${s} »`,
     and: " et ",
     judgeSubject: (name, judge) => `Brain de ${name} : le juge « ${judge} » est en panne`,
@@ -135,6 +137,7 @@ const WORDS = {
     approvalSay: "In a Claude conversation, say:",
     approvalPrompt: "> Approve what waits in my brain.",
     approvalThen: "Claude then shows you what changed, in a confirmation: read it, then click Allow.",
+    approvalThenGesture: "Claude then opens your brain's accord page, which shows what changed: read it, click Allow, then give your computer your gesture (your fingerprint, your face or its code). If your brain's view is already open, the banner at the bottom of its page leads there too.",
     quote: (s) => `"${s}"`,
     and: " and ",
     judgeSubject: (name, judge) => `${name}'s brain: the judge "${judge}" is down`,
@@ -448,6 +451,16 @@ if (command === "setup") {
   // "not approved on this computer (sources.mjs trust)" every evening, which a
   // person could not act on. It is said in plain words, with the sentence to
   // say to Claude: the approval is then asked in the conversation (trust.mjs chat).
+  // ON A COMPUTER THAT ASKS FOR THE GESTURE (2026-12-07), that confirmation is
+  // refused: the yes is given on the accord page, which Claude opens when told
+  // the same sentence. The mail said "click Allow in the confirmation", which
+  // never came. It now says what will happen on this computer.
+  let gesture = false;
+  try {
+    gesture = presenceOf(join(HOME, ".hypervibe-brain"), userConfig()).required === true;
+  } catch {
+    // the keys cannot be read: the words of a computer without the gesture
+  }
   const NOT_APPROVED = /not approved on this computer/i;
   const waiting = [];
   if (judge && NOT_APPROVED.test(String(judge.error ?? ""))) {
@@ -522,7 +535,7 @@ if (command === "setup") {
                 "",
                 WORDS.approvalPrompt,
                 "",
-                WORDS.approvalThen,
+                gesture ? WORDS.approvalThenGesture : WORDS.approvalThen,
               ]
             : []),
           ...(problems.length ? [...(waiting.length ? [""] : []), `${waiting.length ? "##" : "#"} ${WORDS.alertTitle}`, WORDS.alertIntro(problems.length), ...problems.map((p, i) => `${i + 1}. ${p}`)] : []),
