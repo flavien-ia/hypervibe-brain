@@ -231,6 +231,15 @@ try {
   check("the guard runs, the programs are approved, no accord is kept", guardRuns() && trustedHere("mail") === true && trustedHere("notes") === true && !readJ(CONFIG).accords && !existsSync(KEYS));
   let p = door({ do: "state" });
   check("the state says no key is registered, and that nothing more is asked", p.ok === true && p.registered === false && p.required === false, p.all);
+  // The evening's mail about a program that waits says what will happen on THIS computer (2026-12-07).
+  const eveningMail = () => {
+    writeJ(join(SRC("mail"), "state.json"), { lastRun: new Date().toISOString(), lastError: "not approved on this computer (sources.mjs trust)" });
+    const text = json(node("letter.mjs", ["alert", "--dry", "--since", new Date(Date.now() - 3600_000).toISOString()], { input: JSON.stringify({ failed: [] }) }).out)?.text ?? "";
+    rmSync(join(SRC("mail"), "state.json"), { force: true });
+    return text;
+  };
+  let mail = eveningMail();
+  check("without the gesture, the evening's mail says the yes is given in a confirmation of the conversation", /Approve what waits in my brain/.test(mail) && /in a confirmation/.test(mail) && !/gesture/.test(mail), mail);
 
   console.log("\n1. A key of presence is registered: from then on an approval needs the gesture");
   r = door({ do: "register", key: "person", flags: 0x41 });
@@ -247,6 +256,8 @@ try {
   check("what was approved without the gesture now waits for it, with the reason said", waiting() === "guard:send-guard.mjs,source:mail,source:notes" && whys().every((w) => /gesture/.test(w)), `${waiting()} ${JSON.stringify(whys())}`);
   check("meanwhile the guard is not run and what it guards is refused, with the reason", guardRefused() && /gesture/.test(launched(bash("ls")).reason), JSON.stringify(launched(bash("ls"))));
   check("and a program is not approved", trustedHere("mail") === false);
+  mail = eveningMail();
+  check("with the gesture asked, the evening's mail says the accord page and the gesture, never a confirmation that would not come", /Approve what waits in my brain/.test(mail) && /accord page/.test(mail) && /your gesture/.test(mail) && !/in a confirmation/.test(mail), mail);
   const causes = json(node("trust.mjs", ["state", "--causes"]).out)?.causes ?? [];
   check("it is one question for all of it, not one per thing", causes.length === 1 && causes[0].why === "gesture" && causes[0].things.length === 3, JSON.stringify(causes.map((c) => [c.why, c.things])));
   {
