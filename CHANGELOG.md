@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.2 (2026-12-07)
+
+- **The evening's mail tells you the right way to say yes.** When a program of your brain waits for your OK, the mail told you to click Allow in a confirmation of the conversation. On a computer where you turned the gesture on, that confirmation never came. The sentence to say to Claude stays the same; the mail now says what follows it on such a computer: Claude opens the accord page, you read what changed, click Allow, and give your gesture.
+- To update: `/brain:update`, or upload the new zip.
+
 ## 0.20.1 (2026-12-06)
 
 The accord page, after its first evening of use.
