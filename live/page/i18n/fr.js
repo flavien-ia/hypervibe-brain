@@ -245,6 +245,7 @@ const fr = {
   execHarnessOnDone: "Allumé. Le changement prend effet à la prochaine session de ton IA, ou tout de suite dans une session ouverte en tapant /reload-plugins.",
   execHarnessOffElsewhere: "Éteint dans ton brain, mais encore actif sur cet ordinateur : un plugin installé ici reste le choix de cet ordinateur. Pour l’éteindre ici aussi, rallume-le puis éteins-le.",
   execHarnessDisabledHere: "Allumé dans ton brain, mais désactivé sur cet ordinateur pour ton IA. Éteins-le puis rallume-le pour le réactiver ici.",
+  execHarnessByApp: "Installé par l’app Claude, qui tient sa propre liste de plugins : il s’allume et s’éteint là-bas (Personnaliser > Plugins), pas d’ici.",
   execHarnessOwn: "Le plugin du brain ne s’éteint pas d’ici : il porte les verrous qui protègent tes garde-fous et ta mémoire, et le serveur de ton brain.",
   execOwnHarnessText: "Tes propres skills, gardées dans ton brain. Chacune a son interrupteur dans sa fiche : une skill éteinte reste dans ton brain, et aucune IA ne la voit.",
   execItsSkills: "Ses skills",

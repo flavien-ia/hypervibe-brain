@@ -120,6 +120,7 @@ Seul ce qui est éteint y est écrit : un fichier absent veut dire que tout est 
 |---|---|---|
 | Une skill de la personne | Éteinte : son lien dans `~/.claude/skills` est retiré, la skill reste intacte dans le brain. Rallumée : le lien est reposé | Tout de suite, y compris dans une session ouverte (Claude Code surveille ce dossier ; sinon `/reload-skills`) |
 | Un harnais (un plugin entier) | `claude plugin disable` ou `enable` ; si la commande manque ou ne fait rien, la clé `enabledPlugins` des réglages de Claude Code, après une copie du fichier | À la session suivante, ou tout de suite avec `/reload-plugins` |
+| Un harnais installé par l'app Claude elle-même (un plugin téléversé dans l'app, ou pris dans son catalogue) | Pas d'interrupteur dans le brain : l'app tient sa propre liste de plugins, hors du registre de Claude Code, et c'est elle qui décide de ce qu'une session reçoit. Le brain le montre avec les autres (ses skills, ses hooks, sa version) et dit où l'éteindre : dans l'app, Personnaliser > Plugins | |
 | Une skill précise d'un plugin | Pas d'interrupteur : elle suit son harnais | |
 | Un garde-fou | Pas d'interrupteur, pour personne | |
 

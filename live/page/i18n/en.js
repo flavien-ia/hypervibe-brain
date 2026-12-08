@@ -262,6 +262,7 @@ const en = {
   execHarnessOnDone: "On. The change takes effect at the next session of your AI, or at once in an open session by typing /reload-plugins.",
   execHarnessOffElsewhere: "Off in your brain, but still active on this computer: a plugin installed here stays this computer's choice. To switch it off here too, switch it on then off.",
   execHarnessDisabledHere: "On in your brain, but disabled on this computer for your AI. Switch it off then on to enable it here again.",
+  execHarnessByApp: "Installed by the Claude app, which keeps its own list of plugins: it is switched on or off there (Customize > Plugins), not from here.",
   execHarnessOwn: "The brain's own plugin is not switched off from here: it carries the locks that protect your guards and your memory, and your brain's server.",
   execOwnHarnessText: "Your own skills, kept in your brain. Each has its switch in its card: a skill that is off stays in your brain, and no AI sees it.",
   execItsSkills: "Its skills",
