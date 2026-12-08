@@ -1507,14 +1507,79 @@ async function runUndo(id) {
  */
 function readExecutive() {
   const r = spawnSync(process.execPath, [script("executive.mjs"), "state", "--brain", BRAIN], { encoding: "utf8", timeout: 15_000, windowsHide: true });
+  return keepFloor(floorOf(r.stdout, r.stderr, r.error?.message));
+}
+
+// THE FLOOR IS KEPT (2026-12-08). Reading it starts the plugin's script, which
+// reads every skill of every harness: two to four seconds on a computer with
+// two hundred skills, and it was done at each opening of the view, the server
+// answering nothing else meanwhile. The crown of the harnesses came seconds
+// after the map. The floor is now read once the server is up and kept: the
+// page is given what is kept at once, said `stale` when it was read more than
+// a few seconds ago, and asks for a fresh one (`?fresh=1`), which it draws
+// when it arrives. A switch drops what is kept: the next answer is read anew.
+// The reading no longer holds the server: it runs beside it, one at a time.
+/** How long a floor just read is given as it is, without the word that it may have changed. */
+const FLOOR_FRESH_MS = 3000;
+/** @type {{ floor: import("./contract.d.ts").ExecutiveResponse, at: number } | null} */
+let floorKept = null;
+/** @type {Promise<import("./contract.d.ts").ExecutiveResponse> | null} */
+let floorComing = null;
+/** Keeps a floor that could be read; one that could not is only answered. @param {import("./contract.d.ts").ExecutiveResponse} floor */
+function keepFloor(floor) {
+  if (floor.ok !== false) floorKept = { floor, at: Date.now() };
+  return floor;
+}
+/** Reads the floor beside the server. Asked twice at once, it is read once. */
+function refreshExecutive() {
+  floorComing ??= new Promise((done) => {
+    const child = spawn(process.execPath, [script("executive.mjs"), "state", "--brain", BRAIN], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    let out = "";
+    let err = "";
+    let over = false;
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    const limit = setTimeout(() => child.kill(), 15_000);
+    const end = (/** @type {string} */ why) => {
+      if (over) return;
+      over = true;
+      clearTimeout(limit);
+      floorComing = null;
+      done(keepFloor(floorOf(out, err, why)));
+    };
+    child.on("error", (e) => end(String(e?.message ?? e)));
+    child.on("close", () => end(""));
+  });
+  return floorComing;
+}
+/**
+ * The floor for the page: the one kept, at once; a fresh one when asked, or
+ * when none is kept yet.
+ * @param {boolean} fresh
+ * @returns {Promise<import("./contract.d.ts").ExecutiveResponse>}
+ */
+async function executiveFor(fresh) {
+  if (fresh || !floorKept) return refreshExecutive();
+  if (Date.now() - floorKept.at <= FLOOR_FRESH_MS) return floorKept.floor;
+  void refreshExecutive();
+  return { ...floorKept.floor, stale: true };
+}
+
+/**
+ * What the plugin's script answered, read into a floor, with the tools each
+ * skill uses.
+ * @param {string} stdout @param {string} stderr @param {string} [failure]
+ * @returns {import("./contract.d.ts").ExecutiveResponse}
+ */
+function floorOf(stdout, stderr, failure) {
   /** @type {import("./contract.d.ts").ExecutiveResponse} */
   let floor;
   try {
-    floor = JSON.parse(r.stdout);
+    floor = JSON.parse(stdout);
   } catch {
     // (Without the two lines Node 22 writes whenever SQLite is loaded: they stood in the place of the reason.)
-    const wrong = String(r.stderr ?? "").split("\n").filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l)).join("\n").trim();
-    return { ok: false, skills: [], guards: [], harnesses: [], error: String(wrong || r.error?.message || "no answer").slice(0, 300) };
+    const wrong = String(stderr ?? "").split("\n").filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l)).join("\n").trim();
+    return { ok: false, skills: [], guards: [], harnesses: [], error: String(wrong || failure || "no answer").slice(0, 300) };
   }
   // WHICH TOOLS A SKILL USES (2026-11-23): the tools of the ring its SKILL.md
   // names. A harness acts on a tool directly (an invoice in Pennylane, a
@@ -1562,6 +1627,8 @@ async function switchPiece(kind, name, to, confirmed) {
     if (!said.confirm && !said.own && !said.byApp) console.error(`executive: ${kind} ${name} was not switched ${to} (${answer.code}: ${answer.error})`);
     return { ok: false, code: said.confirm ? "confirm" : said.own ? "own" : said.byApp ? "by-app" : answer.code === "no-answer" ? "silent" : "failed", ...(said.confirm ? { protects: (said.protects ?? []).map((/** @type {any} */ h) => String(h.script ?? "")) } : {}) };
   }
+  // (The floor kept is of before the switch: the next answer is read anew.)
+  floorKept = null;
   return { ok: true, to: said.switch === "off" ? "off" : "on", here: String(said.here ?? ""), ...(said.how ? { how: String(said.how) } : {}) };
 }
 
@@ -2354,7 +2421,7 @@ const server = createServer(async (req, res) => {
     if (p === "/api/vocabulary") return sendJson(res, vocabulary(BRAIN), { noStore: true });
     if (p === "/api/map") return sendJson(res, readMap(), { noStore: true });
     if (p === "/api/contacts") return sendJson(res, readContacts(), { noStore: true });
-    if (p === "/api/executive") return sendJson(res, readExecutive(), { noStore: true });
+    if (p === "/api/executive") return sendJson(res, await executiveFor(query.get("fresh") === "1"), { noStore: true });
     if (p === "/api/executive/skill") return sendJson(res, readSkill(query.get("file") ?? ""), { noStore: true });
     // The keys of the AI (2026-11-28): names, fields and what each is for, never a value (readAiKeys).
     if (p === "/api/keys") return sendJson(res, await aiKeys(), { noStore: true });
@@ -3063,6 +3130,8 @@ server.listen(PORT, "127.0.0.1", () => {
   console.log(`${new Date().toISOString()}  ${words().listening(`http://127.0.0.1:${PORT}`)} (plugin ${VERSION}, ${PLUGIN})`);
   server6.listen(PORT, "::1");
   readPageAhead();
+  // (The executive floor too, read beside the server: the page finds it kept when it opens.)
+  void refreshExecutive();
   // The territories of a brain that has none yet, or that grew while no server ran: made now, by the server itself (a reading never cuts).
   setImmediate(() => keepTerritories({ tell: true }));
   // The plugin's own settings of a judge (its batch, its hours, its gathering), for the rings and the cards (activity.mjs).

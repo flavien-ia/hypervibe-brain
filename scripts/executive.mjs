@@ -498,6 +498,11 @@ const spelled = (p) => (CASELESS ? fwd(resolve(String(p))).toLowerCase() : fwd(r
  * running. They are read here, from the manifest of the account in use (the
  * one written last: an account signed out of keeps its folder).
  *
+ * ONLY THE PERSON'S OWN: what they gave the app themselves. What comes from
+ * the catalogue of the app's maker (`marketplaceKind: "anthropic_catalog"`,
+ * the plugin that manages plugins, for one) is the app's own furniture, not a
+ * harness of theirs, and is left out.
+ *
  * THE BRAIN HAS NO SWITCH FOR THEM: the app decides which of its plugins a
  * session is given, and no setting this program may write changes that. They
  * are shown as they are (`byApp`), and `switch harness` says where to go.
@@ -536,7 +541,7 @@ function appPlugins() {
   const out = [];
   for (const entry of latest.plugins) {
     const id = String(entry?.id ?? "");
-    if (!/^plugin_[A-Za-z0-9]+$/.test(id)) continue;
+    if (!/^plugin_[A-Za-z0-9]+$/.test(id) || entry?.marketplaceKind === "anthropic_catalog") continue;
     const root = join(latest.dir, id);
     const own = readJsonFile(join(root, ".claude-plugin", "plugin.json"), null).value;
     const name = String(own?.name ?? entry?.name ?? "");

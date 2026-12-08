@@ -98,7 +98,12 @@ function setUpLayers() {
   $input("#layer-harnesses").addEventListener("change", async (ev) => {
     const box = /** @type {HTMLInputElement} */ (ev.target);
     state.showHarnesses = box.checked;
-    if (state.showHarnesses) await loadExecutive();
+    // (A fresher floor that arrives behind is placed and painted where the first one was.)
+    if (state.showHarnesses) await loadExecutive(() => {
+      if (!state.showHarnesses) return;
+      arrange();
+      paint();
+    });
     applyFocus();
     arrange();
     state.baseScale = overview().k;

@@ -365,7 +365,8 @@ async function main() {
     writeFileSync(settingsFile, JSON.stringify({ model: "x", enabledPlugins: { "outils@place": true, "veille@place": true, "brain@place": true } }, null, 2), "utf8");
     const linked = () => { try { return lstatSync(join(CLAUDE, "skills", "essai")).isSymbolicLink(); } catch { return false; } };
     const switches = () => readJ(join(BRAIN, "executive", "switches.json"), {});
-    const floorNow = async () => (await ask("/api/executive")).body;
+    // (Read anew: the server keeps a floor, read when it started, before this home was filled.)
+    const floorNow = async () => (await ask("/api/executive?fresh=1")).body;
     const flip = (query, o = {}) => ask(`/api/executive/switch?${query}`, { method: "POST", ...o });
 
     let floor = await floorNow();
@@ -405,6 +406,31 @@ async function main() {
     const asHarness = await flip("kind=harness&name=essai-guard.mjs&to=off&confirmed=1");
     floor = await floorNow();
     check("switches: a guard has no switch in the view, under any name", guard.body?.ok === false && guard.body.code === "guard" && asSkill.body?.ok === false && asHarness.body?.ok === false && floor.guards?.length === 1 && floor.guards[0].file === "essai-guard.mjs" && !JSON.stringify(switches()).includes("guard") && existsSync(join(BRAIN, "executive", "guards", "essai-guard.mjs")), `${guard.text} ${asSkill.text} ${asHarness.text}`);
+
+    // THE FLOOR IS KEPT (2026-12-08): the page is given the one the server holds, at once, and asks for a fresh one when it may have changed.
+    {
+      const kept = async () => (await ask("/api/executive")).body;
+      const tools = () => floor?.harnesses?.find((/** @type {any} */ h) => h.key === "outils@place");
+      floor = await floorNow();
+      const before = tools()?.skills?.length;
+      floor = await kept();
+      check("floor: one just read is given as it is, without the word that it may have changed", floor?.ok === true && floor.stale === undefined && tools()?.skills?.length === before, JSON.stringify({ stale: floor?.stale, n: tools()?.skills?.length }));
+      // A skill arrives in a harness, and the floor kept grows old.
+      const skillsDir = dirname(dirname(String(tools()?.skills?.[0]?.file ?? "")));
+      mkdirSync(join(skillsDir, "nouvelle"), { recursive: true });
+      writeFileSync(join(skillsDir, "nouvelle", "SKILL.md"), "---\nname: nouvelle\ndescription: Une skill arrivée après la lecture de l'étage.\n---\n\n# nouvelle\n", "utf8");
+      await new Promise((r) => setTimeout(r, 3300));
+      floor = await kept();
+      check("floor: the one kept is given at once, said stale, as it was read", floor?.ok === true && floor.stale === true && tools()?.skills?.length === before, JSON.stringify({ stale: floor?.stale, n: tools()?.skills?.length }));
+      floor = await floorNow();
+      check("floor: asked fresh, it is read anew and says so no more", floor?.stale === undefined && tools()?.skills?.length === before + 1, JSON.stringify({ stale: floor?.stale, n: tools()?.skills?.length }));
+      // After a switch, what is kept is of before it: the next answer is read anew, without being asked.
+      await new Promise((r) => setTimeout(r, 3300));
+      await flip("kind=harness&name=outils@place&to=off");
+      floor = await kept();
+      check("floor: after a switch, the next answer is read anew", floor?.stale === undefined && tools()?.on === false, JSON.stringify({ stale: floor?.stale, on: tools()?.on }));
+      await flip("kind=harness&name=outils@place&to=on");
+    }
     const routes = [...read(join(PLUGIN, "live", "server.mjs")).matchAll(/p === "(\/api\/executive[^"]*)"/g)].map((m) => m[1]);
     check("switches: the server has no route that pauses a guard", routes.sort().join() === "/api/executive,/api/executive/skill,/api/executive/switch,/api/executive/translate" && !/switch", "guard"|pause-guard|guard-pause/.test(read(join(PLUGIN, "live", "server.mjs"))), routes.join());
     const odd = await flip(`kind=skill&name=${encodeURIComponent("../essai")}&to=off`);
