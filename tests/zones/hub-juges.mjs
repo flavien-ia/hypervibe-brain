@@ -487,6 +487,28 @@ try {
     r = node("sources.mjs", ["run", "agenda"]);
     const second = json(r.out).runs[0];
     check("a source that sends two lines for one address says it wrote once, then nothing while the file does not change", first.entries > 0 && second.entries === 0 && second.ok, `${JSON.stringify(first)} ${JSON.stringify(second)}`);
+
+    // WHAT A SOURCE THAT CRASHED SAYS (2026-12-08): the line that names the error, never the end of the crash ("} | } | Node.js v24").
+    const failing = (n, kind, program) => {
+      node("sources.mjs", ["add", n, "--kind", kind, "--every", "day", ...(kind === "script" ? ["--type", "note", "--domains", "work"] : [])]);
+      writeFileSync(join(SRC(n), "run.mjs"), program, "utf8");
+      node("sources.mjs", ["trust", n]);
+      const run = json(node("sources.mjs", ["run", n]).out)?.runs?.[0] ?? {};
+      return { ...run, kept: readJ(join(SRC(n), "state.json")).lastError };
+    };
+    const network = 'throw new TypeError("fetch failed", { cause: Object.assign(new Error("getaddrinfo ENOTFOUND agenda.example.invalid"), { errno: -3008, code: "ENOTFOUND" }) });\n';
+    const said = failing("reseau", "step", network);
+    check("a program that crashed on the network says the error and its cause, not the braces that close the crash", said.ok === false && /^exit 1: TypeError: fetch failed \| \[cause\]: Error: getaddrinfo ENOTFOUND agenda\.example\.invalid$/.test(said.error) && said.kept === said.error, JSON.stringify(said));
+    check("a source that writes notes says it the same way", /^exit 1: TypeError: fetch failed \| \[cause\]: Error: getaddrinfo ENOTFOUND/.test(failing("reseau-notes", "script", network).error ?? ""));
+    // One that starts another program, which crashes, then says which: both are kept.
+    const child = failing(
+      "enfant",
+      "step",
+      'import { spawnSync } from "node:child_process";\nconst r = spawnSync(process.execPath, ["-e", "throw new Error(\'the token was refused\')"], { encoding: "utf8" });\nprocess.stderr.write(r.stderr);\nconsole.error("connector.mjs: exit 1");\nprocess.exit(1);\n',
+    );
+    check("when the crash is of a program it started, its error and what the source said after it are both kept", /^exit 1: Error: the token was refused \| connector\.mjs: exit 1$/.test(child.error ?? ""), JSON.stringify(child));
+    const plain = failing("simple", "step", 'console.error("first line");\nconsole.error("The vault is locked.");\nconsole.error("Open it, then run this again.");\nconsole.error("(four lines in all)");\nprocess.exit(2);\n');
+    check("a program that stops without crashing still says its last three lines", plain.error === "exit 2: The vault is locked. | Open it, then run this again. | (four lines in all)", JSON.stringify(plain));
   }
 
   console.log("\nThe conversations judge reads the person's conversations with every AI of this computer, each in its own format");
