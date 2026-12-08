@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.3 (2026-12-08)
+
+- **A harness installed by the Claude app is back on the executive floor.** A plugin you give to the desktop app (uploaded there) is kept by the app in a list of its own, which Claude Code's registry does not know: such a harness had left the floor of your brain while it went on running. Your brain now reads that list too, and shows these harnesses with the others, their skills and their hooks. It has no switch for them: the app decides what a session is given, and the view says where to switch them (Customize > Plugins). What comes from the catalogue of the app's maker is the app's own, and is not listed as a harness of yours. Seen on Windows with the Microsoft Store's app.
+- **The crown of the harnesses comes with the map.** The view read every skill of every harness anew at each opening: seconds on a computer with many skills, during which its server answered nothing else. It now keeps that reading, gives it at once, and reads a fresh one behind, which it draws only if something changed.
+- To update: `/brain:update`, or upload the new zip.
+
 ## 0.20.2 (2026-12-07)
 
 - **The evening's mail tells you the right way to say yes.** When a program of your brain waits for your OK, the mail told you to click Allow in a confirmation of the conversation. On a computer where you turned the gesture on, that confirmation never came. The sentence to say to Claude stays the same; the mail now says what follows it on such a computer: Claude opens the accord page, you read what changed, click Allow, and give your gesture.
