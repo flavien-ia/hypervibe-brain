@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.4 (2026-12-08)
+
+- **A source that crashed says why.** When one of your brain's programs stopped on an error, the evening's mail kept the last three lines it wrote: for a crash, the braces that close it and the version of Node ("exit 1: } | } | Node.js v24"), which says nothing. It now keeps the line that names the error, what it went on saying, its cause when it carries one (a server that could not be reached, for one), and what the source said after it. A program that stops without crashing still says its last three lines.
+- To update: `/brain:update`, or upload the new zip.
+
 ## 0.20.3 (2026-12-08)
 
 - **A harness installed by the Claude app is back on the executive floor.** A plugin you give to the desktop app (uploaded there) is kept by the app in a list of its own, which Claude Code's registry does not know: such a harness had left the floor of your brain while it went on running. Your brain now reads that list too, and shows these harnesses with the others, their skills and their hooks. It has no switch for them: the app decides what a session is given, and the view says where to switch them (Customize > Plugins). What comes from the catalogue of the app's maker is the app's own, and is not listed as a harness of yours. Seen on Windows with the Microsoft Store's app.
