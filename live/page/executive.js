@@ -90,11 +90,26 @@ export function setFocus(to) {
   paint();
 }
 
-/** Reads the floor from the server, once per opening of the view. */
-export async function loadExecutive() {
+/**
+ * Reads the floor from the server, once per opening of the view. The server
+ * gives the floor it keeps at once (2026-12-08: reading it anew takes seconds,
+ * and the crown came long after the map). When it says that floor may have
+ * changed (`stale`), a fresh one is asked for behind, and drawn if it differs.
+ * @param {() => void} [onFresh] what redraws the floor when a fresh one differs
+ */
+export async function loadExecutive(onFresh) {
   const answer = await attempt(getExecutive());
   floor = answer ?? { ok: false, skills: [], guards: [] };
+  if (!answer?.stale) return;
+  const drawn = floorPrint(answer);
+  void attempt(getExecutive(true)).then((fresh) => {
+    if (!fresh || fresh.ok === false || floorPrint(fresh) === drawn) return;
+    floor = fresh;
+    onFresh?.();
+  });
 }
+/** A floor as it is compared: without the word that it was kept. @param {object} f */
+const floorPrint = (f) => JSON.stringify({ ...f, stale: undefined });
 
 /**
  * Places the floor above: a bubble per harness, packed in the disc, its

@@ -380,12 +380,14 @@ try {
     const root = appPlugin(now, "plugin_01AbcDEF", "atelier", "3.5.0");
     appPlugin(now, "plugin_02NotNamed", "oublie", "1.0.0");
     appPlugin(before3, "plugin_03Ancien", "ancien", "0.4.0");
-    writeFileSync(join(now, "manifest.json"), JSON.stringify({ lastUpdated: 2000, plugins: [{ id: "plugin_01AbcDEF", name: "atelier", marketplaceName: "My Uploads" }, { id: "../../ailleurs", name: "dehors", marketplaceName: "My Uploads" }, { id: "plugin_09Absent", name: "absent", marketplaceName: "My Uploads" }] }), "utf8");
+    appPlugin(now, "plugin_04Maison", "gestion", "0.2.2");
+    writeFileSync(join(now, "manifest.json"), JSON.stringify({ lastUpdated: 2000, plugins: [{ id: "plugin_01AbcDEF", name: "atelier", marketplaceName: "My Uploads" }, { id: "../../ailleurs", name: "dehors", marketplaceName: "My Uploads" }, { id: "plugin_09Absent", name: "absent", marketplaceName: "My Uploads" }, { id: "plugin_04Maison", name: "gestion", marketplaceName: "knowledge-work-plugins", marketplaceKind: "anthropic_catalog" }] }), "utf8");
     writeFileSync(join(before3, "manifest.json"), JSON.stringify({ lastUpdated: 1000, plugins: [{ id: "plugin_03Ancien", name: "ancien", marketplaceName: "My Uploads" }] }), "utf8");
     const listed = () => run(["state"]).out?.harnesses ?? [];
     const app = listed().find((h) => h.key === "atelier@my-uploads");
     check("it is on the floor, with its version, its skills, and the word that the app installed it", app?.byApp === true && app.version === "3.5.0" && app.skills.length === 1 && app.on === true && app.enabledHere === true && app.own === false, JSON.stringify(listed().map((h) => [h.key, h.byApp ?? false])));
     check("only what the manifest of the account in use names is listed: not a folder it does not name, a name that leaves the folder, a plugin that is gone, nor an account of before", !listed().some((h) => /oublie|dehors|absent|ancien/.test(h.key)), JSON.stringify(listed().map((h) => h.key)));
+    check("what comes from the catalogue of the app's maker is the app's own, not a harness of the person", !listed().some((h) => h.name === "gestion"), JSON.stringify(listed().map((h) => h.key)));
     check("those of Claude Code's registry are still there", listed().some((h) => h.key === "veille@place") && listed().some((h) => h.key === "brain@hypervibe-brain"));
     const settingsBefore = readFileSync(SETTINGS, "utf8");
     const switchesBefore = readFileSync(SWITCHES, "utf8");

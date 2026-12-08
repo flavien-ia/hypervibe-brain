@@ -108,7 +108,7 @@ export interface ExecutiveSkill { name: string; description: string; folder: str
  */
 export interface ExecutiveHarness { name: string; key?: string; version: string; on?: boolean; enabledHere?: boolean; own?: boolean; byApp?: boolean; protects?: number; skills: ExecutiveSkill[]; hooks?: { event: string; matcher: string; script: string; file?: string; what?: string }[] }
 export interface ExecutiveGuard { file: string; what: string; present: boolean; placed: boolean; hooks: { event: string; matcher?: string; timeout?: number; placed: boolean }[] }
-export interface ExecutiveResponse { ok: boolean; floor?: string; skills: ExecutiveSkill[]; guards: ExecutiveGuard[]; harnesses?: ExecutiveHarness[]; /** What the brain keeps switched off: the skills by folder, the harnesses by key. */ switches?: { skills: string[]; harnesses: string[] }; error?: string }
+export interface ExecutiveResponse { ok: boolean; floor?: string; skills: ExecutiveSkill[]; guards: ExecutiveGuard[]; harnesses?: ExecutiveHarness[]; /** What the brain keeps switched off: the skills by folder, the harnesses by key. */ switches?: { skills: string[]; harnesses: string[] }; /** Given from what the server keeps, read a while ago: a fresh one may differ (`/api/executive?fresh=1`). */ stale?: boolean; error?: string }
 
 /**
  * POST /api/executive/switch?kind=skill|harness&name=<folder | plugin@marketplace>&to=on|off[&confirmed=1]:

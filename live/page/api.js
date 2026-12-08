@@ -115,7 +115,8 @@ export const getCatalogue = () => get("/api/catalogue");
 /** @returns {Promise<ContactsResponse>} */
 export const getContacts = () => get("/api/contacts");
 /** The executive floor: the person's skills and guards. @returns {Promise<import("../contract.d.ts").ExecutiveResponse>} */
-export const getExecutive = () => get("/api/executive");
+/** The executive floor: the one the server keeps, at once (it may say `stale`); `fresh` asks for one read anew. @param {boolean} [fresh] */
+export const getExecutive = (fresh = false) => get("/api/executive", fresh ? { fresh: 1 } : undefined);
 /** The skills the AI started since a date. @param {string} since an ISO date @returns {Promise<import("../contract.d.ts").SkillUse[]>} */
 export const getSkillsUsed = (since) => get("/api/skills-used", { since });
 /** A skill's text, to read it whole. @param {string} file @returns {Promise<{ ok: boolean, text?: string, error?: string }>} */
