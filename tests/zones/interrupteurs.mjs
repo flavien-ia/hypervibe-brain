@@ -363,6 +363,42 @@ try {
     flip("off");
     check("switched off once more, it is a change again: told", /other-plugin switched off/.test(said("talk-4", before2)));
   }
+
+  console.log("\nA harness the Claude app installed by itself (it is not in Claude Code's registry)");
+  {
+    // The app's own registry, in its data folder: rpm/<account>/<organisation>/, a manifest beside one folder per plugin.
+    const rpm = join(HOME, "AppData", "Local", "Claude-Data", "profil", "rpm");
+    const appPlugin = (organisation, id, name, version) => {
+      const root = join(organisation, id);
+      skill(join(root, "skills", "faire"), "faire");
+      mkdirSync(join(root, ".claude-plugin"), { recursive: true });
+      writeFileSync(join(root, ".claude-plugin", "plugin.json"), JSON.stringify({ name, version }), "utf8");
+      return root;
+    };
+    const now = join(rpm, "compte-b", "org-b");
+    const before3 = join(rpm, "compte-a", "org-a");
+    const root = appPlugin(now, "plugin_01AbcDEF", "atelier", "3.5.0");
+    appPlugin(now, "plugin_02NotNamed", "oublie", "1.0.0");
+    appPlugin(before3, "plugin_03Ancien", "ancien", "0.4.0");
+    writeFileSync(join(now, "manifest.json"), JSON.stringify({ lastUpdated: 2000, plugins: [{ id: "plugin_01AbcDEF", name: "atelier", marketplaceName: "My Uploads" }, { id: "../../ailleurs", name: "dehors", marketplaceName: "My Uploads" }, { id: "plugin_09Absent", name: "absent", marketplaceName: "My Uploads" }] }), "utf8");
+    writeFileSync(join(before3, "manifest.json"), JSON.stringify({ lastUpdated: 1000, plugins: [{ id: "plugin_03Ancien", name: "ancien", marketplaceName: "My Uploads" }] }), "utf8");
+    const listed = () => run(["state"]).out?.harnesses ?? [];
+    const app = listed().find((h) => h.key === "atelier@my-uploads");
+    check("it is on the floor, with its version, its skills, and the word that the app installed it", app?.byApp === true && app.version === "3.5.0" && app.skills.length === 1 && app.on === true && app.enabledHere === true && app.own === false, JSON.stringify(listed().map((h) => [h.key, h.byApp ?? false])));
+    check("only what the manifest of the account in use names is listed: not a folder it does not name, a name that leaves the folder, a plugin that is gone, nor an account of before", !listed().some((h) => /oublie|dehors|absent|ancien/.test(h.key)), JSON.stringify(listed().map((h) => h.key)));
+    check("those of Claude Code's registry are still there", listed().some((h) => h.key === "veille@place") && listed().some((h) => h.key === "brain@hypervibe-brain"));
+    const settingsBefore = readFileSync(SETTINGS, "utf8");
+    const switchesBefore = readFileSync(SWITCHES, "utf8");
+    r = run(["switch", "harness", "atelier@my-uploads", "off"]);
+    check("the brain has no switch for it: refused, with where it is switched", r.code === 1 && r.out?.ok === false && r.out.byApp === true && /Claude app/.test(r.out.error) && /Customize > Plugins/.test(r.out.error), r.raw);
+    check("called by its name alone too, and on as well as off", run(["switch", "harness", "atelier", "off"]).out?.byApp === true && run(["switch", "harness", "atelier@my-uploads", "on"]).out?.byApp === true);
+    check("nothing was written: neither the platform's settings nor the brain's switches", readFileSync(SETTINGS, "utf8") === settingsBefore && readFileSync(SWITCHES, "utf8") === switchesBefore);
+    // The same plugin named by both registries is shown once, as Claude Code's own.
+    const registry2 = readJ(join(HOME, ".claude", "plugins", "installed_plugins.json"));
+    registry2.plugins["atelier@place"] = [{ scope: "user", installPath: fwd(root), version: "3.5.0" }];
+    writeFileSync(join(HOME, ".claude", "plugins", "installed_plugins.json"), JSON.stringify(registry2, null, 2), "utf8");
+    check("a plugin both registries name is listed once, with its switch", listed().filter((h) => h.name === "atelier").length === 1 && listed().find((h) => h.name === "atelier")?.key === "atelier@place" && !listed().find((h) => h.name === "atelier")?.byApp, JSON.stringify(listed().filter((h) => h.name === "atelier")));
+  }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
     try { rmSync(BASE, { recursive: true, force: true }); break; } catch { /* a file still held */ }

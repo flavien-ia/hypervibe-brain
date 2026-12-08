@@ -106,7 +106,7 @@ export interface ExecutiveSkill { name: string; description: string; folder: str
  * say (2026-11-27); `own` for the brain's own plugin, which is never switched
  * off from the brain; `protects`, how many of its hooks run before an action.
  */
-export interface ExecutiveHarness { name: string; key?: string; version: string; on?: boolean; enabledHere?: boolean; own?: boolean; protects?: number; skills: ExecutiveSkill[]; hooks?: { event: string; matcher: string; script: string; file?: string; what?: string }[] }
+export interface ExecutiveHarness { name: string; key?: string; version: string; on?: boolean; enabledHere?: boolean; own?: boolean; byApp?: boolean; protects?: number; skills: ExecutiveSkill[]; hooks?: { event: string; matcher: string; script: string; file?: string; what?: string }[] }
 export interface ExecutiveGuard { file: string; what: string; present: boolean; placed: boolean; hooks: { event: string; matcher?: string; timeout?: number; placed: boolean }[] }
 export interface ExecutiveResponse { ok: boolean; floor?: string; skills: ExecutiveSkill[]; guards: ExecutiveGuard[]; harnesses?: ExecutiveHarness[]; /** What the brain keeps switched off: the skills by folder, the harnesses by key. */ switches?: { skills: string[]; harnesses: string[] }; error?: string }
 

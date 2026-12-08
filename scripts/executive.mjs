@@ -439,7 +439,8 @@ function migrate() {
  * Since 2026-11-27 each says whether it is on: `on` in the brain
  * (switches.json), `enabledHere` in this computer's platform settings; `own`
  * for the brain's own plugin (never switched off from the brain), and
- * `protects`, how many of its hooks run before an action.
+ * `protects`, how many of its hooks run before an action; `byApp` for one
+ * the Claude app installed by itself, which the brain shows and cannot switch.
  * @param {{ skills: Set<string>, harnesses: Set<string> }} [off] what the brain keeps switched off
  * @returns {{ name: string, key: string, version: string, on: boolean, enabledHere: boolean, own: boolean, protects: number, skills: { name: string, description: string, folder: string, file: string }[], hooks: { event: string, matcher: string, script: string, file?: string, what?: string }[] }[]}
  */
@@ -460,15 +461,17 @@ function harnesses(off = switchesOrNone()) {
     }
     // Its hooks too (2026-11-23): what the plugin checks or does on its own, around the AI's work.
     const hooks = hooksOf(root);
-    if (skills.length) out.push({ name: plugin.name, key, version, on: !off.harnesses.has(key), enabledHere: enabled[key] !== false, own: isOwnPlugin(plugin), protects: hooks.filter(protective).length, skills, hooks });
+    // (One the app installed is on while the app lists it: the brain has no switch for it, see appPlugins.)
+    if (skills.length) out.push({ name: plugin.name, key, version, on: plugin.app ? true : !off.harnesses.has(key), enabledHere: plugin.app ? true : enabled[key] !== false, own: isOwnPlugin(plugin), ...(plugin.app ? { byApp: true } : {}), protects: hooks.filter(protective).length, skills, hooks });
   }
   return out.sort((a, b) => b.skills.length - a.skills.length);
 }
 
 /**
- * The plugins installed on this computer, as the platform's registry names
- * them (~/.claude/plugins/installed_plugins.json).
- * @returns {{ key: string, name: string, root: string, install: any }[]}
+ * The plugins installed on this computer: those the platform's registry names
+ * (~/.claude/plugins/installed_plugins.json), then those the Claude app
+ * installed by itself, which that registry does not know (appPlugins).
+ * @returns {{ key: string, name: string, root: string, install: any, app?: true }[]}
  */
 function installedPlugins() {
   const list = readJsonFile(INSTALLED, {}).value ?? {};
@@ -477,6 +480,71 @@ function installedPlugins() {
     const install = [].concat(installs)[0];
     const root = install?.installPath;
     if (root && typeof root === "string") out.push({ key, name: key.split("@")[0], root, install });
+  }
+  const known = new Set(out.map((p) => spelled(p.root)));
+  return [...out, ...appPlugins().filter((p) => !known.has(spelled(p.root)))];
+}
+
+/** A path as it is compared: one spelling of its slashes and, where the disk does not tell them apart, of its letters. */
+const spelled = (p) => (CASELESS ? fwd(resolve(String(p))).toLowerCase() : fwd(resolve(String(p))));
+
+/**
+ * THE PLUGINS THE CLAUDE APP INSTALLED BY ITSELF (2026-12-08). A plugin given
+ * to the desktop app (uploaded there, or taken from its catalogue) is not
+ * written in Claude Code's registry: the app keeps it in a registry of its
+ * own, in its data folder, `rpm/<account>/<organisation>/`, one folder
+ * `plugin_<id>` per plugin beside a `manifest.json` that names them. A harness
+ * reinstalled that way left the brain's floor without a word, while it went on
+ * running. They are read here, from the manifest of the account in use (the
+ * one written last: an account signed out of keeps its folder).
+ *
+ * THE BRAIN HAS NO SWITCH FOR THEM: the app decides which of its plugins a
+ * session is given, and no setting this program may write changes that. They
+ * are shown as they are (`byApp`), and `switch harness` says where to go.
+ *
+ * Where the app keeps its data: seen on Windows (the Microsoft Store's app,
+ * `AppData/Local/Claude-Data/<profile>`); the other places are the usual ones
+ * of such an app, looked at for what they may hold, and cost nothing empty.
+ * Under the person's home as this program knows it, so that a bench under
+ * another home never reads the person's own.
+ * @returns {{ key: string, name: string, root: string, install: any, app: true }[]}
+ */
+function appPlugins() {
+  const bases = [join(HOME, "AppData", "Local", "Claude-Data"), join(HOME, "AppData", "Roaming", "Claude"), join(HOME, "Library", "Application Support", "Claude"), join(HOME, ".config", "Claude")];
+  const folders = (dir) => {
+    try {
+      return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(dir, d.name));
+    } catch {
+      return [];
+    }
+  };
+  // The registry is `rpm`, in the app's data folder or in one profile of it.
+  const registries = bases.flatMap((b) => [join(b, "rpm"), ...folders(b).map((p) => join(p, "rpm"))]).filter((r) => existsSync(r));
+  /** @type {{ dir: string, at: number, plugins: any[] } | null} */
+  let latest = null;
+  for (const registry of registries) {
+    for (const account of folders(registry)) {
+      for (const organisation of folders(account)) {
+        const manifest = readJsonFile(join(organisation, "manifest.json"), null).value;
+        if (!Array.isArray(manifest?.plugins)) continue;
+        const at = Number(manifest.lastUpdated) || 0;
+        if (!latest || at > latest.at) latest = { dir: organisation, at, plugins: manifest.plugins };
+      }
+    }
+  }
+  if (!latest) return [];
+  const out = [];
+  for (const entry of latest.plugins) {
+    const id = String(entry?.id ?? "");
+    if (!/^plugin_[A-Za-z0-9]+$/.test(id)) continue;
+    const root = join(latest.dir, id);
+    const own = readJsonFile(join(root, ".claude-plugin", "plugin.json"), null).value;
+    const name = String(own?.name ?? entry?.name ?? "");
+    // Where it came from, as a marketplace's name is written ("My Uploads" reads my-uploads).
+    const from = String(entry?.marketplaceName ?? "app").toLowerCase().replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+    const key = `${name}@${from}`;
+    if (!own || !HARNESS_KEY.test(key)) continue;
+    out.push({ key, name, root, install: { version: String(own.version ?? "") }, app: true });
   }
   return out;
 }
@@ -713,6 +781,8 @@ export function switchHarness(name, to, { confirmed = false } = {}) {
   const plugin = matches[0] ?? null;
   const key = plugin?.key ?? asked;
   if (!HARNESS_KEY.test(key)) return { ok: false, error: `no harness "${asked.slice(0, 80)}" on this computer (a harness is a plugin, named <plugin>@<marketplace>)`, harnesses: installed.map((p) => p.key) };
+  // One the Claude app installed by itself (appPlugins): the app keeps the list of what a session is given, and nothing written here changes it.
+  if (plugin?.app) return { ok: false, byApp: true, harness: key, error: "this harness was installed by the Claude app, which keeps its own list of plugins: it is switched on or off there (Customize > Plugins), never from the brain. Nothing done" };
   // (Read before anything is changed: switches that cannot be read stop here.)
   readSwitches();
   if (to === "off") {

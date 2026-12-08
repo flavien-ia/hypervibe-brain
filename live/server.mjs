@@ -1559,8 +1559,8 @@ async function switchPiece(kind, name, to, confirmed) {
   const answer = await askPlugin(PLUGIN, BRAIN, "executive.mjs", ["switch", kind, name, to, "--line", ...(kind === "harness" && to === "off" && confirmed ? ["--confirmed"] : [])], { HVBRAIN_WHO: "person" });
   const said = answer.said ?? {};
   if (!answer.ok) {
-    if (!said.confirm && !said.own) console.error(`executive: ${kind} ${name} was not switched ${to} (${answer.code}: ${answer.error})`);
-    return { ok: false, code: said.confirm ? "confirm" : said.own ? "own" : answer.code === "no-answer" ? "silent" : "failed", ...(said.confirm ? { protects: (said.protects ?? []).map((/** @type {any} */ h) => String(h.script ?? "")) } : {}) };
+    if (!said.confirm && !said.own && !said.byApp) console.error(`executive: ${kind} ${name} was not switched ${to} (${answer.code}: ${answer.error})`);
+    return { ok: false, code: said.confirm ? "confirm" : said.own ? "own" : said.byApp ? "by-app" : answer.code === "no-answer" ? "silent" : "failed", ...(said.confirm ? { protects: (said.protects ?? []).map((/** @type {any} */ h) => String(h.script ?? "")) } : {}) };
   }
   return { ok: true, to: said.switch === "off" ? "off" : "on", here: String(said.here ?? ""), ...(said.how ? { how: String(said.how) } : {}) };
 }

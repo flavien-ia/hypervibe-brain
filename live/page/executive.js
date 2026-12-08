@@ -699,6 +699,8 @@ function skillNote(s, key) {
 /** The line under a harness's switch. @param {Plugin} h @param {string} key */
 function harnessNote(h, key) {
   if (h.own) return t("execHarnessOwn");
+  // One the Claude app installed by itself: shown, and switched in the app.
+  if (h.byApp) return t("execHarnessByApp");
   if (switching.has(key)) return t("execSwitching");
   if (switchNotes.has(key)) return /** @type {string} */ (switchNotes.get(key));
   // Off in the brain and still on on this computer (the switch came from another computer), or the other way round.
@@ -708,7 +710,7 @@ function harnessNote(h, key) {
 }
 
 /** What the server refused, in the person's words. @param {import("../contract.d.ts").SwitchResponse | null} answer */
-const refusalText = (answer) => t(answer && !answer.ok && answer.code === "own" ? "execHarnessOwn" : answer && !answer.ok && answer.code === "guard" ? "execGuardNoSwitch" : "execSwitchFailed");
+const refusalText = (answer) => t(answer && !answer.ok && answer.code === "own" ? "execHarnessOwn" : answer && !answer.ok && answer.code === "by-app" ? "execHarnessByApp" : answer && !answer.ok && answer.code === "guard" ? "execGuardNoSwitch" : "execSwitchFailed");
 
 /**
  * Switches one of the person's own skills: shown at once, then confirmed.
@@ -748,7 +750,7 @@ async function flipSkill(p) {
 async function flipHarness(h) {
   const plugin = h.data;
   const key = harnessKey(h.key);
-  if (!plugin || plugin.own || switching.has(key)) return;
+  if (!plugin || plugin.own || plugin.byApp || switching.has(key)) return;
   const to = plugin.on === false ? "on" : "off";
   const guards = (plugin.hooks ?? []).filter((x) => x.event === "PreToolUse" || x.event === "PermissionRequest");
   /** Asks the person before a protection goes. @param {string[]} scripts */
@@ -821,7 +823,7 @@ export function chooseHarness(h) {
   panelContent.innerHTML = `
     <p class="exec-kind" style="--c:${h.color}"><span class="exec-dot"></span>${escapeHtml(t("execHarness"))}</p>
     <h2>${escapeHtml(h.name)}</h2>
-    ${switchBlock(switchControl(plugin.on !== false, { disabled: Boolean(plugin.own) }), harnessNote(plugin, chosen))}
+    ${switchBlock(switchControl(plugin.on !== false, { disabled: Boolean(plugin.own || plugin.byApp) }), harnessNote(plugin, chosen))}
     <div class="exec-rows">
       ${row(t("execVersion"), escapeHtml(plugin.version || "?"))}
       ${row(t("execItsSkills"), escapeHtml(String(plugin.skills.length)))}
