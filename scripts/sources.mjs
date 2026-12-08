@@ -96,7 +96,7 @@ import { dequeue, enqueue, readQueue, vaultState } from "./vault-queue.mjs";
 import { checkNote, createNote, fileHash, refreshOwn, refreshSeed, slugIndex, writeZone } from "./notes.mjs";
 import { readDirectory, upsert, writeDirectory } from "./directory.mjs";
 import { logEvent } from "./journal.mjs";
-import { interval, tickPassed } from "./pure.mjs";
+import { interval, tickPassed, whyFailed } from "./pure.mjs";
 import { keepBefore } from "./before.mjs";
 import { ensureRoot } from "./roots.mjs";
 import { approveSource, noTerminalApproval, runsAlone, sourceTrusted } from "./trust.mjs";
@@ -209,7 +209,7 @@ function execute(n) {
     maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, HVBRAIN_BRAIN_DIR: ROOT, HVBRAIN_PLUGIN: PLUGIN, HVBRAIN_SOURCE_SINCE: state(n).lastSuccess ?? "", HVBRAIN_SOURCE_NAME: n },
   });
-  const err = String(r.stderr ?? "").split("\n").filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l)).slice(-3).join(" | ");
+  const err = whyFailed(r.stderr);
   if (r.error || r.status !== 0) return { ok: false, error: r.error?.code === "ETIMEDOUT" ? `stopped after ${d.timeoutMin ?? 5} min` : `exit ${r.status}${err ? `: ${err}` : ""}`.slice(0, 400) };
   const items = [];
   const bad = [];
@@ -273,7 +273,7 @@ function runStep(n, st) {
   const lines = (s) => String(s ?? "").split("\n").filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l));
   const report = lines(r.stdout).slice(-3).join(" | ").slice(0, 400);
   if (r.error || r.status !== 0) {
-    const error = r.error?.code === "ETIMEDOUT" ? `stopped after ${d.timeoutMin ?? 5} min` : `exit ${r.status}: ${lines(r.stderr).slice(-3).join(" | ")}`.slice(0, 400);
+    const error = r.error?.code === "ETIMEDOUT" ? `stopped after ${d.timeoutMin ?? 5} min` : `exit ${r.status}: ${whyFailed(r.stderr)}`.slice(0, 400);
     writeJson(join(DIR, n, "state.json"), { ...st, lastRun: now, lastError: error });
     return { name: n, ok: false, error };
   }

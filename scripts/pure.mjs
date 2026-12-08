@@ -317,3 +317,32 @@ export function pickLeads(me, candidates, toward, limit = 3) {
       return why ? { slug: c.slug, title: c.title, type: c.type, why } : { slug: c.slug, title: c.title, type: c.type, about: aboutOf(c.body) };
     });
 }
+
+/**
+ * WHAT A PROGRAM THAT FAILED SAID, FOR A PERSON (2026-12-08). The evening's
+ * mail kept the last three lines a source wrote before it stopped. When the
+ * program crashed, those are the END of the crash: "} | } | Node.js v24.22.1",
+ * which says nothing, while the line that names the error is the FIRST of it.
+ * A crash is read here for what it says: the error's own line, what it went
+ * on saying, its cause when it carries one, then what was written after it
+ * (a program that started the one that crashed often says which). Without a
+ * crash, the last three lines, as before.
+ * @param {string} stderr what the program wrote on its error output
+ * @returns {string} one line, its parts joined by " | "
+ */
+export function whyFailed(stderr) {
+  const raw = String(stderr ?? "").split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l));
+  // What a crash prints around what it says: the lines of its trace, the braces that close what it carries, the version of Node, the mark under the faulty line.
+  const around = (l) => /^\s+at\s/.test(l) || /^\s*[\]})]+,?\s*$/.test(l) || /^Node\.js v\d/.test(l) || /^\s*\^+\s*$/.test(l);
+  const named = raw.findLastIndex((l) => /^(Uncaught\s+)?([A-Za-z_$][\w$.]*)?(Error|Exception)(\s\[[^\]]+\])?:\s/.test(l));
+  if (named < 0) return raw.filter((l) => !around(l)).slice(-3).map((l) => l.trim()).join(" | ");
+  const open = (l) => l.trim().replace(/\s*[{[]$/, "");
+  const end = raw.findIndex((l, i) => i > named && /^Node\.js v\d/.test(l));
+  const body = raw.slice(named + 1, end < 0 ? undefined : end);
+  // (What the error went on saying is written at the margin; what it carries, a status, a code, is set in.)
+  const more = body.filter((l) => !around(l) && !/^\s/.test(l)).slice(0, 2);
+  // (Its cause, as Node writes it: `[cause]:` when the error was made with one, `cause:` when it was set on it.)
+  const cause = body.find((l) => /^\s*\[?cause\]?:\s/.test(l));
+  const after = end < 0 ? [] : raw.slice(end + 1).filter((l) => !around(l)).slice(-2);
+  return [raw[named], ...more, ...(cause ? [cause] : []), ...after].map(open).join(" | ");
+}
