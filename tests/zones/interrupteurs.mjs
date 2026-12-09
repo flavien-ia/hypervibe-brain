@@ -256,7 +256,7 @@ try {
   {
     // The lock still keeps the AI out of the guard itself and its wiring.
     const lock = (tool, input) => {
-      const l = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: base, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: "utf8" });
+      const l = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME], { env: base, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: "utf8" });
       return l.stdout.trim() ? JSON.parse(l.stdout).hookSpecificOutput?.permissionDecision : "pass";
     };
     check("the AI still cannot write the guard nor its wiring", lock("Edit", { file_path: fwd(join(BRAIN, "executive", "guards", "envoi-guard.mjs")) }) === "deny" && lock("Write", { file_path: fwd(join(BRAIN, "executive", "guards.json")) }) === "deny");
