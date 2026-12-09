@@ -44,6 +44,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { randomInt } from "node:crypto";
 import { createInterface } from "node:readline";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, setUserConfig, sha256, userConfig } from "./lib.mjs";
 import { accordProblem, approvalOf, presenceOf, printFiles } from "./hook-guard.mjs";
@@ -75,6 +76,10 @@ const readJson = (file) => readJsonFile(file, null).value;
  * written in that throwaway folder, never in theirs.
  */
 export function personAsks() {
+  return Boolean(onBench() || (process.stdin.isTTY && process.stdout.isTTY));
+}
+/** Whether this is a bench: HVBRAIN_HOME names another folder than the person's own. */
+function onBench() {
   // (As the disk knows them: another spelling of the person's own home, a
   // short name, a link to their settings, is still their home.)
   const real = (p) => {
@@ -86,9 +91,42 @@ export function personAsks() {
   };
   const places = (home) => [home, join(home, ".hypervibe-brain"), join(home, ".hypervibe-brain", "config.json")].map(real);
   const own = places(homedir());
-  const bench = Boolean(process.env.HVBRAIN_HOME) && !places(HOME).some((p) => own.includes(p));
-  return Boolean(bench || (process.stdin.isTTY && process.stdout.isTTY));
+  return Boolean(process.env.HVBRAIN_HOME) && !places(HOME).some((p) => own.includes(p));
 }
+
+// A WORD TYPED AT THE KEYBOARD (2026-12-09). "An approval needs a terminal (the
+// AI's commands have none)" stopped being true: the desktop app gives the AI a
+// tool that types one line in the person's own terminal, with a keyboard's
+// terminal behind it. A command that approves there with no question asked was
+// an approval the AI could give, from a file it wrote then started. Every
+// gesture given in a terminal now shows a word drawn at that moment and waits
+// for it to be typed: a line written beforehand cannot hold it, and that tool
+// types one line, never an answer. What this does not stop is said in
+// docs/approbations.md: a program written to pass for a keyboard. Only the
+// computer's own gesture closes that.
+/** A word a person reads and types back: five letters, drawn by the system. */
+const drawnWord = () => Array.from({ length: 5 }, (_, i) => (i % 2 ? "aeiou" : "bdfgklmnprstv")[randomInt((i % 2 ? "aeiou" : "bdfgklmnprstv").length)]).join("");
+/** Asks one line at the keyboard. @param {string} question */
+const atKeyboard = (question) =>
+  new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    rl.question(`${question} `, (typed) => {
+      rl.close();
+      resolve(typed);
+    });
+  });
+/**
+ * Whether the person typed the word shown. A bench has nobody at a keyboard,
+ * and what it approves lands in its throwaway folder: it is not asked.
+ * @param {{ bench?: boolean, word?: string, ask?: (question: string) => Promise<string> }} [o] (the bench of this very question gives its own)
+ */
+export async function keyboardWord({ bench = onBench(), word = drawnWord(), ask = atKeyboard } = {}) {
+  if (bench) return true;
+  const typed = await ask(SAY[lang()].typeWord(word));
+  return String(typed ?? "").trim().toLowerCase() === word;
+}
+/** What a gesture answers when the word typed is not the one shown. */
+export const WORD_NOT_TYPED = () => ({ ok: false, error: "the word typed at the keyboard is not the one that was shown: nothing was done. Run the command again and type the word it shows." });
 /** What an approval answers when it is not the person who asks. */
 export const NOT_THE_PERSON = () => ({
   ok: false,
@@ -1093,6 +1131,7 @@ const SAY = {
     reopen: (line) => `To come back to it later: in a Claude conversation, say "approve what waits in my brain". Or paste this in a terminal: ${line}`,
     close: "Press Enter to close this window.",
     noTty: "This command asks its questions in a terminal window.",
+    typeWord: (word) => `To confirm that it is you, at your keyboard, type this word then Enter: ${word}`,
     // plain words, shared with the conversation's confirmation
     reads: "reads",
     does: "What it does:",
@@ -1160,6 +1199,7 @@ const SAY = {
     reopen: (line) => `Pour y revenir plus tard : dans une conversation Claude, dites « approuve ce qui attend dans mon brain ». Ou collez ceci dans un terminal : ${line}`,
     close: "Appuyez sur Entrée pour fermer cette fenêtre.",
     noTty: "Cette commande pose ses questions dans une fenêtre de terminal.",
+    typeWord: (word) => `Pour confirmer que c’est bien vous, à votre clavier, tapez ce mot puis Entrée : ${word}`,
     reads: "lire",
     does: "Ce qu'il fait :",
     saysNothing: "Il ne dit pas ce qu'il fait",
@@ -1384,6 +1424,8 @@ async function main() {
   } else if (a[0] === "approve" && (a[1] === "data" || a[1] === "watch") && a[2]) {
     if (noTerminalApproval()) out(noTerminalApproval());
     else if (!hasBrain()) out({ ok: false, error: "no brain set up on this computer yet" });
+    // (The word typed at the keyboard: see keyboardWord.)
+    else if (!(await keyboardWord())) out(WORD_NOT_TYPED());
     else if (a[1] === "data") {
       const all = registry();
       const schemes = a[2] === "--all" ? Object.keys(all).filter((s) => needsApproval(all[s])) : [a[2]];

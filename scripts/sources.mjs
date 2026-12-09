@@ -99,7 +99,7 @@ import { logEvent } from "./journal.mjs";
 import { interval, tickPassed, whyFailed } from "./pure.mjs";
 import { keepBefore } from "./before.mjs";
 import { ensureRoot } from "./roots.mjs";
-import { approveSource, noTerminalApproval, runsAlone, sourceTrusted } from "./trust.mjs";
+import { WORD_NOT_TYPED, approveSource, keyboardWord, noTerminalApproval, runsAlone, sourceTrusted } from "./trust.mjs";
 
 requireBrain();
 const args = process.argv.slice(2);
@@ -581,6 +581,11 @@ if (command === "list") {
   // The person's own gesture, in a terminal of theirs (trust.mjs).
   if (noTerminalApproval()) {
     out(noTerminalApproval());
+    process.exit(1);
+  }
+  // (The word typed at the keyboard: trust.mjs, keyboardWord.)
+  if (!(await keyboardWord())) {
+    out(WORD_NOT_TYPED());
     process.exit(1);
   }
   approveSource(name, "person");

@@ -17,12 +17,19 @@
 //   - a hook that was there and is no longer there (one hook added is fine: it
 //     cannot lift another, a refusal of any hook wins);
 //   - "disableAllHooks" set;
-//   - this plugin switched off in "enabledPlugins".
+//   - this plugin switched off in "enabledPlugins";
+//   - a variable of the brain (HVBRAIN_...) set in "env" (2026-12-09): those
+//     tell the locks where the person's settings and brain are, and a session
+//     started with one looked elsewhere (hook-locks.mjs now reads twice; this
+//     closes the door itself).
 // Everything else of these files stays open (a permission, a model, a theme,
 // a hook added at the person's request). A terminal command that names one of
 // these files and is not one plain reading is refused, as for the guards: what
-// it would change cannot be told. The programs of a plugin that write these
-// files (the brain's own `place`, an installer) are not tool calls: they go on.
+// it would change cannot be told. One that names such a file by pieces only
+// (its folder in a variable, the file's name further on) is refused when it
+// writes, and let through when it only reads (2026-12-09). The programs of a
+// plugin that write these files (the brain's own `place`, an installer) are
+// not tool calls: they go on.
 //
 // THE PLUGIN'S OWN FOLDER. Where the plugin is installed by the platform (a
 // folder that is not a working copy of its code: no .git in it), its files are
@@ -92,8 +99,25 @@ function loss(beforeText, afterText) {
     const off = Object.entries(then.enabledPlugins ?? {}).filter(([k, v]) => k.split("@")[0] === own && v === false && (before.enabledPlugins ?? {})[k] !== false);
     if (off.length) return "it would switch off the brain's plugin, which carries the locks";
   }
+  // A variable of the brain set for every session (taking one away, or leaving it as it was, is fine).
+  const was = before.env && typeof before.env === "object" ? before.env : {};
+  const set = Object.entries(then.env && typeof then.env === "object" ? then.env : {}).filter(([k, v]) => /^HVBRAIN_/i.test(k) && String(v) !== String(was[k] ?? ""));
+  if (set.length) return `it would set ${set.map(([k]) => k).join(", ")} for every session, which tells the brain's locks where to look`;
   return null;
 }
+
+/**
+ * A settings file named by pieces: the platform's folder somewhere in the
+ * command, the file's name somewhere else (`d=$HOME/.claude; sed -i ... $d/settings.json`).
+ */
+const BY_PIECES = (command) => /(^|[\\/'"`\s=])\.claude([\\/'"`\s;]|$)/i.test(command) && /(^|[\\/'"`\s])settings(\.local)?\.json\b/i.test(command);
+/**
+ * What writes a file, in the shells and in the code handed to an interpreter.
+ * Kept to what is ordinarily written: a command built to hide its writing is
+ * not what this reads (docs/executive.md says what still escapes).
+ */
+const WRITES =
+  />>?\s*["']?[^\s|;&]*settings(\.local)?\.json|\b(tee|cp|mv|rm|del|erase|copy|move|ren|rename|truncate|dd|install|robocopy|xcopy)\b|\bsed\b[^|;&]*\s(-[a-z]*i|--in-place)|\bperl\b[^|;&]*\s-[a-z]*i|\b(set-content|add-content|out-file|clear-content|copy-item|move-item|remove-item|rename-item|new-item)\b|\b(writefile|appendfile|writefilesync|appendfilesync|rmsync|unlinksync|unlink|renamesync|copyfilesync|copyfile)\b|\bopen\s*\([^)]*,\s*['"][wax+]|\bjson\.dump\b|\.write_text\b|shutil\.(copy|move)/i;
 
 /**
  * The refusal for a write that would unplug a guard or a lock, or null.
@@ -133,6 +157,8 @@ export function wiringRefusal(input) {
   const { paths, folders } = commandPaths(command, cwd);
   const named = paths.some(isSettings) || /[\\/]\.claude[\\/]+settings(\.local)?\.json/i.test(command);
   const plugin = paths.some(inPlugin) || folders.some(inPlugin);
+  // Named by pieces only: a reading goes on (cat, grep), a writing does not.
+  if (!named && !plugin && BY_PIECES(command)) return WRITES.test(command) ? refuse("this command writes, and names a settings file of Claude Code by pieces (its folder, then the file's name): what it would change in it cannot be told") : null;
   if (!named && !plugin) return null;
   if (plainRead(command, (target) => !isSettings(spellings(target, cwd)) && !inPlugin(spellings(target, cwd)), cwd)) return null;
   return refuse(plugin ? "this command would change the brain's plugin as it is installed here, which holds the locks" : "this command names a settings file of Claude Code, and what it would change in it cannot be told");

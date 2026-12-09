@@ -674,6 +674,82 @@ try {
     writeFileSync(cfgFile, JSON.stringify({ brain: fwd(BRAIN), trustSince: { [fwd(BRAIN)]: new Date().toISOString() } }), "utf8");
   }
 
+  // ================================================================ 8b. what the AI could grant itself
+  console.log("\n8b. What the AI could grant itself (2026-12-09): a variable that moves the locks, Monitor, a settings file named by pieces, an approval with no keyboard");
+  {
+    const LOCKS = join(SCRIPTS, "hook-locks.mjs");
+    /** The lock's answer to one tool call, started as the platform starts it (and, for the bench, told which folder is the computer's own home). */
+    const asked = (input, { env = {}, args = [] } = {}) => {
+      const x = spawnSync(process.execPath, [LOCKS, ...args], { env: { ...base, HVBRAIN_DIR: "", ...env }, input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: BASE, ...input }), encoding: "utf8", windowsHide: true });
+      const text = String(x.stdout ?? "").trim();
+      return text ? { decision: String(JSON.parse(text).hookSpecificOutput?.permissionDecision), reason: String(JSON.parse(text).hookSpecificOutput?.permissionDecisionReason ?? "") } : { decision: "pass", reason: "" };
+    };
+    const write = (file_path, content = "x") => ({ tool_name: "Write", tool_input: { file_path, content } });
+
+    // THE VARIABLES ADD, THEY NEVER TAKE AWAY. Two homes: the computer's own (its memory locked, its brain with guards), and another one, empty, that a variable names.
+    const own = join(BASE, "home-of-the-computer");
+    const elsewhere = join(BASE, "home-elsewhere");
+    const brainOfOwn = join(BASE, "brain-of-the-computer");
+    mkdirSync(join(own, ".hypervibe-brain"), { recursive: true });
+    mkdirSync(elsewhere, { recursive: true });
+    mkdirSync(join(brainOfOwn, "executive", "guards"), { recursive: true });
+    writeFileSync(join(brainOfOwn, "executive", "guards.json"), "{}", "utf8");
+    writeFileSync(join(own, ".hypervibe-brain", "config.json"), JSON.stringify({ brain: fwd(brainOfOwn), memory: { lock: true } }), "utf8");
+    const moved = { env: { HVBRAIN_HOME: elsewhere }, args: ["--computer-home", own] };
+    const itsSettings = write(join(own, ".hypervibe-brain", "config.json"), "{}");
+    const itsMemory = write(join(own, ".claude", "projects", "C--work", "memory", "note.md"));
+    const itsGuard = write(join(brainOfOwn, "executive", "guards", "send-guard.mjs"), "process.exit(0);\n");
+    check("(the home the variable names holds no lock: read alone, it lets these writes through)", [itsSettings, itsMemory, itsGuard].every((i) => asked(i, { env: { HVBRAIN_HOME: elsewhere }, args: ["--computer-home", elsewhere] }).decision === "pass"));
+    check("a variable that names another home does not open the plugin's settings of the computer", asked(itsSettings, moved).decision === "deny", JSON.stringify(asked(itsSettings, moved)));
+    check("nor its memory's lock", asked(itsMemory, moved).decision === "deny", JSON.stringify(asked(itsMemory, moved)));
+    check("nor the guards of its brain", asked(itsGuard, moved).decision === "deny", JSON.stringify(asked(itsGuard, moved)));
+    const otherBrain = { env: { HVBRAIN_HOME: own, HVBRAIN_DIR: join(BASE, "no-brain-there") }, args: ["--computer-home", own] };
+    check("a variable that names another brain does not open the guards of the one the computer runs", asked(itsGuard, otherBrain).decision === "deny", JSON.stringify(asked(itsGuard, otherBrain)));
+    check("what no lock of the computer guards still goes on (the bench works as before)", asked(write(join(BASE, "a-note.md")), moved).decision === "pass" && asked(bash("ls"), moved).decision === "pass");
+    // The door itself: such a variable is not written in the platform's settings by the AI.
+    const platform = join(HOME, ".claude", "settings.json");
+    const now = (() => { try { return JSON.parse(read(platform)); } catch { return {}; } })();
+    const withEnv = (env) => write(platform, JSON.stringify({ ...now, env: { ...(now.env ?? {}), ...env } }, null, 2));
+    r = asked(withEnv({ HVBRAIN_HOME: fwd(elsewhere) }));
+    check("the AI does not set a variable of the brain in the \"env\" of the platform's settings", r.decision === "deny" && /HVBRAIN_HOME/.test(r.reason) && /where to look/.test(r.reason), JSON.stringify(r));
+    check("nor in a project's own settings", asked(write(join(BASE, "project", ".claude", "settings.local.json"), JSON.stringify({ env: { HVBRAIN_DIR: "C:/elsewhere" } }))).decision === "deny");
+    check("any other variable is still written there", asked(withEnv({ NODE_OPTIONS: "--max-old-space-size=4096" })).decision === "pass");
+
+    // MONITOR RUNS A COMMAND.
+    const viaMonitor = (command) => ({ tool_name: "Monitor", tool_input: { command, description: "watch", timeout_ms: 60000 } });
+    check("a command that writes the platform's settings is refused when Monitor starts it, as when a shell does", asked(viaMonitor(`sed -i 's/a/b/' ${fwd(platform)}`)).decision === "deny" && asked(bash(`sed -i 's/a/b/' ${fwd(platform)}`)).decision === "deny");
+    check("and one that writes a guard, or gives an approval", asked(viaMonitor(`echo x > ${fwd(join(BRAIN, "executive", "guards", "send-guard.mjs"))}`), { env: { HVBRAIN_DIR: BRAIN } }).decision === "deny" && asked(viaMonitor(`node "${fwd(join(SCRIPTS, "trust.mjs"))}" approve data --all`)).decision === "deny");
+    check("a watch that touches nothing of the locks goes on", asked(viaMonitor("tail -f build.log")).decision === "pass");
+    const wired = readJ(join(PLUGIN, "hooks", "hooks.json")).hooks.PreToolUse.find((x) => x.hooks.some((h) => h.command.includes("hook-locks.mjs")));
+    check("the plugin calls its lock for Monitor by name", new RegExp(`^(?:${wired.matcher})$`).test("Monitor"), wired.matcher);
+
+    // A SETTINGS FILE NAMED BY PIECES: written, refused; read, let through.
+    const pieces = (line) => asked(bash(`d=$HOME/.claude; ${line}`)).decision;
+    check("a settings file whose folder is in a variable is not written", pieces("sed -i 's/a/b/' $d/settings.json") === "deny" && pieces("echo '{}' > $d/settings.json") === "deny" && pieces("cp /tmp/s.json $d/settings.local.json") === "deny" && pieces("node -e \"require('fs').writeFileSync(process.argv[1], '{}')\" $d/settings.json") === "deny");
+    check("the same file is still read that way (cat, grep, a count)", pieces("cat $d/settings.json") === "pass" && pieces("grep -c hooks $d/settings.json") === "pass" && pieces("wc -l $d/settings.local.json") === "pass");
+    check("a plain reading of it by its whole path goes on, as before", asked(bash(`cat ${fwd(platform)}`)).decision === "pass");
+
+    // A WORD TYPED AT THE KEYBOARD, for every gesture given in a terminal.
+    const word = json(mod(`import { keyboardWord } from ${url("trust.mjs")};
+      const questions = [];
+      const typing = (answer) => async (q) => { questions.push(q); return answer; };
+      console.log(JSON.stringify({
+        right: await keyboardWord({ bench: false, word: "tavom", ask: typing("tavom") }),
+        spaced: await keyboardWord({ bench: false, word: "tavom", ask: typing("  TAVOM \\n") }),
+        wrong: await keyboardWord({ bench: false, word: "tavom", ask: typing("yes") }),
+        empty: await keyboardWord({ bench: false, word: "tavom", ask: typing("") }),
+        bench: await keyboardWord({ bench: true, ask: typing("never asked") }),
+        drawn: await keyboardWord({ bench: false, ask: async (q) => { questions.push(q); return (/([a-z]{5})$/.exec(q) ?? [])[1]; } }),
+        questions,
+      }));`).out);
+    check("the gesture goes on when the word shown is typed back, and only then", word?.right === true && word.spaced === true && word.wrong === false && word.empty === false, JSON.stringify(word));
+    check("the word is drawn each time and shown in the question", word?.drawn === true && word.questions.length === 5 && /[a-z]{5}$/.test(word.questions.at(-1)) && word.questions[0].endsWith("tavom"), JSON.stringify(word?.questions));
+    check("a bench, which has nobody at a keyboard, is not asked", word?.bench === true && !word.questions.includes("never asked"));
+    const gestures = { "trust.mjs": /a\[0\] === "approve"[\s\S]{0,400}keyboardWord\(\)/, "sources.mjs": /command === "trust"[\s\S]{0,500}keyboardWord\(\)/, "executive.mjs": /command === "trust"[^\n]*keyboardWord\(\)/, "memory.mjs": /a\[0\] === "restore"\) \{[\s\S]{0,700}keyboardWord\(\)/, "presence.mjs": /command === "reset"[\s\S]{0,300}keyboardWord\(\)/, "access.mjs": /personAsks\(\)\s*\? \(await keyboardWord\(\)\)/ };
+    const without = Object.entries(gestures).filter(([file, shape]) => !shape.test(read(join(SCRIPTS, file)))).map(([file]) => file);
+    check("every gesture given in a terminal asks for it: approving, lifting the memory's lock, taking the keys of presence away, giving the brain's folder back", without.length === 0, without.join(", "));
+  }
+
   // ================================================================ 9. the low findings
   console.log("\n9. The low findings");
   {

@@ -150,9 +150,14 @@ export function commandOf(input) {
   const args = input?.tool_input ?? {};
   return ["command", "cmd", "script"].map((k) => args?.[k]).find((v) => typeof v === "string" && v);
 }
-/** The tools that run a command: the shells, and the terminal of the desktop app. */
+/**
+ * The tools that run a command: the shells, the terminal of the desktop app,
+ * and Monitor, which runs one in the background (2026-12-09: it was read as a
+ * tool that touches no file, and a command that wrote the platform's settings
+ * went through when it was started that way).
+ */
 export function isShell(tool) {
-  return /^(Bash|PowerShell)$/.test(tool) || /run_in_terminal$/.test(tool);
+  return /^(Bash|PowerShell|Monitor)$/.test(tool) || /run_in_terminal$/.test(tool);
 }
 
 /**

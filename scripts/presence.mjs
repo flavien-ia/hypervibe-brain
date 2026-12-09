@@ -241,9 +241,11 @@ if (isMain) {
   try {
     if (command === "state") result = presenceState();
     else if (command === "reset") {
-      const { personAsks } = await import("./trust.mjs");
+      const { WORD_NOT_TYPED, keyboardWord, personAsks } = await import("./trust.mjs");
       result = personAsks()
-        ? resetPresence()
+        ? (await keyboardWord())
+          ? resetPresence()
+          : WORD_NOT_TYPED()
         : { ok: false, error: "taking the keys of presence away is the person's own gesture, never run for them: it would let approvals stand without their gesture again. They run the line below in a terminal of their own", byHand: `node "${fwd(join(PLUGIN_ROOT, "scripts", "presence.mjs"))}" reset` };
     } else result = { ok: false, error: `unknown command "${String(command).slice(0, 40)}" (state, reset)` };
   } catch (e) {

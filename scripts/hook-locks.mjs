@@ -29,7 +29,44 @@
 // program that does not start at all, or that the platform stops for being
 // too slow.)
 
+//
+// THE VARIABLES ADD, THEY NEVER TAKE AWAY (2026-12-09). The locks read where
+// the person's settings and brain are from HVBRAIN_HOME and HVBRAIN_DIR, which
+// the test bench sets to work in a throwaway folder. Set for a whole session
+// (the "env" of the platform's settings, a variable of the account), they made
+// every lock look elsewhere: the memory's, the guards', the keys', all open,
+// with no word said. So when one of them is set, what this program lets
+// through is looked at a second time AS THE COMPUTER ITSELF: the same program,
+// those variables taken away, the home folder read from the system's own list
+// of accounts. A refusal of either reading stands. The bench goes on as
+// before: nothing it does touches the person's own folders, so the second
+// reading has nothing to refuse it.
+import { spawnSync } from "node:child_process";
+import { userInfo } from "node:os";
+import { fileURLToPath } from "node:url";
+
+/** The variables that say where the locks look, and which platform they guard. */
+const PLACES = ["HVBRAIN_HOME", "HVBRAIN_DIR", "HVBRAIN_HOST", "HVBRAIN_COMPUTER"];
+// (An argument, not a variable: a variable could be set for the session like the others.)
+const AS_THE_COMPUTER = process.argv.includes("--as-the-computer");
+// (The bench has no account of its own to show: it says by an argument which
+// of its throwaway folders stands for the computer's own home. An argument
+// too, for the same reason: the platform starts this program with none.)
+const COMPUTER_HOME = process.argv.includes("--computer-home") ? String(process.argv[process.argv.indexOf("--computer-home") + 1] ?? "") : "";
+const moved = !AS_THE_COMPUTER && PLACES.some((k) => process.env[k]);
+if (AS_THE_COMPUTER) {
+  for (const k of PLACES) delete process.env[k];
+  try {
+    const home = COMPUTER_HOME || userInfo().homedir;
+    if (home) process.env.HVBRAIN_HOME = home;
+  } catch {
+    // no account to read: the home folder the system gives by itself
+  }
+}
+
 let out = "";
+/** @type {any} */
+let asked = null;
 try {
   const { executiveRefusal, lockedBrain } = await import("./hook-executive.mjs");
   const { memoryRefusal } = await import("./hook-memory.mjs");
@@ -40,13 +77,17 @@ try {
     const settings = readSettings();
     const brain = lockedBrain(settings);
     const input = readInput();
+    asked = input;
     if (!input) out = deny("Refused: the brain plugin's lock could not read what this tool is about to do, so it let nothing through (it guards the person's memory folders, the guards of their brain and the plugin's settings). Try again; if it goes on, tell the person.");
     // APPROVING IN THE CONVERSATION (2026-11-29): the one gesture of the person
     // the AI may start, because the lock answers it with the platform's own
     // confirmation, which only the person answers (trust.mjs, chatAsk).
     else if (chatApproval(input)) {
-      const { chatAsk } = await import("./trust.mjs");
-      out = await chatAsk(input);
+      // (The second reading has nothing to say of it: the first one answered.)
+      if (!AS_THE_COMPUTER) {
+        const { chatAsk } = await import("./trust.mjs");
+        out = await chatAsk(input);
+      }
     } else {
       // (A tool that only reads meets the lock of the keys alone: reading stays free everywhere else.)
       const reason = READ_TOOL.test(String(input.tool_name ?? "")) ? keyRefusal(input) : gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
@@ -54,6 +95,12 @@ try {
     }
   } catch (e) {
     out = deny(`Refused: the brain plugin's lock failed while it looked at this action (${String(e?.message ?? e).slice(0, 160)}), so it let nothing through. Try again; if it goes on, tell the person.`);
+  }
+  // The second reading, as the computer itself (see the top). Closed when it cannot be made.
+  if (!out && moved && asked) {
+    const again = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--as-the-computer", ...(COMPUTER_HOME ? ["--computer-home", COMPUTER_HOME] : [])], { input: JSON.stringify(asked), encoding: "utf8", windowsHide: true, timeout: 15_000 });
+    if (again.error || again.status !== 0) out = deny("Refused: the brain plugin's lock could not look at this action with this computer's own settings (a variable tells it to look elsewhere, and the second look failed), so it let nothing through. Try again; if it goes on, tell the person.");
+    else if (String(again.stdout ?? "").trim()) out = String(again.stdout);
   }
 } catch (e) {
   // Its own files cannot be loaded: said in the answer a hook gives, built by hand.
