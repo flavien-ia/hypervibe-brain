@@ -94,7 +94,16 @@ const roots = userConfig().sourceRoots ?? {};
 function localPath(s) {
   if (LOCAL_PATH.test(s)) return s.replace(/^file:\/\//, "").replace(/^~(?=[\\/])/, HOME);
   const m = s.match(/^([a-z][\w+.-]*):\/\/(.+)$/i);
-  return m && roots[m[1]] ? join(roots[m[1]], ...m[2].split("/")) : null;
+  if (!m || !roots[m[1]]) return null;
+  // An address may be written as in a URL (%20 for a space, as `data` is):
+  // decoded, else "Soir%C3%A9es" is looked for and the file reported gone.
+  let rest = m[2];
+  try {
+    rest = decodeURIComponent(rest);
+  } catch {
+    // a lone % in a real name: kept as it is
+  }
+  return join(roots[m[1]], ...rest.split("/"));
 }
 // The sources that are gone, and the ones modified after their note was last
 // touched: the note may be out of date. Types listed in brain.json,
@@ -103,11 +112,17 @@ function localPath(s) {
 const dead = [];
 const changed = [];
 const changedIgnore = new Set(cfg.review?.changedIgnore ?? []);
+// Provenances that are history by nature (a conversation with Claude, a chat):
+// their file is not meant to stay, so a note pointing to one is not "gone".
+// review.deadIgnore in brain.json lists their prefixes (2026-11-15).
+const deadIgnore = (cfg.review?.deadIgnore ?? []).map(String);
 for (const f of fiches) {
-  const p = localPath(String(f.fm.source ?? "").trim());
+  const src = String(f.fm.source ?? "").trim();
+  const p = localPath(src);
   if (!p) continue;
   if (!existsSync(p)) {
-    dead.push(f);
+    // An archived note is closed: its source may go with it.
+    if (f.fm.status !== "archived" && !deadIgnore.some((d) => src.startsWith(d))) dead.push(f);
     continue;
   }
   if (changedIgnore.has(f.fm.type) || !f.fm.updated) continue;
