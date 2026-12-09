@@ -214,9 +214,11 @@ if (isMain) {
       const now = result.ok && result.applies ? accessState() : null;
       if (now && !now.ok) result = now;
       else if (now && (now.off || !now.declared)) {
-        const { personAsks } = await import("./trust.mjs");
+        const { WORD_NOT_TYPED, keyboardWord, personAsks } = await import("./trust.mjs");
         result = personAsks()
-          ? grantAccess({ asked: true })
+          ? (await keyboardWord())
+            ? grantAccess({ asked: true })
+            : WORD_NOT_TYPED()
           : { ok: false, error: "the person took the brain's folder away from the folders their AI works in: putting it back is their own gesture, never run for them. They run the line below in a terminal of their own", byHand: `node "${fwd(join(PLUGIN_ROOT, "scripts", "access.mjs"))}" on` };
       }
     } else if (command === "off") result = dropAccess();

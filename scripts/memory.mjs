@@ -45,7 +45,7 @@ import { brainLang } from "./i18n.mjs";
 import { ledgers, listed, open } from "./ledger.mjs";
 import { addressOf, ensureRoot } from "./roots.mjs";
 import { writeRulesBlock } from "./rules-block.mjs";
-import { NOT_THE_PERSON, personAsks } from "./trust.mjs";
+import { NOT_THE_PERSON, WORD_NOT_TYPED, keyboardWord, personAsks } from "./trust.mjs";
 
 /** The mark of the page the plugin leaves in a memory folder: not a memory, a signpost. */
 export const POINTER = "<!-- hypervibe-brain:memory -->";
@@ -569,6 +569,8 @@ if (isMain) {
   else if (a[0] === "lock" && a[1] === "on") out(lock(true));
   else if ((a[0] === "lock" && a[1] === "off") || a[0] === "restore") {
     if (!personAsks()) out({ ...NOT_THE_PERSON(), error: "lifting the memory's lock is the person's own gesture: they run this command themselves, in a terminal of their own", byHand: `node "${fwd(process.argv[1])}" ${a.join(" ")}` });
+    // (The word typed at the keyboard: trust.mjs, keyboardWord.)
+    else if (!(await keyboardWord())) out(WORD_NOT_TYPED());
     else out(a[0] === "restore" ? restore({ fromBackup: a.includes("--backup") }) : lock(false));
   }
   else {

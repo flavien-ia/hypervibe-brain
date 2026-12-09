@@ -114,7 +114,7 @@ import { logEvent } from "./journal.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, setUserConfig, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
 import { noteSwitch } from "./reload-reminder.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
-import { approve, keptApproval, noTerminalApproval, guardPending, guardPrint, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
+import { WORD_NOT_TYPED, approve, keptApproval, keyboardWord, noTerminalApproval, guardPending, guardPrint, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
 
 export const FLOOR = join(ROOT, "executive");
 export const SKILLS = join(FLOOR, "skills");
@@ -1338,7 +1338,7 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
       else out(kind === "skill" ? switchSkill(name, to) : switchHarness(name, to, { confirmed: process.argv.includes("--confirmed") }));
     }
     // An approval is the person's own gesture, in a terminal of theirs (trust.mjs).
-    else if (command === "trust" && arg && process.argv[4]) out(noTerminalApproval() ?? trust(arg, process.argv[4]));
+    else if (command === "trust" && arg && process.argv[4]) out(noTerminalApproval() ?? ((await keyboardWord()) ? trust(arg, process.argv[4]) : WORD_NOT_TYPED()));
     else { console.log("usage: executive.mjs state | candidates | adopt-skill <name> | adopt-guard <file> | adopt-scripts | adopt-new | place | switch skill|harness <name> on|off | trust guard|skill|scripts <name> (see the top of scripts/executive.mjs)"); process.exitCode = 1; }
   } catch (e) {
     out({ ok: false, error: String(e?.message ?? e) });
