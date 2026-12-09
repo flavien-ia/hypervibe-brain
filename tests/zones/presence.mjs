@@ -383,7 +383,7 @@ try {
   r = node("sources.mjs", ["trust", "later"]);
   check("the terminal's own approval does not stand on a computer that asks for the gesture", trustedHere("later") === false && waiting() === "source:later", r.all);
   const lock = (command) => {
-    const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs")], { env: base, input: JSON.stringify({ hook_event_name: "PreToolUse", permission_mode: "default", tool_name: "Bash", tool_input: { command }, cwd: BASE }), encoding: "utf8", windowsHide: true });
+    const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs"), "--computer-home", HOME], { env: base, input: JSON.stringify({ hook_event_name: "PreToolUse", permission_mode: "default", tool_name: "Bash", tool_input: { command }, cwd: BASE }), encoding: "utf8", windowsHide: true });
     return x.stdout.trim() ? (JSON.parse(x.stdout).hookSpecificOutput?.permissionDecision ?? "pass") : "pass";
   };
   check("the lock closes the key of presence to the AI's commands, as it closes the approvals", lock(`echo '{}' > "${fwd(KEYS)}"`) === "deny" && lock(`cat "${fwd(KEYS)}"`) === "pass");

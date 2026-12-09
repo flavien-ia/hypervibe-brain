@@ -45,7 +45,7 @@ const node = (script, args = [], { home = HOME, input } = {}) => {
 const git = (...a) => spawnSync("git", ["-C", BRAIN, ...a], { encoding: "utf8" });
 /** What the plugin's locks answer to a tool call: "deny", "ask" or "pass". */
 const lock = (tool, input, home = HOME) => {
-  const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: envOf(home), input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", home], { env: envOf(home), input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
   if (!r.stdout.trim()) return { decision: "pass", reason: "" };
   const o = JSON.parse(r.stdout).hookSpecificOutput ?? {};
   return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? "") };
@@ -242,7 +242,7 @@ try {
       try { return JSON.parse(r.stdout.trim().split("\n").pop()); } catch { return { raw: r.stdout + r.stderr }; }
     };
     const lockC = (tool, input) => {
-      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: envC, input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME7], { env: envC, input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
       if (!r.stdout.trim()) return { decision: "pass", reason: "" };
       const o = JSON.parse(r.stdout).hookSpecificOutput ?? {};
       return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? "") };
@@ -569,7 +569,7 @@ try {
     const installed = join(BASE, "installed-plugin");
     for (const dir of ["scripts", ".claude-plugin", "hooks"]) cpSync(join(PLUGIN, dir), join(installed, dir), { recursive: true });
     const lockIn = (tool, input) => {
-      const r = spawnSync(process.execPath, [join(installed, "scripts", "hook-locks.mjs")], { env: envOf(HOME), input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(installed, "scripts", "hook-locks.mjs"), "--computer-home", HOME], { env: envOf(HOME), input: JSON.stringify({ tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8" });
       if (!r.stdout.trim()) return { decision: "pass", reason: "" };
       const o = JSON.parse(r.stdout).hookSpecificOutput ?? {};
       return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? "") };
@@ -621,7 +621,7 @@ try {
     let r = run("codex", "executive.mjs", "place");
     check("what arrives waits for the person there too, whatever the platform: nothing is linked before", r.out?.pending?.some((p) => p.kind === "skill" && p.name === "made-here") && r.out.pending.some((p) => p.kind === "scripts") && !existsSync(join(theirs, "made-here")), r.raw);
     // The person's gesture: the platform shows them what waits (the lock asks), then they allow.
-    const shown = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
+    const shown = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME8], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
     check("the person is asked in the conversation, as on any platform", /"permissionDecision":\s*"ask"/.test(shown.stdout), shown.stdout + shown.stderr);
     r = run("codex", "trust.mjs", "chat");
     check("approved: the skill is linked in that platform's own folder of skills, not in another's", r.out?.ok === true && isLink(join(theirs, "made-here")) && existsSync(join(theirs, "made-here", "SKILL.md")) && !existsSync(join(HOME8, ".claude", "skills", "made-here")), r.raw);
@@ -652,7 +652,7 @@ try {
       return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? ""), raw: g.stdout + g.stderr };
     };
     const allow = () => {
-      spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
+      spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME8], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
       return run("codex", "trust.mjs", "chat");
     };
     const bash = (command) => ({ tool_name: "Bash", tool_input: { command } });

@@ -106,10 +106,16 @@ function onBench() {
 // computer's own gesture closes that.
 /** A word a person reads and types back: five letters, drawn by the system. */
 const drawnWord = () => Array.from({ length: 5 }, (_, i) => (i % 2 ? "aeiou" : "bdfgklmnprstv")[randomInt((i % 2 ? "aeiou" : "bdfgklmnprstv").length)]).join("");
-/** Asks one line at the keyboard. @param {string} question */
+/**
+ * Asks one line at the keyboard. The question goes to the error output: the
+ * standard output carries the command's answer, which a program that started the
+ * command may be reading (an installer that approves what the person just said yes
+ * to), and a question written there would be shown to nobody.
+ * @param {string} question
+ */
 const atKeyboard = (question) =>
   new Promise((resolve) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
     rl.question(`${question} `, (typed) => {
       rl.close();
       resolve(typed);

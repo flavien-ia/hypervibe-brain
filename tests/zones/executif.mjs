@@ -106,7 +106,7 @@ try {
   console.log("\nThe two locks in one program (2026-11-24)");
   {
     const locks = (tool, input) => {
-      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs")], { env, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME], { env, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: "utf8" });
       return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput?.permissionDecision : "pass";
     };
     const memoryFile = fwd(join(HOME, ".claude", "projects", "C--essai", "memory", "note.md"));

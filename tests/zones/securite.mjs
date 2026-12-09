@@ -480,7 +480,7 @@ try {
     mkdirSync(memory, { recursive: true });
     const config = fwd(cfgFile);
     const locks = (tool, input, cwd = BASE, raw) => {
-      const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs")], { env: { ...base, HVBRAIN_DIR: BRAIN }, input: raw ?? JSON.stringify({ hook_event_name: "PreToolUse", tool_name: tool, tool_input: input, cwd }), encoding: "utf8", windowsHide: true });
+      const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs"), "--computer-home", HOME], { env: { ...base, HVBRAIN_DIR: BRAIN }, input: raw ?? JSON.stringify({ hook_event_name: "PreToolUse", tool_name: tool, tool_input: input, cwd }), encoding: "utf8", windowsHide: true });
       return x.stdout.trim() ? JSON.parse(x.stdout).hookSpecificOutput?.permissionDecision : "pass";
     };
     const through = (list) => list.filter(([tool, input, cwd]) => locks(tool, input, cwd) !== "deny").map(([tool, input]) => `${tool} ${JSON.stringify(input).slice(0, 160)}`);
@@ -585,7 +585,7 @@ try {
     // a session that skips confirmations, a write to the ticket: refused. The ticket serves once.
     const chatLine = `node "${fwd(SCRIPTS)}/trust.mjs" chat`;
     const full = (tool, input, mode = "default") => {
-      const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs")], { env: { ...base, HVBRAIN_DIR: BRAIN }, input: JSON.stringify({ hook_event_name: "PreToolUse", permission_mode: mode, tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8", windowsHide: true });
+      const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs"), "--computer-home", HOME], { env: { ...base, HVBRAIN_DIR: BRAIN }, input: JSON.stringify({ hook_event_name: "PreToolUse", permission_mode: mode, tool_name: tool, tool_input: input, cwd: BASE }), encoding: "utf8", windowsHide: true });
       const o = x.stdout.trim() ? JSON.parse(x.stdout).hookSpecificOutput : null;
       return { decision: o?.permissionDecision ?? "pass", reason: String(o?.permissionDecisionReason ?? "") };
     };
@@ -748,6 +748,8 @@ try {
     const gestures = { "trust.mjs": /a\[0\] === "approve"[\s\S]{0,400}keyboardWord\(\)/, "sources.mjs": /command === "trust"[\s\S]{0,500}keyboardWord\(\)/, "executive.mjs": /command === "trust"[^\n]*keyboardWord\(\)/, "memory.mjs": /a\[0\] === "restore"\) \{[\s\S]{0,700}keyboardWord\(\)/, "presence.mjs": /command === "reset"[\s\S]{0,300}keyboardWord\(\)/, "access.mjs": /personAsks\(\)\s*\? \(await keyboardWord\(\)\)/ };
     const without = Object.entries(gestures).filter(([file, shape]) => !shape.test(read(join(SCRIPTS, file)))).map(([file]) => file);
     check("every gesture given in a terminal asks for it: approving, lifting the memory's lock, taking the keys of presence away, giving the brain's folder back", without.length === 0, without.join(", "));
+    // (2026-12-09: a program that starts the approval and reads its answer, such as an installer of guards, takes the standard output for itself. Asked there, the word was shown to nobody and the approval waited for ever.)
+    check("the word is asked on the error output: a program that reads the command's answer does not hide the question", /const atKeyboard =[\s\S]{0,200}createInterface\(\{ input: process\.stdin, output: process\.stderr \}\)/.test(read(join(SCRIPTS, "trust.mjs"))));
   }
 
   // ================================================================ 9. the low findings

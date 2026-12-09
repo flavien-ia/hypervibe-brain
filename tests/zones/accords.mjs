@@ -62,7 +62,7 @@ const guide = (answers) => node("trust.mjs", ["guide"], { input: `${answers.join
 const count = (text, piece) => String(text).split(piece).length - 1;
 /** The lock's answer to a command of the AI. */
 const lock = (command, mode = "default") => {
-  const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs")], { env: base, input: JSON.stringify({ hook_event_name: "PreToolUse", permission_mode: mode, tool_name: "Bash", tool_input: { command }, cwd: BASE }), encoding: "utf8", windowsHide: true });
+  const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs"), "--computer-home", HOME], { env: base, input: JSON.stringify({ hook_event_name: "PreToolUse", permission_mode: mode, tool_name: "Bash", tool_input: { command }, cwd: BASE }), encoding: "utf8", windowsHide: true });
   const o = x.stdout.trim() ? JSON.parse(x.stdout).hookSpecificOutput : null;
   return { decision: o?.permissionDecision ?? "pass", reason: String(o?.permissionDecisionReason ?? "") };
 };
