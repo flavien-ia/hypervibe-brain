@@ -6,11 +6,13 @@
 // module. A self-hosted server (Vaultwarden included) is the same module:
 // `launch.mjs login --server <url>`.
 
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { cliIsStandIn, isAuthFailure, cliRuns, runBw, runBwInteractive } from "./cli.mjs";
 import { configuredServer, failureKind } from "./offline.mjs";
 import { requireServer, serverAnswers, tryAttempts } from "../../offline.mjs";
 import { ensureCli } from "./install.mjs";
-import { readSession, scheduleLock, sweep as sweepSession, TTL_HOURS, writeSession } from "./session.mjs";
+import { readSession, scheduleLock, sessionFile, sweep as sweepSession, TTL_HOURS, writeSession } from "./session.mjs";
 
 export { ensureCli };
 
@@ -36,6 +38,46 @@ export const meta = {
 
 const ITEM_NAME = /^[A-Za-z0-9_]+$/;
 const WRITE = { timeoutMs: 90000 };
+const SYNC = { timeoutMs: 45000 };
+/** How long a sync vouches for bw's local copy, in seconds: a skill that asks for several absent
+ *  keys in a row pays one sync, not one for each. */
+const SYNC_FRESH_SECONDS = 60;
+const syncStamp = () => join(dirname(sessionFile()), "bw-synced");
+
+/**
+ * Bring the server's state into bw's LOCAL copy of the vault. bw reads that copy and nothing else,
+ * and brings nothing back by itself: a key granted, shared or added elsewhere since the last sync
+ * is not in it (04/12/2026: a key an administrator had just granted read as "absent" on the
+ * collaborator's computer, and a skill that reads "absent" offers to add a key that exists).
+ *
+ * Forced: an unforced `bw sync` can decide nothing changed and skip what was shared since (seen on
+ * a collection the person already held, project-space.mjs). At most once a minute unless `always`
+ * (an unlock): the stamp sits beside the session. Never throws, and a sync that fails is never
+ * taken for a fresh copy.
+ * @returns {boolean} true when a sync just ran and worked: a second read is then worth it
+ */
+function refresh(token, { always = false } = {}) {
+  if (!always) {
+    try {
+      if (Date.now() / 1000 - Number(readFileSync(syncStamp(), "utf8")) < SYNC_FRESH_SECONDS) return false;
+    } catch {
+      // No stamp yet: never synced from here.
+    }
+  }
+  let worked = false;
+  try {
+    worked = runBw(["sync", "--force"], token, undefined, SYNC).status === 0;
+  } catch {
+    worked = false;
+  }
+  if (!worked) return false;
+  try {
+    writeFileSync(syncStamp(), String(Math.floor(Date.now() / 1000)));
+  } catch {
+    // Without its stamp the next absent key syncs again: slower, never wrong.
+  }
+  return true;
+}
 
 function fail(code, message) {
   const e = new Error(message);
@@ -50,6 +92,19 @@ function fail(code, message) {
 export function getSecret(itemName, field = "value") {
   if (!ITEM_NAME.test(itemName)) throw fail(1, `Invalid item name: ${itemName}`);
   const { token } = readSession();
+  try {
+    return readField(itemName, field, token);
+  } catch (e) {
+    // "Absent" is only true of bw's local copy: before answering 4 or 5, bring the server's state
+    // back once and read again (`refresh`). A sync that fails, or one done within the minute,
+    // leaves the first answer as it is.
+    if ((e?.code === 4 || e?.code === 5) && refresh(token)) return readField(itemName, field, token);
+    throw e;
+  }
+}
+
+/** One reading of bw's local copy, with getSecret's codes. */
+function readField(itemName, field, token) {
   // Resolve by EXACT name via list+filter. bw's fuzzy `get item <name>` returns a WRONG item
   // when the requested name is a substring/prefix of another item's name (e.g. asking for
   // OPENAI when only OPENAI_ADMIN exists) -> it silently hands back the wrong secret. We list
@@ -128,6 +183,8 @@ export function deleteSecret(itemName) {
  *  only names leave it. Throws { code } as getSecret does. */
 export function listItems() {
   const { token } = readSession();
+  // The list is read in bw's local copy too: what was granted since the last sync would be missing.
+  refresh(token);
   const res = runBw(["list", "items"], token);
   if (res.status !== 0) {
     const sessionUsable = runBw(["unlock", "--check", "--nointeraction"], token).status === 0;
@@ -404,6 +461,9 @@ export async function interactiveUnlock(io) {
     io.log(io.t("unlocked"));
     const scheduled = scheduleLock({ at: ts });
     if (!scheduled.ok) io.log(io.t("lockNotScheduled", { detail: scheduled.detail || "?" }));
+    // An unlock opens bw's local copy as it was left: bring back what changed while it was closed.
+    // A sync that fails never undoes the unlock (the next absent key syncs again).
+    refresh(token, { always: true });
     return;
   }
   // Thrown = non-zero exit, so the caller knows the vault stayed closed and does not loop blindly.

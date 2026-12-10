@@ -18,7 +18,7 @@
 // CAN be checked is the redirect itself: we resolve it ourselves, refuse to continue unless it
 // lands under github.com/bitwarden/clients/releases/download/, read the version it names, and
 // only then hand the resolved URL to the downloader. A redirector pointed elsewhere (or a
-// tampered DNS answer for it) no longer produces a "successful" install (outside review, 2.9.5).
+// tampered DNS answer for it) no longer produces a "successful" install (2.9.5).
 
 import { execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
