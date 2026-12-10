@@ -216,6 +216,12 @@ export function listItems() {
  *  Used by the window once the values are typed, and when a value comes from a file (a
  *  downloaded service-account JSON), not a keystroke.
  *  fields: [{ name, value, type: "secret"|"text" }]. Returns "created" | "updated". Throws { code }. */
+/** What the tool's `create` and `edit` read on their standard input: the object as JSON, in
+ *  base64. That is all its `encode` command does, done here: every launch of the tool costs
+ *  about 3 seconds whatever it does (measured on 10/12/2026), and a write took one or two more
+ *  for this alone. */
+const encode = (obj) => Buffer.from(JSON.stringify(obj), "utf8").toString("base64");
+
 export function putItem(name, fields, { service, folder = "Global" } = {}) {
   if (!ITEM_NAME.test(name)) throw fail(1, `Invalid item name: ${name}`);
   const { token } = readSession();
@@ -236,7 +242,7 @@ export function putItem(name, fields, { service, folder = "Global" } = {}) {
   const folders = listedOk(runBw(["list", "folders"], token, undefined, WRITE), "folders");
   let folderObj = folders.find((f) => f.name === folder);
   if (!folderObj) {
-    const enc = runBw(["encode"], token, JSON.stringify({ name: folder }), WRITE).stdout;
+    const enc = encode({ name: folder });
     folderObj = JSON.parse(runBw(["create", "folder"], token, enc, WRITE).stdout || "null");
     if (!folderObj || !folderObj.id) throw fail(1, `Failed to create vault folder: ${folder}`);
   }
@@ -277,7 +283,7 @@ export function putItem(name, fields, { service, folder = "Global" } = {}) {
     fields: [...byName.values()],
     secureNote: { type: 0 }, login: null, card: null, identity: null, reprompt: 0,
   };
-  const enc = runBw(["encode"], token, JSON.stringify(payload), WRITE).stdout;
+  const enc = encode(payload);
   const res = existing
     ? runBw(["edit", "item", existing.id], token, enc, WRITE)
     : runBw(["create", "item"], token, enc, WRITE);

@@ -24,6 +24,17 @@
 // Its three modules moved in the same change, with the recette (test-vault-contract.mjs: the frozen
 // lists, and "the inventory carries no value").
 //
+// AMENDED on 10/12/2026, by the author's decision of 10/12/2026 (filing the organisation's keys
+// took 12 minutes at the administrator's /start, 4 when everything was already filed: every
+// launch of the default vault's tool costs about 3 seconds whatever it does, and each key cost
+// one to three command lines of four to twelve launches each): the organisation side gains two
+// OPTIONAL verbs that do for a whole space what get-secret and put-secret do for one item.
+// `list-secrets` says what a space holds WITHOUT ANY VALUE; `put-secrets` files several items
+// in one command line and reads each back before saying it filed. Optional: a module without
+// them is still whole, and a caller that finds none (exit 1, usage) keeps to the verbs of one
+// item. The default vault's module moved in the same change, with the recettes
+// (test-vault-contract.mjs, the frozen lists; test-vault-org.mjs, the two verbs).
+//
 // Frozen means: a verb, a rule or a list below changes here only by a decision written in the
 // plan, with every module and the recette moved in the same change. The recette holds the
 // frozen lists (test-vault-contract.mjs, "the contract is the frozen one"): a verb added in
@@ -144,7 +155,9 @@ export const PERSONAL = Object.freeze({
  *  and a refusal with the exit codes above, its reason in the message.
  *
  *  put-secret REPLACES the item's fields and its note with those it is given (rule 4, decision
- *  15 of 22/10/2026). */
+ *  15 of 22/10/2026), and so does put-secrets for each of its items. A caller with more than one
+ *  key to check or to file asks for the whole space at once (list-secrets, put-secrets) where
+ *  the module has them: one command line instead of one to three per key. */
 export const ORGANISATION = Object.freeze({
   capability: "vault",
   required: [
@@ -167,6 +180,8 @@ export const ORGANISATION = Object.freeze({
     "promote-member", //       <email> [space ...]: organisation administrator
     "demote-member", //        <email>
     "link-identity", //        <email> <forge login>: who is who on the forge
+    "list-secrets", //         <space>: what the space holds, WITHOUT ANY VALUE; 4 when the space is absent   {space, id, items: {name, fields: {name, type, filled}[]}[]}
+    "put-secrets", //          <space> --stdin: several items in one command line, {"items":[{name, fields}]} or one {name, fields} per line (rule 2); each written as put-secret writes it (rule 4), then READ BACK; exit 1 when one is not   {status: "filed"|"partial", collection, items: {item, status: "created"|"updated"|"unverified"|"failed"}[]}
   ],
 });
 
