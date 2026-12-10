@@ -55,8 +55,8 @@ Offer the live reading once the work with Claude or a watched folder is chosen: 
 
 One request at a time: invoke the skill, let it finish, come back here.
 
-**The first time** (`/brain:create` or `/brain:start` called you, or nothing is chosen yet), go through everything once, in this order: the living sources above, the live reading, a source of their own, then their writings (`/brain:_writings` lists them in `SOURCES.md` and offers to bring in the first one). Each is offered, none is imposed. **Later**, do only what they came for.
+**The first time** (`/brain:create` or `/brain:start-brain` called you, or nothing is chosen yet), go through everything once, in this order: the living sources above, the live reading, a source of their own, then their writings (`/brain:_writings` lists them in `SOURCES.md` and offers to bring in the first one). Each is offered, none is imposed. **Later**, do only what they came for.
 
 ## End
 
-Two lines: which sources now feed the brain, and when they are next read. If `/brain:start` or `/brain:create` called you, hand back to it.
+Two lines: which sources now feed the brain, and when they are next read. If `/brain:start-brain` or `/brain:create` called you, hand back to it.

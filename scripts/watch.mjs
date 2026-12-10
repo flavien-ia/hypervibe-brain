@@ -237,7 +237,7 @@ function changedDocuments(judge, watched, { from, settled, extensions, depth }) 
 }
 
 // ------------------------------------ what already exists (2026-11-17)
-// THE FIRST BIG SESSION of a brain (/brain:start, phase 2) reads what was
+// THE FIRST BIG SESSION of a brain (/brain:start-brain, phase 2) reads what was
 // there before it: the conversations Claude Code still keeps, the documents
 // of the watched folders. It is counted FIRST, so that its cost is said and
 // agreed before anything is read; `put` then puts it on the judges' piles,

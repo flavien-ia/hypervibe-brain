@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// prereqs.mjs - The silent audit of /brain:start: what this computer has,
+// prereqs.mjs - The silent audit of /brain:start-brain: what this computer has,
 // what it lacks. Reads only; installs nothing (the skill installs, with the
 // person's agreement). Every command has its own timeout: a tool that hangs
 // on a network call becomes "timeout", never a frozen audit.

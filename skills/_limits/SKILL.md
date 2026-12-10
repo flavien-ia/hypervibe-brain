@@ -1,6 +1,6 @@
 ---
 name: _limits
-description: Internal - sets how much a second brain's live reading may use of the person's Claude plan in a day, and records their answer when a background Claude waits before a big catch-up (read everything, only the latest, nothing). Called by /brain:start, /brain:sources and /brain:_live-sources. Not meant to be invoked directly by users.
+description: Internal - sets how much a second brain's live reading may use of the person's Claude plan in a day, and records their answer when a background Claude waits before a big catch-up (read everything, only the latest, nothing). Called by /brain:start-brain, /brain:sources and /brain:_live-sources. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
@@ -28,7 +28,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" set <judge> dailyTokens <n>
 node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" set --all dailyTokens <n>
 ```
 
-`--all` gives every judge the same cap; 0 means no cap. Their own "now" still runs a capped judge once. When the cap is settled, even at its default, and `/brain:start` is under way: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark cap done`.
+`--all` gives every judge the same cap; 0 means no cap. Their own "now" still runs a capped judge once. When the cap is settled, even at its default, and `/brain:start-brain` is under way: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark cap done`.
 
 ## A big catch-up waits for them
 

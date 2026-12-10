@@ -495,7 +495,7 @@ body.page-open #welcome, body.page-open #alerts { display: none; }
 #panel a:focus-visible, #results li:focus-visible, #index-list [tabindex]:focus-visible, #activity-list [tabindex]:focus-visible { outline: 2px solid #4aa3ff; outline-offset: 2px; }
 #results li.active { background: rgba(255, 255, 255, 0.08); }
 
-/* The building of the brain, while /brain:start goes on (build.js, 2026-11-23): at the top right, under the search, folded into one line on a click. */
+/* The building of the brain, while /brain:start-brain goes on (build.js, 2026-11-23): at the top right, under the search, folded into one line on a click. */
 /* What waits for the person's OK (accord-banner.js): a strip at the bottom of the map, in the middle of the page.
    It stands above the notices, and above the activity panel when the window is too narrow for both (layout.js). */
 #accord-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--accord-bottom, 10px); z-index: 4; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 20px); padding: 8px 10px 8px 14px; border: 1px solid #ffe500; border-radius: 10px; background: var(--panel); backdrop-filter: blur(8px); font-weight: 600; }

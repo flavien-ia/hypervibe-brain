@@ -1,9 +1,9 @@
 ---
-name: start
+name: start-brain
 description: Start your second brain, or pick its start up where you left it - a look for a brain you may already have, then this computer, the brain itself, the tools that feed it, what you already know coming in (each block counted and its cost said before it begins), your own skills and guards, and what keeps it alive.
 ---
 
-# /brain:start - Start a second brain
+# /brain:start-brain - Start a second brain
 
 You welcome someone at the start of their second brain, or someone who comes back to it. You are the guide of the whole start: you say where things stand and what comes next, and you hand each step to the skill that does it. You never redo what is done, and you never do a step's work yourself when a skill exists for it.
 
@@ -92,13 +92,13 @@ It answers `verdict` and `hand` (whom to hand over to), with what it found: `act
 
 With `missing`, say the folder the settings name: if they know where the brain went, `adopt.mjs --dir` on its new place; otherwise go on as for `none`.
 
-When nothing was found, or GitHub could not be asked (`github.why` is `not-installed` or `not-connected`: say so in one line), ask once, as a choice of three: "Do you want to create your brain, or do you already have one: in a folder of this computer, or kept online (GitHub or another place) or as a cold copy on a drive?" A folder of this computer: `adopt.mjs --dir "<its folder>"`. A brain kept online that the look above could not see (another host than GitHub, or GitHub not connected yet): ask for its address, `git clone "<the address>" "<a new folder>"` (they sign in when git asks), then `adopt.mjs --dir "<the new folder>"`. A cold copy is restored, never rebuilt: `git clone "<the file>" "<a new folder>"`, then `adopt.mjs --dir "<the new folder>"` (as `/brain:add-backup` says). A brain on another computer that has no online copy yet: give it its online copy first, on that computer (`/brain:add-backup` there), then come back here and run `/brain:start` again: it will find the brain. Otherwise, part 1.
+When nothing was found, or GitHub could not be asked (`github.why` is `not-installed` or `not-connected`: say so in one line), ask once, as a choice of three: "Do you want to create your brain, or do you already have one: in a folder of this computer, or kept online (GitHub or another place) or as a cold copy on a drive?" A folder of this computer: `adopt.mjs --dir "<its folder>"`. A brain kept online that the look above could not see (another host than GitHub, or GitHub not connected yet): ask for its address, `git clone "<the address>" "<a new folder>"` (they sign in when git asks), then `adopt.mjs --dir "<the new folder>"`. A cold copy is restored, never rebuilt: `git clone "<the file>" "<a new folder>"`, then `adopt.mjs --dir "<the new folder>"` (as `/brain:add-backup` says). A brain on another computer that has no online copy yet: give it its online copy first, on that computer (`/brain:add-backup` there), then come back here and run `/brain:start-brain` again: it will find the brain. Otherwise, part 1.
 
 ## Part 1 - The computer
 
 The audit says it: when `ready` is false, invoke `/brain:_computer`; when it is true, say so in one line and go on.
 
-**Then the vault of their keys** (`vault` in the state). The keys their AI uses, those of their brain's sources and of their skills, live in an encrypted vault, the same one the Hypervibe harnesses use: it is a prerequisite, set up here, before the brain. While the state says `todo`, invoke `/brain:_vault`, then read the state again. This step cannot be declined nor kept for later: a person who does not want it now stops the start here, said in one sentence, and takes it up with `/brain:start` when they are ready. `na` (no vault found at all) does not happen on a computer where the plugin is whole: say it, and offer `/brain:update`.
+**Then the vault of their keys** (`vault` in the state). The keys their AI uses, those of their brain's sources and of their skills, live in an encrypted vault, the same one the Hypervibe harnesses use: it is a prerequisite, set up here, before the brain. While the state says `todo`, invoke `/brain:_vault`, then read the state again. This step cannot be declined nor kept for later: a person who does not want it now stops the start here, said in one sentence, and takes it up with `/brain:start-brain` when they are ready. `na` (no vault found at all) does not happen on a computer where the plugin is whole: say it, and offer `/brain:update-brain`.
 
 **Before part 2, can Claude reach the brain's server?** Call the `brain_stats` tool of the brain MCP server. An answer, even "no brain yet", means yes. If the tool is missing or fails, invoke `/brain:_computer`, which knows the cure. Do not hand over to the creation before this answers: a brain Claude cannot read is only a folder.
 
@@ -106,7 +106,7 @@ The audit says it: when `ready` is false, invoke `/brain:_computer`; when it is 
 
 | `next` | What it is, in the person's words | Hand over to |
 |---|---|---|
-| `brain` | the brain itself: what it is for, where it lives, its domains, its types, its first notes | invoke `/brain:create`, saying that `/brain:start` calls it for its first two steps |
+| `brain` | the brain itself: what it is for, where it lives, its domains, its types, its first notes | invoke `/brain:create`, saying that `/brain:start-brain` calls it for its first two steps |
 | `view` | watching the brain fill, in a window of its own | invoke `/brain:live` (turn it on, then open it), then record what they chose (below) |
 
 - **Where the brain lives is the person's choice**, asked by `/brain:create` as a real question. Once the brain exists, show the place back in full, as the state gives it (`brain`): "your brain lives in `<folder>`". It can be moved later without losing anything (`node "${CLAUDE_SKILL_DIR}/../../scripts/move.mjs" --to "<folder>"`).
@@ -193,4 +193,4 @@ What this computer needs beyond that (its own tools, its logins) is written in t
 
 ## End
 
-Whenever you stop, three lines: what is in place, what comes next, and that `/brain:start` picks up from there. When it is the person who stops (they have to leave, their plan is nearly used up for the day), keep their words: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" pause --note "<where they stop, in their words>"`. The page and the view's panel then say the start is paused, and the next run begins from it. When every part is done, the panel leaves the view by itself; end with the reflex to keep: whenever they say "note this", "keep this idea", it is `/brain:capture`; and `/brain:status` tells them where their brain stands at any time.
+Whenever you stop, three lines: what is in place, what comes next, and that `/brain:start-brain` picks up from there. When it is the person who stops (they have to leave, their plan is nearly used up for the day), keep their words: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" pause --note "<where they stop, in their words>"`. The page and the view's panel then say the start is paused, and the next run begins from it. When every part is done, the panel leaves the view by itself; end with the reflex to keep: whenever they say "note this", "keep this idea", it is `/brain:capture`; and `/brain:status` tells them where their brain stands at any time.

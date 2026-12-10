@@ -1,9 +1,9 @@
 ---
-name: update
+name: update-brain
 description: Update the Hypervibe Brain plugin to its latest published version, whether it was installed from the public repository or uploaded as a zip, then bring the evening save in step.
 ---
 
-# /brain:update - Update the plugin
+# /brain:update-brain - Update the plugin
 
 Brings **this plugin** to the latest version published on its public repository (`flavien-ia/hypervibe-brain`, one GitHub release per version, with the plugin as a zip, its fingerprint and **the author's signature**). The update itself never touches the person's brain: only the plugin's own files.
 

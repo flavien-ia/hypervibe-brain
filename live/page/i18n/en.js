@@ -839,7 +839,7 @@ const en = {
   legendFilterText: "<b>Written or modified</b>: the notes written since the chosen moment (1 h, today, 7 days, 30 days) keep their colour, with their number; the others nearly vanish. <b>AI memory</b>, in pink: what the AI learned while working with you. <b>Decisions</b>, in yellow: what you settled. <b>Only seeds</b>, in mint: among what is shown, what a machine wrote that you have not validated yet (with Decisions ticked: the decisions not validated yet). <b>Importance</b>: each dot shines and grows according to its weight (its links, what it is, how much the AIs read it, and how far it is forgotten: a note that no longer serves fades slowly, more slowly when it is woven into the others, and shines again as soon as it serves). The page remembers what was ticked.",
   legendSeedsTitle: "The Seeds filter",
   legendSeedsText: "In mint green: the notes the machine wrote that you have not validated yet, with their number; the rest fades. With other filters ticked, only the seeds they leave lit count, for instance the decisions written this week. A seed is validated on its card, one at a time, once read.",
-  // The panel of the building, while /brain:start goes on (build.js, 2026-11-23).
+  // The panel of the building, while /brain:start-brain goes on (build.js, 2026-11-23).
   buildTitle: "Building the brain",
   buildCount: (done, all) => `${done} of ${all}`,
   buildFold: "Fold this panel",

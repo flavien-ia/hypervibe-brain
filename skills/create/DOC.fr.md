@@ -4,13 +4,13 @@ La construction guidée de votre second brain, une étape à la fois : les déci
 
 ## Quand l'utiliser
 
-- Après `/brain:start`, pour créer votre brain.
+- Après `/brain:start-brain`, pour créer votre brain.
 - Pour reprendre une construction interrompue : Claude dit où en est le brain en deux phrases et reprend à l'étape suivante, sans rien refaire.
 - Quand vous avez déjà un dossier de brain (restauré, ou venu d'un autre ordinateur) qui n'est pas encore actif ici : Claude le rattache, puis reprend.
 
 ## Comment ça se passe
 
-1. **Point de départ** : Claude vérifie que l'ordinateur est prêt (sinon il passe d'abord par `/brain:start`), puis présente le parcours en cinq lignes.
+1. **Point de départ** : Claude vérifie que l'ordinateur est prêt (sinon il passe d'abord par `/brain:start-brain`), puis présente le parcours en cinq lignes.
 2. **Les décisions** : l'étape la plus importante, une dizaine de minutes de questions posées une à une.
   - Pourquoi ce brain : ce que vous en attendez, en une ou deux phrases.
   - Vos domaines : les 3 à 8 grands pans de votre vie et de votre travail. Chaque fiche en portera un ou deux.
@@ -25,7 +25,7 @@ La construction guidée de votre second brain, une étape à la fois : les déci
   - Protéger : `/brain:add-backup`.
   - Faire vivre : `/brain:add-routines`, après une première revue faite ensemble avec `/brain:review`.
   - Mieux l'utiliser : `/brain:add-embeddings`, `/brain:viz` et `/brain:live` (déjà allumée depuis la création).
-  - Étendre : `/brain:add-cloud` ; et pour le même brain sur un autre ordinateur, le plugin installé là-bas puis `/brain:start`.
+  - Étendre : `/brain:add-cloud` ; et pour le même brain sur un autre ordinateur, le plugin installé là-bas puis `/brain:start-brain`.
 
 ## Ce que ça crée pour vous
 
@@ -38,7 +38,7 @@ La construction guidée de votre second brain, une étape à la fois : les déci
 
 ## Prérequis
 
-- Un ordinateur prêt : `/brain:start` s'en charge
+- Un ordinateur prêt : `/brain:start-brain` s'en charge
 - Dix à quinze minutes devant vous pour les décisions
 - Un emplacement qui n'est pas dans un dossier synchronisé (voir ci-dessous)
 

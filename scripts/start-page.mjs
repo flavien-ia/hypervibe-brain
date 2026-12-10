@@ -1,7 +1,7 @@
 // start-page.mjs - The start of a brain, as a page the person keeps open
 // (2026-11-20).
 //
-// /brain:start is long: it builds the brain part after part (2026-11-23):
+// /brain:start-brain is long: it builds the brain part after part (2026-11-23):
 // the check for a brain that exists already, the computer, the brain itself,
 // the tools that feed it, the knowledge that comes in, the executive floor,
 // the life of the brain. In the chat, where things stand scrolls away. This
@@ -29,7 +29,7 @@ const TEXT = {
     noBrain: "Your brain does not exist yet: it comes in the third part.",
     doing: "Now",
     paused: (d) => `Paused on ${d}`,
-    resume: "You can stop at any moment, close this page, even run out of your Claude plan for the day: nothing is lost. In Claude, type /brain:start and the start picks up exactly here.",
+    resume: "You can stop at any moment, close this page, even run out of your Claude plan for the day: nothing is lost. In Claude, type /brain:start-brain and the start picks up exactly here.",
     finished: "Every part is done. Your brain is built and filled: /brain:status tells you where it stands at any time.",
     count: (done, all) => `${done} of ${all}`,
     updated: (t) => `Updated at ${t}. This page reads itself again while the start goes on.`,
@@ -75,7 +75,7 @@ const TEXT = {
     noBrain: "Ton brain n’existe pas encore : il vient dans la troisième partie.",
     doing: "En ce moment",
     paused: (d) => `En pause depuis le ${d}`,
-    resume: "Tu peux arrêter à tout moment, fermer cette page, même arriver au bout de ton forfait Claude du jour : rien n’est perdu. Dans Claude, tape /brain:start et le démarrage reprend exactement ici.",
+    resume: "Tu peux arrêter à tout moment, fermer cette page, même arriver au bout de ton forfait Claude du jour : rien n’est perdu. Dans Claude, tape /brain:start-brain et le démarrage reprend exactement ici.",
     finished: "Toutes les parties sont faites. Ton brain est construit et rempli : /brain:status te dit où il en est à tout moment.",
     count: (done, all) => `${done} sur ${all}`,
     updated: (t) => `Mis à jour à ${t}. Cette page se relit toute seule tant que le démarrage avance.`,

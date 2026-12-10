@@ -8,7 +8,7 @@ La décision vient du premier brain du plugin, le 4 novembre 2026 : « si je cha
 
 ## Les étapes
 
-C'est un bloc du savoir, la quatrième partie du démarrage (`/brain:start`), entre les écrits et les conversations. La skill `_memory` le conduit, le programme `memory.mjs` fait chaque geste.
+C'est un bloc du savoir, la quatrième partie du démarrage (`/brain:start-brain`), entre les écrits et les conversations. La skill `_memory` le conduit, le programme `memory.mjs` fait chaque geste.
 
 | Étape | Commande | Ce qui se passe |
 |---|---|---|

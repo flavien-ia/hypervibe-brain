@@ -1,4 +1,4 @@
-// build.js: the building of the brain, shown while /brain:start goes on
+// build.js: the building of the brain, shown while /brain:start-brain goes on
 // (2026-11-23).
 //
 // The start builds the brain part after part: the brain itself, the tools

@@ -810,7 +810,7 @@ const fr = {
   legendFilterText: "<b>Écrites ou modifiées</b> : les fiches écrites depuis le moment choisi (1 h, aujourd’hui, 7 jours, 30 jours) gardent leur couleur, avec leur nombre ; les autres s’effacent presque. <b>Mémoire de l’IA</b>, en rose : ce que l’IA a appris en travaillant avec toi. <b>Décisions</b>, en jaune : ce que tu as tranché. <b>Seulement les graines</b>, en vert d’eau : parmi ce qui est affiché, ce qu’une machine a écrit et que tu n’as pas encore validé (avec Décisions cochées : les décisions pas encore validées). <b>Importance</b> : l’éclat et la taille de chaque point suivent son poids (ses liens, ce qu’il est, ce que les IA en lisent, et à quel point il est oublié : une fiche qui ne sert plus pâlit lentement, plus lentement quand elle est tissée aux autres, et retrouve son éclat dès qu’elle resert). La page se souvient de ce qui était coché.",
   legendSeedsTitle: "Le filtre Graines",
   legendSeedsText: "En vert d’eau : les fiches écrites par la machine que tu n’as pas encore validées, avec leur nombre ; le reste s’efface. Avec d’autres filtres cochés, seules comptent les graines qu’ils laissent allumées, par exemple les décisions écrites cette semaine. Une graine se valide sur sa fiche, une par une, une fois lue.",
-  // Le panneau de la construction, pendant /brain:start (build.js, 2026-11-23).
+  // Le panneau de la construction, pendant /brain:start-brain (build.js, 2026-11-23).
   buildTitle: "Construction du brain",
   buildCount: (done, all) => `${done} sur ${all}`,
   buildFold: "Replier ce panneau",

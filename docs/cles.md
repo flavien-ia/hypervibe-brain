@@ -19,7 +19,7 @@ Ce que faisait chaque clé était écrit à la main dans un long fichier d'instr
 | `keys.mjs state [--name X]` | La liste, avec pour chaque clé les skills qui la nomment, et les clés qu'une skill demande et que le coffre n'a pas |
 | `keys.mjs forget <NOM>` | Retire de la liste une clé enlevée du coffre exprès |
 
-Le coffre est celui d'Hypervibe, que le plugin porte. Au démarrage (`/brain:start`), le coffre est un préalable de la partie « La machine », et la relève des clés est une étape de « L'exécutif » : faite une fois la liste lue et chaque clé décrite, elle peut être remise à plus tard.
+Le coffre est celui d'Hypervibe, que le plugin porte. Au démarrage (`/brain:start-brain`), le coffre est un préalable de la partie « La machine », et la relève des clés est une étape de « L'exécutif » : faite une fois la liste lue et chaque clé décrite, elle peut être remise à plus tard.
 
 ## Ce que la vue en montre
 

@@ -1,6 +1,6 @@
 ---
 name: _live-sources
-description: Internal - turns on, pauses or stops the live reading of a second brain, where a Claude in the background reads the person's conversations with Claude and the documents of their watched folders the same day. Says what it costs first, installs it, and makes sure it can run. Called by /brain:start and /brain:sources. Not meant to be invoked directly by users.
+description: Internal - turns on, pauses or stops the live reading of a second brain, where a Claude in the background reads the person's conversations with Claude and the documents of their watched folders the same day. Says what it costs first, installs it, and makes sure it can run. Called by /brain:start-brain and /brain:sources. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
@@ -50,7 +50,7 @@ Each puts a pair in the brain's `sources/`, in the brain's language: the judge (
 
 ## How it behaves
 
-What to tell them, in plain words: the conversations of the last two days are read first (`--days N` at the install to change it, 0 for only from now on; what is older belongs to the first big session of `/brain:start`, which counts it and says its cost first), then each conversation within the hour that follows its last message (it must have been quiet for half an hour), and again if they take it up (only what follows is read); a document within three quarters of an hour of its last change (it must have been left alone for a quarter of an hour), each new version once (Word, PowerPoint, Excel, text, PDF); the judge reads between 7 am and 11 pm, in the same pass that handed it the items, every half hour: all that settled since the pass before is read in one go, which shares its fixed cost.
+What to tell them, in plain words: the conversations of the last two days are read first (`--days N` at the install to change it, 0 for only from now on; what is older belongs to the first big session of `/brain:start-brain`, which counts it and says its cost first), then each conversation within the hour that follows its last message (it must have been quiet for half an hour), and again if they take it up (only what follows is read); a document within three quarters of an hour of its last change (it must have been left alone for a quarter of an hour), each new version once (Word, PowerPoint, Excel, text, PDF); the judge reads between 7 am and 11 pm, in the same pass that handed it the items, every half hour: all that settled since the pass before is read in one go, which shares its fixed cost.
 
 **Its cap for the day**: each of the two comes with five million tokens a day, about thirty conversations or documents at the measured size. Say it in one sentence: the start reads it as settled. If they want another figure, invoke `/brain:_limits`.
 

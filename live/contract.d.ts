@@ -737,7 +737,7 @@ export interface StartBlock {
 }
 
 /**
- * GET /api/start: where the building of the brain stands while /brain:start
+ * GET /api/start: where the building of the brain stands while /brain:start-brain
  * goes on (the plugin's start.mjs state, trimmed). `underway` false: no start
  * was begun on this computer, it is finished, or it has not served lately (nothing
  * done in it for seven days, and a brain older than fourteen); the panel is not shown.

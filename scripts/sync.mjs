@@ -24,7 +24,7 @@
 //   node scripts/sync.mjs [--quiet] [--state] [--json]
 //
 // Runs only on a computer where the person allowed it (sync: true in
-// ~/.hypervibe-brain/config.json, set when the brain arrives on a second computer, /brain:start): it
+// ~/.hypervibe-brain/config.json, set when the brain arrives on a second computer, /brain:start-brain): it
 // commits and pushes by itself.
 
 import { spawnSync } from "node:child_process";

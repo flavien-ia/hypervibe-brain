@@ -22,7 +22,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" state --json
 
 It says whether the evening save is set up (next run, how the last one went) and what is known of the weekly review. Say it in two lines, then ask what the person wants: set both up (recommended), change a time, stop one, or nothing.
 
-**When they do not want the evening save** (or, with the live reading on, not the background program of the last section), say in one sentence what they do without (nothing is saved or sent by itself; nothing is read during the day), then record it, so that `/brain:start` stops offering this step and can go on:
+**When they do not want the evening save** (or, with the live reading on, not the background program of the last section), say in one sentence what they do without (nothing is saved or sent by itself; nothing is read during the day), then record it, so that `/brain:start-brain` stops offering this step and can go on:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark routines declined

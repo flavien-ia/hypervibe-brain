@@ -55,7 +55,7 @@ Say what the yes does, in their words: Claude's own memory is switched off in it
 node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" lock on
 ```
 
-A no is theirs: say in one sentence that Claude will then keep two memories, and that `/brain:start` will offer the new files again. The guard only acts in conversations opened after this one.
+A no is theirs: say in one sentence that Claude will then keep two memories, and that `/brain:start-brain` will offer the new files again. The guard only acts in conversations opened after this one.
 
 ## 5. Bring them in, one lot after the other
 

@@ -345,7 +345,7 @@ function carryOut(plan, { resumed = false } = {}) {
  * Refused while one file is held by no checked backup.
  */
 export function archive() {
-  if (!hasBrain()) return { ok: false, error: "no brain on this computer yet: the memory comes in once the brain exists (/brain:start)" };
+  if (!hasBrain()) return { ok: false, error: "no brain on this computer yet: the memory comes in once the brain exists (/brain:start-brain)" };
   // A run that was cut short is finished first: what it moved gets its ledgers.
   let before = null;
   const left = readJsonFile(PLAN(), null);

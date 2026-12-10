@@ -1,6 +1,6 @@
 ---
 name: _computer
-description: Internal - gets a computer ready for a second brain. Installs or updates Node and git, sets the git identity, offers GitHub and Cloudflare, and cures a Claude app that cannot reach the brain's server. Called by /brain:start when its audit says the computer is not ready. Not meant to be invoked directly by users.
+description: Internal - gets a computer ready for a second brain. Installs or updates Node and git, sets the git identity, offers GitHub and Cloudflare, and cures a Claude app that cannot reach the brain's server. Called by /brain:start-brain when its audit says the computer is not ready. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
@@ -27,7 +27,7 @@ Tell the person in one sentence what you are about to install and why ("Node run
 
 ### Windows
 
-Check winget (`winget --version`). If it is missing: the person installs "App Installer" from the Microsoft Store (https://aka.ms/getwinget), then runs /brain:start again.
+Check winget (`winget --version`). If it is missing: the person installs "App Installer" from the Microsoft Store (https://aka.ms/getwinget), then runs /brain:start-brain again.
 
 ```bash
 winget install OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
@@ -78,8 +78,8 @@ Present both in two lines each, and let the person choose. Neither blocks anythi
 
 ## Claude cannot reach the brain's server
 
-Call the `brain_stats` tool of the brain MCP server. An answer, even "no brain yet", means Claude reaches it. If the tool is missing or fails, the Claude app started before Node was installed, or cannot see it: desktop apps (on macOS especially) do not read the terminal's settings, and only look for Node when they start. Ask the person to **quit the Claude app completely and reopen it** (on macOS: Claude menu, Quit, not just closing the window), then to run `/brain:start` again. Still failing on macOS after a restart: the app does not see Homebrew's folder; installing Node with the official installer from nodejs.org (it places `node` in `/usr/local/bin`) is the usual cure.
+Call the `brain_stats` tool of the brain MCP server. An answer, even "no brain yet", means Claude reaches it. If the tool is missing or fails, the Claude app started before Node was installed, or cannot see it: desktop apps (on macOS especially) do not read the terminal's settings, and only look for Node when they start. Ask the person to **quit the Claude app completely and reopen it** (on macOS: Claude menu, Quit, not just closing the window), then to run `/brain:start-brain` again. Still failing on macOS after a restart: the app does not see Homebrew's folder; installing Node with the official installer from nodejs.org (it places `node` in `/usr/local/bin`) is the usual cure.
 
 ## End
 
-A short table: each item, ✅ ready / ⚠️ optional not set / ❌ missing (there should be no ❌ left). Then go back to `/brain:start`, which goes on from there.
+A short table: each item, ✅ ready / ⚠️ optional not set / ❌ missing (there should be no ❌ left). Then go back to `/brain:start-brain`, which goes on from there.

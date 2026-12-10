@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // start.mjs - Where the START of a brain stands (2026-11-17).
 //
-// /brain:start builds a brain PART AFTER PART (2026-11-23), each part set up
+// /brain:start-brain builds a brain PART AFTER PART (2026-11-23), each part set up
 // then filled before the next one opens, and it must resume where the person
 // left off, in another conversation, another day:
 //
@@ -58,7 +58,7 @@
 //
 // STOPPED AND TAKEN UP AGAIN (2026-11-20). The start is read from the facts,
 // so a session cut short (the plan's limit reached, the person leaving) loses
-// nothing: the next /brain:start reads the state and goes on. Two things no
+// nothing: the next /brain:start-brain reads the state and goes on. Two things no
 // fact can say are kept beside it, for the page and for the next session:
 // what was being done (`page --doing`, written BEFORE each step, so that it
 // survives a session that ends without warning), and a pause the person
@@ -102,7 +102,7 @@ export const PARTS = [
 // NO STEP HOLDS THE START BACK (2026-11-21). The token had no mark at all, and
 // the routines could only be declined by a command no skill gave: a person who
 // could not create the token right now, or who wanted no evening save, was
-// asked again at every /brain:start and never reached the first big session.
+// asked again at every /brain:start-brain and never reached the first big session.
 // Both can be declined, or kept for "later": a step kept for later lets the
 // start go on, and comes back once nothing else is left to do.
 // (The executive floor, 2026-11-23: "done" when the person brought in what
@@ -308,7 +308,7 @@ export function startState() {
   if (!hasBrain()) {
     // (Settings that cannot be read are not "no brain yet": the brain they name is there, untouched.)
     const problem = userConfigProblem();
-    if (problem) return { ok: false, brain: null, error: `the settings of this computer (${fwd(join(HOME, ".hypervibe-brain", "config.json"))}) cannot be read (${problem}): repair that file by hand (nothing was written over it), then run /brain:start again`, ...leftOff() };
+    if (problem) return { ok: false, brain: null, error: `the settings of this computer (${fwd(join(HOME, ".hypervibe-brain", "config.json"))}) cannot be read (${problem}): repair that file by hand (nothing was written over it), then run /brain:start-brain again`, ...leftOff() };
     const first = ["preflight", "computer", "container"];
     return {
       ok: true,
@@ -778,7 +778,7 @@ if (isMain) {
   }
   else if (a[0] === "page") out(writePage({ doing: opt("--doing"), open: a.includes("--open") }));
   else if (a[0] === "pause") out(pause(opt("--note") ?? ""));
-  else if (!hasBrain()) fail(userConfigProblem() ? `the settings of this computer cannot be read (${userConfigProblem()}): repair ~/.hypervibe-brain/config.json by hand, the brain it names is untouched` : "no brain set up on this computer yet: the start begins with /brain:start");
+  else if (!hasBrain()) fail(userConfigProblem() ? `the settings of this computer cannot be read (${userConfigProblem()}): repair ~/.hypervibe-brain/config.json by hand, the brain it names is untouched` : "no brain set up on this computer yet: the start begins with /brain:start-brain");
   else if (a[0] === "mark") {
     const [, id, state] = a;
     const step = STEPS.includes(id);

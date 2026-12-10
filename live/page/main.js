@@ -21,7 +21,7 @@
 //   keys-page.js              the fifth: the keys of the AI, never their values
 //   judges.js                 where the judges stand; the judge that waits for an answer
 //   setup.js                  what the brain still lacks, said where it shows
-//   build.js                  where the building of the brain stands, while /brain:start goes on
+//   build.js                  where the building of the brain stands, while /brain:start-brain goes on
 //   shortcuts.js, install.js, tooltip.js, modal.js  the keys, the app, the tooltip, the dialogs
 //
 // Nothing is put on `window`: what a module needs from another, it imports.

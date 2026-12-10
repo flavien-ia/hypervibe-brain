@@ -1,6 +1,6 @@
 ---
 name: _judge-token
-description: Internal - gives the background Claude of a second brain (a judge) its lasting token, without the token ever passing through the conversation. Opens a terminal window where the person creates it and stores it themselves, then checks that it is found. Called by /brain:start, /brain:_live-sources and /brain:_repair-judge. Not meant to be invoked directly by users.
+description: Internal - gives the background Claude of a second brain (a judge) its lasting token, without the token ever passing through the conversation. Opens a terminal window where the person creates it and stores it themselves, then checks that it is found. Called by /brain:start-brain, /brain:_live-sources and /brain:_repair-judge. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
@@ -62,7 +62,7 @@ Then wait for them to say it is done. If something goes wrong in the window, the
 
 ## If it cannot be done now
 
-They may not be able to create the token right away (no time, Claude's command-line program to install first, a browser that is not theirs). It is theirs to postpone: say in one sentence what waits meanwhile (the background Claude reads nothing, and what arrives stays on its pile: nothing is lost), then pause the readers so that they wait without failing and without sending an alert, and record the postponement, so that `/brain:start` goes on to its next step:
+They may not be able to create the token right away (no time, Claude's command-line program to install first, a browser that is not theirs). It is theirs to postpone: say in one sentence what waits meanwhile (the background Claude reads nothing, and what arrives stays on its pile: nothing is lost), then pause the readers so that they wait without failing and without sending an alert, and record the postponement, so that `/brain:start-brain` goes on to its next step:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" pause conversations
@@ -70,7 +70,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" pause documents
 node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark token later
 ```
 
-Pause only the readers that are installed. The day the token is there, `sources.mjs resume <judge>` starts them again, and the start reads the token from the facts; until then `/brain:start` brings the step back by itself once nothing else is left to do. A person who decides they want no token at all is giving up the reading during the day: leave the readers paused, say so in one sentence, and record `start.mjs mark token declined` instead (`mark token todo` brings it back).
+Pause only the readers that are installed. The day the token is there, `sources.mjs resume <judge>` starts them again, and the start reads the token from the facts; until then `/brain:start-brain` brings the step back by itself once nothing else is left to do. A person who decides they want no token at all is giving up the reading during the day: leave the readers paused, say so in one sentence, and record `start.mjs mark token declined` instead (`mark token todo` brings it back).
 
 ## Check it
 
