@@ -1,4 +1,4 @@
-# /brain:viz
+# /viz
 
 Montre votre brain sous forme de **carte** : les fiches, leurs liens, les domaines. Une page sur votre ordinateur, prête en quelques secondes, ou, si le plugin Hypervibe est installé, une application web privée que vous ouvrez de partout, téléphone compris.
 

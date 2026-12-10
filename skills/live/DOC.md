@@ -1,4 +1,4 @@
-# /brain:live
+# /live
 
 Shows your brain live, in a window of its own on your computer: **the map of your notes**, which light up the moment Claude reads or writes them, **what feeds your brain** around it, and **what it costs**. Once turned on, the view starts with your session and stays ready. The same skill opens it or turns it off.
 
@@ -11,7 +11,7 @@ Shows your brain live, in a window of its own on your computer: **the map of you
 - You want to take back something the machine wrote in a note
 - You want to go through the notes the machine wrote and validate the ones that are right
 
-## How it goes
+## How it works
 
 1. **The presentation**: Claude says what the view shows and what it implies, before turning anything on.
 2. **Where things stand**: whether the view already starts with your session, and whether it is running right now.

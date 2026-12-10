@@ -1,4 +1,4 @@
-# /brain:add-routines
+# /add-routines
 
 Sets up what happens without you asking: **the evening save** (no AI, no cost), **the weekly review** by Claude, and, if you want it, a letter by email that sums it up. The same skill is used to check these tasks, change their time or stop them.
 
@@ -9,7 +9,7 @@ Sets up what happens without you asking: **the evening save** (no AI, no cost), 
 - You want to receive that report by email, readable on your phone
 - You want to change a time, check that a task is running, or stop one
 
-## How it goes
+## How it works
 
 1. **The presentation**: Claude explains the two tasks, which are of different natures, before touching anything.
 2. **Where things stand**: in two lines, what is already set up, the next run and how the last one went. Then you choose: set both up (recommended), change a time, stop a task, or nothing.

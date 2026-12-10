@@ -1,4 +1,4 @@
-# /brain:viz
+# /viz
 
 Shows your brain as a **map**: the notes, their links, the domains. A page on your computer, ready in a few seconds, or, if the Hypervibe plugin is installed, a private web app you open from anywhere, your phone included.
 
@@ -9,7 +9,7 @@ Shows your brain as a **map**: the notes, their links, the domains. A page on yo
 - You want to move through your brain by clicking from note to note rather than by asking questions
 - You want to consult your brain from your phone (with Hypervibe)
 
-## How it goes
+## How it works
 
 1. **What is possible**: Claude checks that a brain exists (otherwise it offers `/brain:create` and stops) and looks at whether Hypervibe is installed.
 2. **The choice**: without Hypervibe, Claude makes the page directly. With Hypervibe, it presents both forms and what each one implies. You can do the page now and the app later.

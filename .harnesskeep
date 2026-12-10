@@ -1,0 +1,12 @@
+# What this harness keeps as its own, and what it chose not to carry. One path per line.
+# A skill listed here is its author's: the Harness Creator does not compare it with its template and never replaces it.
+# A line starting with ! names a guard or a script of the Creator this harness does not carry: the Creator does not ask for it and never lays it again.
+# This plugin has its own guards (the locks, scripts/hook-*.mjs): the guard of the manifest's forbidden rows would run one more process before every command, and its manifest forbids nothing.
+!hooks/guard-forbidden.mjs
+skills/start-brain/
+skills/update-brain/
+!hooks/guard-ceiling.mjs
+!hooks/guard-secrets.mjs
+!hooks/keep-manifest.mjs
+!scripts/pack.mjs
+!scripts/update.mjs

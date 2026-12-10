@@ -1,4 +1,4 @@
-# /brain:review
+# /review
 
 The weekly review of your second brain: what is new, the seeds that took root and become trusted, orphan notes, broken links, and proposed links. It is done with you when you run it, or on its own when the weekly routine runs it. In both cases, it leaves a dated report in the brain.
 
@@ -9,7 +9,7 @@ The weekly review of your second brain: what is new, the seeds that took root an
 - A first time with Claude before setting up that routine, to see concretely what it brings.
 - To answer the weekly letter, for instance "brain-review: remove seeds 3 and 8".
 
-## How it goes
+## How it works
 
 1. **Catching up**: if the evening save has not run for more than a day, Claude runs it first, so that the week is told whole.
 2. **Checking the brain**: Claude checks the notes and the links. If it finds errors, it notes them for the report and makes no promotion this time; with you, it offers to fix them together.

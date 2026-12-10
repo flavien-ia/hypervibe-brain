@@ -1,4 +1,4 @@
-# /brain:ingest
+# /ingest
 
 Brings one of your existing writings into your second brain: a notes folder, your articles or posts, documents, Claude's memory. One source at a time, three trial notes before anything else, and a check at the end. The next source only starts once this one is in and checked.
 
@@ -8,7 +8,7 @@ Brings one of your existing writings into your second brain: a notes folder, you
 - To move on to the next writing, or to resume a large source started in an earlier session.
 - For a writing that is not on the list yet: Claude adds it there first, then brings it in.
 
-## How it goes
+## How it works
 
 1. **Choosing the source**: by default, the first unticked writing on your list. You may choose another, or name a new one.
 2. **The scope agreed with you**: which folders, which period, which files to leave aside. Claude looks at the source itself (it goes through it, counts, opens two or three items) and tells you what it sees, for instance "312 notes, 2019 to today, a third are shopping lists". You agree on what counts. Claude then lists and counts every item of the source in a ledger: the source is in when none is left, never on an impression. It also tells you, as an estimate, what reading it will use of your Claude plan.

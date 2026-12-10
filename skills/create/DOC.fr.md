@@ -1,4 +1,4 @@
-# /brain:create
+# /create
 
 La construction guidée de votre second brain, une étape à la fois : les décisions, la création et les premières fiches, les sources qui le nourrissent, puis les modules que vous voulez. Chaque étape se termine par une vérification avant de passer à la suivante, et le parcours reprend là où vous vous étiez arrêté. Le brain est à vous : Claude propose et explique, vous décidez.
 

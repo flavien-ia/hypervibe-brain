@@ -306,7 +306,7 @@ try {
     check("no skill description holds a chevron (the app's upload would refuse the zip)", chevrons.length === 0, chevrons.join(", "));
     // Each skill carries its documentation for people, in French and in
     // English, with the same sections (what a site shows about the plugin).
-    const SECTIONS = { "DOC.fr.md": ["## Quand l'utiliser", "## Comment ça se passe", "## Ce que ça crée pour vous", "## Prérequis", "## Astuces"], "DOC.md": ["## When to use it", "## How it goes", "## What it creates for you", "## Prerequisites", "## Tips"] };
+    const SECTIONS = { "DOC.fr.md": ["## Quand l'utiliser", "## Comment ça se passe", "## Ce que ça crée pour vous", "## Prérequis", "## Astuces"], "DOC.md": ["## When to use it", "## How it works", "## What it creates for you", "## Prerequisites", "## Tips"] };
     const docFaults = [];
     // An internal skill (its folder starts with an underscore: called by
     // another skill, never by a person) has no page for people.
@@ -318,7 +318,7 @@ try {
           continue;
         }
         const text = readFileSync(p, "utf8");
-        if (!text.startsWith(`# /brain:${s}`)) docFaults.push(`${s}/${file}: must start with "# /brain:${s}"`);
+        if (!text.startsWith(`# /${s}`)) docFaults.push(`${s}/${file}: must start with "# /${s}"`);
         for (const sec of sections) if (!text.includes(sec)) docFaults.push(`${s}/${file}: no "${sec}"`);
         if (/[—–]/.test(text)) docFaults.push(`${s}/${file}: a long dash`);
         if ((text.match(/\{\{callout:/g) ?? []).length !== (text.match(/\{\{\/callout\}\}/g) ?? []).length) docFaults.push(`${s}/${file}: a callout is not closed`);

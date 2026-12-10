@@ -1,4 +1,4 @@
-# /brain:add-cloud
+# /add-cloud
 
 Makes your brain **readable from the cloud, read only**, by the online agents you choose. A copy is placed on your own Cloudflare account, in Europe, behind a small server that answers only the agents you gave a key to.
 
@@ -10,7 +10,7 @@ Makes your brain **readable from the cloud, read only**, by the online agents yo
 - You want to see the list of keys handed out, or remove one
 - You want to choose again what leaves your computer: your private notes, your skills
 
-## How it goes
+## How it works
 
 1. **The explanation**: Claude tells you what this module does, what goes online and what does not, then asks whether you want it. It is set up on the computer that runs the brain.
 2. **The Cloudflare account**: Claude checks that your computer is connected to Cloudflare. If not, it opens your browser: you sign in, or create a free account.

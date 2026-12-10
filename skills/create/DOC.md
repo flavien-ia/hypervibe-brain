@@ -1,4 +1,4 @@
-# /brain:create
+# /create
 
 The guided construction of your second brain, one step at a time: the decisions, the creation and the first notes, the sources that feed it, then the modules you want. Each step ends with a check before the next one starts, and the journey resumes where you left off. The brain is yours: Claude proposes and explains, you decide.
 
@@ -8,7 +8,7 @@ The guided construction of your second brain, one step at a time: the decisions,
 - To resume an interrupted construction: Claude says where the brain stands in two sentences and picks up at the next step, without redoing anything.
 - When you already have a brain folder (restored, or coming from another computer) that is not active here yet: Claude attaches it, then resumes.
 
-## How it goes
+## How it works
 
 1. **Starting point**: Claude checks that the computer is ready (otherwise it goes through `/brain:start-brain` first), then presents the path in five lines.
 2. **The decisions**: the most important step, about ten minutes of questions asked one at a time.
