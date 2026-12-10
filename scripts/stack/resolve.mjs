@@ -8,7 +8,7 @@
 //   2. ~/.hypervibe/stack.json                     (the person's or the organisation's choice,
 //                                                   shared with every harness of the computer)
 //   3. <plugin>/stack.default.json                 (when the plugin ships one)
-//   4. the built-in fallback of contract.mjs       (Bitwarden)
+//   4. the built-in fallback of contract.mjs       (today's vault)
 // A manifest that exists but cannot be read is an error, never a silent fallback: reading
 // secrets from the default vault when another one was chosen would be the wrong robustness.
 //
@@ -108,13 +108,20 @@ export async function loadModule(capability, opts = {}) {
   return { ...resolved, dir, module: mod };
 }
 
-// Launched as a script, or imported: both paths read to their real path (a plugin reached
-// through a symbolic link would otherwise do nothing and exit 0).
+// ─── Launched as a script, or imported ────────────────────────────────────────
+// Node gives a module its real path and keeps in argv[1] the path as it was typed. Compared as
+// they come, the two differ as soon as the plugin is reached through a symbolic link (macOS's
+// temporary folder, a ~/.claude kept by a configuration repository): the script then did
+// nothing and exited 0, "I could not" read as "nothing to report" (3.3.9).
+// Both are read to their real path. The same block in every script, held by
+// scripts/tests/test-entry-point.mjs.
+import { realpathSync as realPathOf } from "node:fs";
+import { fileURLToPath as pathOfUrl } from "node:url";
 function launchedDirectly() {
   try {
     if (!process.argv[1]) return false;
-    const self = realpathSync(fileURLToPath(import.meta.url));
-    const launched = realpathSync(process.argv[1]);
+    const self = realPathOf(pathOfUrl(import.meta.url));
+    const launched = realPathOf(process.argv[1]);
     return process.platform === "win32" ? self.toLowerCase() === launched.toLowerCase() : self === launched;
   } catch {
     return false;
