@@ -384,7 +384,7 @@ try {
     r = node("capture.mjs", args("Piped text"), { env: asJudge, input: "A text handed over by a pipe." });
     const r2 = node("capture.mjs", [...args("Given text"), "--body", "A text given as an argument."], { env: asJudge });
     check("its text is piped to it, or given with --body", r.ok && r2.ok && read(join(BRAIN, "vault", "notes", "given-text.md")).includes("A text given as an argument."), `${r.all} ${r2.all}`);
-    r = node("capture.mjs", [...args("With its token"), "--body", "The token is sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaa here."], { env: { ...asJudge, CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaa" } });
+    r = node("capture.mjs", [...args("With its token"), "--body", `The token is sk-ant-oat01-${"a".repeat(24)} here.`], { env: { ...asJudge, CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${"a".repeat(24)}` } });
     check("it never writes a key its own environment holds", !r.ok && /holds a key/.test(r.all) && !notes().includes("with-its-token.md"), r.all);
     r = node("capture.mjs", [...args("A person's file"), "--body-file", secret], { env: { HVBRAIN_DIR: BRAIN } });
     check("the person's own capture still takes a file", r.ok, r.all);
