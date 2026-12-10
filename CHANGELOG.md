@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.5 (2026-12-10)
+
+- **Four ways the AI could grant itself what a lock refuses are closed.** The locks keep the AI out of your guards, of the memory folders and of the settings that wire them. A security review found four ways around them: a variable that told the locks to look at another home, a command tool they did not read, a settings file named in pieces, and an approval asked in a terminal that a program could give. What is let through is now read a second time as the computer itself, and the AI no longer sets such a variable in the platform's settings; the Monitor tool is read as the command tool it is; a settings file named in pieces can still be read, never written; and every approval given in a terminal waits for a word shown at that moment and typed back at the keyboard.
+- **A harness is read where Claude Code runs it.** A plugin installed from a marketplace that is a folder of your computer runs from that folder, at every session; Claude Code's registry still names a copy it made on the day of the installation, which it never reads again. Your brain read that copy: once the folder held a newer version, it went on showing the old skills, hooks and version, looked for the keys the old skills name, and could start the old copy of its own view. It now reads the folder Claude Code runs. `/brain:update` also recognises a brain installed that way, where it answered that it did not know how it was installed.
+- **A key added from another computer is found.** The vault module (1.2.1) synchronises Bitwarden again, at most once a minute, before saying that a key is missing: a key added or shared elsewhere since the last synchronisation is no longer reported absent.
+- **The review reads a source address written as in a link.** An address that carries `%20` or an encoded accented letter is decoded before its file is looked for, and the source of an archived note or of a conversation is no longer reported as gone.
+- To update: `/brain:update`, or upload the new zip.
+
 ## 0.20.4 (2026-12-08)
 
 - **A source that crashed says why.** When one of your brain's programs stopped on an error, the evening's mail kept the last three lines it wrote: for a crash, the braces that close it and the version of Node ("exit 1: } | } | Node.js v24"), which says nothing. It now keeps the line that names the error, what it went on saying, its cause when it carries one (a server that could not be reached, for one), and what the source said after it. A program that stops without crashing still says its last three lines.
