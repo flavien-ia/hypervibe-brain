@@ -779,6 +779,22 @@ try {
     }
     writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "hypervibe@a-marketplace": [{ installPath: join(plugins, "cache", "something") }], "hypervibe-enterprise-admin@a-marketplace": [{ installPath: join(plugins, "cache", "older") }], "hypervibe-enterprise-collab@a-marketplace": [{ installPath: join(plugins, "cache", "newer") }] } }), "utf8");
     check("with several harnesses, the newest copy of the vault module answers, one without MODULE.json last", vaults()?.scripts === 3 && vaults().key === "from-the-newer-copy", JSON.stringify(vaults()));
+    // A harness of a marketplace added from a folder runs from that folder, not from the copy the
+    // registry names (scripts/plugin-folder.mjs): its vault is the folder's, the one the platform runs.
+    const marketFolder = join(HOME, "harnesses");
+    const folderVault = join(marketFolder, "code", "plugin", "scripts", "vault");
+    mkdirSync(folderVault, { recursive: true });
+    mkdirSync(join(marketFolder, ".claude-plugin"), { recursive: true });
+    writeFileSync(join(folderVault, "vault.mjs"), 'console.log("from-the-folder-the-platform-reads");\n', "utf8");
+    writeFileSync(join(folderVault, "launch.mjs"), "", "utf8");
+    const marketplaceOf = (source) => writeFileSync(join(marketFolder, ".claude-plugin", "marketplace.json"), JSON.stringify({ name: "a-folder", plugins: [{ name: "hypervibe", source }] }), "utf8");
+    marketplaceOf("./code/plugin");
+    writeFileSync(join(plugins, "known_marketplaces.json"), JSON.stringify({ "a-folder": { source: { source: "directory", path: marketFolder } } }), "utf8");
+    writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "hypervibe@a-folder": [{ installPath: join(plugins, "cache", "something") }] } }), "utf8");
+    check("a harness of a marketplace added from a folder: the vault of the folder the platform reads, not the registry's copy", vaults()?.scripts === 1 && vaults().key === "from-the-folder-the-platform-reads", JSON.stringify(vaults()));
+    marketplaceOf("../harnesses/code/plugin");
+    check("a marketplace that names a path out of its own folder is not followed there: the registry's copy", vaults()?.scripts === 1 && vaults().key === "a-key-from-a-stray-file", JSON.stringify(vaults()));
+    rmSync(join(plugins, "known_marketplaces.json"), { force: true });
     // The brain's own copy: listed only when the brain's home is the computer's (here a throwaway
     // one stands for both, so nothing reaches the person's vault), never on a throwaway home alone.
     const count = (env) => json(mod(`import { hypervibeVaultScripts } from ${url("lib.mjs")}; console.log(JSON.stringify({ own: hypervibeVaultScripts().some((s) => s.replaceAll("\\\\", "/").startsWith(${JSON.stringify(PLUGIN.replaceAll("\\", "/"))})) }));`, [], { env: { HVBRAIN_VAULT: "", ...env } }).out);

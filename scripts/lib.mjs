@@ -11,6 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readFolder } from "./plugin-folder.mjs";
 
 // THE CODE LIVES IN THE PLUGIN, THE BRAIN IS ONLY DATA. A brain folder holds
 // its notes, its founding documents and its vectors, never a script: an
@@ -869,17 +870,22 @@ export function hypervibeVault(item, field) {
  * (a download, another plugin's cache) was asked for the person's keys' names
  * and answered what it wanted in their place. A vault is now the one of a
  * Hypervibe plugin that Claude Code's own registry lists
- * (~/.claude/plugins/installed_plugins.json), at the place it lists it.
+ * (~/.claude/plugins/installed_plugins.json), at the place Claude Code reads
+ * it from: the one the registry lists, or, for a plugin of a marketplace added
+ * from a folder, its path in that folder (plugin-folder.mjs), which is the
+ * copy the platform itself runs.
  */
 export function hypervibeVaultScripts() {
   if (process.env.HVBRAIN_VAULT === "off") return [];
-  const listed = readJsonFile(join(HOME, ".claude", "plugins", "installed_plugins.json"), {}).value ?? {};
+  const plugins = join(HOME, ".claude", "plugins");
+  const listed = readJsonFile(join(plugins, "installed_plugins.json"), {}).value ?? {};
   const vaults = [];
   for (const [key, installs] of Object.entries(listed.plugins ?? listed)) {
     // "hypervibe@<marketplace>", or one of its editions ("hypervibe-<edition>@..."); never this plugin ("brain@...").
     if (!/^hypervibe(-[a-z0-9-]+)?@/i.test(key)) continue;
     for (const install of [].concat(installs ?? [])) {
-      const script = install?.installPath ? join(String(install.installPath), "scripts", "vault", "vault.mjs") : "";
+      const root = readFolder(plugins, key, install);
+      const script = root ? join(root, "scripts", "vault", "vault.mjs") : "";
       if (script && existsSync(script) && !vaults.includes(script)) vaults.push(script);
     }
   }

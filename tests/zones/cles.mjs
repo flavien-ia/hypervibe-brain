@@ -115,6 +115,28 @@ try {
     check("a key no skill names is said so", JSON.stringify(r.out?.unused) === '["MAPS"]', JSON.stringify(r.out?.unused));
     check("a key a skill asks the vault for, and the vault lacks, is said with the skill", JSON.stringify(r.out?.missing) === '[{"name":"MISSING_ONE","askedBy":["factures"]}]', JSON.stringify(r.out?.missing));
     check("one key by its name", keys(["state", "--name", "MAPS"]).out?.keys?.length === 1);
+
+    // A harness of a marketplace added from a folder is read in that folder, where the platform runs
+    // it, not in the copy the registry names (scripts/plugin-folder.mjs): its skills are the folder's.
+    const plugins = join(HOME, ".claude", "plugins");
+    const market = join(BASE, "harnesses");
+    const stale = join(plugins, "cache", "harnesses", "atelier", "0.1.0");
+    for (const [root, skill, text] of [[stale, "ancienne", "Lis `BILLING_API`."], [join(market, "atelier", "plugin"), "nouvelle", "Lis `MAPS`."]]) {
+      mkdirSync(join(root, "skills", skill), { recursive: true });
+      writeFileSync(join(root, "skills", skill, "SKILL.md"), `# ${skill}\n\n${text}\n`, "utf8");
+    }
+    mkdirSync(join(market, ".claude-plugin"), { recursive: true });
+    writeFileSync(join(market, ".claude-plugin", "marketplace.json"), JSON.stringify({ name: "harnesses", plugins: [{ name: "atelier", source: "./atelier/plugin" }] }), "utf8");
+    const registry = readFileSync(join(plugins, "installed_plugins.json"), "utf8");
+    writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { ...JSON.parse(registry).plugins, "atelier@harnesses": [{ installPath: stale }] } }), "utf8");
+    writeFileSync(join(plugins, "known_marketplaces.json"), JSON.stringify({ harnesses: { source: { source: "directory", path: market } } }), "utf8");
+    r = keys(["state"]);
+    const by = (name) => JSON.stringify([...(r.out?.keys?.find((x) => x.name === name)?.usedBy ?? [])].sort());
+    check("a harness of a marketplace added from a folder: the skills of the folder the platform reads, not those of the registry's copy", by("MAPS") === '["atelier:nouvelle"]' && by("BILLING_API") === '["factures"]', `${by("MAPS")} ${by("BILLING_API")}`);
+    rmSync(join(plugins, "known_marketplaces.json"), { force: true });
+    r = keys(["state"]);
+    check("a marketplace the platform does not say came from a folder: the registry's copy", by("MAPS") === "[]" && by("BILLING_API") === '["atelier:ancienne","factures"]', `${by("MAPS")} ${by("BILLING_API")}`);
+    writeFileSync(join(plugins, "installed_plugins.json"), registry, "utf8");
   }
 
   console.log("\nA key gone from the vault is kept, marked; back, it is whole again");

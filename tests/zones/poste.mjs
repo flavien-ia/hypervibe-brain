@@ -327,7 +327,13 @@ try {
     }
     spawnSync("git", ["-C", folder, "init", "-q"]);
     spawnSync("git", ["-C", folder, "remote", "add", "origin", ["https://someone:", "a-pass", "@example.test/acme/mine.git"].join("")]);
-    writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "tool@market": [{ installPath: join(plugins, "cache", "market", "tool", "1.4.0"), version: "1.4.0" }], "local@uploads": [{ installPath: join(uploads, "local"), version: "2.0.0" }], "mine@folder": [{ installPath: folder, version: "0.2.0" }] } }), "utf8");
+    // The plugin of the folder as the platform keeps it: its registry names a copy made in the cache on the
+    // day it was installed (0.1.0), and the platform reads the folder itself, where the plugin went on (0.2.0).
+    const stale = join(plugins, "cache", "folder", "mine", "0.1.0");
+    mkdirSync(join(stale, ".claude-plugin"), { recursive: true });
+    writeFileSync(join(stale, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "mine", version: "0.1.0" }), "utf8");
+    writeFileSync(join(folder, ".claude-plugin", "marketplace.json"), JSON.stringify({ name: "folder", plugins: [{ name: "mine", source: "./" }] }), "utf8");
+    writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "tool@market": [{ installPath: join(plugins, "cache", "market", "tool", "1.4.0"), version: "1.4.0" }], "local@uploads": [{ installPath: join(uploads, "local"), version: "2.0.0" }], "mine@folder": [{ installPath: stale, version: "0.1.0" }] } }), "utf8");
     writeFileSync(join(plugins, "known_marketplaces.json"), JSON.stringify({ market: { source: { source: "github", repo: "acme/market" } }, uploads: { source: { source: "directory", path: uploads } }, folder: { source: { source: "directory", path: folder } } }), "utf8");
 
     let r = node("platform-keep.mjs", ["copy"]);
@@ -336,6 +342,7 @@ try {
     const by = Object.fromEntries(list.map((p) => [p.plugin, p]));
     check("a plugin of a marketplace: its repository, and how to install it again", by["tool@market"]?.from.kind === "marketplace" && by["tool@market"].from.repository === "https://github.com/acme/market" && by["tool@market"].version === "1.4.0" && by["tool@market"].on === true, JSON.stringify(by["tool@market"]));
     check("a plugin installed from a folder: its path, and the repository that folder follows, without what its address carried", by["mine@folder"]?.from.kind === "folder" && by["mine@folder"].from.path === fwd(folder) && by["mine@folder"].from.repository === "https://example.test/acme/mine.git" && by["mine@folder"].on === false, JSON.stringify(by["mine@folder"]));
+    check("and the version kept is the one of the folder the platform reads, not of the copy its registry names", by["mine@folder"]?.version === "0.2.0", JSON.stringify(by["mine@folder"]));
     check("a plugin uploaded as a file: said so, with the repository its manifest names and the version it really runs", by["local@uploads"]?.from.kind === "upload" && by["local@uploads"].from.repository === "https://example.test/acme/local" && by["local@uploads"].version === "3.1.0", JSON.stringify(by["local@uploads"]));
     check("nothing of the address's own secret is kept", !read(join(BRAIN, "executive", "plugins.json")).includes("a-pass"));
     r = node("platform-keep.mjs", ["copy"]);

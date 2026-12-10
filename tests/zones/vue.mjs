@@ -325,6 +325,43 @@ async function main() {
   const unknownNote = await ask("/api/note?slug=nothing-here");
   check("audit 16: a note that cannot be read says so without a path of the machine", typeof unknownNote.body?.error === "string" && !/[A-Z]:\\|\/Users\//.test(unknownNote.body.error), unknownNote.text);
 
+  // ---------------------------------------------------------------- the launcher starts the copy that runs (2026-12-10)
+  // The launcher the session starts looks for the plugin by itself (scripts/live.mjs
+  // writes it from a text, taken here as it is). For a plugin of a marketplace added
+  // from a folder, Claude Code's registry names a copy in its cache that the platform
+  // no longer reads: the view to start is the folder's (scripts/plugin-folder.mjs).
+  {
+    const fwd = (p) => p.replaceAll("\\", "/");
+    const text = readFileSync(join(PLUGIN, "scripts", "live.mjs"), "utf8");
+    const from = text.indexOf("const LAUNCHER_CODE = `") + "const LAUNCHER_CODE = `".length;
+    const { readFolder } = await import(pathToFileURL(join(PLUGIN, "scripts", "plugin-folder.mjs")).href);
+    const home = join(BASE, "launcher-home");
+    const code = new Function("fwd", "HOME", "readFolder", `return \`${text.slice(from, text.indexOf("\n`;", from) + 1)}\`;`)(fwd, home, readFolder);
+    const plugins = join(home, ".claude", "plugins");
+    const folder = join(BASE, "launcher-folder");
+    const stale = join(plugins, "cache", "a-folder", "brain", "9.0.0");
+    for (const [root, version] of [[stale, "9.0.0"], [folder, "0.1.0"]]) {
+      mkdirSync(join(root, "live"), { recursive: true });
+      mkdirSync(join(root, ".claude-plugin"), { recursive: true });
+      writeFileSync(join(root, "live", "server.mjs"), "", "utf8");
+      writeFileSync(join(root, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "brain", version }), "utf8");
+    }
+    writeFileSync(join(folder, ".claude-plugin", "marketplace.json"), JSON.stringify({ name: "a-folder", plugins: [{ name: "brain", source: "./" }] }), "utf8");
+    writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "brain@a-folder": [{ installPath: stale, version: "9.0.0" }] } }), "utf8");
+    writeFileSync(join(plugins, "known_marketplaces.json"), JSON.stringify({ "a-folder": { source: { source: "directory", path: folder } } }), "utf8");
+    const whole = join(home, "launch.mjs");
+    const probe = join(home, "probe.mjs");
+    writeFileSync(whole, code, "utf8");
+    // Its own search, asked what it finds: the same text, cut before it starts anything.
+    writeFileSync(probe, `${code.slice(0, code.indexOf("const root = findPlugin();"))}console.log(findPlugin());\n`, "utf8");
+    const found = () => fwd(String(spawnSync(process.execPath, [probe], { encoding: "utf8", windowsHide: true }).stdout).trim());
+    const checked = spawnSync(process.execPath, ["--check", whole], { encoding: "utf8", windowsHide: true });
+    check("the view's launcher, as live.mjs writes it, is a program that runs", checked.status === 0 && code.includes("function readFolder("), checked.stderr);
+    check("a plugin of a marketplace added from a folder: the launcher starts the view of the folder, not of the copy the registry names", found() === fwd(folder), found());
+    rmSync(join(plugins, "known_marketplaces.json"), { force: true });
+    check("a marketplace that is not a folder: the place the registry names", found() === fwd(stale), found());
+  }
+
   // ---------------------------------------------------------------- the switches of the executive floor (2026-11-27)
   // One of the person's skills and a whole harness are switched off and on
   // from the view; a guard never is. A throwaway floor: a skill adopted (so
@@ -962,7 +999,8 @@ async function layoutChecks(PAGE, load) {
 try {
   await main();
 } catch (e) {
-  check("the checks ran to their end", false, e?.stack ?? e);
+  // (With what the request died of and the server's last words: "fetch failed" alone says nothing.)
+  check("the checks ran to their end", false, `${String(e?.stack ?? e).slice(0, 400)}${e?.cause ? ` (${e.cause.code ?? e.cause})` : ""}\n        the server's last words: ${log.slice(-350)}`);
 } finally {
   server?.kill();
   await sleep(300);

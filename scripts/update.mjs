@@ -53,6 +53,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
+import { readFolder } from "./plugin-folder.mjs";
 import { pluginPlace } from "./plugin-place.mjs";
 import { armour, releaseKeyFor, verifyRelease } from "./update-verify.mjs";
 
@@ -106,14 +107,21 @@ const pluginDir = () => resolve(opt("--plugin-dir") ?? SELF);
  */
 const releaseKey = (targets = []) => releaseKeyFor({ override: process.env.HVBRAIN_UPDATE_PUBKEY, home: process.env.HVBRAIN_HOME, tmp: tmpdir(), targets, self: SELF });
 
-/** How this copy of the plugin was installed, from Claude Code's registry. */
+/**
+ * How this copy of the plugin was installed, from Claude Code's registry.
+ *
+ * This copy is the registry's when it sits at the path the registry names, or
+ * at the folder Claude Code reads the plugin from (plugin-folder.mjs): with a
+ * marketplace added from a folder the two differ, the copy that runs is in the
+ * folder, and it was taken for a copy the registry did not know.
+ */
 function installMode(dir) {
   let market = null;
   try {
     const installed = readJson(join(PLUGINS, "installed_plugins.json")).plugins ?? {};
     for (const [key, entries] of Object.entries(installed)) {
       if (!key.startsWith(`${NAME}@`)) continue;
-      if ([].concat(entries).some((e) => e?.installPath && same(e.installPath, dir))) market = key.slice(NAME.length + 1);
+      if ([].concat(entries).some((e) => [e?.installPath, readFolder(PLUGINS, key, e)].some((p) => p && same(p, dir)))) market = key.slice(NAME.length + 1);
     }
   } catch {
     market = null;

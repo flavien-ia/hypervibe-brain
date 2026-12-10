@@ -70,6 +70,7 @@ import { osLanguage, rhythm, t } from "./i18n.mjs";
 import { eventsSince, journalReader, readForWrite, readJsonOnce, writeFileAtomic } from "./journal.mjs";
 import { askPlugin, catchUp, exclude, judgeCosts, judgeState } from "./judges.mjs";
 import { claudeAsker, rename, territories } from "./territories.mjs";
+import { readFolder } from "../scripts/plugin-folder.mjs";
 
 /** @typedef {import("node:http").IncomingMessage} Request */
 /** @typedef {import("node:http").ServerResponse} Response */
@@ -3040,7 +3041,8 @@ function watchCode() {
   };
   /**
    * The newest other copy of the plugin that carries the view: among the place
-   * the plugin's settings name (`pluginRoot`) and those of Claude Code's registry.
+   * the plugin's settings name (`pluginRoot`) and those of Claude Code's registry,
+   * each at the folder Claude Code reads it from (scripts/plugin-folder.mjs).
    * @param {string} above only a version newer than this one ("" for any)
    * @returns {{ target: string, version: string, root: string } | null}
    */
@@ -3048,7 +3050,7 @@ function watchCode() {
     const places = [String(userSettings().pluginRoot ?? "")];
     try {
       const installed = JSON.parse(readFileSync(REGISTRY, "utf8")).plugins ?? {};
-      for (const [key, entries] of Object.entries(installed)) if (key.startsWith("brain@")) for (const e of /** @type {any[]} */ ([]).concat(entries)) places.push(String(e?.installPath ?? ""));
+      for (const [key, entries] of Object.entries(installed)) if (key.startsWith("brain@")) for (const e of /** @type {any[]} */ ([]).concat(entries)) places.push(readFolder(dirname(REGISTRY), key, e));
     } catch {
       // no registry (the plugin was uploaded, or is a developer's copy): the settings alone say
     }

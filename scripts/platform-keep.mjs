@@ -55,7 +55,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } fr
 import { join } from "node:path";
 import { HOME, ROOT, computerName, hasBrain, readJsonFile, writeFileAtomic } from "./lib.mjs";
 import { logEvent } from "./journal.mjs";
-import { connectorsElsewhere, connectorsKept, copyConnectors, forgetGone, goneHere, planningElsewhere, planningHere, planningSet, taskGone, unplanned } from "./platform-lists.mjs";
+import { readFolder } from "./plugin-folder.mjs";
+import { connectorsElsewhere,connectorsKept, copyConnectors, forgetGone, goneHere, planningElsewhere, planningHere, planningSet, taskGone, unplanned } from "./platform-lists.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -237,7 +238,8 @@ export function pluginsHere() {
   for (const key of Object.keys(installed).sort()) {
     const entry = Array.isArray(installed[key]) ? installed[key][0] : installed[key];
     const [plugin, marketplace = ""] = key.split("@");
-    const dir = String(entry?.installPath ?? "");
+    // Its manifest is read where the platform reads the plugin (plugin-folder.mjs): the version kept is the one that runs.
+    const dir = readFolder(join(PLATFORM, "plugins"), key, entry);
     const manifest = dir ? manifestOf(dir) : {};
     const source = markets[marketplace]?.source ?? {};
     let from;

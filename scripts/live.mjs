@@ -57,6 +57,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, setUserConfig, userConfig } from "./lib.mjs";
+import { readFolder } from "./plugin-folder.mjs";
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -117,7 +118,11 @@ const LAUNCHER_CODE = `// Written by Hypervibe Brain (scripts/live.mjs). Starts 
 // view that hands its port over).
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, truncateSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+
+// The folder Claude Code reads a plugin from: the text of the plugin's own
+// function (scripts/plugin-folder.mjs), which this file cannot import.
+${readFolder.toString()}
 
 const HOME = ${JSON.stringify(fwd(HOME))};
 const DIR = join(HOME, ".hypervibe-brain");
@@ -139,10 +144,13 @@ const newer = (a, b) => {
 function findPlugin() {
   // The place the settings name first, then what Claude Code's registry of
   // plugins lists (an update through its own commands puts the new version in
-  // a new folder, and the settings may still name the old one).
+  // a new folder, and the settings may still name the old one), each at the
+  // folder Claude Code reads it from: the copy of a marketplace added from a
+  // folder runs there, not in the cache the registry names.
   const places = [cfg.pluginRoot];
-  const installed = read(join(HOME, ".claude", "plugins", "installed_plugins.json"))?.plugins ?? {};
-  for (const [key, entries] of Object.entries(installed)) if (key.startsWith("brain@")) for (const e of [].concat(entries)) places.push(e?.installPath);
+  const plugins = join(HOME, ".claude", "plugins");
+  const installed = read(join(plugins, "installed_plugins.json"))?.plugins ?? {};
+  for (const [key, entries] of Object.entries(installed)) if (key.startsWith("brain@")) for (const e of [].concat(entries)) places.push(readFolder(plugins, key, e));
   let best = null;
   for (const p of places) if (carriesView(p) && (!best || newer(versionOf(p), versionOf(best)))) best = p;
   if (best) return best;

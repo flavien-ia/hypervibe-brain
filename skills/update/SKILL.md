@@ -67,7 +67,7 @@ The evening save runs a small launcher written when it was armed, and it knows w
 node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" state --json
 ```
 
-If `armed` is true, re-arm it at its `time`, **with this command run from the new version of the plugin** (after a marketplace or folder update, the new copy lives in a new folder: run the command from the plugin folder that `claude plugin list` or the registry names for the new version, never from the old one):
+If `armed` is true, re-arm it at its `time`, **with this command run from the new version of the plugin** (after an update through a marketplace, the new copy lives in a new folder: run the command from the folder `claude plugin list --json` names for the new version, never from the old one. That folder is its `readFromFolder` when the list gives one, which is the case of a marketplace added from a folder of the computer: the plugin runs from that folder itself, and its `installPath` is then a copy Claude Code no longer reads):
 
 ```bash
 node "<plugin folder of the new version>/scripts/routines.mjs" arm --time <time>
