@@ -74,7 +74,10 @@ be renamed, and an update of the plugin renames it). So:
   successor, and only leaves once the successor answers;
 - a newer version of the plugin appears in another folder (an update through
   Claude Code's own commands), named by Claude Code's registry of plugins or by
-  `pluginRoot` in the plugin's settings: it hands the port over to that copy;
+  `pluginRoot` in the plugin's settings: it hands the port over to that copy.
+  The registry's copy is taken at the folder Claude Code reads it from
+  (`scripts/plugin-folder.mjs`): for a marketplace added from a folder of the
+  computer, that folder, never the copy in the cache the registry still names;
 - its own folder is removed: it moves to the copy that is left, or to whatever
   the launcher (`~/.hypervibe-brain/live-launch.mjs`) finds;
 - the brain moves (`brain` changes in the settings): it starts again on it.

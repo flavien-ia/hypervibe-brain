@@ -31,6 +31,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { hostPath } from "./hosts.mjs";
 import { HOME, ROOT, hypervibeVaultScripts, readJsonFile, requireBrain, writeJsonAtomic } from "./lib.mjs";
+import { readFolder } from "./plugin-folder.mjs";
 import { writeRulesBlock } from "./rules-block.mjs";
 import { sayFindings, scanSecrets } from "./secret-scan.mjs";
 
@@ -183,17 +184,20 @@ function skillFolders() {
     try { names = readdirSync(base); } catch { names = []; }
     for (const n of names) if (!out.some((x) => x.skill === `${prefix}${n}`)) out.push({ skill: `${prefix}${n}`, dir: join(base, n) });
   }
-  const listed = readJsonFile(join(HOME, ".claude", "plugins", "installed_plugins.json"), {}).value ?? {};
+  const plugins = join(HOME, ".claude", "plugins");
+  const listed = readJsonFile(join(plugins, "installed_plugins.json"), {}).value ?? {};
   for (const [key, installs] of Object.entries(listed.plugins ?? listed)) {
     const plugin = key.split("@")[0];
     if (plugin === "brain") continue;
     for (const install of [].concat(installs ?? []).slice(0, 1)) {
-      const skills = install?.installPath ? join(String(install.installPath), "skills") : "";
+      // The folder the platform reads the plugin from, which is not always the one its registry names (plugin-folder.mjs).
+      const root = readFolder(plugins, key, install);
+      const skills = root ? join(root, "skills") : "";
       let names = [];
       try { names = skills ? readdirSync(skills) : []; } catch { names = []; }
       for (const n of names) out.push({ skill: `${plugin}:${n}`, dir: join(skills, n) });
       // A plugin's scripts read keys too: counted under the plugin itself.
-      const scripts = install?.installPath ? join(String(install.installPath), "scripts") : "";
+      const scripts = root ? join(root, "scripts") : "";
       if (scripts && existsSync(scripts)) out.push({ skill: `${plugin} (scripts)`, dir: scripts });
     }
   }

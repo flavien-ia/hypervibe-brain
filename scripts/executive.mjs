@@ -112,6 +112,7 @@ import { CARRIED_MOMENTS, carriedOf } from "./hook-guards.mjs";
 import { host, hostPath } from "./hosts.mjs";
 import { logEvent } from "./journal.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, setUserConfig, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
+import { readFolder } from "./plugin-folder.mjs";
 import { noteSwitch } from "./reload-reminder.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
 import { WORD_NOT_TYPED, approve, keptApproval, keyboardWord, noTerminalApproval, guardPending, guardPrint, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
@@ -471,6 +472,10 @@ function harnesses(off = switchesOrNone()) {
  * The plugins installed on this computer: those the platform's registry names
  * (~/.claude/plugins/installed_plugins.json), then those the Claude app
  * installed by itself, which that registry does not know (appPlugins).
+ *
+ * Each at the folder Claude Code reads it from (plugin-folder.mjs), which the
+ * registry's own path is not for a marketplace added from a folder: its
+ * skills, its hooks and its version are those of the copy that runs.
  * @returns {{ key: string, name: string, root: string, install: any, app?: true }[]}
  */
 function installedPlugins() {
@@ -478,8 +483,8 @@ function installedPlugins() {
   const out = [];
   for (const [key, installs] of Object.entries(list.plugins ?? list)) {
     const install = [].concat(installs)[0];
-    const root = install?.installPath;
-    if (root && typeof root === "string") out.push({ key, name: key.split("@")[0], root, install });
+    const root = readFolder(dirname(INSTALLED), key, install);
+    if (root) out.push({ key, name: key.split("@")[0], root, install });
   }
   const known = new Set(out.map((p) => spelled(p.root)));
   return [...out, ...appPlugins().filter((p) => !known.has(spelled(p.root)))];

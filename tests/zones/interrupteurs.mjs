@@ -401,6 +401,57 @@ try {
     writeFileSync(join(HOME, ".claude", "plugins", "installed_plugins.json"), JSON.stringify(registry2, null, 2), "utf8");
     check("a plugin both registries name is listed once, with its switch", listed().filter((h) => h.name === "atelier").length === 1 && listed().find((h) => h.name === "atelier")?.key === "atelier@place" && !listed().find((h) => h.name === "atelier")?.byApp, JSON.stringify(listed().filter((h) => h.name === "atelier")));
   }
+
+  console.log("\nA harness of a marketplace added from a folder: read where the platform reads it");
+  {
+    // The platform reads such a plugin in place, in the marketplace's folder, at every session; its
+    // registry still names the copy it made in its cache on the day of the installation
+    // (scripts/plugin-folder.mjs). Here the cache holds the version of that day (one skill), and the
+    // folder the version that runs (another skill, a hook).
+    const registryFile = join(HOME, ".claude", "plugins", "installed_plugins.json");
+    const marketsFile = join(HOME, ".claude", "plugins", "known_marketplaces.json");
+    const market = join(BASE, "harnais");
+    const stale = join(PLUGINS, "cache", "harnais", "croquis", "0.1.0");
+    const live = join(market, "croquis", "plugin");
+    for (const [root, name, version] of [[stale, "ancienne", "0.1.0"], [live, "nouvelle", "0.3.0"]]) {
+      skill(join(root, "skills", name), name);
+      mkdirSync(join(root, ".claude-plugin"), { recursive: true });
+      writeFileSync(join(root, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "croquis", version }), "utf8");
+    }
+    mkdirSync(join(market, ".claude-plugin"), { recursive: true });
+    const marketplace = (entry, metadata) => writeFileSync(join(market, ".claude-plugin", "marketplace.json"), JSON.stringify({ name: "harnais", ...(metadata ? { metadata } : {}), plugins: [{ name: "croquis", ...entry }] }), "utf8");
+    const markets = (source) => writeFileSync(marketsFile, JSON.stringify({ harnais: { source }, place: { source: { source: "github", repo: "acme/place" } } }), "utf8");
+    marketplace({ source: "./croquis/plugin" });
+    markets({ source: "directory", path: market });
+    const registry3 = readJ(registryFile);
+    registry3.plugins["croquis@harnais"] = [{ scope: "user", installPath: fwd(stale), version: "0.1.0" }];
+    writeFileSync(registryFile, JSON.stringify(registry3, null, 2), "utf8");
+    const croquis = () => run(["state"]).out?.harnesses?.find((h) => h.key === "croquis@harnais");
+    const seen = () => `${croquis()?.version} ${croquis()?.skills.map((s) => s.folder).join()}`;
+    check("its skills and its version are those of the folder, not of the copy the registry names", seen() === "0.3.0 nouvelle" && croquis().skills[0].file === fwd(join(live, "skills", "nouvelle", "SKILL.md")), JSON.stringify(croquis()));
+    check("the other harnesses, of a marketplace that is not a folder, are read where the registry says", run(["state"]).out?.harnesses?.some((h) => h.key === "veille@place" && h.skills.length === 1 && h.protects === 1));
+
+    // The rule itself, case by case: the registry's path holds whenever the platform does not read in place.
+    const { readFolder } = await import(pathToFileURL(join(PLUGIN, "scripts", "plugin-folder.mjs")).href);
+    const at = (key = "croquis@harnais") => fwd(readFolder(join(HOME, ".claude", "plugins"), key, { installPath: fwd(stale) }));
+    check("the folder read is the plugin's path in the marketplace's folder", at() === fwd(live), at());
+    marketplace({ source: "croquis/plugin" });
+    check("a path written without its leading ./ is the same path", at() === fwd(live), at());
+    marketplace({ source: "plugin" }, { pluginRoot: "./croquis" });
+    check("the base the marketplace names for all its plugins comes first", at() === fwd(live), at());
+    marketplace({ source: { source: "github", repo: "acme/croquis" } });
+    check("a plugin the marketplace fetches from elsewhere is a copy: the registry's path", at() === fwd(stale), at());
+    for (const [source, why] of [["../harnais/croquis/plugin", "a path that leaves the marketplace's folder"], [fwd(live), "a path written whole"], [".\\croquis\\plugin", "a path with backslashes"], ["./croquis/absent", "a folder that is not there"]]) {
+      marketplace({ source });
+      check(`${why} is not followed: the registry's path`, at() === fwd(stale), `${source} -> ${at()}`);
+    }
+    marketplace({ source: "./croquis/plugin" });
+    check("a plugin the marketplace does not name: the registry's path", at("autre@harnais") === fwd(stale), at("autre@harnais"));
+    markets({ source: "github", repo: "acme/harnais" });
+    check("a marketplace that is not a folder of the computer: the registry's path", at() === fwd(stale) && seen() === "0.1.0 ancienne", `${at()} ${seen()}`);
+    rmSync(marketsFile, { force: true });
+    check("no list of marketplaces, or a key without one: the registry's path", at() === fwd(stale) && at("croquis") === fwd(stale) && readFolder(join(HOME, ".claude", "plugins"), "croquis@harnais", {}) === "");
+  }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
     try { rmSync(BASE, { recursive: true, force: true }); break; } catch { /* a file still held */ }
