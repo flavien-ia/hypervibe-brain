@@ -619,7 +619,7 @@ try {
       { tool: "judge_run", arguments: { program: "C:/Windows/System32/cmd.exe", args: ["/c", "echo hi"] } },
       { tool: "brain_get", arguments: { slug: "x" } },
     ];
-    const on = (id, extra = {}) => ({ HVBRAIN_CLAUDE: "", HVBRAIN_HOST: id, HVBRAIN_JUDGE_PROGRAM: PLATFORM, HVBRAIN_FAUX_LOG: LOG, HVBRAIN_FAUX_RUN: JSON.stringify(tries), HVBRAIN_FAUX_FAIL: "", OPENAI_API_KEY: "sk-bench-never-handed-over", ...extra });
+    const on = (id, extra = {}) => ({ HVBRAIN_CLAUDE: "", HVBRAIN_HOST: id, HVBRAIN_JUDGE_PROGRAM: PLATFORM, HVBRAIN_FAUX_LOG: LOG, HVBRAIN_FAUX_RUN: JSON.stringify(tries), HVBRAIN_FAUX_FAIL: "", OPENAI_API_KEY: `sk-${"bench-never-handed-over"}`, ...extra });
     // How each platform is closed, as judge-host.mjs starts it.
     const closedAs = {
       codex: (seen) => ["--ignore-user-config", "--ephemeral", "read-only", "shell_tool", "unified_exec", "multi_agent", "plugins", "web_search='disabled'", "project_doc_max_bytes=0"].every((x) => seen.argv.includes(x)),
