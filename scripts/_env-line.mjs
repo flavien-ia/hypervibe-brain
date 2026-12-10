@@ -77,7 +77,7 @@ export const SITE_ADDRESSES = Object.freeze(["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC
 // Node gives a module its real path and keeps in argv[1] the path as it was typed. Compared as
 // they come, the two differ as soon as the plugin is reached through a symbolic link (macOS's
 // temporary folder, a ~/.claude kept by a configuration repository): the script then did
-// nothing and exited 0, "I could not" read as "nothing to report" (outside review, 3.3.9).
+// nothing and exited 0, "I could not" read as "nothing to report" (3.3.9).
 // Both are read to their real path. The same block in every script, held by
 // scripts/tests/test-entry-point.mjs.
 import { realpathSync as realPathOf } from "node:fs";
