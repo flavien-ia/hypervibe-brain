@@ -30,7 +30,9 @@
 // one to three command lines of four to twelve launches each): the organisation side gains two
 // OPTIONAL verbs that do for a whole space what get-secret and put-secret do for one item.
 // `list-secrets` says what a space holds WITHOUT ANY VALUE; `put-secrets` files several items
-// in one command line and reads each back before saying it filed. Optional: a module without
+// in one command line and reads each back before saying it filed; `get-secrets`, added the same
+// day by the same decision, reads the values of several items in one command line (a project's
+// variables were read one command line each, a quarter of a minute apiece). Optional: a module without
 // them is still whole, and a caller that finds none (exit 1, usage) keeps to the verbs of one
 // item. The default vault's module moved in the same change, with the recettes
 // (test-vault-contract.mjs, the frozen lists; test-vault-org.mjs, the two verbs).
@@ -181,6 +183,7 @@ export const ORGANISATION = Object.freeze({
     "demote-member", //        <email>
     "link-identity", //        <email> <forge login>: who is who on the forge
     "list-secrets", //         <space>: what the space holds, WITHOUT ANY VALUE; 4 when the space is absent   {space, id, items: {name, fields: {name, type, filled}[]}[]}
+    "get-secrets", //          <space> <name> [<name> ...] [--field <field>]: the values of several items in one command line, as JSON on stdout, captured like get-secret's and never shown; ALL OR NOTHING, 4/5 naming what is absent and nothing printed   {space, values: {<name>: <value>}}
     "put-secrets", //          <space> --stdin: several items in one command line, {"items":[{name, fields}]} or one {name, fields} per line (rule 2); each written as put-secret writes it (rule 4), then READ BACK; exit 1 when one is not   {status: "filed"|"partial", collection, items: {item, status: "created"|"updated"|"unverified"|"failed"}[]}
   ],
 });

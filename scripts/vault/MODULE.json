@@ -1,8 +1,8 @@
 {
   "module": "hypervibe-vault",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "files": {
-    "contract.mjs": "sha256:76590a38d36e46a616823a3cd99b9e4bce691b89455830e79305e19e9b594e89",
+    "contract.mjs": "sha256:c85ced6044ae024ffde4a8e9306c7cbe1c283014a231c8a2f77eb6462cf3eacd",
     "home.mjs": "sha256:e8f5ea5edc15eb15aa5007292011d40d31900c4623f2d6f18b7e0c677589244f",
     "i18n.mjs": "sha256:2a89929fbfdb6c2a86f59bf6fd7efaf0f97f381159e5c083905a810410fb98a4",
     "interactive.mjs": "sha256:214a8f42556f660407ef2399a05622456e298ea6a6a28eddc56e76389bfa7a57",
