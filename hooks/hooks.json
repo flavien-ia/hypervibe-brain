@@ -1,5 +1,36 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'process.exit(parseInt(process.versions.node)<18?1:0)' 2>/dev/null || echo \"Node is missing on this computer, or older than version 18, or this conversation does not see it. The guards of this plugin cannot run: nothing checks the actions of this conversation, and its scripts fail. In your first answer, say so to the person in one sentence, in their language and in plain words, and offer to install Node now. Once they say yes, follow ${CLAUDE_PLUGIN_ROOT}/skills/start-brain/NODE.md: it also says what to do when this computer refuses the installation (the person asks their IT team, with a message ready to send).\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/vault-here.mjs\" sweep",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-resume.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Read|Grep|Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|mcp__terminal__run_in_terminal|mcp__.*(write|edit|create|move|rename|delete|remove|append|save|copy|patch|replace|insert|exec|shell|command|process).*",
@@ -57,28 +88,6 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-skill.mjs\"",
             "timeout": 15
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/vault-here.mjs\" sweep",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-resume.mjs\"",
-            "timeout": 10
           }
         ]
       }

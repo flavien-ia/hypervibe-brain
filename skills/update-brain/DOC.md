@@ -1,4 +1,4 @@
-# /brain:update-brain
+# /update-brain
 
 Brings the Hypervibe Brain plugin up to its latest published version. Claude checks whether a newer one exists, tells you which, and installs it with your agreement. **The update never touches your brain**: only the plugin's own files change. Afterwards, Claude may offer to bring a setting of your background reading in step with the new version, and does it only on your yes.
 
@@ -8,7 +8,7 @@ Brings the Hypervibe Brain plugin up to its latest published version. Claude che
 - You installed the plugin by uploading a zip in the Claude app, and nobody tells you about new versions
 - You heard of a fix or a new feature and want it
 
-## How it goes
+## How it works
 
 1. **The check**: Claude compares your version with the latest one published on the plugin's public repository, and tells you where you stand.
 2. **Depending on your install**: if you uploaded a zip, Claude downloads the new version and checks it. If you installed it from the public repository, Claude runs Claude Code's own update commands.

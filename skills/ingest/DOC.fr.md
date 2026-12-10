@@ -1,4 +1,4 @@
-# /brain:ingest
+# /ingest
 
 Fait entrer l'un de vos écrits existants dans votre second brain : un dossier de notes, vos articles ou vos posts, des documents, la mémoire de Claude. Une seule source à la fois, trois fiches d'essai avant tout le reste, et une vérification à la fin. La source suivante ne commence que lorsque celle-ci est entrée et vérifiée.
 

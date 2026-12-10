@@ -1,4 +1,4 @@
-# /brain:status
+# /status
 
 Fait le point sur votre brain en quelques chiffres : combien de fiches, dans quel état, s'il est protégé, si ses tâches automatiques tournent. Claude termine par **une seule recommandation**, la plus utile maintenant, et propose de s'en occuper tout de suite.
 

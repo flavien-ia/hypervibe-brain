@@ -1,4 +1,4 @@
-# /brain:add-backup
+# /add-backup
 
 Protects your brain against loss: **a private online copy on GitHub**, **a cold copy** every week in a place you choose, or both. Both are recommended, because they do not protect against the same accidents.
 
@@ -9,7 +9,7 @@ Protects your brain against loss: **a private online copy on GitHub**, **a cold 
 - You want a complete offline archive that depends on no account
 - You are preparing to put the brain on a second computer (the other computer fetches the brain from its online copy, with `/brain:start-brain`)
 
-## How it goes
+## How it works
 
 1. **What already exists**: Claude looks at which protection is already in place, tells you, and offers only the rest.
 2. **The choice**: Claude explains the two protections, then asks which one you want: the online copy, the cold copy, or both.

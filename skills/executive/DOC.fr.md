@@ -1,4 +1,4 @@
-# /brain:executive
+# /executive
 
 Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les scripts qu'elles appellent, les garde-fous qui les encadrent, et vos consignes à votre IA. C'est l'étage exécutif du brain, à côté de l'étage du savoir (vos fiches). Claude Code les retrouve là où il les cherche toujours, et une autre IA branchée sur votre brain les trouve aussi.
 

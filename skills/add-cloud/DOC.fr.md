@@ -1,4 +1,4 @@
-# /brain:add-cloud
+# /add-cloud
 
 Rend votre brain **lisible depuis le cloud, en lecture seule**, par les agents en ligne que vous choisissez. Une copie est placée sur votre propre compte Cloudflare, en Europe, derrière un petit serveur qui ne répond qu'aux agents à qui vous avez donné une clé.
 

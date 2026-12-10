@@ -1,4 +1,4 @@
-# /brain:live
+# /live
 
 Montre votre brain en direct, dans une fenêtre à lui sur votre ordinateur : **la carte de vos fiches**, qui s'allument au moment où Claude les lit ou les écrit, **ce qui nourrit votre brain** autour d'elle, et **ce que cela consomme**. Une fois allumée, la vue démarre avec votre session et reste prête. La même skill sert à l'ouvrir ou à l'éteindre.
 

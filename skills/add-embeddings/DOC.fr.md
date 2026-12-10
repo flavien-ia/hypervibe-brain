@@ -1,4 +1,4 @@
-# /brain:add-embeddings
+# /add-embeddings
 
 Active **la recherche par le sens** : votre brain retrouve une fiche même quand vous la cherchez avec d'autres mots que les siens. Cela demande une clé OpenAI et coûte quelques centimes pour des milliers de fiches. La clé ne passe jamais par la conversation.
 

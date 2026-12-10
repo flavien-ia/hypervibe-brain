@@ -1,4 +1,4 @@
-# /brain:sources
+# /sources
 
 You choose what feeds your second brain: your mail and calendar, the folders you work in, your work with Claude, your existing writings, and sources of your own. Each source is presented with what it brings and what it implies before you decide. You can add or remove one at any time.
 
@@ -12,7 +12,7 @@ You choose what feeds your second brain: your mail and calendar, the folders you
 - To draw up the list of your writings to bring in.
 - When the live reading has stopped working and you want it repaired.
 
-## How it goes
+## How it works
 
 1. **Where things stand**: Claude says in three lines which sources are on, which folders are watched and which writings are already listed.
 2. **The living sources**: looked at every week by the weekly review. Claude presents each one, then records your choice.

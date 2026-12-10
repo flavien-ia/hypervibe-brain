@@ -1,4 +1,4 @@
-# /brain:start-brain
+# /start-brain
 
 Le démarrage de votre second brain, d'un ordinateur où rien n'est encore installé jusqu'à un brain qui connaît déjà votre travail. Claude le construit partie après partie : chacune est mise en place puis remplie avant que la suivante commence, et il reprend là où vous vous êtes arrêté, le jour même ou un mois plus tard. Vous ne tapez rien : il s'occupe de tout et vous montre l'avancement sous forme de petite liste.
 

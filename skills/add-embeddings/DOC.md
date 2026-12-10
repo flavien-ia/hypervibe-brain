@@ -1,4 +1,4 @@
-# /brain:add-embeddings
+# /add-embeddings
 
 Turns on **search by meaning**: your brain finds a note even when you look for it with other words than its own. It needs an OpenAI key and costs a few cents for thousands of notes. The key never goes through the conversation.
 
@@ -8,7 +8,7 @@ Turns on **search by meaning**: your brain finds a note even when you look for i
 - Your brain is growing and searching by words is no longer enough
 - You want Claude to find by itself the notes close to a subject, even when it is phrased differently
 
-## How it goes
+## How it works
 
 1. **The explanation**: Claude tells you what search by meaning changes and what it implies. Example: "the book I want to write" finds your note titled "Novel project".
 2. **The check**: if search by meaning is already on, Claude says so and stops there. Otherwise, it asks whether you want it.

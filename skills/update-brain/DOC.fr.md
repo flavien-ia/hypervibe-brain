@@ -1,4 +1,4 @@
-# /brain:update-brain
+# /update-brain
 
 Met le plugin Hypervibe Brain à jour avec la dernière version publiée. Claude regarde s'il en existe une plus récente, vous dit laquelle, et l'installe avec votre accord. **La mise à jour ne touche jamais à votre brain** : seuls les fichiers du plugin changent. Ensuite, Claude peut vous proposer d'accorder un réglage de votre lecture en arrière-plan à la nouvelle version, et ne le fait que sur votre oui.
 

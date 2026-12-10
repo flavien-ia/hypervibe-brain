@@ -1,4 +1,4 @@
-# /brain:review
+# /review
 
 La revue de la semaine de votre second brain : ce qui est nouveau, les graines qui ont pris racine et deviennent fiables, les fiches orphelines, les liens cassés, et des liens proposés. Elle se fait avec vous quand vous la lancez, ou toute seule quand c'est la routine hebdomadaire qui la lance. Dans les deux cas, elle laisse un rapport daté dans le brain.
 

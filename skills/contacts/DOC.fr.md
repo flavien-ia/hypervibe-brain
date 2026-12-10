@@ -1,4 +1,4 @@
-# /brain:contacts
+# /contacts
 
 Constitue l'annuaire des contacts : les personnes avec qui vous échangez par email, qui elles sont, depuis quand, à quel rythme, à propos de quoi. Claude peut ensuite l'interroger dans chaque conversation. Seules les personnes qui comptent deviennent des fiches, et uniquement sur votre décision.
 

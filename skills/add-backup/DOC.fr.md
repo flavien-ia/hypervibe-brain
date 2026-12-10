@@ -1,4 +1,4 @@
-# /brain:add-backup
+# /add-backup
 
 Protège votre brain contre la perte : **une copie privée en ligne sur GitHub**, **une copie froide** chaque semaine à l'endroit de votre choix, ou les deux. Les deux sont recommandées, parce qu'elles ne protègent pas des mêmes accidents.
 

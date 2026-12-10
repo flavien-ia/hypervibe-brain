@@ -1,4 +1,4 @@
-# /brain:status
+# /status
 
 Tells you where your brain stands in a few numbers: how many notes, in what state, whether it is protected, whether its automatic tasks are running. Claude ends with **a single recommendation**, the most useful one right now, and offers to take care of it at once.
 
@@ -10,7 +10,7 @@ Tells you where your brain stands in a few numbers: how many notes, in what stat
 - Your brain lives on two computers and you want to check that they are up to date with each other
 - You received an email saying that something went wrong, or that a judge of your brain is down
 
-## How it goes
+## How it works
 
 1. **The reading**: Claude queries the brain and its automatic tasks. If there is no brain on this computer yet, it says so, offers `/brain:start-brain`, and stops there.
   - What needs you is said before any number: a Claude that reads in the background and can no longer work (which one, since when, the likely cause in plain words), or an alert of the week. Claude then offers to repair it at once.

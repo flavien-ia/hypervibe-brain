@@ -1,4 +1,4 @@
-# /brain:capture
+# /capture
 
 Captures a thought, a decision or a fact into your second brain, as a note classified right away. Claude always searches what already exists first, so that nothing is ever duplicated. The skill works from any folder and any conversation.
 
@@ -8,7 +8,7 @@ Captures a thought, a decision or a fact into your second brain, as a note class
 - Right after an exchange, with `/brain:capture` on its own: Claude captures what was just said, and tells you so.
 - For what you will want to find again in six months. Not for a task or a reminder: that is not what the brain is for.
 
-## How it goes
+## How it works
 
 1. **Check**: Claude looks at whether a brain exists on this computer. If not, it says so, offers `/brain:create`, and stops there.
 2. **Faithful wording**: one to three sentences saying what you just thought. Claude rephrases for clarity, never to embellish: it is your thought, not Claude's. A phrase that belongs to you is kept word for word.

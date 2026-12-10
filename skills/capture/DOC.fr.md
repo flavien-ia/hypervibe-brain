@@ -1,4 +1,4 @@
-# /brain:capture
+# /capture
 
 Capture une pensée, une décision ou un fait dans votre second brain, sous la forme d'une fiche classée sur-le-champ. Claude cherche toujours d'abord ce qui existe déjà, pour ne jamais créer de doublon. La skill fonctionne depuis n'importe quel dossier et n'importe quelle conversation.
 

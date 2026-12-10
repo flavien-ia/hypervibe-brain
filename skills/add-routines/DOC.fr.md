@@ -1,4 +1,4 @@
-# /brain:add-routines
+# /add-routines
 
 Met en place ce qui se passe sans que vous le demandiez : **la sauvegarde du soir** (sans IA, sans coût), **la revue de la semaine** par Claude, et, si vous le voulez, une lettre par email qui la résume. La même skill sert à vérifier ces tâches, à changer leur horaire ou à les arrêter.
 

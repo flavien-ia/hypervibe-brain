@@ -1,4 +1,4 @@
-# /brain:start-brain
+# /start-brain
 
 The start of your second brain, from a computer that has nothing yet to a brain that already knows your work. Claude builds it part after part: each part is set up then filled before the next one begins, and it picks up where you left off, the same day or a month later. You type nothing: Claude does everything and shows its progress as a short checklist.
 
@@ -10,7 +10,7 @@ The start of your second brain, from a computer that has nothing yet to a brain 
 - On a new computer, even if you already have a brain elsewhere: Claude finds it before creating anything.
 - To set your AI up again on a computer that receives your brain: install the plugin, run this command, and the same start puts back your skills, your scripts, your guards and your instructions, then offers your scheduled tasks and your plugins, which you choose one by one.
 
-## How it goes
+## How it works
 
 1. **Is there a brain already?** Before anything, Claude looks, without changing anything, whether you already have a brain: on this computer (in your personal folder and its sub-folders, in `C:\DEV` or `~/dev`), or on your GitHub if it is connected there (one question asked of GitHub, nothing is copied). It only tells you about it when it finds something.
   - A brain in a folder of this computer: Claude tells you where, and takes it up as it is with your agreement.

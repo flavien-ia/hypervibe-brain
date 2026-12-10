@@ -1,4 +1,4 @@
-# /brain:contacts
+# /contacts
 
 Builds the contacts directory: the people you exchange with by email, who they are, since when, how often, about what. Claude can then query it in every conversation. Only the people who matter become notes, and only by your decision.
 
@@ -9,7 +9,7 @@ Builds the contacts directory: the people you exchange with by email, who they a
 - To decide which people deserve a note in the brain.
 - If the directory is already in place: Claude tells you how many people it holds and recalls how it lives afterwards.
 
-## How it goes
+## How it works
 
 1. **What it is and what it implies**: Claude explains it in a few lines, then waits for your yes before turning the directory on.
 2. **The first fill**: Claude reads this month of your mail and the three before it (or a longer period if you ask, up to a year), one month after the other, the most recent first, starting with the sent messages (the people you write to are the ones that count). If you stop before the end, the months already read stay in, and the next session goes on with the following one.

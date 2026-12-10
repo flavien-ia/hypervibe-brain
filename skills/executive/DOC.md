@@ -1,4 +1,4 @@
-# /brain:executive
+# /executive
 
 Keeps in your brain **what your AI knows how to do**: your own skills, the scripts they call, the guards that frame them, and your instructions to your AI. It is the executive floor of the brain, beside the floor of knowledge (your notes). Claude Code finds them where it always looks for them, and another AI plugged into your brain finds them too.
 
@@ -12,7 +12,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 - You are about to change computer and want nothing of your AI's setup to stay behind: your scripts, your scheduled tasks, the list of your plugins
 - You want to switch off a skill of yours, or a whole plugin, without losing it: "switch off the skill X", "switch the harness Y off", and later "switch X on again"
 
-## How it goes
+## How it works
 
 1. **Where it stands**: Claude tells you how many skills and guards already live in your brain, what is left in Claude Code's folders, and what is not in place.
 2. **The choice**: Claude offers to bring in what is left, and you choose what (all, some, none).

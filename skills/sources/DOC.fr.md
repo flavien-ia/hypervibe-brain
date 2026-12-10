@@ -1,4 +1,4 @@
-# /brain:sources
+# /sources
 
 Vous choisissez ce qui nourrit votre second brain : vos mails et votre agenda, les dossiers où vous travaillez, votre travail avec Claude, vos écrits existants, et des sources bien à vous. Chaque source est présentée avec ce qu'elle apporte et ce qu'elle implique avant que vous décidiez. Vous pouvez en ajouter ou en retirer à tout moment.
 
