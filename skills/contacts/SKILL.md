@@ -25,7 +25,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/contacts.mjs" enable
 
 It needs the mail connector in this session (Gmail or Outlook tools). Without it: tell them where to connect it in their Claude app (Settings, Connectors), and come back.
 
-The period first: **this month and the three before it**, or the one they chose when the first big session of `/brain:start` called you, up to a year (say first that a longer period takes longer to read). **Say what it will use before anything is read**: no program can count this block and nothing was measured, so say so plainly, with the order of size the connector shows (how many messages they sent over the period, without opening any). The period is decided once, and read **one month after the other, the most recent first**, so that nothing is counted twice and nothing is forgotten:
+The period first: **this month and the three before it**, or the one they chose when the first big session of `/brain:start-brain` called you, up to a year (say first that a longer period takes longer to read). **Say what it will use before anything is read**: no program can count this block and nothing was measured, so say so plainly, with the order of size the connector shows (how many messages they sent over the period, without opening any). The period is decided once, and read **one month after the other, the most recent first**, so that nothing is counted twice and nothing is forgotten:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/contacts.mjs" months --back 3

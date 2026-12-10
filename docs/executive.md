@@ -175,7 +175,7 @@ Depuis le 2 décembre 2026, ce que la personne dit d'elle à son IA vit aussi da
 
 **Aucun verrou, par choix** (décision du 2 décembre 2026) : la personne et son IA écrivent ce fichier comme elles écrivaient le `CLAUDE.md`, au même niveau de protection. Il n'est pas un garde-fou. Ce qui est fermé à l'IA depuis le 4 décembre 2026, c'est l'ancien emplacement : le `CLAUDE.md` lui-même, hors des blocs des plugins, pour qu'aucune règle ne retourne s'y perdre.
 
-Au démarrage (`/brain:start`), c'est l'étape `instructions` de la partie « L'exécutif » : faite quand le fichier tient quelque chose et que la ligne est posée sur cet ordinateur ; sans objet quand il n'y a rien à ranger (aucune consigne dans le brain, et rien d'autre dans le `CLAUDE.md` que les blocs des plugins). Elle peut être remise à plus tard ou écartée. Les tests : `tests/zones/executif.mjs`.
+Au démarrage (`/brain:start-brain`), c'est l'étape `instructions` de la partie « L'exécutif » : faite quand le fichier tient quelque chose et que la ligne est posée sur cet ordinateur ; sans objet quand il n'y a rien à ranger (aucune consigne dans le brain, et rien d'autre dans le `CLAUDE.md` que les blocs des plugins). Elle peut être remise à plus tard ou écartée. Les tests : `tests/zones/executif.mjs`.
 
 ## Tout ce qui sert à l'IA est dans le brain
 
@@ -212,7 +212,7 @@ Sur un ordinateur qui reçoit le brain, `platform-keep.mjs missing` rend chaque 
 
 ### Un brain qui arrive sur un ordinateur
 
-Décision du 4 décembre 2026 : il n'y a pas d'installateur à part. Le seul geste est d'installer le plugin dans l'IA et de lancer `/brain:start`, sur n'importe quel système et quels que soient les chemins. Le démarrage demande si la personne crée son brain ou en a déjà un (un dossier de l'ordinateur, une copie en ligne, une copie froide), le rend actif, puis **remet tout l'environnement de son IA par ses étapes habituelles** :
+Décision du 4 décembre 2026 : il n'y a pas d'installateur à part. Le seul geste est d'installer le plugin dans l'IA et de lancer `/brain:start-brain`, sur n'importe quel système et quels que soient les chemins. Le démarrage demande si la personne crée son brain ou en a déjà un (un dossier de l'ordinateur, une copie en ligne, une copie froide), le rend actif, puis **remet tout l'environnement de son IA par ses étapes habituelles** :
 
 - `executive` : ce qui est arrivé avec le brain et peut tourner (skills, scripts, garde-fous) attend l'accord de la personne sur cet ordinateur, puis est posé ;
 - `instructions` : les lignes sont posées ;

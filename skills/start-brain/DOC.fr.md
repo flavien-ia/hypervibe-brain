@@ -1,4 +1,4 @@
-# /brain:start
+# /brain:start-brain
 
 Le démarrage de votre second brain, d'un ordinateur où rien n'est encore installé jusqu'à un brain qui connaît déjà votre travail. Claude le construit partie après partie : chacune est mise en place puis remplie avant que la suivante commence, et il reprend là où vous vous êtes arrêté, le jour même ou un mois plus tard. Vous ne tapez rien : il s'occupe de tout et vous montre l'avancement sous forme de petite liste.
 
@@ -32,7 +32,7 @@ Le démarrage de votre second brain, d'un ordinateur où rien n'est encore insta
   - Les conversations et les documents sont lus en arrière-plan, quelques-uns à la fois, sur autant de jours qu'il le faut : le démarrage continue pendant ce temps, et les fiches arrivent sur la carte à mesure qu'elles s'écrivent.
 6. **L'exécutif** : vos propres skills et les garde-fous qui les encadrent, laissés dans les dossiers de Claude Code, sont rangés dans votre brain avec `/brain:executive`, et Claude les trouve comme avant. Si vous n'en avez pas, Claude n'en parle pas. Dans la vue, la couronne des harnais apparaît.
 7. **La vie du brain** : l'alerte, qui vous prévient le jour même quand quelque chose ne va pas (avec un email d'essai pour que vous voyiez où il arrive), puis la sauvegarde du soir et la revue de la semaine, mises en place avec `/brain:add-routines`. Les derniers modules de la création vous sont ensuite proposés, comme la copie en ligne ou la recherche par le sens. Sur l'anneau de la vue, chaque outil montre alors son prochain passage.
-8. **S'arrêter et revenir** : vous pouvez vous arrêter à tout moment. Ce qui est fait reste fait, ce que vous avez gardé pour plus tard attend, et `/brain:start` reprend à partir de là.
+8. **S'arrêter et revenir** : vous pouvez vous arrêter à tout moment. Ce qui est fait reste fait, ce que vous avez gardé pour plus tard attend, et `/brain:start-brain` reprend à partir de là.
 
 ## Ce que ça crée pour vous
 
@@ -50,7 +50,7 @@ Le démarrage de votre second brain, d'un ordinateur où rien n'est encore insta
 
 - Claude Code (l'application de bureau ou la ligne de commande), avec le plugin Hypervibe Brain installé
 - Une connexion internet, pour les installations
-- Sous Windows : l'installateur d'applications de Windows (« App Installer », gratuit dans le Microsoft Store). S'il manque, Claude vous le dit, vous l'installez, puis vous relancez `/brain:start`.
+- Sous Windows : l'installateur d'applications de Windows (« App Installer », gratuit dans le Microsoft Store). S'il manque, Claude vous le dit, vous l'installez, puis vous relancez `/brain:start-brain`.
 - Sur Mac : le mot de passe de votre Mac, que les installeurs vous demanderont
 - Pour retrouver un brain sur GitHub : le programme GitHub en ligne de commande, connecté à votre compte (facultatif : sans lui, Claude vous pose la question)
 - Pour la lecture en direct seulement : un abonnement Claude, et le programme Claude en ligne de commande, que Claude vous aide à installer s'il manque
@@ -58,7 +58,7 @@ Le démarrage de votre second brain, d'un ordinateur où rien n'est encore insta
 ## Astuces
 
 {{callout:warning|Après une installation, quittez vraiment l'application}}
-L'application Claude ne cherche Node qu'à son démarrage. Si Claude n'arrive pas à joindre le brain, il vous demande de quitter complètement l'application (sur Mac : menu Claude, Quitter, et pas seulement fermer la fenêtre), de la rouvrir, puis de relancer `/brain:start`.
+L'application Claude ne cherche Node qu'à son démarrage. Si Claude n'arrive pas à joindre le brain, il vous demande de quitter complètement l'application (sur Mac : menu Claude, Quitter, et pas seulement fermer la fenêtre), de la rouvrir, puis de relancer `/brain:start-brain`.
 {{/callout}}
 
 {{callout:info|Sur Mac, préférez l'installeur officiel de Node}}
@@ -74,5 +74,5 @@ Lire une conversation ou un document consomme environ 100 000 à 200 000 jetons 
 {{/callout}}
 
 {{callout:tip|Vous pouvez vous arrêter à tout moment}}
-Répondre « plus tard » ne fait rien perdre. Chaque étape et chaque bloc peut attendre, et `/brain:start` commence toujours par vous dire où vous en êtes.
+Répondre « plus tard » ne fait rien perdre. Chaque étape et chaque bloc peut attendre, et `/brain:start-brain` commence toujours par vous dire où vous en êtes.
 {{/callout}}

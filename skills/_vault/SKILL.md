@@ -1,6 +1,6 @@
 ---
 name: _vault
-description: Internal - sets up the key vault of a second brain on this computer (installs its tool, connects the account, opens it) or just opens it when it is closed, every typed password staying in a window of its own. Called by /brain:start, its first part, and by any skill that needs a key. Not meant to be invoked directly by users.
+description: Internal - sets up the key vault of a second brain on this computer (installs its tool, connects the account, opens it) or just opens it when it is closed, every typed password staying in a window of its own. Called by /brain:start-brain, its first part, and by any skill that needs a key. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
@@ -11,7 +11,7 @@ user-invocable: false
 - Plain, non-technical language. You run every command; the person never types one. Never name a script; describe what you do.
 - Show progress as a short checklist.
 
-The keys the person's AI uses (the services their skills call, the keys of their brain's sources) live in an encrypted vault on this computer, never in a file in clear nor in the conversation. The brain carries the vault: the same one as the Hypervibe harnesses, which share it when they are installed. Its default is Bitwarden, free; 1Password is supported too. **The vault is a prerequisite**: /brain:start sets it up in its first part, and it cannot be declined.
+The keys the person's AI uses (the services their skills call, the keys of their brain's sources) live in an encrypted vault on this computer, never in a file in clear nor in the conversation. The brain carries the vault: the same one as the Hypervibe harnesses, which share it when they are installed. Its default is Bitwarden, free; 1Password is supported too. **The vault is a prerequisite**: /brain:start-brain sets it up in its first part, and it cannot be declined.
 
 Which copy of the vault answers on this computer (the brain's, or a Hypervibe harness's when one is newer) is asked first, and every command below uses it:
 
@@ -21,7 +21,7 @@ VAULT="$VAULT_DIR/vault.mjs"
 LAUNCH="$VAULT_DIR/launch.mjs"
 ```
 
-An empty `VAULT_DIR` means the plugin is damaged (its own copy is missing): say so, and offer `/brain:update`.
+An empty `VAULT_DIR` means the plugin is damaged (its own copy is missing): say so, and offer `/brain:update-brain`.
 
 ## Step 1 - Is it already open?
 
@@ -82,7 +82,7 @@ Say it in two or three lines, in their language:
 
 > Your vault is ready. The keys your AI uses live there, encrypted: when it needs one, it reads it, you have nothing to copy. When the vault is closed, a small window asks for your master password; the default vault stays open twelve hours, then closes itself.
 
-If the vault's `SETUP.md` has a section "What to say at the end", say that one instead. Called by /brain:start: hand back to it.
+If the vault's `SETUP.md` has a section "What to say at the end", say that one instead. Called by /brain:start-brain: hand back to it.
 
 ## For Claude, not for the person
 

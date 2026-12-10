@@ -1,6 +1,6 @@
 ---
 name: _keys
-description: Internal - lists the keys of the person's vault in their second brain - names and fields, what each is for, how to use it, which skills name it - and never a value. Reads the vault's inventory, then writes what each new key is for from what their skills say of it. Called by /brain:start (the executive floor) and after a key is added. Not meant to be invoked directly by users.
+description: Internal - lists the keys of the person's vault in their second brain - names and fields, what each is for, how to use it, which skills name it - and never a value. Reads the vault's inventory, then writes what each new key is for from what their skills say of it. Called by /brain:start-brain (the executive floor) and after a key is added. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
@@ -43,6 +43,6 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/keys.mjs" describe <NAME> --what "<what 
 
 ## Step 3 - Say it
 
-One or two lines: how many keys are listed, what was described, what waits for their answer. Then that their AI now finds them in their brain, and that a key added later is listed the same way. Called by /brain:start: hand back to it.
+One or two lines: how many keys are listed, what was described, what waits for their answer. Then that their AI now finds them in their brain, and that a key added later is listed the same way. Called by /brain:start-brain: hand back to it.
 
 A key removed from the vault on purpose leaves the list with `keys.mjs forget <NAME>` (it refuses a key the vault still has).

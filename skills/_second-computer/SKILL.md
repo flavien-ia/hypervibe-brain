@@ -1,12 +1,12 @@
 ---
 name: _second-computer
-description: Internal - a brain that lives on several computers, kept in sync through its private online copy - fetches it on a computer that receives it, asks whether another computer still has it and which one runs it, sets the synchronisation on each, and repairs it when something is off (the person says "synchronise my brain with my other computer"). Called by /brain:start and /brain:status. Not meant to be invoked directly by users.
+description: Internal - a brain that lives on several computers, kept in sync through its private online copy - fetches it on a computer that receives it, asks whether another computer still has it and which one runs it, sets the synchronisation on each, and repairs it when something is off (the person says "synchronise my brain with my other computer"). Called by /brain:start-brain and /brain:status. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
 # /brain:_second-computer - One brain, several computers
 
-The person never calls this skill: on a computer that receives their brain they install the plugin and run `/brain:start`, which finds the brain and hands over here. It also serves on a computer that already has the brain, when they ask to synchronise it or when the synchronisation is off.
+The person never calls this skill: on a computer that receives their brain they install the plugin and run `/brain:start-brain`, which finds the brain and hands over here. It also serves on a computer that already has the brain, when they ask to synchronise it or when the synchronisation is off.
 
 ## Communication
 - Reply in the person's language. Plain words: "your laptop gets the brain, and what you write on one appears on the other", never "a rebase" or "a fast-forward".

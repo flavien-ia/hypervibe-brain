@@ -1,6 +1,6 @@
 // preflight.mjs - Before a brain is created, is there one already? (2026-11-23)
 //
-// The first thing /brain:start does, before the computer and before the
+// The first thing /brain:start-brain does, before the computer and before the
 // brain: a person who already has a brain (on another computer, in a folder of
 // this one that the settings forgot, on their GitHub) must never end up with a
 // second, empty one beside it. This only LOOKS, and writes nothing:
@@ -152,7 +152,7 @@ function github() {
  */
 export function preflight({ github: withGithub = true } = {}) {
   const problem = userConfigProblem();
-  if (problem) return { ok: false, error: `the settings of this computer (${fwd(join(HOME, ".hypervibe-brain", "config.json"))}) cannot be read (${problem}): repair that file by hand (nothing was written over it), then run /brain:start again` };
+  if (problem) return { ok: false, error: `the settings of this computer (${fwd(join(HOME, ".hypervibe-brain", "config.json"))}) cannot be read (${problem}): repair that file by hand (nothing was written over it), then run /brain:start-brain again` };
   const named = userConfig().brain;
   let active = null;
   if (hasBrain()) {

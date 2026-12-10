@@ -32,9 +32,9 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/prereqs.mjs" --json
 
 Keep `os` (`windows`, `mac` or `linux`): several explanations below depend on it.
 
-- `ready` is false: the computer is not ready. Invoke `/brain:start` first, then come back.
+- `ready` is false: the computer is not ready. Invoke `/brain:start-brain` first, then come back.
 - `brain` is not null: a brain exists. Run `node "${CLAUDE_SKILL_DIR}/../../scripts/status.mjs" --json`, say where it stands in two sentences ("your brain has 42 notes, fed by your mail and your writing folder; the online backup is not set up yet"), and **resume at the step `stage` names** (it is the number of the next step to do: `stage: 2`, set by the creation itself, means the brain exists and Step 2 goes on with its first notes). Never redo a step unasked.
-- The person already has a brain folder that is not active here (restored, cloned from another computer): `node "${CLAUDE_SKILL_DIR}/../../scripts/adopt.mjs" --dir "<folder>"`, then resume. Called on its own, before creating anything, look for one as `/brain:start` does (`node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" preflight`, its part 0): a brain found in a folder of this computer is adopted, one found on their GitHub is their brain arriving on this computer (`/brain:_second-computer`, as the start does). Never a second brain beside the first.
+- The person already has a brain folder that is not active here (restored, cloned from another computer): `node "${CLAUDE_SKILL_DIR}/../../scripts/adopt.mjs" --dir "<folder>"`, then resume. Called on its own, before creating anything, look for one as `/brain:start-brain` does (`node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" preflight`, its part 0): a brain found in a folder of this computer is adopted, one found on their GitHub is their brain arriving on this computer (`/brain:_second-computer`, as the start does). Never a second brain beside the first.
 - Otherwise, present the path in five lines, then start Step 1:
 
 > 1. We decide together what your brain is for and what it holds (about ten minutes).
@@ -124,7 +124,7 @@ Then ask the brain, through the `brain_search` tool of the brain MCP server, for
 
 **Gate 2: the search finds one of their notes.** Show them: it is the first time they see their brain answer. Set `stage` to 3.
 
-**Called by `/brain:start`, stop here and hand back.** The start builds the brain part after part, in its own order: after the brain itself come the tools that feed it (Step 3's sources, the live reading), then the knowledge that comes in, the executive floor, and the life of the brain (the routines). It calls you again at its end for Steps 4 and 5; then the sources, the live reading and the routines are already settled: say so in one line each, never ask them again, and go through what is left.
+**Called by `/brain:start-brain`, stop here and hand back.** The start builds the brain part after part, in its own order: after the brain itself come the tools that feed it (Step 3's sources, the live reading), then the knowledge that comes in, the executive floor, and the life of the brain (the routines). It calls you again at its end for Steps 4 and 5; then the sources, the live reading and the routines are already settled: say so in one line each, never ask them again, and go through what is left.
 
 ## Step 3 - The sources
 
@@ -156,7 +156,7 @@ Present them by family, each in one sentence of what it brings, and let the pers
 > - `/brain:live`: see your brain live, in a window of its own (already on since the creation).
 >
 > **Extend it**
-> - The same brain on another computer (a laptop), kept in sync: install the plugin there and run `/brain:start`, it finds your brain.
+> - The same brain on another computer (a laptop), kept in sync: install the plugin there and run `/brain:start-brain`, it finds your brain.
 > - `/brain:add-cloud`: your brain readable from the cloud, by the online agents you give a key to.
 
 Before `/brain:add-routines`, run a first review together (`/brain:review`) and read the report: it shows concretely what the weekly review brings, and the person decides with that in mind.
@@ -165,7 +165,7 @@ For each module declined, one sentence: its skill adds it whenever they want. Th
 
 **Gate 5: each module is added or knowingly declined.** Set `stage` to 6: the brain is built. End with the reflex to keep: whenever they say "note this", "keep this idea", it is `/brain:capture`; have them try it once, right now.
 
-**Then hand back to `/brain:start`**, whether it called you or not: it reads where the start stands and goes on with the part that is left (the tools that feed the brain, the knowledge that comes in, each block counted and its cost said before it begins, the executive floor, the life of the brain). If they stop here, say that `/brain:start` picks it up whenever they want.
+**Then hand back to `/brain:start-brain`**, whether it called you or not: it reads where the start stands and goes on with the part that is left (the tools that feed the brain, the knowledge that comes in, each block counted and its cost said before it begins, the executive floor, the life of the brain). If they stop here, say that `/brain:start-brain` picks it up whenever they want.
 
 ## The rules that do not bend
 

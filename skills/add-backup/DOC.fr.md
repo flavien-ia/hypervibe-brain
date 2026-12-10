@@ -7,7 +7,7 @@ Protège votre brain contre la perte : **une copie privée en ligne sur GitHub**
 - Votre brain n'existe que sur votre ordinateur et vous ne voulez pas le perdre en cas de panne, de vol ou de casse
 - Vous voulez pouvoir revenir à une version passée d'une fiche
 - Vous voulez une archive complète hors ligne, qui ne dépend d'aucun compte
-- Vous préparez l'installation du brain sur un second ordinateur (l'autre ordinateur récupère le brain depuis sa copie en ligne, avec `/brain:start`)
+- Vous préparez l'installation du brain sur un second ordinateur (l'autre ordinateur récupère le brain depuis sa copie en ligne, avec `/brain:start-brain`)
 
 ## Comment ça se passe
 

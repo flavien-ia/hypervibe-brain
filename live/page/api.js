@@ -201,7 +201,7 @@ export const getUsage = (since) => get("/api/usage", { since });
 export const getJudges = (since) => get("/api/judges", { since });
 /** What this brain still lacks (no source, the hub off...), for the empty states. @returns {Promise<SetupResponse>} */
 export const getSetup = () => get("/api/setup");
-/** Where the building of the brain stands, while /brain:start goes on. @returns {Promise<import("../contract.d.ts").StartResponse>} */
+/** Where the building of the brain stands, while /brain:start-brain goes on. @returns {Promise<import("../contract.d.ts").StartResponse>} */
 export const getStart = () => get("/api/start");
 /** Adds or removes one pattern of what a judge never reads. @param {string} source the judge @param {"add" | "remove"} action @param {string} pattern @returns {Promise<ExcludeResponse>} */
 export const excludePattern = (source, action, pattern) => post("/api/exclude", { source, [action]: pattern });

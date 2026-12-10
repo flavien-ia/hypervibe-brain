@@ -4,13 +4,13 @@ The guided construction of your second brain, one step at a time: the decisions,
 
 ## When to use it
 
-- After `/brain:start`, to create your brain.
+- After `/brain:start-brain`, to create your brain.
 - To resume an interrupted construction: Claude says where the brain stands in two sentences and picks up at the next step, without redoing anything.
 - When you already have a brain folder (restored, or coming from another computer) that is not active here yet: Claude attaches it, then resumes.
 
 ## How it goes
 
-1. **Starting point**: Claude checks that the computer is ready (otherwise it goes through `/brain:start` first), then presents the path in five lines.
+1. **Starting point**: Claude checks that the computer is ready (otherwise it goes through `/brain:start-brain` first), then presents the path in five lines.
 2. **The decisions**: the most important step, about ten minutes of questions asked one at a time.
   - Why this brain: what you expect from it, in one or two sentences.
   - Your domains: the 3 to 8 big areas of your life and work. Every note will carry one or two.
@@ -25,7 +25,7 @@ The guided construction of your second brain, one step at a time: the decisions,
   - Protect: `/brain:add-backup`.
   - Make it live: `/brain:add-routines`, after a first review done together with `/brain:review`.
   - Use it better: `/brain:add-embeddings`, `/brain:viz` and `/brain:live` (already on since the creation).
-  - Extend: `/brain:add-cloud`; and for the same brain on another computer, the plugin installed there and `/brain:start`.
+  - Extend: `/brain:add-cloud`; and for the same brain on another computer, the plugin installed there and `/brain:start-brain`.
 
 ## What it creates for you
 
@@ -38,7 +38,7 @@ The guided construction of your second brain, one step at a time: the decisions,
 
 ## Prerequisites
 
-- A computer that is ready: `/brain:start` takes care of it
+- A computer that is ready: `/brain:start-brain` takes care of it
 - Ten to fifteen minutes ahead of you for the decisions
 - A location that is not inside a synchronised folder (see below)
 

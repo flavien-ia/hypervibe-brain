@@ -1,6 +1,6 @@
 ---
 name: _alert-channel
-description: Internal - chooses with a person how their second brain reaches them by email (the alert when an evening save failed or a background Claude is down, and the weekly letter), sets that channel up and sends a test. Called by /brain:start and /brain:add-routines. Not meant to be invoked directly by users.
+description: Internal - chooses with a person how their second brain reaches them by email (the alert when an evening save failed or a background Claude is down, and the weekly letter), sets that channel up and sends a test. Called by /brain:start-brain and /brain:add-routines. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 

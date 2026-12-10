@@ -1,12 +1,12 @@
 ---
 name: _catch-up
-description: Internal - the first big session of a second brain. Counts what already exists (the person's writings, what their AI remembers of them, their recent conversations with Claude, the documents of their watched folders, the people of their mail), gives an estimate of the cost of each block, lets them choose what comes in now, later or never, then brings them in one source at a time, each to its end, with a check a program makes before the next one opens. Can be stopped and resumed. Called by /brain:start. Not meant to be invoked directly by users.
+description: Internal - the first big session of a second brain. Counts what already exists (the person's writings, what their AI remembers of them, their recent conversations with Claude, the documents of their watched folders, the people of their mail), gives an estimate of the cost of each block, lets them choose what comes in now, later or never, then brings them in one source at a time, each to its end, with a check a program makes before the next one opens. Can be stopped and resumed. Called by /brain:start-brain. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
 # The first big session
 
-The knowledge, the fourth part of `/brain:start` (2026-11-23): the brain itself is there, and the tools that feed it. It is nearly empty. This session brings in what already exists, one source at a time. Nothing is read before its cost has been said and agreed, and nothing is said to be in before a program has counted it.
+The knowledge, the fourth part of `/brain:start-brain` (2026-11-23): the brain itself is there, and the tools that feed it. It is nearly empty. This session brings in what already exists, one source at a time. Nothing is read before its cost has been said and agreed, and nothing is said to be in before a program has counted it.
 
 ## Communication
 - Reply in the person's language. Numbers as a person says them ("about forty conversations", "six million tokens"), never a raw figure of nine digits.
@@ -125,7 +125,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/contacts.mjs" months
 
 - **A writing**: its ledger is closed (`closed`), with `left: 0`, or with `leftUnread` and the person's words. A ledger still open is a writing still to finish.
 - **What their AI remembers**: every ledger named `memory-...` is closed, and `memory` is `done` in the state. What its readers set aside or found doubtful has been shown to the person (`/brain:_memory` does it).
-- **Conversations, documents**: `waiting` at 0 means the pile is read through. While it is not, the block is `running`: say how many wait and when the cap lets them through, and come back to it (`/brain:start` brings them here again). `unread` in the report names what was left aside: tell the person, they may open those themselves.
+- **Conversations, documents**: `waiting` at 0 means the pile is read through. While it is not, the block is `running`: say how many wait and when the cap lets them through, and come back to it (`/brain:start-brain` brings them here again). `unread` in the report names what was left aside: tell the person, they may open those themselves.
 - **The people of their mail**: `decided` true and `left` at 0. With `decided` false no period was chosen and no month was read: the block is still to do, whatever `left` says.
 
 A check that does not pass is not an obstacle to hide: it is what is left to do, and it is said as such. What it writes enters as seeds and as dated facts with their source, never over their own text, and everything can be undone. `node "${CLAUDE_SKILL_DIR}/../../scripts/judge.mjs" report` says what was read and written since yesterday; the weekly review tells the whole week, with its cost.
@@ -134,8 +134,8 @@ A check that does not pass is not an obstacle to hide: it is what is left to do,
 
 - **Stop a background block**: `node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" pause <conversations|documents>`. Its pile waits. `resume` goes on from where it was. To give up what is left unread: `node "${CLAUDE_SKILL_DIR}/../../scripts/judge.mjs" catch-up <judge> drop`, which leaves it unread for good.
 - **Go faster**: raise the cap for these days (`/brain:_limits`), or `node "${CLAUDE_SKILL_DIR}/../../scripts/judge.mjs" now <judge>`, which reads for one cycle past the cap.
-- **Come back another day**: `/brain:start` reads the state and brings them back here, to what is left. Nothing done is done twice: a conversation or a document already read is never read again, a writing ticked in `SOURCES.md` is never brought in again.
+- **Come back another day**: `/brain:start-brain` reads the state and brings them back here, to what is left. Nothing done is done twice: a conversation or a document already read is never read again, a writing ticked in `SOURCES.md` is never brought in again.
 
 ## End
 
-A short checklist, with the figures the checks gave, not an impression: each source with what was counted, what came in, what was set aside and why, what is left (in, being read with how many still wait, kept for later, never). Then the one thing to expect next: when the background reading will have finished, and that the weekly review will say what it brought. Hand back to `/brain:start`.
+A short checklist, with the figures the checks gave, not an impression: each source with what was counted, what came in, what was set aside and why, what is left (in, being read with how many still wait, kept for later, never). Then the one thing to expect next: when the background reading will have finished, and that the weekly review will say what it brought. Hand back to `/brain:start-brain`.

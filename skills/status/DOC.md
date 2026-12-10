@@ -12,14 +12,14 @@ Tells you where your brain stands in a few numbers: how many notes, in what stat
 
 ## How it goes
 
-1. **The reading**: Claude queries the brain and its automatic tasks. If there is no brain on this computer yet, it says so, offers `/brain:start`, and stops there.
+1. **The reading**: Claude queries the brain and its automatic tasks. If there is no brain on this computer yet, it says so, offers `/brain:start-brain`, and stops there.
   - What needs you is said before any number: a Claude that reads in the background and can no longer work (which one, since when, the likely cause in plain words), or an alert of the week. Claude then offers to repair it at once.
 2. **The brain**: the number of notes, how many are seeds and how many are trusted, and your domains with the number of notes in each. A domain left empty is pointed out. When many seeds wait, Claude reminds you how they are validated: in the live view (the "Seeds" filter, then the "Validate" button on each note), or by telling Claude which note is right.
 3. **Its health**: errors (there must be zero), warnings, and whether search by meaning is on or off.
 4. **Its safety**: whether it is saved online or only on this computer, the date of the last save, and the files not saved yet.
 5. **Its life**: the evening save (set up or not, its last run and the result) and the weekly review (set up or not, its last report).
 6. **What feeds it and what it does**: the sources that are on (mail and calendar, work with Claude, watched folders) and the modules in place (online copy, cold copy, search by meaning, map), in plain words.
-7. **Its start**: if the start was not carried through to the end, Claude tells you which part it is in (the brain itself, the tools that feed it, the knowledge that comes in, your skills and guards, the routines) and which step comes next. `/brain:start` picks it up from there.
+7. **Its start**: if the start was not carried through to the end, Claude tells you which part it is in (the brain itself, the tools that feed it, the knowledge that comes in, your skills and guards, the routines) and which step comes next. `/brain:start-brain` picks it up from there.
 8. **The recommendation**: one sentence, one action, and the offer to do it now.
 
 ## What it creates for you
@@ -40,7 +40,7 @@ An error in a note prevents the brain from updating its index, and therefore its
 {{/callout}}
 
 {{callout:tip|The order Claude recommends in}}
-Always the same: fix errors, repair a background reading that is down or a source in trouble, go on with the start where it stands (`/brain:start`), protect the brain (`/brain:add-backup`), set up the automatic tasks (`/brain:add-routines`), add a source (`/brain:sources`) or bring in a piece of writing (`/brain:ingest`), then search by meaning (`/brain:add-embeddings`).
+Always the same: fix errors, repair a background reading that is down or a source in trouble, go on with the start where it stands (`/brain:start-brain`), protect the brain (`/brain:add-backup`), set up the automatic tasks (`/brain:add-routines`), add a source (`/brain:sources`) or bring in a piece of writing (`/brain:ingest`), then search by meaning (`/brain:add-embeddings`).
 {{/callout}}
 
 {{callout:warning|What is said first}}

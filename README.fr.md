@@ -30,9 +30,9 @@ Il faut Claude Code (l'app de bureau ou la ligne de commande). Node 22.16+ et gi
 
 **Depuis un zip, dans l'app Claude (le plus simple)** : prenez le fichier `hypervibe-brain-<version>.zip` de la dernière version publiée, sur [hypervibe.fr/brain](https://hypervibe.fr/brain) (le même fichier est joint à chaque [version du dépôt](https://github.com/flavien-ia/hypervibe-brain/releases/latest)). Sans le décompresser, ouvrez **Personnalisation > Plugins**, choisissez **Téléverser un plugin** et donnez-lui le fichier zip. Aucune commande à taper.
 
-**Pour mettre à jour**, quelle que soit l'installation : **`/brain:update`**.
+**Pour mettre à jour**, quelle que soit l'installation : **`/brain:update-brain`**.
 
-Puis, dans une nouvelle session : **`/brain:start`**. Elle guide tout le démarrage et reprend là où vous vous étiez arrêté ; les skills ci-dessous se lancent ensuite chacune séparément.
+Puis, dans une nouvelle session : **`/brain:start-brain`**. Elle guide tout le démarrage et reprend là où vous vous étiez arrêté ; les skills ci-dessous se lancent ensuite chacune séparément.
 
 ## Les skills
 
@@ -40,7 +40,7 @@ Puis, dans une nouvelle session : **`/brain:start`**. Elle guide tout le démarr
 
 | Skill | Ce qu'elle fait |
 |---|---|
-| `/brain:start` | Tout le démarrage, partie après partie, repris là où vous vous étiez arrêté : la recherche d'un brain que vous avez déjà (ici ou sur votre GitHub : sur un autre ordinateur, vous installez le plugin et vous lancez ceci, et il ramène votre brain et ce que votre IA avait), l'ordinateur mis en état, le brain lui-même avec sa vue en direct, les outils qui le nourrissent, puis le savoir qui existe déjà, chaque bloc compté et son coût annoncé avant de commencer, vos skills et vos garde-fous, et les routines qui le font vivre. |
+| `/brain:start-brain` | Tout le démarrage, partie après partie, repris là où vous vous étiez arrêté : la recherche d'un brain que vous avez déjà (ici ou sur votre GitHub : sur un autre ordinateur, vous installez le plugin et vous lancez ceci, et il ramène votre brain et ce que votre IA avait), l'ordinateur mis en état, le brain lui-même avec sa vue en direct, les outils qui le nourrissent, puis le savoir qui existe déjà, chaque bloc compté et son coût annoncé avant de commencer, vos skills et vos garde-fous, et les routines qui le font vivre. |
 | `/brain:create` | La construction guidée, comme le `/bootstrap` d'Hypervibe : les décisions, la création et les premières fiches, les sources, puis les modules que vous voulez. Reprend là où on s'était arrêté. |
 | `/brain:sources` | Ce qui nourrit le brain : vos mails et votre agenda, les dossiers où vous travaillez, votre travail avec Claude, vos écrits existants, et des sources bien à vous, définies avec vous. |
 | `/brain:contacts` | Un annuaire des personnes avec qui vous échangez par email, interrogeable dans chaque conversation ; seules celles qui comptent deviennent des fiches. |
@@ -48,7 +48,7 @@ Puis, dans une nouvelle session : **`/brain:start`**. Elle guide tout le démarr
 | `/brain:capture` | Capturer une pensée, classée tout de suite (cherche d'abord, ne duplique jamais). |
 | `/brain:review` | La revue de la semaine : les nouveautés, ce que les sources ont apporté, les promotions, les orphelines, des liens proposés. |
 | `/brain:status` | Où en est le brain, ce qui a besoin de vous en premier (une alerte, une lecture en arrière-plan en panne), et la prochaine étape utile. |
-| `/brain:update` | Met le plugin à jour avec la dernière version publiée, et la sauvegarde du soir avec lui. |
+| `/brain:update-brain` | Met le plugin à jour avec la dernière version publiée, et la sauvegarde du soir avec lui. |
 | `/brain:executive` | Ce que votre IA sait faire : vos propres skills et les garde-fous (hooks) qui les encadrent, rangés dans le brain à côté de ce qu'il sait, pour qu'un autre ordinateur ou une autre IA les retrouve. Claude Code appelle toujours chaque skill par sa `/commande` ; un garde-fou est verrouillé contre les écritures de l'IA. |
 
 **Les modules**, proposés à la fin de `/brain:create`, ou ajoutés quand vous voulez :

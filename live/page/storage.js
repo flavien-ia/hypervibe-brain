@@ -5,7 +5,7 @@
 //   brain-live:lang              the language of the last visit ("fr", "en")
 //   brain-live:filters           the filters box: "open" or "closed"
 //   brain-live:activity-folded   the activity panel: "1" folded, "0" open
-//   brain-live:build-folded      the panel of the building, during /brain:start: "1" folded
+//   brain-live:build-folded      the panel of the building, during /brain:start-brain: "1" folded
 //   brain-live:build-hidden      the start whose panel the person hid (when it began): a new start shows it again
 //   brain-live:layers            what is ticked in the filters box, as JSON:
 //                                { [the control's id, or "nature-<nature>"]: checked or value }

@@ -186,7 +186,7 @@ const textOf = (name) => {
 {
   // The rhythm of the sources is the half hour, a watched folder is read to
   // its bottom, the first big session has five blocks, the app is "Second
-  // Brain", and the skills are /brain:create and /brain:start.
+  // Brain", and the skills are /brain:create and /brain:start-brain.
   const GONE = [
     [/fifteen minutes/i, "fifteen minutes"],
     [/quart d['’]heure/i, "quart d'heure"],
@@ -226,23 +226,23 @@ const textOf = (name) => {
   const skill = (n, f = "SKILL.md") => read(join(SKILLS, n, f));
   const says = [
     ["1: the directory is listed by tier", /contacts\.mjs" list --tier 2/.test(skill("contacts")) && !/the list from `stats`/.test(skill("contacts"))],
-    ["2: a missing git identity goes to /brain:_computer", /identity: null[^\n]*\/brain:_computer/.test(skill("create")) && !/`\/brain:start`, Step 3/.test(skill("create"))],
+    ["2: a missing git identity goes to /brain:_computer", /identity: null[^\n]*\/brain:_computer/.test(skill("create")) && !/`\/brain:start-brain`, Step 3/.test(skill("create"))],
     ["3: --from is required with brevo and resend", !/\[--from/.test(skill("_alert-channel")) && /--channel <brevo\|resend> --to <their address> --from/.test(skill("_alert-channel"))],
     ["4: the period of the directory is this month and the three before it", /this month and the three before it/.test(skill("contacts")) && !/last three months/.test(skill("contacts")) && !/last three months/.test(skill("contacts", "DOC.md")) && !/trois derniers mois/.test(skill("contacts", "DOC.fr.md"))],
     ["6: the standard sources look every half hour, and the judge reads in the same pass", /every half hour/.test(skill("_live-sources")) && /in the same pass/.test(skill("_live-sources"))],
-    ["8: the documentation of the start names the memory block and the page", /what Claude already remembers of you/.test(skill("start", "DOC.md")) && /page in your browser/.test(skill("start", "DOC.md")) && /ce que Claude retient déjà de vous/.test(skill("start", "DOC.fr.md")) && /dans votre navigateur une page/.test(skill("start", "DOC.fr.md"))],
+    ["8: the documentation of the start names the memory block and the page", /what Claude already remembers of you/.test(skill("start-brain", "DOC.md")) && /page in your browser/.test(skill("start-brain", "DOC.md")) && /ce que Claude retient déjà de vous/.test(skill("start-brain", "DOC.fr.md")) && /dans votre navigateur une page/.test(skill("start-brain", "DOC.fr.md"))],
     ["11: the background program looks every half hour", /every half hour/.test(skill("add-routines")) && !/every few minutes/.test(skill("add-routines"))],
     ["13: the brain's own documents name the ledger and the seven tools", ["en", "fr"].every((l) => /brain_fetch/.test(read(join(ROOT, "templates", "brain", l, "CLAUDE.md"))) && /brain_contact/.test(read(join(ROOT, "templates", "brain", l, "CLAUDE.md")))) && /ledger/.test(read(join(ROOT, "templates", "brain", "en", "SOURCES.md"))) && /registre/.test(read(join(ROOT, "templates", "brain", "fr", "SOURCES.md")))],
     ["14: declining the routines is recorded", /start\.mjs" mark routines declined/.test(skill("add-routines"))],
-    ["15: the token can be postponed", /start\.mjs" mark token later/.test(skill("_judge-token")) && /mark token later/.test(skill("start"))],
+    ["15: the token can be postponed", /start\.mjs" mark token later/.test(skill("_judge-token")) && /mark token later/.test(skill("start-brain"))],
     ["16: the construction resumes at the step its stage names", /resume at the step `stage` names/.test(skill("create")) && !/resume at the step after `stage`/.test(skill("create"))],
-    ["17: the proof of reading is given to an older installation", /"proof": true/.test(skill("_live-sources")) && /"proof": true/.test(skill("update"))],
-    ["18: a second computer does not go through the whole start", /user-invocable: false/.test(skill("_second-computer")) && /install the plugin and run `\/brain:start`/.test(skill("_second-computer")) && /isRunner: false/.test(skill("start")) && /runner: false/.test(skill("status"))],
+    ["17: the proof of reading is given to an older installation", /"proof": true/.test(skill("_live-sources")) && /"proof": true/.test(skill("update-brain"))],
+    ["18: a second computer does not go through the whole start", /user-invocable: false/.test(skill("_second-computer")) && /install the plugin and run `\/brain:start-brain`/.test(skill("_second-computer")) && /isRunner: false/.test(skill("start-brain")) && /runner: false/.test(skill("status"))],
     ["19: the skills say what replaces the slots of SOURCES.md", /\{\{SOURCES\}\}/.test(skill("_writings")) && /No `\{\{\.\.\.\}\}` may be left/.test(skill("create"))],
     ["20: the cost of a first writing is said before it is read", /start\.mjs" count/.test(skill("_writings")) && /before the batch/.test(skill("ingest"))],
     ["21: the directory is in when a period was decided and no month is left", (skill("_catch-up").match(/decided/g) ?? []).length >= 3],
     ["22: Linux has its line to install the GitHub tool", /apt install gh/.test(skill("_computer")) && /apt install gh/.test(skill("add-backup"))],
-    ["the judges' token lives outside the vault, and the skills say why", ["_judge-token", "_repair-judge", "_live-sources", "start"].every((n) => /closes itself after a few hours/.test(skill(n))) && /keep-outside/.test(skill("_judge-token")) && !/stores the new one there and removes the file/.test(skill("_judge-token"))],
+    ["the judges' token lives outside the vault, and the skills say why", ["_judge-token", "_repair-judge", "_live-sources", "start-brain"].every((n) => /closes itself after a few hours/.test(skill(n))) && /keep-outside/.test(skill("_judge-token")) && !/stores the new one there and removes the file/.test(skill("_judge-token"))],
     ["a closed vault puts a source on hold, and the skills say it is not a breakdown", ["sources", "_own-source", "_mail-calendar", "status", "live"].every((n) => /not a breakdown|not in trouble/.test(skill(n))) && ["sources", "_own-source", "_mail-calendar", "status", "live"].every((n) => /small key/.test(skill(n))) && /petite clé/.test(read(join(ROOT, "docs", "rythme.md")))],
     ["a seed is validated from the live view or by promote.mjs, and the skills say so", ["live", "review", "capture", "status"].every((n) => /promote\.mjs" --note <slug>/.test(skill(n)) && /"Validate"/.test(skill(n))) && ["en", "fr"].every((l) => /Validate|Valider/.test(read(join(ROOT, "templates", "brain", l, "BRAIN.md"))) && /Validate|Valider/.test(read(join(ROOT, "templates", "brain", l, "CLAUDE.md"))))],
   ];

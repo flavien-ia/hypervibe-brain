@@ -10,7 +10,7 @@
  */
 export function instructionsFor(name, summary = "") {
   if (!name) {
-    return "Hypervibe Brain is installed but no second brain is set up on this computer yet. If the person talks about a second brain, notes to keep or ideas to remember, suggest /brain:start (checks the prerequisites) then /brain:create.";
+    return "Hypervibe Brain is installed but no second brain is set up on this computer yet. If the person talks about a second brain, notes to keep or ideas to remember, suggest /brain:start-brain (checks the prerequisites) then /brain:create.";
   }
   return [
     `${name} has a second brain: their ideas, projects, the people who matter to them, their publications and decisions, as linked notes.`,

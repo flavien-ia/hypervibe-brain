@@ -17,7 +17,7 @@
 //   /                     the page (page/)
 //   /api/ping             who answers, for which brain, and from which copy of the plugin
 //   /api/setup            what this brain still lacks (no source, the hub off...)
-//   /api/start            where the building of the brain stands, while /brain:start goes on
+//   /api/start            where the building of the brain stands, while /brain:start-brain goes on
 //   /api/vocabulary       the brain's language, domains and types
 //   /api/map              the notes and their links, from the plugin's index
 //   /api/territories      the territories of meaning (territories.mjs)
@@ -2014,7 +2014,7 @@ function readSetup() {
 
 // ---------------------------------------------------------------- the building of the brain
 
-// THE START, WHILE IT GOES ON (2026-11-23). /brain:start opens the view in its
+// THE START, WHILE IT GOES ON (2026-11-23). /brain:start-brain opens the view in its
 // second part and keeps it open for the rest: the page shows a panel of the
 // building (page/build.js), from the plugin's own `start.mjs state` (which says
 // whether a start is really going on: `underway`, lately used), trimmed

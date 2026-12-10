@@ -30,9 +30,9 @@ Requirements: Claude Code (desktop app or CLI). Node 22.16+ and git are checked,
 
 **From a zip, in the Claude app (the simplest)**: take the file `hypervibe-brain-<version>.zip` from [hypervibe.fr/brain](https://hypervibe.fr/brain) (the same file comes with each [release of the repository](https://github.com/flavien-ia/hypervibe-brain/releases/latest)). Without unzipping it, open **Customize > Plugins**, choose **Upload a plugin** and give it the zip file. No command to type.
 
-**To update**, whatever the install: **`/brain:update`**.
+**To update**, whatever the install: **`/brain:update-brain`**.
 
-Then, in a new session: **`/brain:start`**. It guides the whole start and resumes where you stopped; the skills below can each be run on their own afterwards.
+Then, in a new session: **`/brain:start-brain`**. It guides the whole start and resumes where you stopped; the skills below can each be run on their own afterwards.
 
 ## The skills
 
@@ -40,7 +40,7 @@ Then, in a new session: **`/brain:start`**. It guides the whole start and resume
 
 | Skill | What it does |
 |---|---|
-| `/brain:start` | The whole start, part after part, picked up where you left off: a look for a brain you already have (here or on your GitHub: on another computer you install the plugin and run this, and it brings your brain and what your AI had), this computer made ready, the brain itself with its live view, the tools that feed it, then the knowledge that already exists, each block counted and its cost said before it begins, your skills and guards, and the routines that keep it alive. |
+| `/brain:start-brain` | The whole start, part after part, picked up where you left off: a look for a brain you already have (here or on your GitHub: on another computer you install the plugin and run this, and it brings your brain and what your AI had), this computer made ready, the brain itself with its live view, the tools that feed it, then the knowledge that already exists, each block counted and its cost said before it begins, your skills and guards, and the routines that keep it alive. |
 | `/brain:create` | The guided construction, like Hypervibe's `/bootstrap`: the decisions, the creation and first notes, the sources, then the modules you want. Resumes where you left off. |
 | `/brain:sources` | What feeds the brain: your mail and calendar, the folders you work in, your work with Claude, your existing writings, and sources of your own, defined with you. |
 | `/brain:contacts` | A directory of the people you exchange with by email, searchable in every conversation; only those who matter become notes. |
@@ -49,7 +49,7 @@ Then, in a new session: **`/brain:start`**. It guides the whole start and resume
 | `/brain:review` | The weekly review: what is new, what the sources brought, promotions, orphans, proposed links. |
 | `/brain:executive` | What your AI knows how to do: your own skills and the guards (hooks) that frame them, kept in the brain next to what it knows, so that another computer or another AI finds them. Claude Code still calls each skill by its `/name`; a guard is locked against the AI's writes. |
 | `/brain:status` | Where the brain stands, what needs you first (an alert, a background reading that is down), and the next useful step. |
-| `/brain:update` | Brings the plugin to its latest published version, and the evening save with it. |
+| `/brain:update-brain` | Brings the plugin to its latest published version, and the evening save with it. |
 
 **The modules**, proposed at the end of `/brain:create`, or added whenever you want:
 

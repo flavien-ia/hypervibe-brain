@@ -1,4 +1,4 @@
-# /brain:start
+# /brain:start-brain
 
 The start of your second brain, from a computer that has nothing yet to a brain that already knows your work. Claude builds it part after part: each part is set up then filled before the next one begins, and it picks up where you left off, the same day or a month later. You type nothing: Claude does everything and shows its progress as a short checklist.
 
@@ -32,7 +32,7 @@ The start of your second brain, from a computer that has nothing yet to a brain 
   - Conversations and documents are read in the background, a few at a time, over as many days as it takes: the start goes on meanwhile, and the notes arrive on the map as they are written.
 6. **The executive floor**: your own skills and the guards that frame them, left in Claude Code's folders, are kept in your brain with `/brain:executive`, and Claude finds them as before. If you have none, Claude says nothing of it. In the view, the crown of the harnesses appears.
 7. **The life of the brain**: the alert, which tells you the same day when something goes wrong (with a test email so that you see where it arrives), then the evening save and the weekly review, set up with `/brain:add-routines`. The last modules of the creation are then offered, such as the online copy or the search by meaning. On the ring of the view, each tool then shows when it runs next.
-8. **Stopping and coming back**: you can stop at any moment. What is done stays done, what you kept for later waits, and `/brain:start` takes it up from there.
+8. **Stopping and coming back**: you can stop at any moment. What is done stays done, what you kept for later waits, and `/brain:start-brain` takes it up from there.
 
 ## What it creates for you
 
@@ -50,7 +50,7 @@ The start of your second brain, from a computer that has nothing yet to a brain 
 
 - Claude Code (the desktop app or the command line), with the Hypervibe Brain plugin installed
 - An internet connection, for the installations
-- On Windows: Windows' app installer ("App Installer", free in the Microsoft Store). If it is missing, Claude tells you, you install it, then you run `/brain:start` again.
+- On Windows: Windows' app installer ("App Installer", free in the Microsoft Store). If it is missing, Claude tells you, you install it, then you run `/brain:start-brain` again.
 - On a Mac: your Mac's password, which the installers will ask for
 - To find a brain on GitHub: the GitHub command-line program, connected to your account (optional: without it, Claude asks you the question)
 - For the live reading only: a Claude subscription, and the Claude command-line program, which Claude helps you install if it is missing
@@ -58,7 +58,7 @@ The start of your second brain, from a computer that has nothing yet to a brain 
 ## Tips
 
 {{callout:warning|After an installation, really quit the app}}
-The Claude app only looks for Node when it starts. If Claude cannot reach the brain, it asks you to quit the app completely (on a Mac: the Claude menu, Quit, not just closing the window), to open it again, then to run `/brain:start` again.
+The Claude app only looks for Node when it starts. If Claude cannot reach the brain, it asks you to quit the app completely (on a Mac: the Claude menu, Quit, not just closing the window), to open it again, then to run `/brain:start-brain` again.
 {{/callout}}
 
 {{callout:info|On a Mac, prefer the official Node installer}}
@@ -74,5 +74,5 @@ Reading a conversation or a document uses about 100,000 to 200,000 tokens of you
 {{/callout}}
 
 {{callout:tip|You can stop at any moment}}
-Answering "later" loses nothing. Every step and every block can wait, and `/brain:start` always begins by telling you where you stand.
+Answering "later" loses nothing. Every step and every block can wait, and `/brain:start-brain` always begins by telling you where you stand.
 {{/callout}}

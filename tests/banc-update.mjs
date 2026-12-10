@@ -89,7 +89,7 @@ function zip(files) {
 
 const plugin = (version, extra = {}, name = "brain") => ({
   ".claude-plugin/plugin.json": JSON.stringify({ name, version }),
-  "skills/update/SKILL.md": "update",
+  "skills/update-brain/SKILL.md": "update",
   "scripts/update.mjs": "// new",
   "templates/brain/BRAIN.md": "template",
   ...extra,
@@ -400,9 +400,9 @@ try {
   }
 
   console.log("\nWhat the skill says");
-  const skill = readFileSync(join(HERE, "..", "skills", "update", "SKILL.md"), "utf8");
-  const doc = readFileSync(join(HERE, "..", "skills", "update", "DOC.md"), "utf8");
-  const docFr = readFileSync(join(HERE, "..", "skills", "update", "DOC.fr.md"), "utf8");
+  const skill = readFileSync(join(HERE, "..", "skills", "update-brain", "SKILL.md"), "utf8");
+  const doc = readFileSync(join(HERE, "..", "skills", "update-brain", "DOC.md"), "utf8");
+  const docFr = readFileSync(join(HERE, "..", "skills", "update-brain", "DOC.fr.md"), "utf8");
   const wrapUp = skill.slice(skill.indexOf("## Step 5"));
   check("the skill only promises the backup when backupKept is true", /`backupKept: true` → add: \*"The previous version is kept aside/.test(wrapUp) && /`backupKept: false` → \*\*never promise a backup\.\*\*/.test(wrapUp) && skill.split("\n").filter((l) => /kept aside|keeping the previous/.test(l)).every((l) => l.includes("backupKept: true")));
   check("on Desktop, the skill says the Plugins screen keeps the old number", /`desktop: true` → add one sentence: \*"Claude Desktop will keep showing the old number/.test(wrapUp));
