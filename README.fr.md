@@ -2,7 +2,7 @@
 
 **Un second brain pour Claude Code.** Vos idées, vos projets, les gens qui comptent, ce que vous avez écrit et décidé, en fiches markdown liées entre elles. Claude les consulte depuis n'importe quelle conversation, sans qu'on le lui demande, et sait y écrire proprement.
 
-*[English version](README.md)* · Version 0.21.0
+*[English version](README.md)* · Version 0.21.1
 
 ## Ce que vous obtenez
 

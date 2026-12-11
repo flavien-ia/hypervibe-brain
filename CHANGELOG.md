@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.1 (2026-12-11)
+
+- **The skills work again where the plugin is installed.** Since 0.20.0, a lock keeps the AI out of the plugin's own folder wherever it is installed from its zip or from a marketplace. That lock also refused the plugin's own programs when a skill ran them: capturing a note, starting the live view, running a source, updating the plugin. Only a few readings went through. A program of the plugin that runs changes nothing of its folder, and it goes through again. The folder itself stays closed: a file of it handed to a program, an output sent into it, a command that stands in it are refused as before, and lifting a lock or approving a guard stays your own gesture.
+- **From 0.20.0 to 0.21.0, update by uploading the new zip.** On these versions the update skill is refused by that same lock. Download the zip from hypervibe.fr/brain and upload it in the Claude app (Customize > Plugins > Upload a plugin), or run `/plugin marketplace update` if you installed from the public repository. From this version on, `/brain:update-brain` works.
+
 ## 0.21.0 (2026-12-11)
 
 - **The start and update skills carry the plugin's name.** `/brain:start` becomes `/brain:start-brain` and `/brain:update` becomes `/brain:update-brain`, as in every Hypervibe harness. What they do does not change. From a version before this one, you still update with `/brain:update`; once this one is installed, with `/brain:update-brain`.

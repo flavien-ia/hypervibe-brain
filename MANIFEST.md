@@ -12,7 +12,7 @@ The identifier is also the plugin name.
 |---|---|
 | Identifier | brain |
 | Name | Hypervibe Brain |
-| Version | 0.21.0 |
+| Version | 0.21.1 |
 | Language | en |
 
 ## Tools
