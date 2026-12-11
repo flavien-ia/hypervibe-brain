@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { cliIsStandIn, isAuthFailure, cliRuns, runBw, runBwInteractive } from "./cli.mjs";
-import { configuredServer, failureKind } from "./offline.mjs";
+import { classifyBwFailure, configuredServer, failureKind } from "./offline.mjs";
 import { requireServer, serverAnswers, tryAttempts } from "../../offline.mjs";
 import { ensureCli } from "./install.mjs";
 import { readSession, scheduleLock, sessionFile, sweep as sweepSession, TTL_HOURS, writeSession } from "./session.mjs";
@@ -319,52 +319,62 @@ export function sessionStatus() {
   return checkToken(token).open ? "unlocked" : "expired";
 }
 
-/** How long the second try of a check waits for bw, and the pause before it. */
-let CHECK_TIMEOUTS_MS = [20000, 30000];
-let CHECK_PAUSE_MS = 2000;
+/** A check of the session: how long one try waits for bw, the pauses between tries, and how long
+ *  the whole check may take (a caller waits a minute at most for the vault's state). */
+let CHECK = { timeoutMs: 20000, pausesMs: [2000, 5000, 10000], budgetMs: 50000 };
 /** Recettes only: shorter waits, so that a tool that does not answer is played in a second. */
-export function useCheckForRecette({ timeoutsMs, pauseMs }) {
-  CHECK_TIMEOUTS_MS = timeoutsMs;
-  CHECK_PAUSE_MS = pauseMs;
+export function useCheckForRecette(settings) {
+  CHECK = { ...CHECK, ...settings };
 }
 
 /**
- * Whether bw accepts the session's token, asked TWICE before the vault is said closed, unless bw
- * says so itself.
+ * Whether bw accepts the session's token. The vault is said closed only when bw says so.
  *
- * One check that failed used to be "closed", whatever had failed: bw saying "Vault is locked.",
- * but also bw not answering within its 20 seconds (a computer that has just woken up starts its
- * first program slowly), or failing on anything else. On 11/12/2026 the person was asked for
- * their master password twice in a week on a session one hour and five hours old, each time
- * right after the computer woke. So:
+ * One check that failed used to be "closed", whatever had failed. On 11/12/2026 the person was
+ * asked for their master password twice in a week on a session one hour and five hours old, each
+ * time right after the computer woke; the journal then caught the cause the same evening: bw
+ * answers `unlock --check` only after asking its server for its settings, and without a network
+ * it fails in two seconds ("Unable to fetch ServerConfig ... FetchError"), which is a network that
+ * is not there yet, not a session refused. So:
  *   - bw says the session is not accepted (isAuthFailure): closed, at once;
- *   - bw did not answer (killed at its timeout: status null), or failed without saying so: asked
- *     once more after a pause, with more time. Open then: open. Still failing WITH an answer:
- *     closed, as before. Still no answer: `answered: false`, which no caller may read as a
- *     session refused.
- * Every verdict that is not a plain "open at the first try" goes to the journal (journal.mjs):
- * what bw answered, in how long, at which try. Never the token.
+ *   - bw could not reach its server (classifyBwFailure: "network"), or did not answer at all
+ *     (killed at its timeout: status null): asked again, up to four times in all, after 2, 5
+ *     then 10 seconds: the time a computer that wakes up takes to find its network. A second
+ *     silence is the last: each can last the whole timeout;
+ *   - bw failed on anything else: asked once more, then closed, as before.
+ * A check that ends on a network or a silence answers `answered: false`, which no caller may read
+ * as a session refused. Every verdict that is not a plain "open at the first try" goes to the
+ * journal (journal.mjs): what bw answered, in how long, at which try. Never the token.
  * @returns {{open: boolean, refused: boolean, answered: boolean}}
  */
 function checkToken(token) {
+  const started = Date.now();
   const tries = [];
   const said = (verdict, why) => note({ event: "verdict", verdict, why, tries }, { standIn: cliIsStandIn() });
-  for (const [n, timeoutMs] of CHECK_TIMEOUTS_MS.entries()) {
-    const started = Date.now();
-    const r = runBw(["unlock", "--check", "--nointeraction"], token, undefined, { timeoutMs });
-    tries.push({ code: r.status, ms: Date.now() - started, said: firstLine(r.stderr || r.stdout) });
-    if (r.status === 0) {
-      if (n > 0) said("open", "answered-at-the-second-try");
+  let silences = 0;
+  let others = 0;
+  let last = "other";
+  for (;;) {
+    const at = Date.now();
+    const r = runBw(["unlock", "--check", "--nointeraction"], token, undefined, { timeoutMs: CHECK.timeoutMs });
+    last = r.status === 0 ? "open" : r.status === null ? "silence" : classifyBwFailure(r) === "network" ? "network" : isAuthFailure(r) ? "refused" : "other";
+    tries.push({ code: r.status, ms: Date.now() - at, kind: last, said: firstLine(r.stderr || r.stdout) });
+    if (last === "open") {
+      if (tries.length > 1) said("open", "answered-after-a-retry");
       return { open: true, refused: false, answered: true };
     }
-    if (isAuthFailure(r)) {
+    if (last === "refused") {
       said("closed", "refused");
       return { open: false, refused: true, answered: true };
     }
-    if (n === 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CHECK_PAUSE_MS);
+    if (last === "silence") silences += 1;
+    if (last === "other") others += 1;
+    const pause = CHECK.pausesMs[tries.length - 1];
+    if (pause === undefined || silences >= 2 || others >= 2 || Date.now() - started + pause + CHECK.timeoutMs > CHECK.budgetMs) break;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pause);
   }
-  const answered = tries[tries.length - 1].code !== null;
-  said("closed", answered ? "failed-twice" : "no-answer");
+  const answered = last === "other";
+  said("closed", last === "network" ? "no-network" : last === "silence" ? "no-answer" : "failed");
   return { open: false, refused: answered, answered };
 }
 

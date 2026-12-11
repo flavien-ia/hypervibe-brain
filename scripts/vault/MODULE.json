@@ -1,6 +1,6 @@
 {
   "module": "hypervibe-vault",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "files": {
     "contract.mjs": "sha256:c85ced6044ae024ffde4a8e9306c7cbe1c283014a231c8a2f77eb6462cf3eacd",
     "home.mjs": "sha256:e8f5ea5edc15eb15aa5007292011d40d31900c4623f2d6f18b7e0c677589244f",
@@ -13,7 +13,7 @@
     "providers/bitwarden/SETUP.md": "sha256:dbedcb581e4d249effbdd4c05759c87760277875514d3275d322951422611cba",
     "providers/bitwarden/bw-home.mjs": "sha256:7e77809630970dd09f4caae77e82c14d4dbb7c0ff778f76fdef9154949ffbb7f",
     "providers/bitwarden/cli.mjs": "sha256:69c748ecd7ed753da11bad186db0025acbdbb85cdbac332ab6802ea10f8fde38",
-    "providers/bitwarden/index.mjs": "sha256:37b83f48614af0f31914d13c8e529373befac49c4c582a657c8aff3e4b776e27",
+    "providers/bitwarden/index.mjs": "sha256:4fd698cc2bb4679aa4b85ccb6cbf461dde5e4320d3f3c732a2e79ee1c8875f3e",
     "providers/bitwarden/install.mjs": "sha256:8cfcf543a46d67bcf8868f290ce256b13658a4985163a0473efd8cabac66a1c3",
     "providers/bitwarden/offline.mjs": "sha256:d649bee485439c1bbdff80fa06a29a4bb7b1fa03f183d03daefd4129de66160b",
     "providers/bitwarden/session.mjs": "sha256:3f1875c8c44a0e007c9744b0d9421547b45a3807aaffc6ca44ea916ef101b80a",
