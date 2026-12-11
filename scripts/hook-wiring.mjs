@@ -154,12 +154,21 @@ export function wiringRefusal(input) {
     return why ? refuse(`this change of a settings file of Claude Code: ${why}`) : null;
   }
   if (!command) return null;
-  const { paths, folders } = commandPaths(command, cwd);
+  const { paths, folders, ran, rest } = commandPaths(command, cwd);
   const named = paths.some(isSettings) || /[\\/]\.claude[\\/]+settings(\.local)?\.json/i.test(command);
   const plugin = paths.some(inPlugin) || folders.some(inPlugin);
   // Named by pieces only: a reading goes on (cat, grep), a writing does not.
   if (!named && !plugin && BY_PIECES(command)) return WRITES.test(command) ? refuse("this command writes, and names a settings file of Claude Code by pieces (its folder, then the file's name): what it would change in it cannot be told") : null;
   if (!named && !plugin) return null;
+  // A PROGRAM OF THE PLUGIN THAT RUNS CHANGES NOTHING OF THE PLUGIN (2026-12-11). The skills of
+  // the plugin run its own programs by their path (`node <the plugin>/scripts/capture.mjs ...`):
+  // closed with the rest, no skill could capture a note, start the view or update the plugin
+  // where it is installed by the platform, which is where everyone but its author has it (seen
+  // the day the author's own copy stopped being a working copy of the code). What stays closed
+  // is the folder itself: a path of it handed to any program, a redirection into it, a command
+  // that stands in it. The person's own gestures (lifting a lock, approving) are refused before
+  // this lock is asked, and the programs that could unplug the locks refuse it themselves.
+  if (!named && ran.some(inPlugin) && !rest.some(inPlugin) && !folders.some(inPlugin)) return null;
   if (plainRead(command, (target) => !isSettings(spellings(target, cwd)) && !inPlugin(spellings(target, cwd)), cwd)) return null;
   return refuse(plugin ? "this command would change the brain's plugin as it is installed here, which holds the locks" : "this command names a settings file of Claude Code, and what it would change in it cannot be told");
 }

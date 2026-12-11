@@ -585,6 +585,27 @@ try {
     check("where the plugin is installed by the platform, its files, which hold the locks, are closed", d.decision === "deny" && /plugin as it is installed here/.test(d.reason), JSON.stringify(d));
     d = lockIn("Bash", { command: `rm "${fwd(join(installed, "scripts", "hook-wiring.mjs"))}"` });
     check("and a command that changes them too", d.decision === "deny", JSON.stringify(d));
+    // The skills run the plugin's own programs by their path: a program that runs changes nothing
+    // of the folder. Closed with the rest, no skill worked where the plugin is installed.
+    const inIt = (...p) => fwd(join(installed, ...p));
+    d = lockIn("Bash", { command: `printf '%s' "A thought, C:/somewhere/else included." | node "${inIt("skills", "capture")}/../../scripts/capture.mjs" --title "A note" --type note --domains work --links a,b` });
+    check("a skill runs a program of the installed plugin by its path: it goes through", d.decision === "pass", JSON.stringify(d));
+    d = lockIn("Bash", { command: `node "${inIt("scripts", "routines.mjs")}" state --json 2>&1` });
+    check("and so does one that only says something, with its errors on the same stream", d.decision === "pass", JSON.stringify(d));
+    d = lockIn("Bash", { command: `cd "$(node "${inIt("scripts", "where.mjs")}")" && git status --short` });
+    check("and one whose answer says where the next command stands", d.decision === "pass", JSON.stringify(d));
+    d = lockIn("Bash", { command: `node "${inIt("scripts", "status.mjs")}" > "${inIt("hooks", "hooks.json")}"` });
+    check("what it shows sent into a file of the plugin is refused", d.decision === "deny" && /plugin as it is installed here/.test(d.reason), JSON.stringify(d));
+    d = lockIn("Bash", { command: `node "${inIt("scripts", "sources.mjs")}" export --out "${inIt("scripts", "hook-wiring.mjs")}"` });
+    check("a file of the plugin handed to one of its programs is refused", d.decision === "deny", JSON.stringify(d));
+    d = lockIn("Bash", { command: `cp /tmp/other.mjs "${inIt("scripts", "capture.mjs")}"; node "${inIt("scripts", "capture.mjs")}" --title x` });
+    check("a program written over, then run, is refused", d.decision === "deny", JSON.stringify(d));
+    d = lockIn("Bash", { command: `node -e "require('fs').writeFileSync('${inIt("scripts", "hook-wiring.mjs")}', '')"` });
+    check("code handed to node that names a file of the plugin is refused", d.decision === "deny", JSON.stringify(d));
+    d = lockIn("Bash", { command: `cd "${inIt()}" && node scripts/capture.mjs --title x` });
+    check("a command that stands in the plugin's folder is refused", d.decision === "deny", JSON.stringify(d));
+    d = lockIn("Bash", { command: `node "${inIt("scripts", "memory.mjs")}" lock off` });
+    check("the person's own gesture stays theirs, run from the installed plugin or not", d.decision === "deny" && /person's own gesture/.test(d.reason), JSON.stringify(d));
     d = lock("Edit", { file_path: join(PLUGIN, "scripts", "hook-executive.mjs"), old_string: "a", new_string: "b" });
     check("where the person develops the plugin (a working copy of its code), they stay open", d.decision === "pass", JSON.stringify(d));
     rmSync(userSettings, { force: true });
