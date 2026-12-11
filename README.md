@@ -2,7 +2,7 @@
 
 **A second brain for Claude Code.** Your ideas, projects, the people who matter to you, what you have written and decided, as linked markdown notes. Claude consults them from any conversation, without being asked, and knows how to write to them properly.
 
-*[Version française](README.fr.md)* · Version 0.21.0
+*[Version française](README.fr.md)* · Version 0.21.1
 
 ## What you get
 
