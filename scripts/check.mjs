@@ -20,10 +20,11 @@
 //
 // Exit codes: 0 no error, 1 at least one error, 2 usage.
 
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { listOption, parseArgs, usage } from "./lib/args.mjs";
-import { isTextFile, listFiles, readIgnore, readJson, readText, sizeOf } from "./lib/fs.mjs";
+import { isTextFile, listFiles, listWorkingCopies, readIgnore, readJson, readText, sizeOf, WORKING_COPIES } from "./lib/fs.mjs";
 import { guardsWithoutFallback, hasNodeAlert } from "./lib/node-alert.mjs";
 import { inspect, isManifestText, manifestPath, PENDING_HEADING } from "./lib/manifest.mjs";
 
@@ -237,6 +238,24 @@ if (wants("hygiene")) {
     if (!ignored(f) && f !== "PUBLICATION.md") for (const p of findPersonalPaths(t)) add("hygiene", "H03", `Chemin propre à un poste : ${p.path}.`, { file: f, line: p.line, level: isTest(f) ? "avertissement" : "erreur", fix: isTest(f) ? "Dans un essai, un chemin inventé : vérifier qu'il n'est pas celui d'un vrai poste." : "Un chemin relatif au harnais, ou une variable." });
     for (const l of findUnicodeEscapes(t)) add("hygiene", "H05", "Échappement \\uXXXX au lieu du vrai caractère.", { file: f, line: l });
     if (f.endsWith(".md") && !ignored(f)) for (const l of findLongDashes(t)) add("hygiene", "H06", "Tiret cadratin ou demi-cadratin.", { file: f, line: l, level: "avertissement" });
+  }
+  // A working copy of Claude Code is not read (it is another copy of the repository), but work it
+  // alone holds would stay behind an export: files not committed, commits the harness lacks.
+  for (const name of listWorkingCopies(dir)) {
+    const copy = join(dir, WORKING_COPIES, name);
+    const git = (where, ...args) => spawnSync("git", ["-C", where, ...args], { encoding: "utf8", windowsHide: true });
+    const status = git(copy, "status", "--porcelain");
+    if (status.error || status.status !== 0) continue;
+    const pending = status.stdout.split("\n").filter(Boolean).length;
+    const head = git(copy, "rev-parse", "--verify", "-q", "HEAD").stdout?.trim();
+    const ahead = head ? Number(git(dir, "rev-list", "--count", `HEAD..${head}`).stdout?.trim() || 0) : 0;
+    if (!pending && !ahead) continue;
+    const what = [pending ? `${pending} fichier(s) non commité(s)` : null, ahead ? `${ahead} commit(s) absent(s) de la branche courante` : null].filter(Boolean).join(", ");
+    add("hygiene", "H07", `Copie de travail ${name} : ${what}. Ce travail n'est pas dans le harnais et ne partirait pas avec lui.`, {
+      file: `${WORKING_COPIES}/${name}/`,
+      level: "avertissement",
+      fix: "Le commiter et le fusionner d'abord, ou confirmer qu'il attend la version suivante.",
+    });
   }
   // One version everywhere.
   const v = manifest?.identity.version ?? plugin?.version ?? null;

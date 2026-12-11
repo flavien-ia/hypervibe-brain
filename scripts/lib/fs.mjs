@@ -48,6 +48,25 @@ export function writeJson(path, value) {
 /** Folders never walked: version control, dependencies, built archives. */
 export const SKIPPED_DIRS = new Set([".git", "node_modules", "dist"]);
 
+/**
+ * Where Claude Code keeps the working copies of a repository (git worktrees). Each is another
+ * copy of the repository, often behind: it is not the harness, and nothing of it goes into an
+ * archive. The controls never read its files; they say when one holds work the harness lacks.
+ */
+export const WORKING_COPIES = ".claude/worktrees";
+
+/** The working copies kept under `root`, as folder names. */
+export function listWorkingCopies(root) {
+  try {
+    return readdirSync(join(root, WORKING_COPIES), { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
 /** Extensions read as text by the controls. Everything else is skipped. */
 export const TEXT_EXTENSIONS = new Set([
   ".md", ".mjs", ".js", ".cjs", ".ts", ".json", ".txt", ".yaml", ".yml", ".toml", ".sh", ".ps1", ".py", ".sql", ".csv", ".html", ".css", ".env", ".ini", ".cfg", ".xml",
@@ -71,7 +90,7 @@ export function listFiles(root, { skip = [] } = {}) {
     for (const e of entries) {
       const p = join(dir, e.name);
       if (e.isDirectory()) {
-        if (!skipped.has(e.name)) walk(p);
+        if (!skipped.has(e.name) && relative(root, p).split(sep).join("/") !== WORKING_COPIES) walk(p);
       } else if (e.isFile()) {
         out.push(relative(root, p).split(sep).join("/"));
       }
