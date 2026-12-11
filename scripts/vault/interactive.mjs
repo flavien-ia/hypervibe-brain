@@ -317,6 +317,9 @@ async function doCollectEnv() {
     frontAndTitle();
     // First, in every window: what it is, and that nothing here can go wrong.
     console.log(t("reassure"));
+    // Who asked for this window (launch.mjs): a name the caller gave, or where the call came from.
+    if (flags.for && flags.for !== "true") console.log(t("askedBy", { who: flags.for }));
+    else if (flags["asker-dir"] && flags["asker-dir"] !== "true") console.log(t(flags["asker-claude"] ? "askedByClaude" : "askedByProgram", { dir: flags["asker-dir"] }));
     // A window that waits for a key is open while the person is on the provider's page: the moment
     // they get stuck. Not for signing in or unlocking, which ask for the vault's own password.
     // Nor for a password the person chooses: there is no provider's page to be stuck on.

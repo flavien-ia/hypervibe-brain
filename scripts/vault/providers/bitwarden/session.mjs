@@ -52,6 +52,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cliIsStandIn, runBw } from "./cli.mjs";
 import { alive, lockFile, STALE_MS } from "../../unlock-once.mjs";
+import { note } from "../../journal.mjs";
 
 /** How long an unlocked session lasts, in hours: the one length every reader and text uses. */
 export const TTL_HOURS = 12;
@@ -61,11 +62,11 @@ export const TTL_SECONDS = TTL_HOURS * 60 * 60;
 export const LOCK_MARGIN_SECONDS = 60;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-/** The vault's folder (scripts/vault), of which the scheduled lock keeps a copy of four files. */
+/** The vault's folder (scripts/vault), of which the scheduled lock keeps a copy of five files. */
 const VAULT_ROOT = join(HERE, "..", "..");
 /** The files the scheduled lock runs, as paths under the vault's folder: copied out of the plugin
  *  at each unlock, in the same layout, so that their imports resolve in the copy as here. */
-const COPIED = ["providers/bitwarden/session.mjs", "providers/bitwarden/cli.mjs", "providers/bitwarden/bw-home.mjs", "unlock-once.mjs"];
+const COPIED = ["providers/bitwarden/session.mjs", "providers/bitwarden/cli.mjs", "providers/bitwarden/bw-home.mjs", "unlock-once.mjs", "journal.mjs"];
 
 const defaultFile = () => join(homedir(), ".hypervibe", "bw-session");
 let SESSION_FILE = defaultFile();
@@ -230,6 +231,9 @@ export function lockSession({ at = null, file = SESSION_FILE, now = Date.now, ru
     // The file goes only if it still holds that session: a later unlock keeps its own.
     const again = readSessionFile(file);
     if (again && again.ts === s.ts && again.token === s.token) rmSync(file, { force: true });
+    // Only the person's own session, ended by the vault's own tool: a recette hands its own file
+    // or its own `run`, and writes nothing in the person's journal.
+    note({ event: "locked", session: s.ts, why: signedOut ? "signed-out" : "session-over" }, { standIn: cliIsStandIn() || run !== runBwLock || file !== defaultFile() });
     return { ended: true, reason: signedOut ? "signed-out" : "locked" };
   } catch (e) {
     return { ended: false, reason: "lock-failed", detail: firstLine(e?.message ?? String(e)) };
