@@ -82,6 +82,8 @@ const source = (name, def) => {
 
 /** @type {import("node:child_process").ChildProcess | null} */
 let server = null;
+/** The server that took over after the restart the zone asks for (its last check): stopped with the zone. */
+let successor = 0;
 let log = "";
 const ADDRESS = `http://127.0.0.1:${PORT}`;
 let token = "";
@@ -571,6 +573,42 @@ async function main() {
     check("keys: the look writes no colour of its own (the variables of the design), a key is pressed with a hand, nothing scrolls sideways", block.length > 500 && dressedBlock.length > 500 && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(block) && !/#[0-9a-f]{3,8}\b/i.test(dressedBlock) && /\.key-head \{[^}]*cursor: pointer/.test(block) && /#keys \{[^}]*overflow-x: hidden/.test(block), block.slice(0, 200));
   }
 
+  // ---------------------------------------------------------------- what runs, and starting the brain again (2026-12-11)
+  // The Settings show the two programs that keep a brain alive (the view, the
+  // hub) and a button that starts both again; the installed app offers the
+  // same in the menu of its icon. THE LAST CHECK THAT ASKS THE SERVER: it leaves
+  // its port to a successor, which the zone stops at its end (what follows reads
+  // the page's own files, without a server).
+  {
+    const running = await ask("/api/running");
+    check("what runs: the view says its version and when it started, the hub whether it is on, whether it runs, and its last beat", /^\d+\.\d+\.\d+$/.test(running.body?.view?.version ?? "") && !Number.isNaN(Date.parse(running.body?.view?.started ?? "")) && running.body?.hub?.on === false && running.body.hub.running === false && running.body.hub.lastBeat === null, running.text);
+    check("starting again is never a GET, and asks for the token", (await ask("/api/restart")).status === 405 && (await ask("/api/restart", { method: "POST", noToken: true })).status === 401);
+    const page = read(join(PLUGIN, "live", "page", "index.html"));
+    const manifests = ["manifest.webmanifest", "manifest.fr.webmanifest"].map((n) => JSON.parse(read(join(PLUGIN, "live", "page", n))));
+    check("the installed app offers it in the menu of its icon, in both languages, at an address inside the view", manifests.every((m) => m.shortcuts?.length === 1 && m.shortcuts[0].url === "/?do=restart" && m.shortcuts[0].name && m.shortcuts[0].icons?.[0]?.src) && manifests[0].shortcuts[0].name !== manifests[1].shortcuts[0].name, JSON.stringify(manifests.map((m) => m.shortcuts)));
+    check("the Settings carry the card of what runs, and its button", /id="settings-running"/.test(page) && /id="running-view"/.test(page) && /id="running-hub"/.test(page) && /data-restart/.test(page));
+    const asked = read(join(PLUGIN, "live", "page", "running.js"));
+    check("a page opened on the request asks before anything is restarted, and takes the request out of its address", /restart\(\{ ask: true \}\)/.test(asked) && /searchParams\.delete\("do"\)/.test(asked) && /confirmDialog\(/.test(asked));
+    const pidOf = async () => {
+      try {
+        return Number(JSON.parse((await ask("/api/ping")).text.split("\n")[2] ?? "{}").pid) || 0;
+      } catch {
+        return 0;
+      }
+    };
+    const before = await pidOf();
+    const said = await ask("/api/restart", { method: "POST" });
+    let after = 0;
+    for (let i = 0; i < 80 && (!after || after === before); i++) {
+      await sleep(250);
+      after = await pidOf();
+    }
+    successor = after && after !== before ? after : 0;
+    check("the person starts their brain again: a hub that is off is left off, and another server answers on the port", said.body?.ok === true && said.body.view === "restarting" && said.body.hub === "off" && before > 0 && successor > 0, `${said.text} before ${before}, after ${after} ${log.slice(-300)}`);
+    const again = await ask("/api/running");
+    check("the server that took over serves the same brain, to the same token, and started after the first", again.status === 200 && Date.parse(again.body?.view?.started ?? "") > Date.parse(running.body?.view?.started ?? ""), again.text);
+  }
+
   // ---------------------------------------------------------------- the page, without a browser
   await pageChecks();
 }
@@ -994,6 +1032,7 @@ async function layoutChecks(PAGE, load) {
   } finally {
     for (const k of ["document", "matchMedia", "getComputedStyle", "innerWidth", "innerHeight"]) delete globalThis[k];
   }
+
 }
 
 try {
@@ -1003,6 +1042,13 @@ try {
   check("the checks ran to their end", false, `${String(e?.stack ?? e).slice(0, 400)}${e?.cause ? ` (${e.cause.code ?? e.cause})` : ""}\n        the server's last words: ${log.slice(-350)}`);
 } finally {
   server?.kill();
+  if (successor) {
+    try {
+      process.kill(successor);
+    } catch {
+      // gone already
+    }
+  }
   await sleep(300);
   if (!KEEP) rmSync(BASE, { recursive: true, force: true, maxRetries: 5 });
   else console.log(`  (kept: ${BASE})`);

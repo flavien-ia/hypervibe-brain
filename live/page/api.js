@@ -158,6 +158,10 @@ export const validateNotes = async (notes) => {
 export const openNoteFile = (slug) => post("/api/open-note", { slug });
 /** Asks for the index to be brought up to date (a note was read that the index is behind of). @returns {Promise<import("../contract.d.ts").RefreshResponse>} */
 export const refreshIndex = () => post("/api/index/refresh");
+/** The two programs that keep the brain alive on this computer: this view and the hub. @returns {Promise<import("../contract.d.ts").RunningResponse>} */
+export const getRunning = () => get("/api/running");
+/** The person starts their brain again: the hub, then the view. @returns {Promise<import("../contract.d.ts").RestartResponse>} */
+export const restartBrain = () => post("/api/restart");
 
 // ------------------------------------------------------------ the tools
 

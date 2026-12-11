@@ -669,6 +669,62 @@ try {
     r = node("judge-token.mjs", ["state"], { env: on("codex") });
     check("no token of Claude's is asked for there: the platform keeps its own login", json(r.out).found === "platform", r.out);
   }
+
+  console.log("\nThe live view is started again when it is gone, and the hub starts again on request (2026-12-11)");
+  {
+    // The hub looks at the live view between two beats (hub.mjs, watchView): a launcher of the zone
+    // stands for the view's own, and only notes that it was started.
+    const launcher = join(HB, "zone-view-launcher.mjs");
+    const marker = join(HB, "zone-view-started.txt");
+    writeFileSync(launcher, `import { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(marker)}, "started\\n");\n`, "utf8");
+    const code = `
+      import { createServer } from "node:http";
+      import { existsSync, readFileSync } from "node:fs";
+      import { watchView } from ${url("hub.mjs")};
+      const LAUNCHER = ${JSON.stringify(launcher)};
+      const MARKER = ${JSON.stringify(marker)};
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const started = () => (existsSync(MARKER) ? readFileSync(MARKER, "utf8").split("\\n").filter(Boolean).length : 0);
+      const port = await new Promise((res) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => res(port)); }); });
+      const out = {};
+      const memory = { down: 0, tries: 0 };
+      const look = () => watchView(memory, { port, launcher: LAUNCHER, timeout: 500 });
+      out.notWanted = await watchView(memory, { port, launcher: LAUNCHER + ".absent", timeout: 500 });
+      out.first = await look();
+      out.second = await look();
+      await sleep(1500);
+      out.startedOnce = started();
+      const more = [];
+      for (let i = 0; i < 8; i++) more.push(await look());
+      await sleep(1500);
+      out.more = more.join(",");
+      out.startedInAll = started();
+      const view = createServer((req, res) => res.end("brain-live\\n\\n{}")).listen(port, "127.0.0.1");
+      await new Promise((r) => view.once("listening", r));
+      out.up = await look();
+      out.memory = memory;
+      view.close();
+      console.log(JSON.stringify(out));
+      process.exit(0);
+    `;
+    const watched = mod(code, [], { timeout: 60_000 });
+    let w = {};
+    try { w = json(watched.out); } catch { w = {}; }
+    check("a view the person does not start with their session is left alone", w.notWanted === "not-wanted", watched.out);
+    check("a view that does not answer is waited for once (it may be starting itself again), then started", w.first === "waiting" && w.second === "started" && w.startedOnce === 1, watched.out);
+    check("three tries, then silence: a view that cannot start is not started every minute", w.more === "waiting,started,waiting,started,waiting,given-up,given-up,given-up" && w.startedInAll === 3, watched.out);
+    check("a view that answers again is left running, and the count starts anew", w.up === "up" && w.memory?.down === 0 && w.memory?.tries === 0, watched.out);
+
+    // The hub starts again on request (routines.mjs hub restart): never one the person did not turn on.
+    const config = join(HB, "config.json");
+    const before = read(config);
+    r = node("routines.mjs", ["hub", "restart", "--dry-run"]);
+    check("a hub the person never turned on is not started by a restart: said, nothing done", json(r.out).ok === false && json(r.out).on === false && /not on/.test(json(r.out).error ?? ""), r.out);
+    writeFileSync(config, JSON.stringify({ ...JSON.parse(before), routines: { ...(JSON.parse(before).routines ?? {}), hub: { task: "the zone's hub", on: new Date().toISOString() } } }), "utf8");
+    r = node("routines.mjs", ["hub", "restart", "--dry-run"]);
+    check("a hub that is on would be restarted (dry run: nothing is stopped, nothing is started)", json(r.out).ok === true && json(r.out).dryRun === true && !existsSync(join(HB, "hub-launch.mjs")), r.out);
+    writeFileSync(config, before, "utf8");
+  }
 } catch (e) {
   failures++;
   console.log(`  FAIL  the checks stopped: ${e.stack ?? e}`);

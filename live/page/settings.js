@@ -12,6 +12,7 @@ import { $, $all, closest } from "./dom.js";
 import { escapeHtml, initials, numberOr } from "./format.js";
 import { t } from "./i18n.js";
 import { drawHeld, heldSlot, loadJudges } from "./judges.js";
+import { drawRunning } from "./running.js";
 import { hubNotice, loadSetup, noSourceNotice, onSetupDrawn, tokenNotice } from "./setup.js";
 import { familyColor, realId, state, toolById } from "./state.js";
 import { colors, logoColor } from "./theme.js";
@@ -54,7 +55,7 @@ let nothingToSet = false;
  */
 function drawNotices() {
   if (!settingsAreOpen()) return;
-  $("#settings-notices").innerHTML = (nothingToSet ? noSourceNotice() : "") + hubNotice({ always: true });
+  $("#settings-notices").innerHTML = (nothingToSet ? noSourceNotice() : "") + hubNotice({ always: true, restart: true });
   for (const slot of $all(".token-slot")) slot.innerHTML = tokenNotice(slot.dataset.judge ?? "");
 }
 
@@ -69,6 +70,8 @@ export async function openSettings() {
   $("#settings-detail").innerHTML = "";
   $("#settings-notices").innerHTML = "";
   nothingToSet = false;
+  // What runs, at the foot of the page: read apart, it says itself when it cannot be.
+  drawRunning();
   const read = await attempt(getSettings());
   if (!read) {
     $("#settings-sources").innerHTML = `<p class="meta">${t("settingsUnreadable")}</p>`;

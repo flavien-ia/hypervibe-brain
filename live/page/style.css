@@ -458,6 +458,12 @@ body.dimmed #background { opacity: 0.1; }
 .notice.warn { border-color: rgba(250, 178, 25, 0.55); background: rgba(250, 178, 25, 0.07); }
 .notice p { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; }
 .notice .say { margin-top: 4px; color: var(--muted); }
+/* The button that starts the brain again (running.js): at the foot of the Settings, and under the notice of a hub that stopped. */
+.restart-button { padding: 5px 13px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.restart-button:hover { border-color: #9aa0d0; }
+.restart-button:disabled { opacity: 0.5; cursor: default; }
+.notice .restart-button { margin-top: 8px; }
+#running-hub.is-stopped { color: #fab219; }
 /* (The words to say can be selected at once, to be copied.) */
 .notice .say b { color: var(--text); font-weight: 600; user-select: all; cursor: text; }
 /* In the middle of an empty map; the map under it is still dragged. */

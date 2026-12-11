@@ -82,6 +82,30 @@ be renamed, and an update of the plugin renames it). So:
   the launcher (`~/.hypervibe-brain/live-launch.mjs`) finds;
 - the brain moves (`brain` changes in the settings): it starts again on it.
 
+## Starting it again
+
+Two programs keep a brain alive on a computer: this view, and the hub that runs
+the sources (`scripts/hub.mjs`). The person starts both again by themselves:
+
+- in the Settings, the card "What runs" shows the view (its version, when it
+  started) and the hub (its last beat), with one button; the same button stands
+  under the notice of a hub that stopped;
+- in the menu of the installed app's icon (a right click on it in the taskbar
+  or the Dock): a shortcut of the manifest opens the page at `/?do=restart`,
+  which asks before anything is restarted. Any page of the web can send a
+  browser to an address of the view: an address only ever asks.
+
+Both go through `POST /api/restart`: the server asks the plugin to restart the
+hub (`routines.mjs hub restart`, which never starts a hub the person did not
+turn on), answers, then hands its port over to a successor as it does when its
+code changes; the pages reload when their stream finds the new server. A
+restart changes no lock, no guard and no setting.
+
+A view whose server is gone has nobody left to ask. The hub watches for that:
+between two beats it looks whether the view answers, and starts the view's
+launcher when it does not (twice in a row, three tries, and only for a view the
+person starts with their session: `watchView` in `scripts/hub.mjs`).
+
 The open pages see another server when they reconnect, and reload.
 
 ## Environment variables

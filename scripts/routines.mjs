@@ -26,14 +26,14 @@
 //   node scripts/routines.mjs run-now          (the same as the evening, right now)
 //   node scripts/routines.mjs note-review --when "Sunday 18:00" --id <task> | --off
 //        (the weekly review is a task of Claude: this only records it, for the status)
-//   node scripts/routines.mjs hub on|off|state [--dry-run]
+//   node scripts/routines.mjs hub on|off|restart|state [--dry-run]
 //        the live hub (hub.mjs), started with the person's session by its own
 //        task, apart from the evening save
 //
 // HVBRAIN_TASK_SUFFIX changes the task's name: the test bench arms its own
 // task, never the person's.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { HOME, LEGACY_NAME, PLUGIN_ROOT, setUserConfig, userConfig } from "./lib.mjs";
@@ -748,6 +748,51 @@ function hubOff() {
   return { ok: true, hubOff: HUB_TASK, stopped: pid ?? null, dryRun: DRY || undefined };
 }
 
+/**
+ * RESTARTS THE HUB (2026-12-11). The hub that runs is stopped and one is
+ * started in its place, from this copy of the plugin: for a hub that seems
+ * stuck, without waiting for the session to be opened again. Asked by the
+ * person from the live view (its Settings, the menu of its icon), or by their
+ * AI. A hub the person never turned on is not started here: turning it on is
+ * a choice of theirs (`hub on`).
+ */
+function hubRestart() {
+  if (!userConfig().routines?.hub) return { ok: false, on: false, error: "the hub is not on: there is nothing to restart (routines.mjs hub on turns it on)" };
+  const was = hubPid();
+  if (DRY) return { ok: true, restarted: HUB_TASK, was, dryRun: true };
+  const wait = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const gone = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch (e) {
+      return e.code !== "EPERM";
+    }
+  };
+  // The launcher, as `hub on` writes it: it finds the plugin where the settings name it.
+  mkdirSync(DIR, { recursive: true });
+  writeFileSync(HUB_LAUNCHER, HUB_LAUNCHER_CODE, "utf8");
+  setUserConfig({ pluginRoot: fwd(PLUGIN_ROOT) });
+  if (was) {
+    try {
+      process.kill(was);
+    } catch {
+      // gone meanwhile
+    }
+    for (let i = 0; i < 40 && !gone(was); i++) wait(250);
+  }
+  // On macOS and Linux the system starts the hub again once it stops (KeepAlive,
+  // Restart=always), in its own time: it is asked to now. On Windows nothing
+  // does: the launcher is started from here, as a hub that hands over starts it.
+  if (OS === "mac") sh("launchctl", ["kickstart", `gui/${process.getuid?.() ?? 501}/${HUB_LABEL}`]);
+  else if (OS === "linux") sh("systemctl", ["--user", "start", HUB_UNIT_NAME]);
+  else spawn(process.execPath, [HUB_LAUNCHER], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  let running = null;
+  for (let i = 0; i < 60 && !(running = hubPid()); i++) wait(250);
+  if (!running || running === was) return { ok: false, was, error: "the hub was stopped and did not start again: it starts with the session, or routines.mjs hub on starts it now" };
+  return { ok: true, restarted: HUB_TASK, was, running };
+}
+
 function hubState() {
   let st = null;
   try {
@@ -760,7 +805,7 @@ function hubState() {
 
 if (command === "hub") {
   const sub = args[1];
-  out(sub === "on" ? hubOn() : sub === "off" ? hubOff() : hubState());
+  out(sub === "on" ? hubOn() : sub === "off" ? hubOff() : sub === "restart" ? hubRestart() : hubState());
 } else if (command === "arm") out(arm());
 else if (command === "disarm") out(disarm());
 else if (command === "state") out(state());
@@ -773,6 +818,6 @@ else if (command === "note-review") {
   out({ ok: true, review: routinesCfg.review ?? null });
 }
 else {
-  console.log("usage: routines.mjs arm [--time HH:MM] | disarm | state | run-now | hub on|off|state   [--dry-run] [--json]");
+  console.log("usage: routines.mjs arm [--time HH:MM] | disarm | state | run-now | hub on|off|restart|state   [--dry-run] [--json]");
   process.exitCode = 2;
 }
