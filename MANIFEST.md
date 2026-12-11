@@ -21,6 +21,18 @@ The tools the harness touches, the right it gives itself on each and the way it 
 
 | Tool | Right | Way | Access | Vault item | Guarded hosts | Guarded commands |
 |---|---|---|---|---|---|---|
+| 1password | ecriture | cli | compte | - | - | op |
+| bitwarden | ecriture | cli | compte | - | - | bw |
+| brevo | ecriture | api | projet | - | api.brevo.com | - |
+| calendar | lecture | mcp | compte | - | - | - |
+| claude-code | ecriture | cli | compte | - | - | claude |
+| cloudflare | ecriture | cli | compte | - | api.cloudflare.com | wrangler |
+| git | ecriture | cli | compte | - | - | git |
+| github | ecriture | cli | compte | - | github.com, api.github.com | gh |
+| gmail | lecture | mcp | compte | - | - | - |
+| openai | lecture | api | coffre | OPENAI | api.openai.com | - |
+| resend | ecriture | api | projet | - | api.resend.com | - |
+| scheduler | ecriture | cli | compte | - | - | schtasks, launchctl, crontab |
 
 ## Forbidden
 
