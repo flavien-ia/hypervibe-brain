@@ -46,6 +46,10 @@ La vue est une page que seul cet ordinateur peut ouvrir, et même là elle ne r�
 Dans Chrome ou Edge, la page propose d'installer la vue comme une application. Elle a alors sa propre icône, que vous pouvez épingler à la barre des tâches ou au Dock, et s'ouvre comme n'importe quel programme.
 {{/callout}}
 
+{{callout:tip|Relancer votre brain}}
+Dans les Réglages de la vue, la carte « Ce qui tourne » montre la vue et le programme qui fait tourner vos sources, avec un bouton qui les arrête puis les redémarre. Quand la vue est installée comme une application, un clic droit sur son icône propose la même chose. Et une vue qui s'arrête toute seule est redémarrée dans les deux minutes, tant que ce programme tourne.
+{{/callout}}
+
 {{callout:info|Une petite clé à côté d'une source}}
 Une source dont la clé est gardée dans votre coffre Hypervibe ne tourne pas tant que le coffre est fermé, et la vue montre une petite clé à côté d'elle. C'est une attente, pas une panne : la source repart toute seule dès que le coffre est rouvert.
 {{/callout}}

@@ -43,6 +43,7 @@ import { setUpKeys } from "./keys-page.js";
 import { linkManifest, setUpInstall } from "./install.js";
 import { setUpLayout } from "./layout.js";
 import { drawHeld, loadJudges, setUpJudges } from "./judges.js";
+import { setUpRunning } from "./running.js";
 import { language } from "./lang.js";
 import { setUpLegend } from "./legend.js";
 import { setUpNoteCard } from "./note-card.js";
@@ -116,6 +117,8 @@ async function start() {
     loadJudges();
     setUpBuild();
     setUpAccordBanner();
+    // The button that starts the brain again, and the question when the page was opened on that request (running.js).
+    setUpRunning();
   } catch {
     // The server does not answer: say so rather than spin for ever.
     // IT TRIES AGAIN (2026-11-21, audit 18). One route that failed while the

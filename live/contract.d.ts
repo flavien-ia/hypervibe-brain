@@ -708,6 +708,37 @@ export interface SetupResponse {
 }
 
 /**
+ * GET /api/running: the two programs that keep the brain alive on this
+ * computer, for the card of the Settings.
+ */
+export interface RunningResponse {
+  /** This view. */
+  view: {
+    /** The version of the plugin it belongs to. */
+    version: string;
+    /** The moment this server started (an ISO date). */
+    started: string;
+    /** It stays up with the session (false: it stops by itself once no page is open). */
+    permanent: boolean;
+  };
+  /** The hub, as GET /api/setup says it, with its last beat (an ISO date, null when it never beat). */
+  hub: SetupResponse["hub"] & { lastBeat: string | null };
+}
+
+/**
+ * POST /api/restart: the person starts their brain again. The hub first, then
+ * the view, which leaves once this answer is sent (the page reloads when its
+ * stream finds the new server).
+ */
+export interface RestartResponse {
+  ok: boolean;
+  view: "restarting";
+  /** "restarted"; "off" (the person never turned it on: left as it is); "elsewhere" (another computer runs the brain's sources); "failed" (see hubError). */
+  hub: "restarted" | "off" | "elsewhere" | "failed";
+  hubError?: string;
+}
+
+/**
  * The progress of one block of the knowledge, as the plugin's start.mjs
  * measures it: its total counted first (null while nothing counted it), then
  * what is in, what is left, and the notes it added (null where that is not

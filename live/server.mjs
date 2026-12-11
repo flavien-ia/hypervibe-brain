@@ -1974,6 +1974,49 @@ function readContacts() {
 /** @type {{ key: string, json: string } | null} */
 let contactsKept = null;
 
+// ---------------------------------------------------------------- what runs, and starting it again
+
+// WHAT RUNS (2026-12-11). Two programs keep a brain alive on a computer: this
+// view, and the hub that runs the sources. Until now the person could see
+// neither, and could start neither again without asking their AI or opening a
+// terminal. The Settings show both (the view's version and the moment it
+// started, the hub's last beat), with one button that starts both again; the
+// same is offered in the menu of the installed app's icon (the shortcut of
+// the manifest, which opens the page on a question).
+//
+// A RESTART TAKES NOTHING AWAY: no lock, no guard and no setting is changed by
+// it, which is why a route may do it for whoever shows the view's token. A
+// hub the person never turned on is not started: that stays a choice of theirs.
+/** The moment this server started. */
+const STARTED_AT = new Date().toISOString();
+/** @returns {import("./contract.d.ts").RunningResponse} */
+function readRunning() {
+  const { hub } = readSetup();
+  /** @type {string | null} */
+  let lastBeat = null;
+  try {
+    lastBeat = String(JSON.parse(readFileSync(join(HUB, "hub-state.json"), "utf8")).lastBeat ?? "") || null;
+  } catch {
+    lastBeat = null;
+  }
+  return { view: { version: VERSION, started: STARTED_AT, permanent: process.argv.includes("--permanent") }, hub: { ...hub, lastBeat } };
+}
+
+/** @type {(why: string) => boolean} starts this server again (set by watchCode); false when its own code cannot be started */
+let restartSelf = () => false;
+/**
+ * Starts the hub again, when this computer runs one. The view follows, once
+ * this answer has left (see the route).
+ * @returns {Promise<import("./contract.d.ts").RestartResponse>}
+ */
+async function restartBrain() {
+  const { hub } = readSetup();
+  if (!hub.on || !hub.here) return { ok: true, view: "restarting", hub: hub.here ? "off" : "elsewhere" };
+  // (The hub it starts must find its brain as a hub does, in the settings: this server's own, when it was given one, and no other.)
+  const said = await askPlugin(PLUGIN, BRAIN, "routines.mjs", ["hub", "restart"], { HVBRAIN_DIR: process.env.HVBRAIN_DIR ?? "", HVBRAIN_WHO: "" });
+  return { ok: true, view: "restarting", hub: said?.ok === true ? "restarted" : "failed", ...(said?.ok === true ? {} : { hubError: String(said?.error ?? "").slice(0, 300) }) };
+}
+
 // ---------------------------------------------------------------- what the brain still lacks
 
 // THE EMPTY STATES (2026-11-17). A brain just created has no source, no
@@ -2336,7 +2379,7 @@ function refusal(req, path) {
   return null;
 }
 /** Everything that writes, starts a process or calls a tool: never by a GET. (POST /api/settings is told apart from its GET in the route.) */
-const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
+const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/restart", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
 
 // WHAT EVERY ANSWER CARRIES (2026-11-21, audit 2). The page could be shown in
 // an invisible frame of another site, whose clicks then fell on its buttons
@@ -2416,6 +2459,17 @@ const server = createServer(async (req, res) => {
       return sendJson(res, answer.body, { status: answer.status ?? 200, noStore: true });
     }
     if (p === "/api/setup") return sendJson(res, readSetup(), { noStore: true });
+    // What runs (2026-12-11): this view and the hub, for the card of the Settings.
+    if (p === "/api/running") return sendJson(res, readRunning(), { noStore: true });
+    // THE PERSON RESTARTS THEIR BRAIN (2026-12-11): the hub first, then this
+    // server, which hands its port over to a successor once it has answered.
+    // The pages see another server when their stream comes back, and reload.
+    if (p === "/api/restart" && req.method === "POST") {
+      const answer = await restartBrain();
+      sendJson(res, answer, { noStore: true });
+      if (answer.ok) setTimeout(() => restartSelf("asked by the person"), 300);
+      return;
+    }
     if (p === "/api/start") return sendJson(res, await readStart(), { noStore: true });
     // The words of this brain, for a page that does not draw the map (the
     // history, the help): its language above all.
@@ -3091,6 +3145,12 @@ function watchCode() {
       return;
     }
     handOver(self, `changed: ${file}`);
+  };
+  // Asked by the person (the route /api/restart): the same hand-over, of this code as it is.
+  restartSelf = (why) => {
+    if (restarting || !existsSync(self) || !passes(self)) return false;
+    handOver(self, why);
+    return true;
   };
   /** @type {NodeJS.Timeout | undefined} */
   let serverTimer;

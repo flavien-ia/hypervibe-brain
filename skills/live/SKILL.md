@@ -36,6 +36,19 @@ One JSON line:
 - `otherBrain` or `portTaken`: the view's usual address on this computer is used by something else (another account's brain, another program). Say so, and offer another one: every command below then takes `BRAIN_LIVE_PORT=<a free port, for instance 47616>` in front of it; `on` remembers it.
 - `current: false` while `running`: the view that runs comes from another version of the plugin (after an update). **Turn it on** again brings it in step.
 
+## Start it again
+
+The person can do it without you: in the view's Settings, the card "What runs" has a button that starts the view and the program that runs their sources again, and the installed app offers the same in the menu of its icon (a right click on it). Tell them so when they ask how.
+
+When they ask you to do it ("restart my brain"), or when the view's page no longer answers:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" hub restart
+node "${CLAUDE_SKILL_DIR}/../../scripts/live.mjs" restart
+```
+
+The first answers `on: false` when the person never turned that program on: it is not started in their place, say so and go on. A view that dies by itself is started again within two minutes by that same program, when it runs.
+
 ## Turn it on
 
 ```bash

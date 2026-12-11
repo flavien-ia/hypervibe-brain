@@ -46,6 +46,10 @@ The view is a page that only this computer can open, and even there it answers o
 In Chrome or Edge, the page offers to install the view as an app. It then has its own icon, which you can pin to the taskbar or the Dock, and opens like any other program.
 {{/callout}}
 
+{{callout:tip|Starting your brain again}}
+In the Settings of the view, the card "What runs" shows the view and the program that runs your sources, with a button that stops both and starts them again. With the view installed as an app, a right click on its icon offers the same. And a view that stops by itself is started again within two minutes, as long as that program runs.
+{{/callout}}
+
 {{callout:info|A small key beside a source}}
 A source whose key is kept in your Hypervibe vault does not run while the vault is closed, and the view shows a small key beside it. It is a wait, not a breakdown: the source runs by itself as soon as the vault is open again.
 {{/callout}}

@@ -20,6 +20,7 @@ import { $ } from "./dom.js";
 import { escapeHtml } from "./format.js";
 import { t } from "./i18n.js";
 import { WORLD } from "./map.js";
+import { restartButton } from "./running.js";
 import { state, toScreen } from "./state.js";
 
 /** @typedef {import("./i18n/en.js").Dictionary} Dictionary */
@@ -31,7 +32,7 @@ import { state, toScreen } from "./state.js";
  * @param {string} [kind] "warn" for something that should work and does not
  * @returns {string}
  */
-export const notice = (text, say, kind = "") => `<div class="notice${kind ? ` ${kind}` : ""}"><p>${escapeHtml(text)}</p><p class="say">${t("sayToClaudeHtml", escapeHtml(say))}</p></div>`;
+export const notice = (text, say, kind = "", more = "") => `<div class="notice${kind ? ` ${kind}` : ""}"><p>${escapeHtml(text)}</p><p class="say">${t("sayToClaudeHtml", escapeHtml(say))}</p>${more}</div>`;
 
 /** The brain has no note yet. */
 export const emptyBrainNotice = () => notice(t("emptyBrain"), t("emptyBrainSay"));
@@ -46,14 +47,14 @@ export const nothingFeeds = () => Boolean(state.setup && !state.setup.sources &&
 /**
  * The hub does not run: said when it matters. On the computer that does not
  * run the brain's sources (a brain on two computers), it is as it should be.
- * @param {{ always?: boolean }} [how] `always`: even when nothing this brain declares needs it (the settings, where the rhythms are set)
+ * @param {{ always?: boolean, restart?: boolean }} [how] `always`: even when nothing this brain declares needs it (the settings, where the rhythms are set); `restart`: with the button that starts a stopped hub again (running.js)
  * @returns {string} the notice, or "" when there is nothing to say
  */
-export function hubNotice({ always = false } = {}) {
+export function hubNotice({ always = false, restart = false } = {}) {
   const hub = state.setup?.hub;
   if (!hub || hub.running || !hub.here || (!hub.needed && !always)) return "";
   // Turned on and not running is a stop (it starts again with the session); never turned on is a choice to make.
-  return hub.on ? notice(t("hubStopped"), t("hubStoppedSay"), "warn") : notice(t("hubOff"), t("hubOffSay"), hub.needed ? "warn" : "");
+  return hub.on ? notice(t("hubStopped"), t("hubStoppedSay"), "warn", restart ? restartButton() : "") : notice(t("hubOff"), t("hubOffSay"), hub.needed ? "warn" : "");
 }
 
 /**

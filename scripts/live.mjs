@@ -20,6 +20,9 @@
 //   node scripts/live.mjs state             one JSON line: installed, running, port, brain, version
 //                                           (turnedOff: the person turned it off, and when)
 //   node scripts/live.mjs start | stop      the server alone, the session's startup untouched
+//   node scripts/live.mjs restart           the server stopped, then started again from this copy of the plugin
+//                                           (the person does it themselves from the view: its Settings, the menu
+//                                           of its icon; this is for their AI, and for a view whose page is stuck)
 //
 // One JSON line on stdout. The port is 47615; BRAIN_LIVE_PORT changes it
 // (`on` keeps it in the settings: the launcher and the suggestion hook then
@@ -617,11 +620,17 @@ async function accord() {
   return { ...started, opened: "accord", url: page };
 }
 
-const commands = { on, off, open, accord, state, start, stop };
+/** The view that runs is stopped, and one is started in its place (see the top). */
+async function restart() {
+  const stopped = await stopServer();
+  return { ...(await start()), stopped };
+}
+
+const commands = { on, off, open, accord, state, start, stop, restart };
 if (commands[command]) {
   out(await commands[command]());
   // (The window's browser was started detached: nothing holds this script.)
 } else {
-  console.log("usage: live.mjs on | off | open | accord | state | start | stop   [--dry-run]");
+  console.log("usage: live.mjs on | off | open | accord | state | start | stop | restart   [--dry-run]");
   process.exitCode = 2;
 }

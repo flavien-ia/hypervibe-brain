@@ -820,6 +820,58 @@ function outdated(versionAtStart, rootSetAtStart) {
   return null;
 }
 
+// ------------------------------------------------------------------ the live view is watched
+
+// THE VIEW IS STARTED AGAIN WHEN IT IS GONE (2026-12-11). The live view starts
+// with the session and restarts itself when its code changes; nothing started
+// it again when its server died (a crash, a process ended by hand, a computer
+// short of memory), and the person had no way to do it but asking their AI:
+// the page has nobody left to ask, and neither has the menu of its icon. The
+// hub looks between two beats, and starts the view's launcher when nothing
+// answers.
+//   - Only a view the person wants with their session: its launcher is there
+//     (live.mjs on writes it, live.mjs off removes it).
+//   - Only after two looks in a row: a view that starts itself again (its code
+//     changed, the plugin was updated, the person asked) is away for seconds.
+//   - Three tries, then silence until it answers again: a port another program
+//     holds, a view that cannot start, are not cured by trying every minute.
+const VIEW_LAUNCHER = join(DIR, "live-launch.mjs");
+const viewPort = () => Number(process.env.BRAIN_LIVE_PORT || userConfig().routines?.live?.port || 47615);
+/**
+ * One look at the live view.
+ * @param {{ down: number, tries: number }} memory what the looks before found, kept by the caller
+ * @param {{ port?: number, launcher?: string, timeout?: number }} [o]
+ * @returns {Promise<"not-wanted" | "up" | "waiting" | "started" | "given-up">}
+ */
+export async function watchView(memory, { port = viewPort(), launcher = VIEW_LAUNCHER, timeout = 3000 } = {}) {
+  if (!existsSync(launcher)) {
+    memory.down = 0;
+    memory.tries = 0;
+    return "not-wanted";
+  }
+  let up = false;
+  try {
+    const answer = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(timeout) });
+    up = (await answer.text()).startsWith("brain-live");
+  } catch {
+    up = false;
+  }
+  if (up) {
+    memory.down = 0;
+    memory.tries = 0;
+    return "up";
+  }
+  memory.down += 1;
+  if (memory.down < 2) return "waiting";
+  if (memory.tries >= 3) return "given-up";
+  memory.tries += 1;
+  memory.down = 0;
+  log(`the live view does not answer on port ${port}: started again (try ${memory.tries} of 3)`);
+  logEvent({ act: "signal", who: "hub", what: "view-started", try: memory.tries });
+  spawn(process.execPath, [launcher], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  return "started";
+}
+
 const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/hub.mjs");
 if (isMain) {
   mkdirSync(DIR, { recursive: true });
@@ -904,5 +956,8 @@ if (isMain) {
     // beat is synchronous from end to end, and a timer cannot fire during it.)
     tick();
     setInterval(tick, BEAT_MS);
+    // The live view is looked at between two beats (watchView), never during one.
+    const viewMemory = { down: 0, tries: 0 };
+    setInterval(() => void watchView(viewMemory).catch(() => {}), BEAT_MS);
   }
 }
