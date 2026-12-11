@@ -186,7 +186,8 @@ const textOf = (name) => {
 {
   // The rhythm of the sources is the half hour, a watched folder is read to
   // its bottom, the first big session has five blocks, the app is "Second
-  // Brain", and the skills are /brain:create and /brain:start-brain.
+  // Brain", and the skill that creates a brain is /brain:create. (The start skill was once called
+  // start-brain, then start; it carries the plugin's name again, like in every harness.)
   const GONE = [
     [/fifteen minutes/i, "fifteen minutes"],
     [/quart d['’]heure/i, "quart d'heure"],
@@ -195,7 +196,6 @@ const textOf = (name) => {
     [/Brain live/, "Brain live"],
     [/Brain en direct/, "Brain en direct"],
     [/create-brain/, "create-brain"],
-    [/start-brain/, "start-brain"],
   ];
   // Said of something else than the rhythm of the sources, and meant.
   const MEANT = [
