@@ -358,7 +358,7 @@ try {
     check("an internal skill is hidden from the person, says so in its description, and another skill hands over to it", internal.length >= 2 && faults.filter((f) => !/hands over to \/brain:/.test(f)).length === 0, faults.join(" | "));
     check("no skill hands over to an internal skill that does not exist", faults.filter((f) => /hands over to \/brain:/.test(f)).length === 0, faults.join(" | "));
     // The start is an orchestrator: each of its steps names the skill that does it.
-    const start = text("start");
+    const start = text("start-brain");
     const handed = ["_computer", "create", "_second-computer", "sources", "_live-sources", "_judge-token", "_limits", "_alert-channel", "add-routines", "live", "_catch-up", "executive"].filter((n) => !start.includes(`/brain:${n}`));
     check("the start hands each of its steps to a skill, the knowledge to another, and a brain found elsewhere to the second computer", handed.length === 0, handed.join(", "));
   }
