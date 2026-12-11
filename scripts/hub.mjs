@@ -247,7 +247,11 @@ function askVault() {
   if (window || Date.now() - refusedAt < ASK_AGAIN_MS) return false;
   // The vault's launcher opens one window at a time: if a session already
   // opened one, this call waits for it instead of opening a second.
-  const w = spawn(process.execPath, [join(dir, "launch.mjs"), "unlock", "--lang", isFrench(config()) ? "fr" : "en"], { stdio: "ignore", detached: true, windowsHide: false });
+  // The window says who asks for it (the vault's module, 1.2.5): a window that opens while no
+  // conversation is running is one the person does not place. Words without an accent: the
+  // window's terminal does not show them on Windows.
+  const fr = isFrench(config());
+  const w = spawn(process.execPath, [join(dir, "launch.mjs"), "unlock", "--lang", fr ? "fr" : "en", "--for", fr ? "Hypervibe Brain (programme de fond)" : "Hypervibe Brain (background program)"], { stdio: "ignore", detached: true, windowsHide: false });
   window = w;
   logEvent({ act: "signal", who: "hub", what: "vault-asked" });
   log("vault locked: the unlock window is opened");

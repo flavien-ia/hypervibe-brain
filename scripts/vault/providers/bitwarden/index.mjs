@@ -13,6 +13,7 @@ import { configuredServer, failureKind } from "./offline.mjs";
 import { requireServer, serverAnswers, tryAttempts } from "../../offline.mjs";
 import { ensureCli } from "./install.mjs";
 import { readSession, scheduleLock, sessionFile, sweep as sweepSession, TTL_HOURS, writeSession } from "./session.mjs";
+import { firstLine, note } from "../../journal.mjs";
 
 export { ensureCli };
 
@@ -114,8 +115,11 @@ function readField(itemName, field, token) {
     // Distinguish "session no longer accepted by bw" (re-unlock, code 3) from other failures.
     // A confirmatory `unlock --check` tells us whether the session is actually usable; the error
     // wording isn't stable across bw versions, so we don't rely on regex alone.
-    const sessionUsable = runBw(["unlock", "--check", "--nointeraction"], token).status === 0;
-    if (isAuthFailure(res) || !sessionUsable) throw fail(3, "Session no longer valid (run unlock).");
+    // "Not usable" is only said when bw answered so: a check that did not answer (a computer just
+    // woken up) is a tool that does not answer, never a session to open again (checkToken).
+    const check = isAuthFailure(res) ? { refused: true, answered: true } : checkToken(token);
+    if (check.refused) throw fail(3, "Session no longer valid (run unlock).");
+    if (!check.answered) throw fail(1, `The vault's tool did not answer: '${itemName}' was not read. The vault is not closed: try again in a moment.`);
     throw fail(1, `Could not query vault for '${itemName}'`);
   }
   let candidates;
@@ -309,10 +313,59 @@ export function sessionStatus() {
   } catch (e) {
     return e.code === 3 ? "expired" : "locked";
   }
-  const r = runBw(["unlock", "--check", "--nointeraction"], token);
-  if (r.status === 0) return "unlocked";
-  // Token present but rejected by bw -> expired/revoked rather than "never logged in".
-  return "expired";
+  // Token present but rejected by bw -> expired/revoked rather than "never logged in". A check
+  // that did not answer twice is still said "expired" (the contract has no third word), and the
+  // journal says it was no answer.
+  return checkToken(token).open ? "unlocked" : "expired";
+}
+
+/** How long the second try of a check waits for bw, and the pause before it. */
+let CHECK_TIMEOUTS_MS = [20000, 30000];
+let CHECK_PAUSE_MS = 2000;
+/** Recettes only: shorter waits, so that a tool that does not answer is played in a second. */
+export function useCheckForRecette({ timeoutsMs, pauseMs }) {
+  CHECK_TIMEOUTS_MS = timeoutsMs;
+  CHECK_PAUSE_MS = pauseMs;
+}
+
+/**
+ * Whether bw accepts the session's token, asked TWICE before the vault is said closed, unless bw
+ * says so itself.
+ *
+ * One check that failed used to be "closed", whatever had failed: bw saying "Vault is locked.",
+ * but also bw not answering within its 20 seconds (a computer that has just woken up starts its
+ * first program slowly), or failing on anything else. On 11/12/2026 the person was asked for
+ * their master password twice in a week on a session one hour and five hours old, each time
+ * right after the computer woke. So:
+ *   - bw says the session is not accepted (isAuthFailure): closed, at once;
+ *   - bw did not answer (killed at its timeout: status null), or failed without saying so: asked
+ *     once more after a pause, with more time. Open then: open. Still failing WITH an answer:
+ *     closed, as before. Still no answer: `answered: false`, which no caller may read as a
+ *     session refused.
+ * Every verdict that is not a plain "open at the first try" goes to the journal (journal.mjs):
+ * what bw answered, in how long, at which try. Never the token.
+ * @returns {{open: boolean, refused: boolean, answered: boolean}}
+ */
+function checkToken(token) {
+  const tries = [];
+  const said = (verdict, why) => note({ event: "verdict", verdict, why, tries }, { standIn: cliIsStandIn() });
+  for (const [n, timeoutMs] of CHECK_TIMEOUTS_MS.entries()) {
+    const started = Date.now();
+    const r = runBw(["unlock", "--check", "--nointeraction"], token, undefined, { timeoutMs });
+    tries.push({ code: r.status, ms: Date.now() - started, said: firstLine(r.stderr || r.stdout) });
+    if (r.status === 0) {
+      if (n > 0) said("open", "answered-at-the-second-try");
+      return { open: true, refused: false, answered: true };
+    }
+    if (isAuthFailure(r)) {
+      said("closed", "refused");
+      return { open: false, refused: true, answered: true };
+    }
+    if (n === 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CHECK_PAUSE_MS);
+  }
+  const answered = tries[tries.length - 1].code !== null;
+  said("closed", answered ? "failed-twice" : "no-answer");
+  return { open: false, refused: answered, answered };
 }
 
 // ─── The interactive side: runs INSIDE the window launch.mjs opens ────────────
@@ -464,6 +517,7 @@ export async function interactiveUnlock(io) {
   });
   if (token) {
     const ts = writeSession(token);
+    note({ event: "unlocked", session: ts, askedBy: io.flags?.for ?? null }, { standIn: cliIsStandIn() });
     io.log(io.t("unlocked"));
     const scheduled = scheduleLock({ at: ts });
     if (!scheduled.ok) io.log(io.t("lockNotScheduled", { detail: scheduled.detail || "?" }));

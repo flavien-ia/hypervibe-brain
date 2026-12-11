@@ -405,7 +405,8 @@ if (runner && vaultScript && vaultAtStart !== "unlocked") {
   }
   if (signedIn) {
     notify(W.title, W.ask);
-    const w = spawn(process.execPath, [join(vaultScript, "launch.mjs"), "unlock", "--lang", fr ? "fr" : "en"], { stdio: "ignore", detached: true, windowsHide: false });
+    // The window says who asks for it (the vault's module, 1.2.5), without an accent.
+    const w = spawn(process.execPath, [join(vaultScript, "launch.mjs"), "unlock", "--lang", fr ? "fr" : "en", "--for", fr ? "Hypervibe Brain (sauvegarde du soir)" : "Hypervibe Brain (evening save)"], { stdio: "ignore", detached: true, windowsHide: false });
     w.unref();
     const until = Date.now() + 6 * 60000;
     while (Date.now() < until && vaultState() !== "unlocked") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);

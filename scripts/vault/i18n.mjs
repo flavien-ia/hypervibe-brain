@@ -27,6 +27,10 @@ const STRINGS = {
     pressEnter: "\nPress Enter to close...",
     // The title of the window, in its title bar (16/11/2026): what the person looks for among their windows.
     windowTitle: "Hypervibe - vault",
+    // Who asked for the window (11/12/2026): what the caller says of itself, to place the window.
+    askedBy: "Asked by: {who}",
+    askedByClaude: "Asked by: a Claude conversation, in the folder {dir}",
+    askedByProgram: "Asked by: a program started from the folder {dir}",
 
     vaultLocked: "Vault locked or session expired. Unlock it first.",
     // The vault's server did not answer (offline.mjs): nothing is asked, no try is counted.
@@ -84,6 +88,9 @@ const STRINGS = {
     // Words that need no accent: the window's terminal does not show them on Windows, and a word
     // with its accent dropped reads wrong (the author, 11/11/2026).
     windowTitle: "Hypervibe - coffre-fort",
+    askedBy: "Demande par : {who}",
+    askedByClaude: "Demande par : une conversation Claude, dans le dossier {dir}",
+    askedByProgram: "Demande par : un programme lance depuis le dossier {dir}",
     stuckOnPage: "La page du service ne ressemble pas aux instructions de Claude, ou tu ne trouves pas quoi faire ? Fais une capture de la page (un screenshot) et colle-la dans Claude : il te guide. Laisse ce cadre ouvert pendant ce temps.\n",
     reassure: "Cette fenetre est normale : c'est ici, et seulement ici, que tu tapes tes mots de passe et tes cles.\nClaude ne voit rien de ce que tu y tapes, et tu ne peux rien casser : une faute de frappe se rattrape en recommencant. Quand c'est fini, reviens simplement dans Claude.\n",
     pressEnter: "\nAppuie sur Entree pour fermer...",

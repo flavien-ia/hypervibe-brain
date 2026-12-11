@@ -6,7 +6,7 @@
 // BLOCKS until the operation finishes (so the caller can then read with vault.mjs).
 //
 //   node launch.mjs login  [--server <url>]
-//   node launch.mjs unlock
+//   node launch.mjs unlock [--for "<who asks>"]
 //   node launch.mjs add --name <ITEM> [--service <S>] [--fields "..."] [--folder <F>]
 //   node launch.mjs collect-env --keys "KEY:secret,..." --project-dir <dir> [--target ...] [--url <url>]
 //                               [--file .env.<name>]   kept in that gitignored file of the project only
@@ -17,6 +17,13 @@
 //
 // `unlock` opens ONE window at a time (unlock-once.mjs): none when the vault is already open, and
 // a second call while a window is open waits for it, then reads the session again.
+//
+// WHO ASKS is said in the window (11/12/2026: a window that opens while Claude does nothing is
+// one the person does not understand). A program says who it is with `--for "<name>"`, or
+// HYPERVIBE_VAULT_ASKER; without either, the window says where the call came from: the folder
+// it ran in, and whether it ran under Claude. It is what the caller says of itself, shown to
+// help the person place the window, never a proof. Each opening asked for is written in the
+// journal (journal.mjs): by whom, and whether a window opened.
 //
 // Design note: ALL secret logic is in interactive.mjs (cross-OS Node). This launcher only
 // knows how to OPEN a window per OS - the single piece of OS-specific code in the vault layer.
@@ -32,6 +39,7 @@ import { fileURLToPath } from "node:url";
 import { platform, tmpdir } from "node:os";
 import { resolveLang, makeT } from "./i18n.mjs";
 import { OFFLINE_EXIT, OFFLINE_NOTE } from "./offline.mjs";
+import { context, note } from "./journal.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INTERACTIVE = join(__dirname, "interactive.mjs");
@@ -44,6 +52,25 @@ if (!["login", "unlock", "add", "collect-env"].includes(cmd)) {
 }
 
 const os = platform();
+
+/** A name fit for a window: one line, no control character, cut short. */
+const plain = (s) => String(s ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 140);
+
+// Who asks, handed to the window as flags it reads: --for when the caller named itself,
+// otherwise --asker-dir (and --asker-claude under Claude).
+const asker = (() => {
+  const at = passthrough.indexOf("--for");
+  const given = plain(at >= 0 ? passthrough[at + 1] : process.env.HYPERVIBE_VAULT_ASKER);
+  const here = context();
+  if (given) {
+    if (at >= 0) passthrough.splice(at, 2);
+    passthrough.push("--for", given);
+    return given;
+  }
+  if (here.cwd) passthrough.push("--asker-dir", plain(here.cwd));
+  if (here.claude) passthrough.push("--asker-claude");
+  return null;
+})();
 
 /** Opens the window of `cmd` and resolves to its exit code once the person has closed it. */
 async function openWindow() {
@@ -156,6 +183,11 @@ function leave(code) {
 
 if (cmd === "unlock") {
   const { unlockOnce } = await import("./unlock-once.mjs");
-  leave(await unlockOnce({ openWindow, sessionOk, pollMs: STANDIN ? 100 : 1000 }));
+  // What became of the request, for the journal: no window (already open), this call's window,
+  // or someone else's window waited for.
+  let opened = false;
+  const code = await unlockOnce({ openWindow: async () => { opened = true; return openWindow(); }, sessionOk, pollMs: STANDIN ? 100 : 1000 });
+  note({ event: "unlock-asked", askedBy: asker, window: opened ? "opened" : code === 0 ? "none-already-open" : "waited-for-another", code }, { standIn: Boolean(STANDIN) });
+  leave(code);
 }
 leave(await openWindow());
