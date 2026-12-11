@@ -245,7 +245,7 @@ const CD = /^(cd|chdir|pushd|set-location|sl|push-location)$/i;
  * piece of text that holds a separator, wherever it stands (inside the code
  * handed to node or python, for instance).
  * @param {string} command @param {string} [cwd]
- * @returns {{ paths: string[][], folders: string[][] }} the spellings of each candidate, and of each folder the command stands in
+ * @returns {{ paths: string[][], folders: string[][], ran: string[][], rest: string[][] }} the spellings of each candidate, and of each folder the command stands in; and the same candidates cut in two: the scripts `node` runs, and everything else
  */
 export function commandPaths(command, cwd) {
   // Read once for all the locks of one start (each asks for the same command).
@@ -253,6 +253,10 @@ export function commandPaths(command, cwd) {
   if (readCommand?.key === key) return readCommand.value;
   const paths = [];
   const folders = [];
+  /** @type {string[][]} the script of each `node <script>` the command runs */
+  const ran = [];
+  /** @type {string[][]} every other candidate: what the command names without running it */
+  const rest = [];
   let at = cwd || process.cwd();
   // FAST (2026-11-27): the disk is asked only for a word that is written as a
   // path. A bare word (most of a command: its name, its options, a file of the
@@ -286,20 +290,38 @@ export function commandPaths(command, cwd) {
         folders.push(spellings(at));
       }
     }
-    for (const word of words) {
+    /** Every candidate one word holds: itself, what follows a `=`, a comma or a redirection in it, and a path further in. */
+    const candidates = (word) => {
+      const found = [];
       for (const part of word.split(/[=,<>]|^\d?>+\|?|^&>+/)) {
         const p = part.replace(/^[0-9]*[<>]+[|&]?/, "").trim();
         if (!p || p.length > 600 || /^-{1,2}[\w-]+$/.test(p)) continue;
-        paths.push(read(p, at));
+        found.push(read(p, at));
         // A piece of text that holds a path further in (code in quotes: open('/x/y','w')).
-        for (const m of p.matchAll(/[A-Za-z0-9_.~$%{}:@+-]*[\\/][^\s"'`;|&<>()*?,]+/g)) if (m[0] !== p) paths.push(spellings(m[0], at));
+        for (const m of p.matchAll(/[A-Za-z0-9_.~$%{}:@+-]*[\\/][^\s"'`;|&<>()*?,]+/g)) if (m[0] !== p) found.push(spellings(m[0], at));
       }
+      return found;
+    };
+    for (const word of words) paths.push(...candidates(word));
+    // WHAT A PIECE RUNS, APART FROM WHAT IT NAMES (2026-12-11). `node <script> ...` runs a
+    // program: the script is what runs, everything after it is what it is handed. A lock that
+    // closes a folder to writing (the plugin as it is installed) tells the two apart: a program
+    // of that folder that runs changes nothing of it, a path of that folder handed to any
+    // program might. Each reading of the piece (the words as written, and bash's own when a
+    // quote or a backslash makes them differ) is cut the same way; only a script written as one
+    // plain word, right after `node`, counts as run.
+    const readings = [wordsOf(piece)];
+    if (/['"\\]/.test(piece)) readings.push(shellWords(piece));
+    for (const r of readings) {
+      const runs = r.length > 1 && /^node(\.exe)?$/i.test(r[0]) && !/^-/.test(r[1]) && !/[=,<>|&;`$(){}*?]/.test(r[1]);
+      if (runs) ran.push(read(r[1], at));
+      for (const word of runs ? r.slice(2) : r) rest.push(...candidates(word));
     }
   }
-  readCommand = { key, value: { paths, folders } };
+  readCommand = { key, value: { paths, folders, ran, rest } };
   return readCommand.value;
 }
-/** @type {{ key: string, value: { paths: string[][], folders: string[][] } } | null} */
+/** @type {{ key: string, value: { paths: string[][], folders: string[][], ran: string[][], rest: string[][] } } | null} */
 let readCommand = null;
 
 // THE READINGS A LOCK LETS NEAR IT: one command that only shows something,
