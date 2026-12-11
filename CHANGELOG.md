@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0 (2026-12-11)
+
+- **The start and update skills carry the plugin's name.** `/brain:start` becomes `/brain:start-brain` and `/brain:update` becomes `/brain:update-brain`, as in every Hypervibe harness. What they do does not change. From a version before this one, you still update with `/brain:update`; once this one is installed, with `/brain:update-brain`.
+- **The plugin says what it touches.** A manifest at its root lists the tools the plugin reaches and the right it takes on each: git and GitHub for the backup, Cloudflare for the online copy, OpenAI for the search by meaning, your vault, Claude Code itself, your computer's scheduler, the mail service of your alerts, and your mail and calendar, read only. The tools you connect yourself for your own sources are yours, and are not listed there.
+- **A word when Node is missing.** At the start of a conversation, the plugin says when Node is absent or too old on your computer, where it used to fail without a word, and the start skill says how to install it.
+- **The vault module is at 1.2.4.** Nothing changes in what you do. A key is written to your vault in one step, and the module can list, read and write several keys at once, which other Hypervibe harnesses rely on.
+- **One form for the documentation pages.** Each page is titled with the name of its skill, and its English section is called "How it works".
+- To update: `/brain:update` (`/brain:update-brain` once this version is installed), or upload the new zip.
+
 ## 0.20.5 (2026-12-10)
 
 - **Four ways the AI could grant itself what a lock refuses are closed.** The locks keep the AI out of your guards, of the memory folders and of the settings that wire them. A security review found four ways around them: a variable that told the locks to look at another home, a command tool they did not read, a settings file named in pieces, and an approval asked in a terminal that a program could give. What is let through is now read a second time as the computer itself, and the AI no longer sets such a variable in the platform's settings; the Monitor tool is read as the command tool it is; a settings file named in pieces can still be read, never written; and every approval given in a terminal waits for a word shown at that moment and typed back at the keyboard.
