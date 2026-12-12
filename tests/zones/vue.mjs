@@ -587,6 +587,14 @@ async function main() {
     const manifests = ["manifest.webmanifest", "manifest.fr.webmanifest"].map((n) => JSON.parse(read(join(PLUGIN, "live", "page", n))));
     check("the installed app offers it in the menu of its icon, in both languages, at an address inside the view", manifests.every((m) => m.shortcuts?.length === 1 && m.shortcuts[0].url === "/?do=restart" && m.shortcuts[0].name && m.shortcuts[0].icons?.[0]?.src) && manifests[0].shortcuts[0].name !== manifests[1].shortcuts[0].name, JSON.stringify(manifests.map((m) => m.shortcuts)));
     check("the Settings carry the card of what runs, and its button", /id="settings-running"/.test(page) && /id="running-view"/.test(page) && /id="running-hub"/.test(page) && /data-restart/.test(page));
+    // How the person is told that something waits for their accord (2026-12-12): their choice, kept by the plugin.
+    const notice = await ask("/api/notice");
+    check("how the person is told that something waits: a window of the brain's own unless they chose otherwise, and whether the hub runs to tell", notice.body?.ok === true && notice.body.channel === "window" && notice.body.hub === false, notice.text);
+    check("that choice is never a GET, asks for the token, and only takes a way the plugin knows", (await ask("/api/notice/set?to=system")).status === 405 && (await ask("/api/notice/set?to=system", { method: "POST", noToken: true })).status === 401 && (await ask("/api/notice/set?to=loud", { method: "POST" })).status === 400);
+    const chosen = await ask("/api/notice/set?to=system", { method: "POST" });
+    check("the person's choice is kept by the plugin, in its settings on the computer", chosen.body?.ok === true && chosen.body.channel === "system" && readJ(join(HB, "config.json"), {}).accordNotice === "system" && (await ask("/api/notice")).body?.channel === "system", chosen.text);
+    await ask("/api/notice/set?to=window", { method: "POST" });
+    check("the Settings carry that choice, three ways", /id="settings-notice"/.test(page) && ["window", "system", "off"].every((w) => page.includes(`data-notice="${w}"`)));
     check("asked while the app is open, the request goes to the window that is open: no second window of the brain", manifests.every((m) => [m.launch_handler?.client_mode].flat()[0] === "focus-existing"), JSON.stringify(manifests.map((m) => m.launch_handler)));
     const asked = read(join(PLUGIN, "live", "page", "running.js"));
     check("the page reads the address the browser hands to the open window, and asks its question once", /launchQueue/.test(asked) && /setConsumer/.test(asked) && /targetURL/.test(asked) && /if \(asking\) return;/.test(asked));

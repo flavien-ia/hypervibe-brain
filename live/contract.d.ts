@@ -726,6 +726,19 @@ export interface RunningResponse {
 }
 
 /**
+ * GET /api/notice, POST /api/notice/set?to=: how this computer tells the
+ * person that something waits for their accord.
+ */
+export interface NoticeResponse {
+  ok: boolean;
+  /** "window": a small window of the brain's own (the default); "system": a notice of the computer; "off": nothing but the view's banner. */
+  channel?: "window" | "system" | "off";
+  /** The hub runs here: it is what looks and tells. */
+  hub?: boolean;
+  error?: string;
+}
+
+/**
  * POST /api/restart: the person starts their brain again. The hub first, then
  * the view, which leaves once this answer is sent (the page reloads when its
  * stream finds the new server).

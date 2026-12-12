@@ -67,6 +67,17 @@
         <div class="row"><span data-i18n="runningHubLabel">The program of the sources</span><span id="running-hub"></span></div>
         <div class="row"><button type="button" class="restart-button" data-restart data-i18n="restartButton" data-i18n-tip="restartTip">Restart the brain</button></div>
       </div>
+      <!-- How the person is told that something waits for their accord (running.js, 2026-12-12): the hub does the telling. -->
+      <div class="setting-card" id="settings-notice">
+        <h3><span data-i18n="noticeTitle">When something waits for your accord</span> <span class="help-mark" tabindex="0" data-i18n-tip="noticeTip">?</span></h3>
+        <div class="row">
+          <span data-i18n="noticeLabel">Tell me with</span>
+          <div class="model-choice" id="notice-choice" role="radiogroup" data-i18n-label="noticeTitle" aria-label="When something waits for your accord">
+            <button type="button" role="radio" data-notice="window" aria-checked="false" data-i18n="noticeWindow" data-i18n-tip="noticeWindowTip">A window of the brain</button><button type="button" role="radio" data-notice="system" aria-checked="false" data-i18n="noticeSystem" data-i18n-tip="noticeSystemTip">A notice of the computer</button><button type="button" role="radio" data-notice="off" aria-checked="false" data-i18n="noticeOff" data-i18n-tip="noticeOffTip">Nothing</button>
+          </div>
+        </div>
+        <p class="desc" id="notice-note"></p>
+      </div>
     </section>
     <section id="legend" hidden>
       <div id="legend-head">

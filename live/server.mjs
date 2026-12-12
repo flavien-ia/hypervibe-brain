@@ -2002,6 +2002,17 @@ function readRunning() {
   return { view: { version: VERSION, started: STARTED_AT, permanent: process.argv.includes("--permanent") }, hub: { ...hub, lastBeat } };
 }
 
+/**
+ * How this computer tells the person that something waits for their accord,
+ * and whether the hub, which does the telling, runs.
+ * @returns {import("./contract.d.ts").NoticeResponse}
+ */
+function readNotice() {
+  const kept = userSettings().accordNotice;
+  const { hub } = readSetup();
+  return { ok: true, channel: kept === false || kept === "off" ? "off" : kept === "system" ? "system" : "window", hub: hub.here && hub.running };
+}
+
 /** @type {(why: string) => boolean} starts this server again (set by watchCode); false when its own code cannot be started */
 let restartSelf = () => false;
 /**
@@ -2379,7 +2390,7 @@ function refusal(req, path) {
   return null;
 }
 /** Everything that writes, starts a process or calls a tool: never by a GET. (POST /api/settings is told apart from its GET in the route.) */
-const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/restart", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
+const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/restart", "/api/notice/set", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
 
 // WHAT EVERY ANSWER CARRIES (2026-11-21, audit 2). The page could be shown in
 // an invisible frame of another site, whose clicks then fell on its buttons
@@ -2475,6 +2486,17 @@ const server = createServer(async (req, res) => {
     if (p === "/api/setup") return sendJson(res, readSetup(), { noStore: true });
     // What runs (2026-12-11): this view and the hub, for the card of the Settings.
     if (p === "/api/running") return sendJson(res, readRunning(), { noStore: true });
+    // HOW THE PERSON IS TOLD THAT SOMETHING WAITS FOR THEIR ACCORD (2026-12-12): a
+    // window of the brain's own, a notice of the computer, or nothing
+    // (scripts/accord-notice.mjs, which the hub runs). Read from the plugin's
+    // settings; written by the plugin itself, on the person's click.
+    if (p === "/api/notice") return sendJson(res, readNotice(), { noStore: true });
+    if (p === "/api/notice/set" && req.method === "POST") {
+      const to = query.get("to") ?? "";
+      if (!["window", "system", "off"].includes(to)) return sendJson(res, { ok: false, error: "to: window, system or off" }, { status: 400, noStore: true });
+      const said = await askPlugin(PLUGIN, BRAIN, "accord-notice.mjs", ["set", to], { HVBRAIN_WHO: "person" });
+      return sendJson(res, said?.ok === true ? readNotice() : { ok: false, error: String(said?.error ?? "the plugin did not keep the choice").slice(0, 300) }, { noStore: true });
+    }
     // THE PERSON RESTARTS THEIR BRAIN (2026-12-11): the hub first, then this
     // server, which hands its port over to a successor once it has answered.
     // The pages see another server when their stream comes back, and reload.
