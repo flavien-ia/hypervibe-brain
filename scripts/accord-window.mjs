@@ -108,64 +108,125 @@ export function closeWindow() {
 // ------------------------------------------------------------------ the window itself
 
 /**
- * The form, as PowerShell draws it. Its words come in the environment: a text
- * never becomes a piece of the program. With HVB_NOTICE_SHOT it is drawn far
- * off the screen into an image, and never shown.
+ * The form, as PowerShell draws it, dressed in the Hypervibe design on its
+ * night: the surface of a window, the rainbow band at its top, a halo of
+ * violet in its corner, the main button yellow with dark text (the rainbow
+ * under it when the pointer is on it), the other one quiet. Its words come in
+ * the environment: a text never becomes a piece of the program. With
+ * HVB_NOTICE_SHOT it is drawn far off the screen into an image, and never
+ * shown (HVB_NOTICE_SHOT_OVER=yes: with the pointer on its main button).
  */
 const FORM = `
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'using System.Runtime.InteropServices; using System.Windows.Forms; public class BrainNotice : Form { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); protected override bool ShowWithoutActivation { get { return true; } } protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000088; return p; } } }'
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'using System; using System.Runtime.InteropServices; using System.Windows.Forms; public class BrainNotice : Form { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size); public BrainNotice() { DoubleBuffered = true; } protected override bool ShowWithoutActivation { get { return true; } } protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000088; return p; } } }'
 [BrainNotice]::SetProcessDPIAware() > $null
 [System.Windows.Forms.Application]::EnableVisualStyles()
-$g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $k = $g.DpiX / 96; $g.Dispose()
+$g0 = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $k = $g0.DpiX / 96; $g0.Dispose()
 function px($n) { [int][Math]::Round($n * $k) }
-$bg = [System.Drawing.Color]::FromArgb(26, 20, 16)
-$fg = [System.Drawing.Color]::FromArgb(244, 238, 230)
-$soft = [System.Drawing.Color]::FromArgb(205, 196, 184)
-$line = [System.Drawing.Color]::FromArgb(92, 80, 68)
-$accent = [System.Drawing.Color]::FromArgb(250, 178, 25)
-$w = px 400; $pad = px 18; $inner = $w - 2 * $pad
+function rgb($r, $g, $b) { [System.Drawing.Color]::FromArgb($r, $g, $b) }
+# The Hypervibe design, on its night: the surface of a window, its cream, its ink, the five colours of the rainbow.
+$surface = rgb 39 34 30
+$cream = rgb 250 248 245
+$body = rgb 216 210 202
+$ink = rgb 26 20 16
+$yellow = rgb 255 229 0
+$veil = rgb 52 47 43; $veilHover = rgb 69 64 60
+$edge = rgb 81 77 73; $edgeHover = rgb 123 120 116
+$rainbow = @((rgb 255 96 64), (rgb 255 229 0), (rgb 0 200 150), (rgb 75 123 255), (rgb 139 92 246))
+$w = px 420; $pad = px 22; $inner = $w - 2 * $pad; $band = px 5
+$titleFont = New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)
+$textFont = New-Object System.Drawing.Font('Segoe UI', 9.75)
+$buttonFont = New-Object System.Drawing.Font('Segoe UI Semibold', 9.75)
+$wrap = [System.Windows.Forms.TextFormatFlags]::WordBreak -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix
+$centre = [System.Windows.Forms.TextFormatFlags]::HorizontalCenter -bor [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix -bor [System.Windows.Forms.TextFormatFlags]::SingleLine
+$room = New-Object System.Drawing.Size($inner, 0)
+$titleSize = [System.Windows.Forms.TextRenderer]::MeasureText($env:HVB_NOTICE_TITLE, $titleFont, $room, $wrap)
+$textSize = [System.Windows.Forms.TextRenderer]::MeasureText($env:HVB_NOTICE_TEXT, $textFont, $room, $wrap)
+$titleTop = $band + (px 18)
+$textTop = $titleTop + $titleSize.Height + (px 8)
+$buttonTop = $textTop + $textSize.Height + (px 18)
+$buttonHeight = px 34
+$height = $buttonTop + $buttonHeight + (px 20)
+# The ground of the window: its surface, a halo of violet in its corner, the rainbow band at its top.
+function ground($g) {
+  $g.Clear($surface)
+  $r = [int]($w * 0.6)
+  $halo = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $halo.AddEllipse(($w - $r), (-$r), (2 * $r), (2 * $r))
+  $glow = New-Object System.Drawing.Drawing2D.PathGradientBrush($halo)
+  $glow.CenterPoint = New-Object System.Drawing.PointF($w, 0)
+  $glow.CenterColor = [System.Drawing.Color]::FromArgb(70, 139, 92, 246)
+  $glow.SurroundColors = [System.Drawing.Color[]]@([System.Drawing.Color]::FromArgb(0, 139, 92, 246))
+  $g.FillPath($glow, $halo); $glow.Dispose(); $halo.Dispose()
+  $step = $w / 5.0
+  for ($i = 0; $i -lt 5; $i++) { $b = New-Object System.Drawing.SolidBrush($rainbow[$i]); $g.FillRectangle($b, [single]($i * $step), [single]0, [single]($step + 1), [single]$band); $b.Dispose() }
+}
+function rounded($x, $y, $bw, $bh, $r) {
+  $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $d = 2 * $r
+  $p.AddArc($x, $y, $d, $d, 180, 90); $p.AddArc(($x + $bw - $d), $y, $d, $d, 270, 90); $p.AddArc(($x + $bw - $d), ($y + $bh - $d), $d, $d, 0, 90); $p.AddArc($x, ($y + $bh - $d), $d, $d, 90, 90)
+  $p.CloseFigure(); $p
+}
 $f = New-Object BrainNotice
 $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.AutoScaleMode = 'None'
-$f.BackColor = $bg; $f.ForeColor = $fg; $f.Text = $env:HVB_NOTICE_TITLE
-$title = New-Object System.Windows.Forms.Label
-$title.UseMnemonic = $false; $title.Text = $env:HVB_NOTICE_TITLE
-$title.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
-$title.ForeColor = $fg; $title.AutoSize = $true; $title.MaximumSize = New-Object System.Drawing.Size($inner, 0)
-$title.Location = New-Object System.Drawing.Point($pad, $pad)
-$text = New-Object System.Windows.Forms.Label
-$text.UseMnemonic = $false; $text.Text = $env:HVB_NOTICE_TEXT
-$text.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
-$text.ForeColor = $soft; $text.AutoSize = $true; $text.MaximumSize = New-Object System.Drawing.Size($inner, 0)
-$f.Controls.Add($title); $f.Controls.Add($text)
-$title.Size = $title.PreferredSize
-$text.Location = New-Object System.Drawing.Point($pad, ($title.Bottom + (px 8)))
-$text.Size = $text.PreferredSize
+$f.BackColor = $surface; $f.Text = $env:HVB_NOTICE_TITLE
+$f.ClientSize = New-Object System.Drawing.Size($w, $height)
+$f.Add_Paint({ param($s, $e)
+  ground $e.Graphics
+  [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $env:HVB_NOTICE_TITLE, $titleFont, (New-Object System.Drawing.Rectangle($pad, $titleTop, $inner, $titleSize.Height)), $cream, $wrap)
+  [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $env:HVB_NOTICE_TEXT, $textFont, (New-Object System.Drawing.Rectangle($pad, $textTop, $inner, $textSize.Height)), $body, $wrap)
+})
 $script:answer = 'later'
+$script:over = $null
+# A button of the design: the main one yellow with dark text, the rainbow under it when the pointer is on it; the other one quiet.
 function button($label, $main) {
   $b = New-Object System.Windows.Forms.Button
-  $b.UseMnemonic = $false; $b.Text = $label; $b.FlatStyle = 'Flat'; $b.Cursor = 'Hand'; $b.TabStop = $false
-  $b.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, $(if ($main) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }))
-  if ($main) { $b.BackColor = $accent; $b.ForeColor = $bg; $b.FlatAppearance.BorderSize = 0 } else { $b.BackColor = $bg; $b.ForeColor = $fg; $b.FlatAppearance.BorderSize = 1; $b.FlatAppearance.BorderColor = $line }
-  $b.AutoSize = $false
-  $s = [System.Windows.Forms.TextRenderer]::MeasureText($label, $b.Font)
-  $b.Size = New-Object System.Drawing.Size(($s.Width + (px 26)), (px 32))
+  $b.Text = ''; $b.Tag = $label; $b.FlatStyle = 'Flat'; $b.Cursor = 'Hand'; $b.TabStop = $false
+  $b.FlatAppearance.BorderSize = 0; $b.BackColor = $surface; $b.FlatAppearance.MouseOverBackColor = $surface; $b.FlatAppearance.MouseDownBackColor = $surface
+  $s = [System.Windows.Forms.TextRenderer]::MeasureText($label, $buttonFont)
+  $b.Size = New-Object System.Drawing.Size(($s.Width + (px 30)), $buttonHeight)
+  $b.Add_MouseEnter({ $script:over = $this; $this.Invalidate() })
+  $b.Add_MouseLeave({ $script:over = $null; $this.Invalidate() })
+  if ($main) {
+    $b.Add_Paint({ param($s, $e)
+      $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'
+      $g.TranslateTransform(-$s.Left, -$s.Top); ground $g; $g.ResetTransform()
+      $shape = rounded 0 0 ($s.Width - 1) ($s.Height - 1) (px 10)
+      if ($script:over -eq $s) {
+        $g.SetClip($shape); $step = $s.Width / 5.0
+        for ($i = 0; $i -lt 5; $i++) { $c = New-Object System.Drawing.SolidBrush($rainbow[$i]); $g.FillRectangle($c, [single]($i * $step), [single]0, [single]($step + 1), [single]$s.Height); $c.Dispose() }
+        $g.ResetClip()
+      } else { $c = New-Object System.Drawing.SolidBrush($yellow); $g.FillPath($c, $shape); $c.Dispose() }
+      $shape.Dispose()
+      [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$s.Tag, $buttonFont, $s.ClientRectangle, $ink, $centre)
+    })
+  } else {
+    $b.Add_Paint({ param($s, $e)
+      $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'
+      $g.TranslateTransform(-$s.Left, -$s.Top); ground $g; $g.ResetTransform()
+      $on = $script:over -eq $s
+      $shape = rounded 0 0 ($s.Width - 1) ($s.Height - 1) (px 10)
+      $c = New-Object System.Drawing.SolidBrush($(if ($on) { $veilHover } else { $veil })); $g.FillPath($c, $shape); $c.Dispose()
+      $p = New-Object System.Drawing.Pen($(if ($on) { $edgeHover } else { $edge })); $g.DrawPath($p, $shape); $p.Dispose(); $shape.Dispose()
+      [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$s.Tag, $buttonFont, $s.ClientRectangle, $cream, $centre)
+    })
+  }
   $f.Controls.Add($b)
   $b
 }
 $yes = button $env:HVB_NOTICE_YES $true
 $later = button $env:HVB_NOTICE_LATER $false
-$top = $text.Bottom + (px 16)
-$yes.Location = New-Object System.Drawing.Point(($w - $pad - $yes.Width), $top)
-$later.Location = New-Object System.Drawing.Point(($yes.Left - (px 10) - $later.Width), $top)
-$f.ClientSize = New-Object System.Drawing.Size($w, ($yes.Bottom + $pad))
-$f.Add_Paint({ param($s, $e) $p = New-Object System.Drawing.Pen($line); $e.Graphics.DrawRectangle($p, 0, 0, ($s.ClientSize.Width - 1), ($s.ClientSize.Height - 1)); $p.Dispose() })
+$yes.Location = New-Object System.Drawing.Point(($w - $pad - $yes.Width), $buttonTop)
+$later.Location = New-Object System.Drawing.Point(($yes.Left - (px 10) - $later.Width), $buttonTop)
 $yes.Add_Click({ $script:answer = 'yes'; $f.Close() })
 $later.Add_Click({ $script:answer = 'later'; $f.Close() })
+# Rounded corners and a quiet edge, where the system draws them (Windows 11); elsewhere the window keeps square corners.
+try { $round = 2; [BrainNotice]::DwmSetWindowAttribute($f.Handle, 33, [ref]$round, 4) > $null; $colour = 0x00494D51; [BrainNotice]::DwmSetWindowAttribute($f.Handle, 34, [ref]$colour, 4) > $null } catch { }
 if ($env:HVB_NOTICE_SHOT) {
   $f.Location = New-Object System.Drawing.Point(-32000, -32000)
+  if ($env:HVB_NOTICE_SHOT_OVER -eq 'yes') { $script:over = $yes }
   $f.Show(); [System.Windows.Forms.Application]::DoEvents()
   $bmp = New-Object System.Drawing.Bitmap($f.ClientSize.Width, $f.ClientSize.Height)
   $f.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $f.ClientSize.Width, $f.ClientSize.Height)))
@@ -174,7 +235,7 @@ if ($env:HVB_NOTICE_SHOT) {
   exit 0
 }
 $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$f.Location = New-Object System.Drawing.Point(($area.Right - $f.Width - (px 16)), ($area.Bottom - $f.Height - (px 16)))
+$f.Location = New-Object System.Drawing.Point(($area.Right - $f.Width - (px 18)), ($area.Bottom - $f.Height - (px 18)))
 [System.Windows.Forms.Application]::Run($f)
 $script:answer
 `;
