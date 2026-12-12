@@ -21,8 +21,14 @@
 // comes forward, no second one opens. A browser that does not know this still
 // opens a window on the address, and the question is asked there.
 //
-// The server answers, then leaves its port to a successor: the page's stream
-// comes back on another server, and the page reloads by itself (stream.js).
+// THE VEIL OF THE OPENING, UNTIL THE PAGE RELOADS (2026-12-12). A restart takes
+// a few seconds (the hub stops and starts, the server hands its port over),
+// and all the page said of it was a short message that left before the end:
+// nothing seemed to happen, and a second request made meanwhile was dropped
+// without a word. The veil of the opening ("the brain wakes up") now covers
+// the page from the request to the reload. The page reloads by itself as soon
+// as another server answers (it asks, twice a second), and the veil of the new
+// page stays long enough to be seen (veilTime, read by main.js).
 
 import { attempt, getRunning, restartBrain } from "./api.js";
 import { $, closest } from "./dom.js";
@@ -44,6 +50,59 @@ const asksRestart = (address) => {
     return false;
   }
 };
+
+/** Kept for the page that comes after the reload: when the restart was asked, and whether the hub came back. */
+const RESTARTED = "brain-restarted";
+const HUB_FAILED = "brain-restart-hub";
+/** @param {string} key @returns {string} what the session keeps under a key ("" without storage) */
+const kept = (key) => {
+  try {
+    return sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+};
+/** @param {string} key @param {string | null} value null takes it away */
+const keep = (key, value) => {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {
+    // without storage, the page of after only shows its veil as usual
+  }
+};
+
+/**
+ * The veil of the opening, put back over the whole page while the brain
+ * starts again, or taken away.
+ * @param {boolean} on
+ */
+function wake(on) {
+  const there = document.getElementById("loading");
+  if (!on) return void there?.remove();
+  if (there) return void there.classList.remove("done", "failed");
+  const veil = document.createElement("div");
+  veil.id = "loading";
+  veil.setAttribute("role", "status");
+  veil.setAttribute("aria-live", "polite");
+  // Above every page and every dialog of the view.
+  veil.style.zIndex = "2147482000";
+  veil.innerHTML = '<div class="loading-rings"><span></span><span></span><span></span></div><p></p>';
+  /** @type {HTMLElement} */ (veil.querySelector("p")).textContent = t("loading");
+  document.body.append(veil);
+}
+
+/**
+ * How long the veil of this page stays, in milliseconds: after a restart the
+ * person asked for, long enough to be seen (seven tenths of a second from the
+ * start of the page); otherwise no longer than the loading itself.
+ * @returns {number}
+ */
+export function veilTime() {
+  const at = Number(kept(RESTARTED)) || 0;
+  keep(RESTARTED, null);
+  return at && Date.now() - at < 60_000 ? Math.max(0, 700 - performance.now()) : 0;
+}
 
 /** @param {RunningResponse["hub"]} hub @returns {string} what the hub's line says */
 function hubWords(hub) {
@@ -88,23 +147,32 @@ export async function restart({ ask = false } = {}) {
     if (!yes) return;
   }
   restarting = true;
-  for (const button of document.querySelectorAll("[data-restart]")) /** @type {HTMLButtonElement} */ (button).disabled = true;
-  // Said at once: the hub takes a few seconds to stop and start, and the answer only comes after it.
-  toast(t("restartGoing"));
-  const said = await attempt(restartBrain());
-  if (!said?.ok) {
+  const buttons = (/** @type {boolean} */ off) => { for (const button of document.querySelectorAll("[data-restart]")) /** @type {HTMLButtonElement} */ (button).disabled = off; };
+  buttons(true);
+  /** The page is given back as it was: the restart could not be asked, or no new server came. */
+  const giveBack = () => {
+    wake(false);
     restarting = false;
-    for (const button of document.querySelectorAll("[data-restart]")) /** @type {HTMLButtonElement} */ (button).disabled = false;
-    return void toast(t("restartFailed"));
-  }
-  if (said.hub === "failed") toast(t("restartHubFailed"));
-  // The page reloads when its stream finds the new server. Should the stream
-  // say nothing (a server that came back as it was), the buttons come back.
-  setTimeout(() => {
-    restarting = false;
-    for (const button of document.querySelectorAll("[data-restart]")) /** @type {HTMLButtonElement} */ (button).disabled = false;
+    buttons(false);
+    keep(RESTARTED, null);
+    toast(t("restartFailed"));
     drawRunning();
-  }, 20_000);
+  };
+  // Which server answers now: the one that answers after it is another.
+  const before = (await attempt(getRunning()))?.view.started ?? "";
+  const asked = Date.now();
+  wake(true);
+  const said = await attempt(restartBrain());
+  if (!said?.ok) return void giveBack();
+  keep(RESTARTED, String(asked));
+  keep(HUB_FAILED, said.hub === "failed" ? "1" : null);
+  // The page reloads as soon as another server answers (its stream would tell it too, a few seconds later).
+  while (Date.now() - asked < 45_000) {
+    await new Promise((done) => setTimeout(done, 500));
+    const now = (await attempt(getRunning()))?.view.started;
+    if (now && (before ? now !== before : Date.now() - asked > 6000)) return void location.reload();
+  }
+  giveBack();
 }
 
 /** The button that starts the brain again, as it stands beside a notice. @returns {string} */
@@ -115,6 +183,11 @@ export function setUpRunning() {
   document.addEventListener("click", (ev) => {
     if (closest(ev, "[data-restart]")) restart();
   });
+  // The page of after a restart says what its veil could not: the hub did not come back.
+  if (kept(HUB_FAILED)) {
+    keep(HUB_FAILED, null);
+    toast(t("restartHubFailed"));
+  }
   // A request made while this window was open reaches it here (see ONE WINDOW).
   const launches = /** @type {any} */ (window).launchQueue;
   launches?.setConsumer?.((/** @type {{ targetURL?: string }} */ launch) => {

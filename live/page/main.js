@@ -43,7 +43,7 @@ import { setUpKeys } from "./keys-page.js";
 import { linkManifest, setUpInstall } from "./install.js";
 import { setUpLayout } from "./layout.js";
 import { drawHeld, loadJudges, setUpJudges } from "./judges.js";
-import { setUpRunning } from "./running.js";
+import { setUpRunning, veilTime } from "./running.js";
 import { language } from "./lang.js";
 import { setUpLegend } from "./legend.js";
 import { setUpNoteCard } from "./note-card.js";
@@ -151,12 +151,12 @@ async function start() {
   connect();
   restoreLayers();
   paintInFonts();
-  // The map is painted: the veil fades out.
+  // The map is painted: the veil fades out. After a restart the person asked for, it stays long enough to be seen (running.js).
   // (A timer rather than a frame: a hidden window draws nothing, and the veil would stay.)
   setTimeout(() => {
     $("#loading").classList.add("done");
     setTimeout(() => $("#loading").remove(), 500);
-  }, 30);
+  }, Math.max(30, veilTime()));
 }
 
 start();

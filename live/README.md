@@ -101,8 +101,9 @@ the sources (`scripts/hub.mjs`). The person starts both again by themselves:
 Both go through `POST /api/restart`: the server asks the plugin to restart the
 hub (`routines.mjs hub restart`, which never starts a hub the person did not
 turn on), answers, then hands its port over to a successor as it does when its
-code changes; the pages reload when their stream finds the new server. A
-restart changes no lock, no guard and no setting.
+code changes. Meanwhile the page that asked shows the veil of the opening,
+and reloads as soon as another server answers; the other pages reload when
+their stream finds it. A restart changes no lock, no guard and no setting.
 
 A view whose server is gone has nobody left to ask. The hub watches for that:
 between two beats it looks whether the view answers, and starts the view's
