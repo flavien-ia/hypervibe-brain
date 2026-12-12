@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0 (2026-12-12)
+
+- **You restart your brain yourself.** Two programs keep a brain alive on your computer: the live view, and the one that runs your sources. The Settings of the view now show both in a card, "What runs", with a button that stops them and starts them again. With the view installed as an app, a right click on its icon offers the same, and the request goes to the window that is already open instead of opening a second one. While your brain restarts, the opening screen covers the page until it is back.
+- **A view that stopped comes back by itself.** When the view's program dies, the one that runs your sources starts it again within two minutes, as long as the view is set to start with your session.
+- **Your brain tells you when something waits for your accord, even with the view closed.** What waits for your accord does not run, and a guard that changed has what it guards refused: until now you learned it from the banner of the view, or from a refusal. A small window of the brain now appears in a corner of the screen, with a button that opens the accord page. It comes once for each thing, after two minutes, never while the accord page is open, and at most once a day as a reminder. Nothing is approved in that window: your gesture stays on the accord page.
+- **You choose how you are told.** In the Settings of the view: a window of the brain (the default, which also shows when your computer is in "do not disturb"), a notice of the computer, or nothing. The program that runs your sources does the telling, so it has to be on. Seen on Windows; on macOS and Linux the window is the system's own dialog, not tried on a real computer yet.
+- **The vault module is at 1.2.6.** A vault is taken for closed only when its own tool says so, and a check that cannot reach the server is asked again instead of being read as a refusal. The window that asks for the vault's password says which program asks for it.
+- To update: `/brain:update-brain`, or upload the new zip.
+
 ## 0.21.1 (2026-12-11)
 
 - **The skills work again where the plugin is installed.** Since 0.20.0, a lock keeps the AI out of the plugin's own folder wherever it is installed from its zip or from a marketplace. That lock also refused the plugin's own programs when a skill ran them: capturing a note, starting the live view, running a source, updating the plugin. Only a few readings went through. A program of the plugin that runs changes nothing of its folder, and it goes through again. The folder itself stays closed: a file of it handed to a program, an output sent into it, a command that stands in it are refused as before, and lifting a lock or approving a guard stays your own gesture.
