@@ -72,6 +72,7 @@ import { Worker } from "node:worker_threads";
 import { CONFIG_FILE, HOME, PLUGIN_ROOT, ROOT, config, hasBrain, isFrench, isRunner, readJsonFile, saidWrong, userConfig, userConfigProblem, writeFileAtomic } from "./lib.mjs";
 import { logEvent } from "./journal.mjs";
 import { interval, tickPassed } from "./pure.mjs";
+import { watchAccord } from "./accord-notice.mjs";
 import { duePiles, liveSources, mayRun, nowAsked, nowFile, run as judge, waiting as pileSize } from "./judge.mjs";
 import { tokenOutsideVault } from "./judge-token.mjs";
 import { judgeErrorClass } from "./judge-errors.mjs";
@@ -959,5 +960,15 @@ if (isMain) {
     // The live view is looked at between two beats (watchView), never during one.
     const viewMemory = { down: 0, tries: 0 };
     setInterval(() => void watchView(viewMemory).catch(() => {}), BEAT_MS);
+    // What waits for the person's accord is said by a notice of the computer (accord-notice.mjs): looked at between two beats too.
+    setInterval(() => {
+      watchAccord()
+        .then((r) => {
+          if (!r.said) return;
+          log(`${r.waiting} thing(s) wait for the person's accord: a notice was asked of the system${r.reminder ? " (a reminder)" : ""}`);
+          logEvent({ act: "signal", who: "hub", what: "accord-notice", waiting: r.waiting, ...(r.reminder ? { reminder: true } : {}) });
+        })
+        .catch((e) => log(`the look at what waits for an accord failed: ${e?.message ?? e}`));
+    }, BEAT_MS);
   }
 }

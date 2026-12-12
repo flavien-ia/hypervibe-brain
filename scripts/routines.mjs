@@ -38,6 +38,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, join } from "node:path";
 import { HOME, LEGACY_NAME, PLUGIN_ROOT, setUserConfig, userConfig } from "./lib.mjs";
 import { brainLang, osLang, t } from "./i18n.mjs";
+import { notify } from "./notify.mjs";
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -345,29 +346,9 @@ const W = fr
 
 // A NOTICE ON THE COMPUTER, the channel that needs no key: the alert email
 // needs one, and the most common failure (a locked vault) takes it away.
-// Never makes the save fail.
-function notify(title, text) {
-  // The test benches show nothing on the screen of the person who runs them.
-  if (process.env.HVBRAIN_NO_WINDOW) return;
-  try {
-    if (process.platform === "win32") {
-      // PowerShell reads the typographic apostrophes as quotes too: each is doubled.
-      const q = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
-      const ps = "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; " +
-        "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); " +
-        "$x = $t.GetElementsByTagName('text'); $x.Item(0).AppendChild($t.CreateTextNode(" + q(title) + ")) > $null; $x.Item(1).AppendChild($t.CreateTextNode(" + q(text) + ")) > $null; " +
-        "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($t))";
-      // Encoded (UTF-16): accents survive the way to PowerShell whatever the code page.
-      spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")], { windowsHide: true, timeout: 30000 });
-    } else if (process.platform === "darwin") {
-      spawnSync("osascript", ["-e", "display notification " + JSON.stringify(text) + " with title " + JSON.stringify(title)], { timeout: 30000 });
-    } else {
-      spawnSync("notify-send", [title, text], { timeout: 30000 });
-    }
-  } catch {
-    // no graphical session: the log and the alert email remain
-  }
-}
+// Never makes the save fail. The plugin's own function (scripts/notify.mjs),
+// whose text this file carries: it cannot import it.
+${notify.toString()}
 
 // THE HYPERVIBE VAULT, asked for rather than failed. A person who keeps their
 // keys in it (the plugin Hypervibe's Bitwarden) and finds it locked at the

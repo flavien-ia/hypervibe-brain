@@ -61,6 +61,7 @@ import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, setUserConfig, userConfig } from "./lib.mjs";
 import { readFolder } from "./plugin-folder.mjs";
+import { notePage } from "./accord-notice.mjs";
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -617,6 +618,8 @@ async function accord() {
   if (!started.ok) return started;
   const code = /[?&]code=([0-9a-f]{16,})/.exec(await addressWithCode())?.[1];
   openWindow(await windowPlan(`${page}${code ? `?code=${code}` : ""}`, { app: false }));
+  // The person is at it: the notices of what waits keep quiet for a while (accord-notice.mjs).
+  notePage();
   return { ...started, opened: "accord", url: page };
 }
 

@@ -18,6 +18,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = join(HERE, "..", "..", "scripts");
+// The notice of the system, which the evening's launcher carries the text of (scripts/notify.mjs): handed to that text when the zone takes it as it is.
+const { notify } = await import(pathToFileURL(join(SCRIPTS, "notify.mjs")).href);
 const BASE = join(tmpdir(), `hvb-zone-hub-juges-${process.pid}`);
 const BRAIN = join(BASE, "brain");
 const HOME = join(BASE, "home");
@@ -142,7 +144,7 @@ try {
     const text = read(join(SCRIPTS, "routines.mjs"));
     const from = text.indexOf("const LAUNCHER_CODE = `") + "const LAUNCHER_CODE = `".length;
     const body = text.slice(from, text.indexOf("\n`;", from) + 1);
-    const code = new Function("fwd", "HOME", `return \`${body}\`;`)(fwd, HOME);
+    const code = new Function("fwd", "HOME", "notify", `return \`${body}\`;`)(fwd, HOME, notify);
     const launcher = join(HB, "nightly.mjs");
     writeFileSync(launcher, code, "utf8");
     r = run(process.execPath, ["--check", launcher]);
@@ -451,7 +453,7 @@ try {
     const text = read(join(SCRIPTS, "routines.mjs"));
     const from = text.indexOf("const LAUNCHER_CODE = `") + "const LAUNCHER_CODE = `".length;
     const launcher = join(HB, "nightly.mjs");
-    writeFileSync(launcher, new Function("fwd", "HOME", `return \`${text.slice(from, text.indexOf("\n`;", from) + 1)}\`;`)(fwd, HOME), "utf8");
+    writeFileSync(launcher, new Function("fwd", "HOME", "notify", `return \`${text.slice(from, text.indexOf("\n`;", from) + 1)}\`;`)(fwd, HOME, notify), "utf8");
     const evening = () => run(process.execPath, [launcher, "--force"], { timeout: 60_000 });
     const a = evening();
     const b = evening();
@@ -724,6 +726,102 @@ try {
     r = node("routines.mjs", ["hub", "restart", "--dry-run"]);
     check("a hub that is on would be restarted (dry run: nothing is stopped, nothing is started)", json(r.out).ok === true && json(r.out).dryRun === true && !existsSync(join(HB, "hub-launch.mjs")), r.out);
     writeFileSync(config, before, "utf8");
+  }
+
+  console.log("\nWhat waits for the person's accord is said by a notice of the computer (2026-12-12)");
+  {
+    // The whole rule is one function without a clock or a screen (accord-notice.mjs, decide), and
+    // the look that reads, decides and shows takes what it reads and how it shows as parameters:
+    // nothing is ever shown on the screen of who runs the zone.
+    const keptFile = join(HB, "zone-accord-notice.json");
+    const pageFile = join(HB, "zone-accord-page.json");
+    const code = `
+      import { writeFileSync, existsSync, readFileSync } from "node:fs";
+      import { decide, words, watchAccord, waitingNow, WAIT_MS, REMIND_MS, PAGE_MS } from ${url("accord-notice.mjs")};
+      import { notify } from ${url("notify.mjs")};
+      const KEPT = ${JSON.stringify(keptFile)};
+      const PAGE = ${JSON.stringify(pageFile)};
+      const MIN = 60_000;
+      const T = Date.parse("2026-12-12T09:00:00Z");
+      const out = {};
+      // One thing, look after look.
+      let k = null;
+      const steps = [];
+      for (const [at, waiting] of [[0, ["guard:a"]], [1, ["guard:a"]], [2, ["guard:a"]], [3, ["guard:a"]], [4, []], [5, ["guard:a"]], [6, ["guard:a"]], [7, ["guard:a"]]]) {
+        const d = decide(k, waiting, T + at * MIN);
+        k = d.kept;
+        steps.push(d.say ? d.say.things.join("+") + (d.say.reminder ? "!" : "") : "-");
+      }
+      out.one = steps.join(" ");
+      // What arrives together is said together; what is first seen at the very look of the notice waits for the next.
+      k = null;
+      const burst = [];
+      for (const [at, waiting] of [[0, ["skill:a"]], [1, ["skill:a", "skill:b"]], [2, ["skill:a", "skill:b", "skill:c"]], [3, ["skill:a", "skill:b", "skill:c"]], [4, ["skill:a", "skill:b", "skill:c"]]]) {
+        const d = decide(k, waiting, T + at * MIN);
+        k = d.kept;
+        burst.push(d.say ? d.say.things.join("+") : "-");
+      }
+      out.burst = burst.join(" ");
+      // A file changed and put back within the minute is never said.
+      k = decide(null, ["guard:a"], T).kept;
+      out.putBack = decide(k, [], T + MIN).say === null && Object.keys(decide(k, [], T + MIN).kept.things).length === 0;
+      // The accord page open: quiet, then said once the quiet time is over.
+      k = decide(null, ["guard:a"], T).kept;
+      const quiet = decide(k, ["guard:a"], T + 3 * MIN, { pageAt: T + 2 * MIN });
+      out.pageQuiet = quiet.say === null;
+      out.pageThen = decide(quiet.kept, ["guard:a"], T + 2 * MIN + PAGE_MS + MIN, { pageAt: T + 2 * MIN }).say?.things.join("+");
+      // A reminder a day, at most.
+      k = decide(decide(null, ["guard:a", "source:b"], T).kept, ["guard:a", "source:b"], T + WAIT_MS).kept;
+      const day = decide(k, ["guard:a", "source:b"], T + WAIT_MS + REMIND_MS);
+      out.reminder = [decide(k, ["guard:a", "source:b"], T + WAIT_MS + REMIND_MS - MIN).say === null, day.say?.reminder === true && day.say.things.length === 2, decide(day.kept, ["guard:a", "source:b"], T + WAIT_MS + REMIND_MS + MIN).say === null];
+      // The words.
+      out.frGuard = words("fr", [{ id: "guard:x", kind: "guard", name: "envoi-guard" }], { click: true });
+      out.frSeveral = words("fr", [{ id: "a", kind: "skill", name: "a" }, { id: "b", kind: "source", name: "b" }, { id: "c", kind: "judge", name: "c" }], { reminder: true });
+      out.enJudge = words("en", [{ id: "source:j", kind: "judge", name: "reader" + String.fromCharCode(7, 10) + "second line" }]);
+      // The look itself, with what it reads and how it shows handed to it.
+      const shown = [];
+      const look = (at, things) => watchAccord({ now: T + at * MIN, read: async () => things, say: (title, text, o) => shown.push({ title, text, open: o?.open ?? null }), lang: "fr", kept: KEPT, page: PAGE, open: () => "C:/somewhere/open.vbs" });
+      const guard = [{ id: "guard:envoi-guard.mjs", kind: "guard", name: "envoi-guard" }];
+      const looks = [];
+      for (const at of [0, 1, 2, 3]) looks.push((await look(at, guard)).said);
+      out.looks = looks.join();
+      out.shown = shown;
+      out.keptOnDisk = JSON.parse(readFileSync(KEPT, "utf8"));
+      writeFileSync(PAGE, JSON.stringify({ at: new Date(T + 10 * MIN).toISOString() }));
+      const other = [...guard, { id: "skill:essai", kind: "skill", name: "essai" }];
+      out.quietLooks = [(await look(10, other)).said, (await look(13, other)).said].join();
+      out.afterPage = (await look(10 + PAGE_MS / MIN + 1, other)).things;
+      // Nothing on the screen of who runs the zone, and what really waits here reads as things.
+      out.silent = notify("Zone", "Nothing is shown.") === false;
+      const real = await waitingNow();
+      out.real = Array.isArray(real) && real.every((t) => typeof t.id === "string" && typeof t.kind === "string" && typeof t.name === "string");
+      console.log(JSON.stringify(out));
+      process.exit(0);
+    `;
+    const noticed = mod(code, [], { timeout: 60_000 });
+    let n = {};
+    try { n = json(noticed.out); } catch { n = {}; }
+    check("a thing that waits is said once, after two minutes, and again only if it was settled and waits anew", n.one === "- - guard:a - - - - guard:a", noticed.out);
+    check("what arrives together is said together, and what was first seen at that very look waits for the next", n.burst === "- - skill:a+skill:b - skill:c", noticed.out);
+    check("a file changed and put back within the minute is never said, and is forgotten", n.putBack === true, noticed.out);
+    check("while the accord page is open the notices keep quiet, and what still waits is said afterwards", n.pageQuiet === true && n.pageThen === "guard:a", noticed.out);
+    check("what still waits is recalled a day later, once, and not the minute after", JSON.stringify(n.reminder) === "[true,true,true]", noticed.out);
+    check("the words are the person's: what waits, what it costs meanwhile, what to do, in their language", /^Le garde-fou envoi-guard attend ton accord/.test(n.frGuard?.text ?? "") && /ce qu’il garde est refusé/.test(n.frGuard.text) && /Clique ici pour voir et autoriser\.$/.test(n.frGuard.text) && n.frGuard.title === "Ton brain attend ton accord" && /^Rappel : 3 éléments attendent ton accord/.test(n.frSeveral?.text ?? "") && /Ouvre ton brain pour voir et autoriser\.$/.test(n.frSeveral.text) && /^The judge reader second line waits for your accord/.test(n.enJudge?.text ?? ""), JSON.stringify([n.frGuard, n.frSeveral, n.enJudge]));
+    check("a notice is short, on one line, and carries no long dash", [n.frGuard, n.frSeveral, n.enJudge].every((w) => w && w.text.length < 200 && ![10, 0x2013, 0x2014].some((c) => (w.title + w.text).includes(String.fromCodePoint(c)))), JSON.stringify([n.frGuard, n.frSeveral, n.enJudge]));
+    check("the look reads, decides, keeps what it said, then shows: one notice in four looks, with what a click opens", n.looks === "false,false,true,false" && n.shown?.length === 2 && n.shown[0].open === "C:/somewhere/open.vbs" && /envoi-guard/.test(n.shown[0].text) && Number.isFinite(n.keptOnDisk?.things?.["guard:envoi-guard.mjs"]?.said), noticed.out);
+    check("the look keeps quiet while the accord page is noted open, then says what arrived meanwhile", n.quietLooks === "false,false" && JSON.stringify(n.afterPage) === '["skill:essai"]' && /La skill essai attend ton accord/.test(n.shown?.[1]?.text ?? ""), noticed.out);
+    check("nothing is shown on the screen of who runs the checks, and what really waits here reads as things", n.silent === true && n.real === true, noticed.out);
+
+    // The person may turn the notices off on a computer, and the hub is told to look.
+    const config = join(HB, "config.json");
+    const before = read(config);
+    writeFileSync(config, JSON.stringify({ ...JSON.parse(before), accordNotice: false }), "utf8");
+    const off = mod(`import { watchAccord } from ${url("accord-notice.mjs")}; console.log(JSON.stringify(await watchAccord({ read: async () => [{ id: "guard:a", kind: "guard", name: "a" }], say: () => { throw new Error("shown"); } }))); process.exit(0);`);
+    writeFileSync(config, before, "utf8");
+    check("turned off in the plugin's settings, nothing is read and nothing is shown", json(off.out).said === false && json(off.out).why === "turned off", off.out);
+    const hubText = read(join(SCRIPTS, "hub.mjs"));
+    check("the hub looks at what waits between two beats, and a look that fails never stops it", /watchAccord\(\)/.test(hubText) && /setInterval\(\(\) => \{\s*watchAccord\(\)[\s\S]{0,700}\.catch\(/.test(hubText));
+    check("the accord page says that it is open: by the plugin's command that opens it, and by the view when the page asks what waits", /notePage\(\);/.test(read(join(SCRIPTS, "live.mjs"))) && /accord-page\.json/.test(read(join(SCRIPTS, "..", "live", "server.mjs"))));
   }
 } catch (e) {
   failures++;
