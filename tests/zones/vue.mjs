@@ -591,6 +591,8 @@ async function main() {
     const asked = read(join(PLUGIN, "live", "page", "running.js"));
     check("the page reads the address the browser hands to the open window, and asks its question once", /launchQueue/.test(asked) && /setConsumer/.test(asked) && /targetURL/.test(asked) && /if \(asking\) return;/.test(asked));
     check("a page opened on the request asks before anything is restarted, and takes the request out of its address", /restart\(\{ ask: true \}\)/.test(asked) && /searchParams\.delete\("do"\)/.test(asked) && /confirmDialog\(/.test(asked));
+    const mainPage = read(join(PLUGIN, "live", "page", "main.js"));
+    check("while the brain starts again the veil of the opening covers the page, which reloads as soon as another server answers and keeps its veil long enough to be seen", /wake\(true\)/.test(asked) && /now !== before/.test(asked) && /location\.reload\(\)/.test(asked) && /export function veilTime/.test(asked) && /veilTime\(\)/.test(mainPage) && !/restartGoing/.test(asked));
     const pidOf = async () => {
       try {
         return Number(JSON.parse((await ask("/api/ping")).text.split("\n")[2] ?? "{}").pid) || 0;

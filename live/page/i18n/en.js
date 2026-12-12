@@ -639,7 +639,6 @@ const en = {
   restartTitle: "Restart the brain?",
   restartText: "The view and the program that runs your sources stop, then start again. Nothing is lost, and the page reloads by itself.",
   restartYes: "Restart",
-  restartGoing: "Restarting. The page reloads in a moment.",
   restartFailed: "The restart could not be asked.",
   restartHubFailed: "The view starts again, but the program of the sources did not.",
   noToken: (judge) => `The ${judge} judge cannot read. It lacks the key that lets it call the AI without you.`,

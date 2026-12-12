@@ -620,7 +620,6 @@ const fr = {
   restartTitle: "Relancer le brain ?",
   restartText: "La vue et le programme qui fait tourner tes sources s’arrêtent puis redémarrent. Rien n’est perdu, la page se recharge toute seule.",
   restartYes: "Relancer",
-  restartGoing: "Relance en cours. La page se recharge dans un instant.",
   restartFailed: "La relance n’a pas pu être demandée.",
   restartHubFailed: "La vue redémarre, mais le programme des sources n’est pas reparti.",
   noToken: (judge) => `Le juge ${judge} ne peut pas lire. Il lui manque la clé qui lui permet d’appeler l’IA sans toi.`,
