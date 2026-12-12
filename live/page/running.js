@@ -12,6 +12,15 @@
 // ever asks, and the restart is the person's click on the answer. In the
 // Settings, the click on the button is that answer already.
 //
+// ONE WINDOW (2026-12-12). Asked from the icon's menu while the app was open,
+// the request opened a second window of the brain beside the first. The
+// manifest now says that a launch goes to the window that is open
+// (`launch_handler`, "focus-existing"): the browser brings it forward and
+// hands it the address that was asked, which is read here (`launchQueue`).
+// The same holds for the app started again from the system's menu: its window
+// comes forward, no second one opens. A browser that does not know this still
+// opens a window on the address, and the question is asked there.
+//
 // The server answers, then leaves its port to a successor: the page's stream
 // comes back on another server, and the page reloads by itself (stream.js).
 
@@ -25,6 +34,16 @@ import { confirmDialog, toast } from "./modal.js";
 
 /** Whether a restart was asked and the page waits for the new server. */
 let restarting = false;
+/** Whether the question is on the screen: a window opened on the request is also handed it by the browser, and asks once. */
+let asking = false;
+/** @param {string | null | undefined} address an address of the view @returns {boolean} whether it asks for a restart */
+const asksRestart = (address) => {
+  try {
+    return new URL(String(address ?? ""), location.href).searchParams.get("do") === "restart";
+  } catch {
+    return false;
+  }
+};
 
 /** @param {RunningResponse["hub"]} hub @returns {string} what the hub's line says */
 function hubWords(hub) {
@@ -57,7 +76,17 @@ export async function drawRunning() {
  */
 export async function restart({ ask = false } = {}) {
   if (restarting) return;
-  if (ask && !(await confirmDialog({ title: t("restartTitle"), text: t("restartText"), yes: t("restartYes"), no: t("cancel") }))) return;
+  if (ask) {
+    if (asking) return;
+    asking = true;
+    let yes = false;
+    try {
+      yes = await confirmDialog({ title: t("restartTitle"), text: t("restartText"), yes: t("restartYes"), no: t("cancel") });
+    } finally {
+      asking = false;
+    }
+    if (!yes) return;
+  }
   restarting = true;
   for (const button of document.querySelectorAll("[data-restart]")) /** @type {HTMLButtonElement} */ (button).disabled = true;
   // Said at once: the hub takes a few seconds to stop and start, and the answer only comes after it.
@@ -86,8 +115,13 @@ export function setUpRunning() {
   document.addEventListener("click", (ev) => {
     if (closest(ev, "[data-restart]")) restart();
   });
+  // A request made while this window was open reaches it here (see ONE WINDOW).
+  const launches = /** @type {any} */ (window).launchQueue;
+  launches?.setConsumer?.((/** @type {{ targetURL?: string }} */ launch) => {
+    if (asksRestart(launch?.targetURL)) restart({ ask: true });
+  });
   const address = new URL(location.href);
-  if (address.searchParams.get("do") !== "restart") return;
+  if (!asksRestart(address.href)) return;
   // The request leaves the address at once: a reload must not ask again.
   address.searchParams.delete("do");
   history.replaceState(null, "", `${address.pathname}${address.search}${address.hash}`);

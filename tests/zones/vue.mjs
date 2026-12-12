@@ -587,7 +587,9 @@ async function main() {
     const manifests = ["manifest.webmanifest", "manifest.fr.webmanifest"].map((n) => JSON.parse(read(join(PLUGIN, "live", "page", n))));
     check("the installed app offers it in the menu of its icon, in both languages, at an address inside the view", manifests.every((m) => m.shortcuts?.length === 1 && m.shortcuts[0].url === "/?do=restart" && m.shortcuts[0].name && m.shortcuts[0].icons?.[0]?.src) && manifests[0].shortcuts[0].name !== manifests[1].shortcuts[0].name, JSON.stringify(manifests.map((m) => m.shortcuts)));
     check("the Settings carry the card of what runs, and its button", /id="settings-running"/.test(page) && /id="running-view"/.test(page) && /id="running-hub"/.test(page) && /data-restart/.test(page));
+    check("asked while the app is open, the request goes to the window that is open: no second window of the brain", manifests.every((m) => [m.launch_handler?.client_mode].flat()[0] === "focus-existing"), JSON.stringify(manifests.map((m) => m.launch_handler)));
     const asked = read(join(PLUGIN, "live", "page", "running.js"));
+    check("the page reads the address the browser hands to the open window, and asks its question once", /launchQueue/.test(asked) && /setConsumer/.test(asked) && /targetURL/.test(asked) && /if \(asking\) return;/.test(asked));
     check("a page opened on the request asks before anything is restarted, and takes the request out of its address", /restart\(\{ ask: true \}\)/.test(asked) && /searchParams\.delete\("do"\)/.test(asked) && /confirmDialog\(/.test(asked));
     const pidOf = async () => {
       try {
