@@ -142,12 +142,27 @@ Une suggestion glissée devant l'IA dit ce qu'est chaque fiche : « validée »,
 - **Un brain déplacé redemande le geste une fois** : la signature porte le dossier du brain.
 - **La vérification du geste n'a été faite que sur un poste** (Chrome, Windows Hello, le 6 décembre 2026). Un poste avec un code seul, un poste sans rien, Mac, Linux, Firefox et Safari restent à vérifier.
 
+### La notification de l'ordinateur
+
+Le bandeau ne parle qu'à une vue ouverte. Vue fermée, la personne apprenait que quelque chose attendait son accord quand une commande de son IA était refusée. Le hub, qui bat chaque minute avec ou sans vue, regarde maintenant ce qui attend et demande une notification au système (`scripts/accord-notice.mjs`, appelé entre deux battements ; `scripts/notify.mjs` pour l'affichage, que la sauvegarde du soir utilisait déjà).
+
+- **Une fois par cause.** Ce qui a été annoncé est gardé (`~/.hypervibe-brain/accord-notice.json`) et n'est pas redit tant que cela attend. Approuvé puis modifié de nouveau, c'est de nouveau neuf.
+- **Après deux minutes.** Un programme peut modifier un fichier puis le remettre en quelques secondes, et la personne qui vient de changer quelque chose est souvent déjà en train de l'approuver : rien n'est dit de ce qui a attendu moins que cela. Ce qui arrive ensemble est annoncé ensemble.
+- **Pas pendant que la page d'accord est ouverte**, ni dans les dix minutes qui suivent son ouverture : la commande qui l'ouvre (`live.mjs accord`) et la vue, quand cette page demande ce qui attend, le notent (`accord-page.json`).
+- **Un rappel par jour, au plus**, pour ce qui attend encore.
+- **Un clic n'approuve jamais rien.** Sous Windows, le clic ouvre la page d'accord par la commande du plugin (un petit fichier `accord-open.vbs` écrit à chaque notification) : le geste reste sur la page. Sur Mac, une notification affichée par `osascript` appartient au lanceur de scripts du système et n'ouvre rien de nous : le texte dit quoi faire. De même sous Linux.
+- **Le texte** tient en deux ou trois lignes, dans la langue du brain, sans mot technique : ce qui attend, ce que cela empêche en attendant, quoi faire.
+- **Seulement quand le hub tourne.** Une personne qui ne l'a pas allumé garde le bandeau de la vue et le refus dit par son IA.
+- **L'éteindre** : `"accordNotice": false` dans les réglages du plugin sur l'ordinateur, que la personne écrit elle-même (l'IA n'écrit jamais ce fichier).
+- Non vérifié sur Mac ni sous Linux à ce jour (12 décembre 2026) : l'affichage y passe par les commandes que la sauvegarde du soir utilise déjà.
+
 ## Fichiers et vérifications
 
 - `scripts/trust.mjs` : les empreintes, les approbations, la fenêtre de la personne.
 - `scripts/hook-guard.mjs` : le lanceur des garde-fous.
 - `scripts/executive.mjs`, `scripts/sources.mjs`, `scripts/judge.mjs`, `scripts/fetch.mjs`, `scripts/health.mjs`, `scripts/watch.mjs` : chacun demande l'approbation de ce qu'il lance.
 - `tests/zones/securite.mjs` : une vérification au moins par point de l'audit.
+- `scripts/accord-notice.mjs` : la notification de ce qui attend (la règle dans `decide`, les mots, le regard du hub) ; `scripts/notify.mjs` : la notification du système ; `tests/zones/hub-juges.mjs` les éprouve sans rien afficher.
 - `tests/zones/accords.mjs` : ce qui attend est demandé par cause, dans le terminal et dans la conversation.
 - `scripts/presence.mjs` : la porte du geste (enregistrer une clé, donner un défi, reprendre la réponse, dire si la clé a changé).
 - `scripts/hook-guard.mjs`, « the gesture » : ce qui est signé et la vérification de la signature, sans rien importer du plugin.

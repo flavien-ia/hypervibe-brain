@@ -2398,6 +2398,8 @@ const PROTECTION = [
 /** The page's own documents: served to who carries the cookie, or brings a code (see THE TOKEN). */
 const DOCUMENTS = new Set(["/", "/index.html", "/history.html", "/legend.html", "/accord.html"]);
 
+/** When the accord page was last noted as open (see GET /api/accord/state). */
+let accordPageNoted = 0;
 const server = createServer(async (req, res) => {
   for (const [name, value] of PROTECTION) res.setHeader(name, value);
   // AN ADDRESS THAT CANNOT BE READ IS A BAD REQUEST (2026-11-21, audit 1).
@@ -2453,7 +2455,19 @@ const server = createServer(async (req, res) => {
     // A code for one opening of the window (scripts/live.mjs, which showed the token).
     if (p === "/api/code") return sendJson(res, { ok: true, code: newCode(), ms: CODE_MS }, { noStore: true });
     // The person's accord (see "the person's accord"): what waits, then the questions and the answers of the gesture.
-    if (p === "/api/accord/state") return sendJson(res, await accordState(), { noStore: true });
+    if (p === "/api/accord/state") {
+      // Asked with the accord page's own key: that page is open, the person is at it, and the
+      // notices of what waits keep quiet meanwhile (scripts/accord-notice.mjs reads this note).
+      if (hasAccordKey(req) && Date.now() - accordPageNoted > 30_000) {
+        accordPageNoted = Date.now();
+        try {
+          writeFileAtomic(join(HUB, "accord-page.json"), `${JSON.stringify({ at: new Date().toISOString() })}\n`);
+        } catch {
+          // a note that could not be written only costs a notice too many
+        }
+      }
+      return sendJson(res, await accordState(), { noStore: true });
+    }
     if (p.startsWith("/api/accord") && EFFECT_ROUTES.has(p)) {
       const answer = await accordRoute(p, req);
       return sendJson(res, answer.body, { status: answer.status ?? 200, noStore: true });
