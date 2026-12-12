@@ -162,6 +162,10 @@ export const refreshIndex = () => post("/api/index/refresh");
 export const getRunning = () => get("/api/running");
 /** The person starts their brain again: the hub, then the view. @returns {Promise<import("../contract.d.ts").RestartResponse>} */
 export const restartBrain = () => post("/api/restart");
+/** How this computer tells the person that something waits for their accord. @returns {Promise<import("../contract.d.ts").NoticeResponse>} */
+export const getNotice = () => get("/api/notice");
+/** The person chooses how they are told. @param {"window" | "system" | "off"} to @returns {Promise<import("../contract.d.ts").NoticeResponse>} */
+export const setNotice = (to) => post("/api/notice/set", { to });
 
 // ------------------------------------------------------------ the tools
 

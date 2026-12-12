@@ -965,8 +965,8 @@ if (isMain) {
       watchAccord()
         .then((r) => {
           if (!r.said) return;
-          log(`${r.waiting} thing(s) wait for the person's accord: a notice was asked of the system${r.reminder ? " (a reminder)" : ""}`);
-          logEvent({ act: "signal", who: "hub", what: "accord-notice", waiting: r.waiting, ...(r.reminder ? { reminder: true } : {}) });
+          log(`${r.waiting} thing(s) wait for the person's accord: said by ${r.by === "window" ? "the brain's own window" : "a notice of the system"}${r.reminder ? " (a reminder)" : ""}`);
+          logEvent({ act: "signal", who: "hub", what: "accord-notice", by: r.by, waiting: r.waiting, ...(r.reminder ? { reminder: true } : {}) });
         })
         .catch((e) => log(`the look at what waits for an accord failed: ${e?.message ?? e}`));
     }, BEAT_MS);

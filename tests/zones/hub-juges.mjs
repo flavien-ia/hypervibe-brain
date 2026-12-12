@@ -819,6 +819,59 @@ try {
     const off = mod(`import { watchAccord } from ${url("accord-notice.mjs")}; console.log(JSON.stringify(await watchAccord({ read: async () => [{ id: "guard:a", kind: "guard", name: "a" }], say: () => { throw new Error("shown"); } }))); process.exit(0);`);
     writeFileSync(config, before, "utf8");
     check("turned off in the plugin's settings, nothing is read and nothing is shown", json(off.out).said === false && json(off.out).why === "turned off", off.out);
+    // HOW IT SPEAKS is the person's choice: a window of the brain's own (the default, which the
+    // system's "do not disturb" does not silence), the system's notice, or nothing.
+    const channelKept = join(HB, "zone-accord-channel");
+    const chan = mod(`
+      import { watchAccord, channelOf } from ${url("accord-notice.mjs")};
+      import { openWindow, canShow } from ${url("accord-window.mjs")};
+      const T = Date.parse("2026-12-12T09:00:00Z");
+      const MIN = 60_000;
+      const guard = [{ id: "guard:g.mjs", kind: "guard", name: "g" }];
+      const run = async (channel, windowWorks) => {
+        const seen = { window: [], system: [], closed: 0 };
+        const kept = ${JSON.stringify(channelKept)} + "-" + channel + "-" + windowWorks + ".json";
+        const o = { read: async () => guard, lang: "fr", kept, page: kept + ".page", channel, window: (w) => { seen.window.push(w); return windowWorks; }, say: (title, text) => seen.system.push({ title, text }), close: () => { seen.closed += 1; return false; }, open: () => undefined };
+        await watchAccord({ ...o, now: T });
+        const r = await watchAccord({ ...o, now: T + 2 * MIN });
+        const closedBefore = seen.closed;
+        await watchAccord({ ...o, now: T + 3 * MIN, read: async () => [] });
+        return { by: r.by ?? null, said: r.said, why: r.why ?? null, seen, closedBefore };
+      };
+      console.log(JSON.stringify({
+        window: await run("window", true), fallback: await run("window", false), system: await run("system", true), off: await run("off", true),
+        channels: [channelOf({}), channelOf({ accordNotice: "system" }), channelOf({ accordNotice: false }), channelOf({ accordNotice: "off" }), channelOf({ accordNotice: "anything" })],
+        silent: canShow() === false && openWindow({ title: "t", text: "x", yes: "y", later: "l" }) === false,
+      }));
+      process.exit(0);
+    `);
+    let c = {};
+    try { c = json(chan.out); } catch { c = {}; }
+    const win = c.window?.seen?.window?.[0];
+    check("by default the brain says it in a window of its own: the words, two buttons, and no line telling where to click", c.window?.by === "window" && c.window.seen.system.length === 0 && win?.title === "Ton brain attend ton accord" && /^Le garde-fou g attend ton accord/.test(win.text) && !/Clique|Ouvre ton brain/.test(win.text) && win.yes === "Voir et autoriser" && win.later === "Plus tard", chan.out);
+    check("where the window cannot be shown, the system's notice says it, with what to do", c.fallback?.by === "system" && c.fallback.seen.window.length === 1 && /Ouvre ton brain pour voir et autoriser\.$/.test(c.fallback.seen.system[0]?.text ?? ""), chan.out);
+    check("the person who chose the system's notice gets no window, and the one who chose nothing gets nothing", c.system?.by === "system" && c.system.seen.window.length === 0 && c.system.seen.system.length === 1 && c.off?.said === false && c.off.why === "turned off" && c.off.seen.window.length === 0 && c.off.seen.system.length === 0, chan.out);
+    check("once nothing waits any more, a window still open is closed", c.window?.closedBefore === 0 && c.window.seen.closed === 1, chan.out);
+    check("the choice reads from the plugin's settings: the window unless the person chose otherwise", JSON.stringify(c.channels) === '["window","system","off","off","window"]', chan.out);
+    check("the window too shows nothing on the screen of who runs the checks", c.silent === true, chan.out);
+    {
+      const config = join(HB, "config.json");
+      const before = read(config);
+      r = node("accord-notice.mjs", ["state"]);
+      const first = json(r.out).channel;
+      r = node("accord-notice.mjs", ["set", "system"]);
+      const set = json(r.out).channel === "system" && JSON.parse(read(config)).accordNotice === "system" && json(node("accord-notice.mjs", ["state"]).out).channel === "system";
+      r = node("accord-notice.mjs", ["set", "loud"]);
+      check("the plugin keeps the person's choice in its settings on the computer, and refuses a way it does not know", first === "window" && set && json(r.out).ok === false && JSON.parse(read(config)).accordNotice === "system", r.out);
+      writeFileSync(config, before, "utf8");
+    }
+    {
+      // The window is drawn into an image instead of being shown (Windows): what it looks like can be read without a screen.
+      const png = join(HB, "zone-accord-window.png");
+      r = node("accord-window.mjs", ["shot", png], { env: { HVBRAIN_ACCORD_WINDOW: JSON.stringify({ title: "Ton brain attend ton accord", text: "Le garde-fou g attend ton accord : d’ici là, ce qu’il garde est refusé.", yes: "Voir et autoriser", later: "Plus tard" }) }, timeout: 180_000 });
+      if (process.platform === "win32") check("on Windows the window draws: its words and its two buttons fit in a small frame", json(r.out).ok === true && /^\d{3,4}x\d{2,4}$/.test(json(r.out).size ?? "") && existsSync(png) && statSync(png).size > 2000, r.out);
+      else check("elsewhere than on Windows the window is not drawn into an image, and says so", json(r.out).ok === false && /only drawn/.test(json(r.out).error ?? ""), r.out);
+    }
     const hubText = read(join(SCRIPTS, "hub.mjs"));
     check("the hub looks at what waits between two beats, and a look that fails never stops it", /watchAccord\(\)/.test(hubText) && /setInterval\(\(\) => \{\s*watchAccord\(\)[\s\S]{0,700}\.catch\(/.test(hubText));
     check("the accord page says that it is open: by the plugin's command that opens it, and by the view when the page asks what waits", /notePage\(\);/.test(read(join(SCRIPTS, "live.mjs"))) && /accord-page\.json/.test(read(join(SCRIPTS, "..", "live", "server.mjs"))));

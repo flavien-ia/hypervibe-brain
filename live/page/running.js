@@ -30,8 +30,8 @@
 // as another server answers (it asks, twice a second), and the veil of the new
 // page stays long enough to be seen (veilTime, read by main.js).
 
-import { attempt, getRunning, restartBrain } from "./api.js";
-import { $, closest } from "./dom.js";
+import { attempt, getNotice, getRunning, restartBrain, setNotice } from "./api.js";
+import { $, $all, closest } from "./dom.js";
 import { escapeHtml, shortWhen } from "./format.js";
 import { t } from "./i18n.js";
 import { confirmDialog, toast } from "./modal.js";
@@ -112,8 +112,46 @@ function hubWords(hub) {
   return hub.running ? beat : t("runningHubStopped", beat);
 }
 
+// HOW THE PERSON IS TOLD THAT SOMETHING WAITS FOR THEIR ACCORD (2026-12-12).
+// View closed, the banner says nothing: the hub looks every minute and tells
+// the person, by a small window of the brain's own (the default, which shows
+// in "do not disturb" too), by a notice of the computer, or not at all. The
+// choice is theirs, in the card under "What runs": it changes on the screen at
+// once, the server follows, and comes back if the server refuses.
+
+/** @param {"window" | "system" | "off" | undefined} channel @param {boolean} [hub] whether the hub runs here */
+function showNotice(channel, hub = true) {
+  for (const button of $all("#notice-choice button")) {
+    const on = button.dataset.notice === channel;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-checked", String(on));
+  }
+  // The hub does the telling: stopped, nothing is said, whatever is chosen here.
+  $("#notice-note").textContent = channel !== "off" && !hub ? t("noticeNoHub") : "";
+}
+
+/** Reads how the person is told and shows it in its card. */
+async function drawNotice() {
+  if (!$("#settings-notice")) return;
+  const read = await attempt(getNotice());
+  if (read?.ok) showNotice(read.channel, read.hub);
+}
+
+/** The person chooses how they are told. @param {HTMLElement} button */
+async function chooseNotice(button) {
+  const before = $all("#notice-choice button").find((b) => b.classList.contains("active"))?.dataset.notice;
+  const to = /** @type {"window" | "system" | "off"} */ (button.dataset.notice);
+  if (!to || to === before) return;
+  showNotice(to);
+  const said = await attempt(setNotice(to));
+  if (said?.ok) return void showNotice(said.channel, said.hub);
+  showNotice(/** @type {"window" | "system" | "off" | undefined} */ (before));
+  toast(t("noticeFailed"));
+}
+
 /** Reads what runs and writes it in the card of the Settings. */
 export async function drawRunning() {
+  drawNotice();
   const card = $("#settings-running");
   if (!card) return;
   const running = await attempt(getRunning());
@@ -181,7 +219,9 @@ export const restartButton = () => `<button type="button" class="restart-button"
 /** Wires the buttons, and asks the question when the page was opened on the request. */
 export function setUpRunning() {
   document.addEventListener("click", (ev) => {
-    if (closest(ev, "[data-restart]")) restart();
+    if (closest(ev, "[data-restart]")) return void restart();
+    const choice = closest(ev, "#notice-choice button");
+    if (choice) chooseNotice(choice);
   });
   // The page of after a restart says what its veil could not: the hub did not come back.
   if (kept(HUB_FAILED)) {
