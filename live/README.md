@@ -93,7 +93,10 @@ the sources (`scripts/hub.mjs`). The person starts both again by themselves:
 - in the menu of the installed app's icon (a right click on it in the taskbar
   or the Dock): a shortcut of the manifest opens the page at `/?do=restart`,
   which asks before anything is restarted. Any page of the web can send a
-  browser to an address of the view: an address only ever asks.
+  browser to an address of the view: an address only ever asks. Asked while
+  the app is open, the request goes to the window that is open
+  (`launch_handler` in the manifest, `launchQueue` in the page): no second
+  window of the brain opens, from this menu or from the system's.
 
 Both go through `POST /api/restart`: the server asks the plugin to restart the
 hub (`routines.mjs hub restart`, which never starts a hub the person did not
