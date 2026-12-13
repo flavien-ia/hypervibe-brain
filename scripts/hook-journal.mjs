@@ -150,10 +150,14 @@ try {
     // (type "session"): one format for every journal.
     appendFileSync(file, `${JSON.stringify({ t: new Date(now).toISOString(), type: "session", cwd, project: basename(cwd), session, transcript: input.transcript_path || undefined })}\n`, "utf8");
   }
-  // Now and then, forget what is older than 90 days.
+  // Now and then, forget what is older than 90 days. The file is read again:
+  // the lines read above do not hold the one just added (it was lost at every
+  // answer past 2000 lines, 2026-12-13). Nothing old, nothing rewritten.
   if (lines.length > 2000) {
     const limit = new Date(now - 90 * 86400_000).toISOString();
-    writeFileSync(file, `${lines.filter((l) => l.slice(6, 30) >= limit).join("\n")}\n`, "utf8");
+    const all = readFileSync(file, "utf8").split("\n").filter(Boolean);
+    const kept = all.filter((l) => l.slice(6, 30) >= limit);
+    if (kept.length < all.length) writeFileSync(file, `${kept.join("\n")}\n`, "utf8");
   }
 } catch {
   // no brain, no settings, anything: silence

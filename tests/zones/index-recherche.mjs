@@ -512,6 +512,37 @@ try {
     check("a skill followed by more than a megabyte of results still gives its signal", r.ok && existsSync(join(HB, "due", "apres-skill")), `${r.out} ${existsSync(join(HB, "due")) ? readdirSync(join(HB, "due")).join() : "no due folder"}`);
   }
 
+  // --------------------------------------------------- a long work journal
+  // Past 2000 lines the hook forgot the line it had just added (found on
+  // 2026-12-13: a journal frozen for a week, at 2001 lines).
+  section("The work journal keeps noting once it is long");
+  {
+    const brainJson = join(BRAIN, "brain.json");
+    const before = readFileSync(brainJson, "utf8");
+    const set = JSON.parse(before);
+    writeFileSync(brainJson, JSON.stringify({ ...set, sources: { ...set.sources, journal: true } }), "utf8");
+    const file = join(HB, "journal.jsonl");
+    const line = (days, session) => JSON.stringify({ t: new Date(Date.now() - days * 86400_000).toISOString(), type: "session", cwd: "C:/x", project: "x", session });
+    const many = (n, days) => Array.from({ length: n }, (_, i) => line(days, `s${i}`));
+    const note = (session) => run("node", [join(SCRIPTS, "hook-journal.mjs")], { input: JSON.stringify({ session_id: session, cwd: BASE }) });
+    const sessions = () => readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).session);
+
+    writeFileSync(file, `${many(2001, 10).join("\n")}\n`, "utf8");
+    note("new-1");
+    note("new-2");
+    let got = sessions();
+    check("past 2000 recent lines, each new session is kept", got.length === 2003 && got.at(-2) === "new-1" && got.at(-1) === "new-2", `${got.length} lines, the last: ${got.slice(-2).join()}`);
+    note("new-2");
+    check("the same session is still noted once", sessions().length === 2003, sessions().length);
+
+    writeFileSync(file, `${[...many(5, 100), ...many(2001, 10)].join("\n")}\n`, "utf8");
+    note("new-3");
+    got = sessions();
+    check("lines older than 90 days are forgotten, the new one is kept", got.length === 2002 && got.at(-1) === "new-3", `${got.length} lines, the last: ${got.at(-1)}`);
+    rmSync(file, { force: true });
+    writeFileSync(brainJson, before, "utf8");
+  }
+
   // ---------------------------------------------------------------- the speed
   section("How long a question takes (measured here, not a check)");
   noLock();
