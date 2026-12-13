@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.23.0 (2026-12-13)
 
 - **The weekly letter is short.** It opens with what waits for your answer, the proposals and the notes to forget. What the brain did without you comes down to three figures and a link.
 - **The page of the week.** That link opens a page of the live view with three tabs: the new seeds, what the machine wrote, the promotions and collisions. A click on a note unfolds its text, and a write can be taken back from its line. The link opens on the computer where your brain lives.
 - **The work journal no longer stops.** Past 2,000 lines, it forgot each conversation it had just noted, and the review saw almost none of the projects you worked on.
+- To update: `/brain:update-brain`, or upload the new zip.
 
 ## 0.22.0 (2026-12-12)
 
