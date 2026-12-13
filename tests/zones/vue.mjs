@@ -10,7 +10,7 @@
 //   node tests/zones/vue.mjs [--keep]
 
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -89,7 +89,10 @@ const ADDRESS = `http://127.0.0.1:${PORT}`;
 let token = "";
 /** @param {string} path @param {RequestInit & { noToken?: boolean }} [o] */
 const ask = async (path, o = {}) => {
-  const headers = { ...(o.headers ?? {}), ...(o.noToken ? {} : { "x-brain-token": token }) };
+  // A connection of its own for each request (2026-12-13): this program stops
+  // for seconds on the programs it runs, the server closes meanwhile the
+  // connection kept open, and the next request met a dead one (ECONNRESET).
+  const headers = { connection: "close", ...(o.headers ?? {}), ...(o.noToken ? {} : { "x-brain-token": token }) };
   const r = await fetch(`${ADDRESS}${path}`, { ...o, headers, signal: AbortSignal.timeout(20_000) });
   const text = await r.text();
   let body = null;
@@ -169,7 +172,7 @@ async function main() {
   // open the view; the cookie is given against a code that serves once.
   const bare = await ask("/", { noToken: true });
   check("2026-11-27: a page asked for without a cookie nor a code gets no token, and a screen that says how to open the view", bare.status === 200 && !bare.headers.get("set-cookie") && !bare.text.includes(token) && /\/brain:live/.test(bare.text) && !/<script/i.test(bare.text), `${bare.headers.get("set-cookie")} ${bare.text.slice(0, 200)}`);
-  for (const doc of ["/index.html", "/history.html", "/legend.html"]) {
+  for (const doc of ["/index.html", "/history.html", "/legend.html", "/week.html"]) {
     const other = await ask(doc, { noToken: true });
     check(`2026-11-27: nor does ${doc}`, other.status === 200 && !other.headers.get("set-cookie") && /\/brain:live/.test(other.text));
   }
@@ -187,6 +190,24 @@ async function main() {
   check("2026-11-27: a code serves once", again.status === 200 && !again.headers.get("set-cookie"), `${again.status} ${again.headers.get("set-cookie")}`);
   const known = await ask("/", { noToken: true, headers: { cookie: cookie.split(";")[0] } });
   check("2026-11-27: a page that has its cookie is served, and keeps it for another year", known.status === 200 && /<script/i.test(known.text) && String(known.headers.get("set-cookie") ?? "").includes(token));
+  // THE WEEK THE LETTER LINKS TO (2026-12-13): its lists, and what each write
+  // can still become. The lists themselves are checked in tests/zones/week.mjs.
+  {
+    const reviews = join(BRAIN, "reviews");
+    const none = await ask("/api/week");
+    check("the week: before any review, none, and it says so", none.status === 200 && none.body?.week === null && none.body.days.length === 0, none.text);
+    mkdirSync(reviews, { recursive: true });
+    const week = (day) => ({ day, seeds: [{ n: 1, note: "a", type: "note", title: "A <b>seed</b>", created: day }], writes: [{ n: 1, id: "neverwritten1", what: "fact", note: "a", who: "ai", at: `${day}T10:00:00Z`, text: "x" }], bulk: [], promotions: [], extras: [] });
+    for (const day of ["2026-12-06", "2026-12-13"]) writeFileSync(join(reviews, `${day}-week.json`), JSON.stringify(week(day)), "utf8");
+    const asked = await ask("/api/week?day=2026-12-06");
+    check("the week: the day asked for, and the list of the others, the latest first", asked.body?.week?.day === "2026-12-06" && JSON.stringify(asked.body.days) === '["2026-12-13","2026-12-06"]', asked.text);
+    check("the week: a day nobody kept, or a path, gives the latest", (await ask("/api/week?day=2001-01-01")).body?.week?.day === "2026-12-13" && (await ask("/api/week?day=..%2Fbrain")).body?.week?.day === "2026-12-13");
+    check("the week: a write the journal does not know is not offered to be taken back", asked.body?.week?.writes[0].undoable === false && asked.body.week.writes[0].undone === null, asked.text);
+    check("the week: not given without the token", (await ask("/api/week", { noToken: true })).status === 401);
+    const served = await ask("/week.html", { noToken: true, headers: { cookie: cookie.split(";")[0] } });
+    check("the week: its page is served to who has the view's cookie", served.status === 200 && served.text.includes('src="week.js"'));
+    for (const day of ["2026-12-06", "2026-12-13"]) unlinkSync(join(reviews, `${day}-week.json`));
+  }
   check("audit 2: no answer may be framed, nor taken for another type", bare.headers.get("x-frame-options") === "DENY" && /frame-ancestors 'none'/.test(bare.headers.get("content-security-policy") ?? "") && bare.headers.get("x-content-type-options") === "nosniff");
   const ping = await ask("/api/ping", { noToken: true });
   check("audit 3: the ping answers without the token (it says nothing of the brain)", ping.status === 200);
@@ -796,7 +817,7 @@ async function pageChecks() {
   const hvCss = read(join(PAGE, "theme-hypervibe.css")).replace(/\/\*[\s\S]*?\*\//g, "");
   const loose = hvCss.split("}").map((rule) => rule.split("{")[0].trim()).filter((head) => head && !head.startsWith("@media") && head !== "@font-face").flatMap((head) => topLevel(head.replace(/^@media[^{]*\{/, ""))).map((s) => s.trim()).filter((s) => s && !s.startsWith(':root[data-theme="hypervibe"]'));
   // The stylesheet stays a layer over base.css and style.css: each of its rules is written under the root's attribute, which gives it its weight; the markup of the three pages carries that attribute, and no script of the page sets it or takes it away any more.
-  const pageSources = ["index.html", "history.html", "legend.html"].map((f) => read(join(PAGE, f)));
+  const pageSources = ["index.html", "history.html", "legend.html", "week.html"].map((f) => read(join(PAGE, f)));
   const scripts = ["theme.js", "theme-early.js", "icones-hypervibe.js", "main.js", "storage.js"].map((f) => read(join(PAGE, f))).join("\n");
   const alwaysOn = pageSources.every((html) => /<html lang="en" data-theme="hypervibe">/.test(html)) && !/dataset\.theme|data-theme/.test(scripts);
   check("design: every rule of the design's stylesheet is written under the root's attribute, which the markup of the three pages carries and no script changes", hvCss.length > 2000 && !loose.length && alwaysOn, JSON.stringify({ loose: loose.slice(0, 5), alwaysOn }));

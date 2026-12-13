@@ -183,6 +183,8 @@ export const getNext = () => get("/api/next");
 export const getTool = (id) => get("/api/tool", { id });
 /** @param {string} id @returns {Promise<HistoryResponse>} */
 export const getHistory = (id) => get("/api/history", { id });
+/** What a week did by itself: the page the letter links to. @param {string} day @returns {Promise<import("../contract.d.ts").WeekResponse>} */
+export const getWeek = (day) => get("/api/week", { day });
 /** What one write changed in a note. @param {string} note @param {string} at @returns {Promise<ChangeResponse>} */
 export const getChange = (note, at) => get("/api/change", { note, at });
 /** Takes back one write of the machine. @param {string} id the id of the write's event @returns {Promise<UndoResponse>} */

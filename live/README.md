@@ -188,6 +188,9 @@ once the next time.
   - `shortcuts.js`, `install.js`, `tooltip.js`, `modal.js`, `dom.js`,
     `format.js`: the keys, the installed app, the tooltip, the dialogs,
     reaching the elements, writing texts, numbers and dates.
+  - `week.html`, `week.js`: the week the letter links to, its new seeds, what
+    the machine wrote (each write can be taken back) and its promotions, a tab
+    each (`reviews/<day>-week.json`, written by the plugin's `week.mjs`);
   - `history.html`, `history.js`: the history window of a tool, where a
     write of the machine is undone (the plugin's `undo.mjs` does it);
     `legend.html`, `legend-page.js`: the legend alone.

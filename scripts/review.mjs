@@ -35,6 +35,7 @@ import { readEvents, readJournals } from "./journal.mjs";
 import { HOME, ROOT, computerName, config, userConfig, promotionsFile, readAllReads, readVault, requireBrain, requireRunner, today, validate, vocab } from "./lib.mjs";
 import { brainLang, t } from "./i18n.mjs";
 import { readDirectory } from "./directory.mjs";
+import { saveWeek } from "./week.mjs";
 
 requireBrain();
 // The weekly review computes and promotes: the runner's work.
@@ -313,6 +314,8 @@ out.push(L.fresh(fresh.length), "", ...(fresh.length ? fresh.slice(0, 60).map(li
 const promoList = APPLY ? promoted : promotable;
 out.push(APPLY ? L.promoted(promoted.length) : L.promotable(promotable.length), "", ...(promoList.length ? promoList.map((f) => { const w = why.get(f.slug) ?? {}; return `${line(f)}${w.links?.length ? ` <- ${w.links.map((x) => `[[${x}]]`).join(", ")}` : ""}${w.reads ? ` (MCP x${w.reads})` : ""}`; }) : [L.none]));
 if (APPLY && promoted.length) out.push("", L.disagree);
+/** The lists of the week, kept as data for the page of the live view (week.mjs). */
+let week = { writes: [], bulk: [] };
 // WHAT THE MACHINE WROTE THIS WEEK (the brain's journal, P7): every fact it
 // added and every note it created, numbered, so that one sentence takes it
 // back (undo.mjs <number> --letter <day>); the rest, machine zones and
@@ -331,6 +334,10 @@ if (APPLY && promoted.length) out.push("", L.disagree);
     b.notes.add(e.note);
     bulk.set(e.who, b);
   }
+  week = {
+    writes: numbered.map((e) => ({ id: e.id, what: e.what, note: e.note, who: e.who, from: e.from, at: e.at, text: e.text })),
+    bulk: [...bulk].map(([who, b]) => ({ who, zones: b.zones, updated: b.updated, notes: b.notes.size })),
+  };
   if (numbered.length || bulk.size) {
     out.push("", L.writes(numbered.length + [...bulk.values()].reduce((n, b) => n + b.zones + b.updated, 0)), "");
     out.push(...numbered.slice(0, 80).map((e, i) => L.writesLine(i + 1, e.what, e.note, e.who, e.from, e.text)));
@@ -339,7 +346,7 @@ if (APPLY && promoted.length) out.push("", L.disagree);
     if (numbered.length) {
       out.push("", L.writesUndo);
       mkdirSync(join(ROOT, "reviews"), { recursive: true });
-      writeFileSync(join(ROOT, "reviews", `${today()}-writes.json`), `${JSON.stringify(Object.fromEntries(numbered.slice(0, 80).map((e, i) => [String(i + 1), e.id])), null, 1)}\n`, "utf8");
+      writeFileSync(join(ROOT, "reviews", `${today()}-writes.json`), `${JSON.stringify(Object.fromEntries(numbered.map((e, i) => [String(i + 1), e.id])), null, 1)}\n`, "utf8");
     }
   }
 }
@@ -439,6 +446,12 @@ out.push("");
 
 mkdirSync(join(ROOT, "reviews"), { recursive: true });
 writeFileSync(join(ROOT, "reviews", `${today()}.md`), out.join("\n"), "utf8");
+// The three lists of the week, for the letter's figures and the page they open on.
+saveWeek({
+  seeds: fresh.map((f) => ({ note: f.slug, type: f.fm.type, ...(f.fm.nature ? { nature: f.fm.nature } : {}), title: f.fm.title, created: String(f.fm.created) })),
+  ...week,
+  promotions: promoted.map((f) => ({ note: f.slug, type: f.fm.type, title: f.fm.title, ...why.get(f.slug) })),
+});
 // The real weekly run stamps what it showed, with the day it first appeared.
 if (APPLY) {
   const next = {};

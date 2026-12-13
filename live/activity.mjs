@@ -564,6 +564,20 @@ const undoneWrites = (events) => new Map(events.filter((e) => e.act === "write" 
 const canUndo = (e, undone) => Boolean(e.id) && e.act === "write" && e.who !== "hand" && UNDOABLE_KINDS.has(e.what) && !undone.has(e.id);
 
 /**
+ * What the writes of a week can still become (the page of the week): the same
+ * two answers as the history, for writes named by their ids.
+ * @param {string} brain
+ * @param {string[]} ids
+ * @returns {Map<string, { undoable: boolean, undone: string | null }>}
+ */
+export function writeStates(brain, ids) {
+  const events = eventsSince(brain, "");
+  const undone = undoneWrites(events);
+  const asked = new Set(ids);
+  return new Map(events.filter((e) => e.act === "write" && e.id && asked.has(String(e.id))).map((e) => [String(e.id), { undoable: canUndo(e, undone), undone: undone.get(String(e.id)) ?? null }]));
+}
+
+/**
  * The write an undo is asked for, or why it is refused before anything is
  * started. The refusals are worded as the plugin words its own (English, for
  * the log and for a page that does not know the code).

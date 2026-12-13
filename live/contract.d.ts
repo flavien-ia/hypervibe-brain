@@ -602,6 +602,22 @@ export interface NowResponse {
  */
 export type UndoCode = "unknown" | "by-hand" | "not-undoable" | "already-undone" | "gone" | "changed-since" | "not-saved" | "nothing-left" | "no-answer" | "other";
 
+/** One line of the week's lists (scripts/week.mjs): its number is the one the person answers with. */
+export interface WeekSeed { n: number; note: string; type: string; nature?: string; title: string; created: string }
+export interface WeekWrite { n: number; id: string; what: string; note: string; who: string; from?: string; at: string; text?: string; undoable: boolean; undone: string | null }
+export interface WeekPromotion { n: number; note: string; type: string; title: string; links?: string[]; reads?: number }
+export interface WeekExtra { n: number; kind: "collision" | "idea"; text: string; notes: string[] }
+export interface Week {
+  day: string;
+  seeds: WeekSeed[];
+  writes: WeekWrite[];
+  bulk: { who: string; zones: number; updated: number; notes: number }[];
+  promotions: WeekPromotion[];
+  extras: WeekExtra[];
+}
+/** GET /api/week?day=<YYYY-MM-DD>: what a week did by itself; `days`: the weeks kept, the latest first. */
+export interface WeekResponse { days: string[]; week: Week | null }
+
 /**
  * POST /api/undo?id=<the id of a write's event>: takes back one write of the
  * machine (the plugin's undo.mjs). A refusal carries its code and `error`,

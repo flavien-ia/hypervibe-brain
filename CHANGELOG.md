@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **The weekly letter is short.** It opens with what waits for your answer, the proposals and the notes to forget. What the brain did without you comes down to three figures and a link.
+- **The page of the week.** That link opens a page of the live view with three tabs: the new seeds, what the machine wrote, the promotions and collisions. A click on a note unfolds its text, and a write can be taken back from its line. The link opens on the computer where your brain lives.
+- **The work journal no longer stops.** Past 2,000 lines, it forgot each conversation it had just noted, and the review saw almost none of the projects you worked on.
+
 ## 0.22.0 (2026-12-12)
 
 - **You restart your brain yourself.** Two programs keep a brain alive on your computer: the live view, and the one that runs your sources. The Settings of the view now show both in a card, "What runs", with a button that stops them and starts them again. With the view installed as an app, a right click on its icon offers the same, and the request goes to the window that is already open instead of opening a second one. While your brain restarts, the opening screen covers the page until it is back.

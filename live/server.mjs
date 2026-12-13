@@ -64,7 +64,7 @@ import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { connectedTools } from "./tools.mjs";
 import { BRING_FORWARD } from "./forward.mjs";
-import { change, history, nextRuns, toolDetail, undoableWrite, useJudgeSettings } from "./activity.mjs";
+import { change, history, nextRuns, toolDetail, undoableWrite, useJudgeSettings, writeStates } from "./activity.mjs";
 import { builtAt, graph, indexPath, language, noteFile, settings, updatedSince, vocabulary, weights } from "./brain.mjs";
 import { osLanguage, rhythm, t } from "./i18n.mjs";
 import { eventsSince, journalReader, readForWrite, readJsonOnce, writeFileAtomic } from "./journal.mjs";
@@ -1326,6 +1326,35 @@ async function readNote(slug) {
     return { error: say.noteUnreadable };
   }
 }
+
+/**
+ * THE WEEK (2026-12-13, scripts/week.mjs): what the brain did by itself, as the
+ * weekly review kept it, with what each write can still become. Without a day
+ * the review kept, the most recent one.
+ * @param {string} asked a day, YYYY-MM-DD
+ * @returns {import("./contract.d.ts").WeekResponse}
+ */
+function readWeek(asked) {
+  const dir = join(BRAIN, "reviews");
+  /** @type {string[]} */
+  let days = [];
+  try {
+    days = readdirSync(dir).map((n) => /^(\d{4}-\d{2}-\d{2})-week\.json$/.exec(n)?.[1] ?? "").filter(Boolean).sort().reverse();
+  } catch {
+    // no review yet
+  }
+  const day = days.includes(asked) ? asked : days[0];
+  if (!day) return { days, week: null };
+  try {
+    const week = JSON.parse(readFileSync(join(dir, `${day}-week.json`), "utf8"));
+    const states = writeStates(BRAIN, week.writes.map((/** @type {{ id: string }} */ w) => String(w.id)));
+    week.writes = week.writes.map((/** @type {{ id: string }} */ w) => ({ ...w, undoable: false, undone: null, ...states.get(String(w.id)) }));
+    return { days, week };
+  } catch (e) {
+    console.error(`week ${day}: ${/** @type {any} */ (e)?.stack ?? e}`);
+    return { days, week: null };
+  }
+}
 let refreshingIndex = false;
 let refreshedIndexAt = 0;
 /** @type {NodeJS.Timeout | null} a refresh asked for while one ran, or too soon after the last one */
@@ -2407,7 +2436,7 @@ const PROTECTION = [
   ["cross-origin-resource-policy", "same-origin"],
 ];
 /** The page's own documents: served to who carries the cookie, or brings a code (see THE TOKEN). */
-const DOCUMENTS = new Set(["/", "/index.html", "/history.html", "/legend.html", "/accord.html"]);
+const DOCUMENTS = new Set(["/", "/index.html", "/history.html", "/legend.html", "/week.html", "/accord.html"]);
 
 /** When the accord page was last noted as open (see GET /api/accord/state). */
 let accordPageNoted = 0;
@@ -2833,6 +2862,8 @@ const server = createServer(async (req, res) => {
       const body = { name: tool?.name ?? id, runs: history(BRAIN, id, 500) };
       return sendJson(res, body, { noStore: true });
     }
+    // The week the letter links to (2026-12-13): its three lists.
+    if (p === "/api/week") return sendJson(res, readWeek(query.get("day") ?? ""), { noStore: true });
     // Taking back one write of the history (undoWrite, above). An id no
     // write carries is a 404; any other refusal is an answer like another,
     // with its code (as POST /api/settings says a setting was not saved).
