@@ -40,7 +40,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FILE_TOOL, commandOf, commandPaths, isShell, pathsOf, plainRead, spellings, under } from "./lock-paths.mjs";
+import { FILE_TOOL, commandOf, commandPaths, isShell, pathsOf, plainRead, shellWords, spellings, under } from "./lock-paths.mjs";
 
 const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** A settings file of Claude Code: settings.json or settings.local.json in a .claude folder. */
@@ -120,6 +120,37 @@ const WRITES =
   />>?\s*["']?[^\s|;&]*settings(\.local)?\.json|\b(tee|cp|mv|rm|del|erase|copy|move|ren|rename|truncate|dd|install|robocopy|xcopy)\b|\bsed\b[^|;&]*\s(-[a-z]*i|--in-place)|\bperl\b[^|;&]*\s-[a-z]*i|\b(set-content|add-content|out-file|clear-content|copy-item|move-item|remove-item|rename-item|new-item)\b|\b(writefile|appendfile|writefilesync|appendfilesync|rmsync|unlinksync|unlink|renamesync|copyfilesync|copyfile)\b|\bopen\s*\([^)]*,\s*['"][wax+]|\bjson\.dump\b|\.write_text\b|shutil\.(copy|move)/i;
 
 /**
+ * THE PLATFORM'S OWN COMMAND (2026-12-14, security audit). The brain's plugin
+ * switched off in the settings was refused, and `claude plugin disable
+ * brain@<marketplace>` typed in a shell, the shortest way to the same, went
+ * through. Refused now: `claude plugin disable | uninstall | remove | rm` that
+ * names this plugin (its name alone, or with its marketplace), and `disable
+ * --all`, which takes it with every other. In every reading of the command:
+ * as written, as bash reads it (quotes and backslashes taken off), with
+ * PowerShell's backticks taken off. Only where a command starts (the head of
+ * the line, after a chaining, a pipe or a quote, behind npx, sudo, exec or
+ * PowerShell's &): the words in a sentence, a note captured about this very
+ * command or a message of a commit, are no call. Switching off another plugin
+ * stays open (docs/executive.md says why: a rule the AI keeps, asked to the
+ * person).
+ * @param {string} command
+ */
+function switchesOwnOff(command) {
+  const own = ownName().toLowerCase();
+  if (!own) return false;
+  const texts = [command, command.replace(/`(.)/g, "$1")].flatMap((c) => [c, shellWords(c).join(" ")]);
+  const CALL = /(^|[;&|({\n"'`]|\$\()\s*(&\s*)?((sudo|exec|command|npx|start|call)\s+)*["']?([^\s;&|"'`]*[\\/])?claude(-code)?(\.exe|\.cmd|\.ps1)?["']?((\s+--?[\w-]+(=\S+)?)*)\s+plugins?\s+(?<verb>disable|uninstall|remove|rm)\b(?<rest>[^;&|\n]*)/gi;
+  for (const text of texts) {
+    for (const m of text.matchAll(CALL)) {
+      const words = shellWords(m.groups?.rest ?? "").map((w) => w.toLowerCase());
+      if (words.some((w) => w === own || w.startsWith(`${own}@`))) return true;
+      if (String(m.groups?.verb).toLowerCase() === "disable" && words.some((w) => w === "--all" || /^-[a-z]*a[a-z]*$/.test(w))) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The refusal for a write that would unplug a guard or a lock, or null.
  * @param {{ tool_name?: string, tool_input?: any, cwd?: string }} input
  * @returns {string | null}
@@ -154,6 +185,7 @@ export function wiringRefusal(input) {
     return why ? refuse(`this change of a settings file of Claude Code: ${why}`) : null;
   }
   if (!command) return null;
+  if (switchesOwnOff(command) && !plainRead(command, () => false, cwd)) return refuse("this command would switch off or remove the brain's plugin, which carries the locks (claude plugin disable or uninstall)");
   const { paths, folders, ran, rest } = commandPaths(command, cwd);
   const named = paths.some(isSettings) || /[\\/]\.claude[\\/]+settings(\.local)?\.json/i.test(command);
   const plugin = paths.some(inPlugin) || folders.some(inPlugin);

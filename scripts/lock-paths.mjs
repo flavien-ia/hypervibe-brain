@@ -163,8 +163,13 @@ export function isShell(tool) {
 /**
  * The paths a tool that is not a shell is about to touch: `file_path`, `path`
  * or `notebook_path` of any tool, and for a tool of another server (MCP) every
- * short text of its input that could be a path (a destination, a source, a
- * list of files): what such a tool calls its arguments is not known here.
+ * text of its input that could be a path (a destination, a source, a list of
+ * files), at any depth: what such a tool calls its arguments is not known here.
+ * (2026-12-14, security audit: a path padded past 400 characters with `./`, or
+ * ended by a line break, or put deeper than six levels, was not looked at. An
+ * address of the web is no file of this computer: not looked at, which keeps a
+ * page opened by a browser tool from being read as a path under the folder the
+ * conversation stands in.)
  * @param {{ tool_name?: string, tool_input?: any }} input
  * @returns {string[]}
  */
@@ -174,14 +179,49 @@ export function pathsOf(input) {
   const out = [];
   for (const k of ["file_path", "path", "notebook_path"]) if (typeof args?.[k] === "string" && args[k]) out.push(args[k]);
   if (/^mcp__/.test(tool)) {
-    const walk = (v, depth) => {
+    const walk = (v) => {
       if (typeof v === "string") {
-        if (v.length <= 400 && !/[\r\n]/.test(v) && /[\\/~]|^\.{1,2}$|\.\w{1,6}$/.test(v)) out.push(v);
-      } else if (v && typeof v === "object" && depth < 6) for (const x of Array.isArray(v) ? v : Object.values(v)) walk(x, depth + 1);
+        const s = v.trim();
+        if (s && s.length <= 4096 && !/[\r\n]/.test(s) && !/^(https?|wss?):\/\//i.test(s) && /[\\/~]|^\.{1,2}$|\.\w{1,6}$/.test(s)) out.push(s);
+      } else if (v && typeof v === "object") for (const x of Array.isArray(v) ? v : Object.values(v)) walk(x);
     };
-    walk(args, 0);
+    walk(args);
   }
   return [...new Set(out)];
+}
+
+// WHICH TOOL OF ANOTHER SERVER ONLY READS (2026-12-14, security audit). The
+// plugin used to call its lock only for the tools of another server whose name
+// says they write or run (write, create, move, exec...). A tool that sends a
+// local file elsewhere carries none of those words (publish_files,
+// upload_asset, file_upload): handed the path of a key of the live view, it
+// went through unchecked, and the key would have left the computer. So the
+// lock is now called for every tool of another server, and reads it the other
+// way round, as it reads a command: what is not known to only read meets every
+// lock. Known to only read: a tool whose name holds a word that reads (get,
+// read, list, search...) and none that writes, with no command to run among
+// its arguments, and the brain's own tools (brain_search, brain_get...). Those
+// meet the lock of the keys alone, as Read and Grep do. A tool whose name says
+// it writes or runs meets every lock, as before.
+/** The words of a tool's name that say it writes or runs: the ones the plugin's hook was called for until 2026-12-14. */
+const MCP_WRITES = /(write|edit|create|move|rename|delete|remove|append|save|copy|patch|replace|insert|exec|shell|command|process)/i;
+/** A word of a tool's own name that says it only reads or shows. */
+const MCP_READS = /^(get|read|list|search|find|fetch|view|show|reveal|open|query|describe|inspect|stat|stats|status|lookup|preview|info|metadata)$/i;
+/** The brain's own tools, on Claude Code (mcp__plugin_brain_brain__) and where its server is named brain. */
+const BRAIN_TOOL = /^mcp__(plugin_brain_)?brain__brain_[a-z]+$/;
+/**
+ * Whether a tool only reads, and so meets the lock of the keys alone: Read,
+ * Grep, Glob, and a tool of another server known to only read (see above).
+ * @param {{ tool_name?: string, tool_input?: any }} input
+ */
+export function readsOnly(input) {
+  const tool = String(input?.tool_name ?? "");
+  if (READ_TOOL.test(tool)) return true;
+  const m = /^mcp__.+?__(.+)$/.exec(tool);
+  if (!m || MCP_WRITES.test(tool) || commandOf(input)) return false;
+  if (BRAIN_TOOL.test(tool)) return true;
+  // Its own name in words: get_file_content, readPage, open-in-editor.
+  return m[1].split(/[_\-.]+|(?<=[a-z])(?=[A-Z])/).some((w) => MCP_READS.test(w));
 }
 
 // ------------------------------------------------------------------ commands
@@ -464,7 +504,8 @@ export function plainRead(command, safeTarget = () => false, cwd = undefined) {
 // approving what runs on this computer. Asked by the AI, they would undo what
 // a lock or an approval is for; the skills have the person make them, in a
 // terminal of their own (trust.mjs window opens one).
-const BRAIN_OPTION = String.raw`(\s+--brain\s+("[^"]*"|'[^']*'|\S+))?`;
+// (Any number of --brain options: trust.mjs takes them out wherever they stand.)
+const BRAIN_OPTION = String.raw`(\s+--brain\s+("[^"]*"|'[^']*'|\S+))*`;
 const GESTURES = [
   [new RegExp(String.raw`\bmemory\.mjs["']?${BRAIN_OPTION}\s+(lock\s+off|restore)\b`, "i"), "lifting the lock of the memory (memory.mjs lock off, restore)"],
   [new RegExp(String.raw`\bexecutive\.mjs["']?${BRAIN_OPTION}\s+trust\b`, "i"), "approving a guard or a skill (executive.mjs trust)"],
@@ -500,7 +541,13 @@ export function chatApproval(input) {
 export function gestureRefusal(input) {
   const command = commandOf(input);
   if (!command) return null;
-  const hit = GESTURES.find(([re]) => re.test(command));
+  // THE WORDS AS A SHELL READS THEM (2026-12-14, security audit): `"lock" off`,
+  // `lock "off"`, `lock of\f`, `trust.mjs "approve"` are the gesture once bash
+  // has taken the quotes and the backslash off; `o`ff` is once PowerShell has
+  // taken its backtick off. The text as written, and each of those readings (a
+  // word that holds a space quoted again, for the --brain option).
+  const readings = [command, command.replace(/`(.)/g, "$1")].flatMap((c) => [c, shellWords(c).map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" ")]);
+  const hit = GESTURES.find(([re]) => readings.some((r) => re.test(r)));
   if (!hit) return null;
   return (
     `Refused: ${hit[1]} is the person's own gesture, never the AI's: it is what a lock or an approval is there for. ` +
@@ -538,6 +585,8 @@ export function keyRefusal(input) {
     aimed = paths.some((list) => list.some(isKey));
     // A search through the folder reads what is in its files (Grep), a list of it only their names (Glob).
     if (!aimed && tool === "Grep") aimed = paths.some((list) => list.some(inFolder)) || (!paths.length && folder.some((f) => under(f, spelled(cwd ?? process.cwd()))));
+    // A tool of another server handed the folder itself, or a pattern in it, may take every file it holds (2026-12-14).
+    if (!aimed && /^mcp__/.test(tool)) aimed = paths.some((list) => list.some((p) => folder.includes(p) || (inFolder(p) && /[*?]/.test(p))));
   }
   const command = commandOf(input);
   if (!aimed && command) {

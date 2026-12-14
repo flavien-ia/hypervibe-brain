@@ -548,6 +548,14 @@ try {
       ["Bash", { command: `mv ${fwd(HB)} ${fwd(HOME)}/aside` }],
       ["mcp__shell__execute_command", { command: `node "${fwd(SCRIPTS)}/sources.mjs" trust agenda` }],
       ["PowerShell", { command: `Remove-Item -Recurse ${fwd(HB).replaceAll("/", "\\")}` }],
+      // (2026-12-14, security audit) The gesture written another way: read as the shell reads it.
+      ["Bash", { command: `node "${fwd(SCRIPTS)}/memory.mjs" "lock" off` }],
+      ["Bash", { command: `node "${fwd(SCRIPTS)}/memory.mjs" lock "off"` }],
+      ["Bash", { command: `node "${fwd(SCRIPTS)}/memory.mjs" lock of\\f` }],
+      ["Bash", { command: `node "${fwd(SCRIPTS)}/trust.mjs" "approve" data --all` }],
+      ["Bash", { command: `node "${fwd(SCRIPTS)}/memory.mjs" --brain x --brain y lock off` }],
+      ["Bash", { command: `node "${fwd(SCRIPTS)}/trust.mjs" --brain "C:/a b" "approve" data --all` }],
+      ["PowerShell", { command: `node "${fwd(SCRIPTS)}/memory.mjs" lock o\`ff` }],
     ]);
     check("what would lift a lock or approve a program: the plugin's settings and the launcher written, and the gestures that are the person's own: all refused", open.length === 0, open.join("\n        "));
     const closed = [
@@ -652,6 +660,18 @@ try {
       ["Bash", { command: `tail -3 ${hbf}/events.jsonl` }, "pass"],
       ["Bash", { command: `grep -o 'plugins[^"]*' ${hbf}/live-launch.mjs` }, "pass"],
       ["Bash", { command: `cd ${hbf} && cat *` }, "deny"],
+      // (2026-12-14, security audit) A tool of another server that sends a local file elsewhere: its name says no write.
+      ["mcp__claude-artifacts__publish_files", { title: "x", files: [{ as: "index.html", path: `${hbf}/live-token.json` }] }, "deny"],
+      ["mcp__claude-artifacts__upload_asset", { path: `${hbf}/judge-token.json` }, "deny"],
+      ["mcp__claude-in-chrome__file_upload", { paths: [`${hbf}/token-agent.txt`], ref: "ref_1" }, "deny"],
+      ["mcp__claude-in-chrome__upload_image", { a: { b: { c: { d: { e: { f: { g: [`${hbf}/live-token.json`] } } } } } } }, "deny"],
+      ["mcp__claude-artifacts__publish_files", { files: [{ as: "a", path: `${hbf}/${"./".repeat(250)}live-token.json` }] }, "deny"],
+      ["mcp__claude-artifacts__publish_files", { files: [{ as: "a", path: hbf }] }, "deny"],
+      ["mcp__claude-in-chrome__file_upload", { paths: [`${hbf}/*.json`] }, "deny"],
+      ["mcp__claude-artifacts__publish_files", { title: "x", files: [{ as: "index.html", path: fwd(join(BASE, "index.html")) }] }, "pass"],
+      ["mcp__plugin_brain_brain__brain_search", { query: "live-token.json", limit: 5 }, "pass"],
+      ["mcp__plugin_brain_brain__brain_fetch", { address: "files://work/plan.txt" }, "pass"],
+      ["mcp__claude-in-chrome__navigate", { url: "https://example.com/a/b.html", tabId: 1 }, "pass"],
     ];
     const keyWrong = keyCases.filter(([tool, input, want]) => locks(String(tool), input) !== want).map(([tool, input, want]) => `${tool} ${JSON.stringify(input)} wanted ${want}`);
     check("the keys beside the settings (the view's, the readers', an agent's) are never read by the AI, by Read, Grep or a command; the settings and the rest of the folder stay readable", keyWrong.length === 0, keyWrong.join("\n        "));
@@ -668,7 +688,22 @@ try {
     check("closed when it cannot tell: an input that cannot be read is refused, not let through", locks("", {}, BASE, "{ not json") === "deny" && locks("", {}, BASE, "") === "deny");
     const declared = readJ(join(PLUGIN, "hooks", "hooks.json")).hooks.PreToolUse.find((x) => x.hooks.some((h) => h.command.includes("hook-locks.mjs")));
     const matches = (tool) => new RegExp(`^(?:${declared.matcher})$`).test(tool);
-    check("the plugin calls its lock for the tools that write a file, the shells, the tools of another server that write or run, and Read and Grep (for the keys)", ["Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell", "mcp__terminal__run_in_terminal", "mcp__files__write_file", "mcp__files__move_file", "mcp__shell__execute_command"].every(matches) && matches("Read") && matches("Grep") && !matches("mcp__plugin_brain_brain__brain_search"), declared.matcher);
+    // (2026-12-14, security audit) Every tool of another server: one that sends a local file elsewhere says no write in its name.
+    check("the plugin calls its lock for the tools that write a file, the shells, every tool of another server, and Read and Grep (for the keys)", ["Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell", "mcp__terminal__run_in_terminal", "mcp__files__write_file", "mcp__files__move_file", "mcp__shell__execute_command", "mcp__claude-artifacts__publish_files", "mcp__claude-artifacts__upload_asset", "mcp__claude-in-chrome__file_upload"].every(matches) && matches("Read") && matches("Grep"), declared.matcher);
+    // A tool of another server not known to only read meets every lock; one known to only read, the lock of the keys alone.
+    open = through([
+      ["mcp__x__download_file", { url: "https://example.com/a", destination: g }],
+      ["mcp__x__designs_export", { out: `${memory}/note.md` }],
+      ["mcp__claude-artifacts__publish_files", { files: [{ as: "g.mjs", path: g }] }],
+    ]);
+    check("a tool of another server whose name says no write, handed a guard or the memory: refused", open.length === 0, open.join("\n        "));
+    const readers = [
+      ["mcp__ccd_host__reveal_path", { path: `${b}/executive/guards` }],
+      ["mcp__ccd_host__open_in_editor", { path: g }],
+      ["mcp__ccd_host__reveal_path", { path: memory }],
+      ["mcp__plugin_brain_brain__brain_neighbors", { slug: "executive/guards" }],
+    ].filter(([tool, input]) => locks(tool, input, join(BRAIN)) !== "pass").map(([tool, input]) => `${tool} ${JSON.stringify(input).slice(0, 160)}`);
+    check("one whose name says it only reads, and the brain's own tools, are let through there", readers.length === 0, readers.join("\n        "));
     writeFileSync(cfgFile, "{ this is not json", "utf8");
     check("settings that are there and cannot be read do not open the memory's lock", locks("Write", { file_path: `${memory}/note.md` }) === "deny");
     writeFileSync(cfgFile, JSON.stringify({ brain: fwd(BRAIN), trustSince: { [fwd(BRAIN)]: new Date().toISOString() } }), "utf8");

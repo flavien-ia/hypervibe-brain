@@ -23,8 +23,9 @@
 //
 // CLOSED WHEN IT CANNOT TELL (2026-11-27). A lock that fails used to let
 // through: an input it could not read, an error in its own code, and the
-// action went on unchecked. It is called only for the tools that write or run
-// something: when it cannot read what one of them is about to do, or when it
+// action went on unchecked. It is called for the tools that write or run
+// something, for Read and Grep (the keys), and since 2026-12-14 for every tool
+// of another server: when it cannot read what one of them is about to do, or when it
 // fails, it refuses, and says so. (What it cannot do anything about: a
 // program that does not start at all, or that the platform stops for being
 // too slow.)
@@ -72,7 +73,7 @@ try {
   const { memoryRefusal } = await import("./hook-memory.mjs");
   const { instructionsRefusal } = await import("./hook-instructions.mjs");
   const { wiringRefusal } = await import("./hook-wiring.mjs");
-  const { READ_TOOL, chatApproval, deny, gestureRefusal, keyRefusal, readInput, readSettings, settingsRefusal } = await import("./lock-paths.mjs");
+  const { chatApproval, deny, gestureRefusal, keyRefusal, readInput, readSettings, readsOnly, settingsRefusal } = await import("./lock-paths.mjs");
   try {
     const settings = readSettings();
     const brain = lockedBrain(settings);
@@ -89,8 +90,9 @@ try {
         out = await chatAsk(input);
       }
     } else {
-      // (A tool that only reads meets the lock of the keys alone: reading stays free everywhere else.)
-      const reason = READ_TOOL.test(String(input.tool_name ?? "")) ? keyRefusal(input) : gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
+      // (A tool that only reads meets the lock of the keys alone: reading stays free everywhere else.
+      // Since 2026-12-14 every tool of another server comes here: lock-paths.mjs, readsOnly, says which only read.)
+      const reason = readsOnly(input) ? keyRefusal(input) :gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
       if (reason) out = deny(reason);
     }
   } catch (e) {

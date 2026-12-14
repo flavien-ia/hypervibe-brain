@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **The plugin follows the Harness Creator of December 14.** Its version number now lives in one place, and its vault module is brought up to date. Nothing changes in how you use it.
+- **Three ways around the locks are closed.** A tool that sends a file of your computer elsewhere (publishing a page, uploading a file to a browser) was not looked at, and could have taken a key of your live view out of the computer: every tool of another server is now looked at, and the ones that only read are left free. Lifting a lock or approving a program, written with quotes or a backslash, is now recognised as your own gesture. And the AI can no longer switch off or remove the brain's plugin with `claude plugin disable` or `uninstall`: that stays yours.
 
 ## 0.23.0 (2026-12-13)
 

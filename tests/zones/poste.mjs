@@ -608,6 +608,25 @@ try {
     check("the person's own gesture stays theirs, run from the installed plugin or not", d.decision === "deny" && /person's own gesture/.test(d.reason), JSON.stringify(d));
     d = lock("Edit", { file_path: join(PLUGIN, "scripts", "hook-executive.mjs"), old_string: "a", new_string: "b" });
     check("where the person develops the plugin (a working copy of its code), they stay open", d.decision === "pass", JSON.stringify(d));
+    // (2026-12-14, security audit) The platform's own command, the shortest way to switch the plugin off.
+    const own = JSON.parse(read(join(PLUGIN, ".claude-plugin", "plugin.json"))).name;
+    const off = [
+      `claude plugin disable ${own}@harnais`,
+      `claude plugin uninstall ${own}@harnais --scope user`,
+      `claude plugin rm ${own}`,
+      "claude plugin disable --all",
+      `ls && cl''aude plugin dis\\able ${own}@harnais`,
+      `& "C:/x/claude.exe" plugin remove ${own}@harnais`,
+    ].filter((command) => lock("Bash", { command }).decision !== "deny");
+    check("switching off or removing the brain's plugin by the platform's command is refused, however it is written", off.length === 0, off.join("\n        "));
+    const on = [
+      "claude plugin disable outils@place",
+      `claude plugin update ${own}@harnais`,
+      "claude plugin list --json",
+      `grep -n "claude plugin disable ${own}" docs/executive.md`,
+      `git commit -m "Refused now: claude plugin disable ${own}@harnais"`,
+    ].filter((command) => lock("Bash", { command }).decision !== "pass");
+    check("another plugin switched off, this one updated, the command named in a sentence or searched for: let through", on.length === 0, on.join("\n        "));
     rmSync(userSettings, { force: true });
   }
 
