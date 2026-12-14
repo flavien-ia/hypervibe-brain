@@ -44,7 +44,7 @@ Explain in three lines what they see: colour = domain, size = number of links, d
 node "${CLAUDE_SKILL_DIR}/../../scripts/viz.mjs" export "<a temporary folder>/brain-graph.json"
 ```
 
-2. **Build the app**: invoke `/hypervibe:bootstrap` with this brief (in the person's language, with the path of the sample):
+2. **Build the app**: invoke the `bootstrap` skill of the Hypervibe plugin `detect` found (`/hypervibe-code:bootstrap` since its version 3.5.0; `/hypervibe:bootstrap` on an older one, as `plugins` in the answer of `detect` names it) with this brief (in the person's language, with the path of the sample):
 
 > A private app to explore my second brain. **Admin-only interface**: a single account, mine, no sign-up, no public page at all. The data is one JSON file, `data/brain-graph.json` in the repository (a sample is at `<path>`, copy it there). It is read **only on the server**, never placed in `public/`, never sent to a browser without a valid session. Its shape: `{ name, lang, domains[], types[], generated, nodes: [{ id, title, type, domains[], status ("seed" or "trusted" or "archived"), private (boolean: show the title only), created, excerpt, source }], edges: [{ source, target }] }`. Screens: an interactive map of the notes (colour by domain, size by number of links, seeds drawn dashed), a search, filters by domain and by type, a panel to read a note and move along its links, and a timeline of the notes by date. It must work well on a phone. No database: the file is the data.
 

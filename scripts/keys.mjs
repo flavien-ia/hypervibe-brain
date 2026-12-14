@@ -74,7 +74,7 @@ function vaultList() {
       }
     }
     if (r.status === 2 || r.status === 3) last = { ok: false, why: "locked", say: "the vault is closed: open it (the Hypervibe plugin's unlock window), then sync again" };
-    else if (/Usage: vault\.mjs/.test(r.stderr ?? "")) last ??= { ok: false, why: "update", say: "this Hypervibe plugin cannot list its vault yet: update it (/update-hypervibe), then sync again" };
+    else if (/Usage: vault\.mjs/.test(r.stderr ?? "")) last ??= { ok: false, why: "update", say: "this Hypervibe plugin cannot list its vault yet: update it (with its own update skill), then sync again" };
     else last ??= { ok: false, why: "failed", say: `the vault did not answer (${String(r.stderr ?? "").trim().slice(0, 160) || `exit ${r.status}`})` };
   }
   return last ?? { ok: false, why: "failed", say: "the vault did not answer" };
