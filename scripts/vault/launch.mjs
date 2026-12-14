@@ -88,7 +88,7 @@ async function openWindow() {
     // element itself, so a profile path with a space (C:\Users\First Last\...)
     // reached node in two pieces, node failed to find the module, and the
     // window died before anyone saw it. For those users the vault never opened
-    // and /start never got past its keys (reported in July, diagnosed on 3.1.5).
+    // and the harness's start skill never got past its keys (reported in July, diagnosed on 3.1.5).
     const q = (s) => `'"${String(s).replace(/"/g, '\\"').replace(/'/g, "''")}"'`;
     const argList = ["--no-deprecation", INTERACTIVE, cmd, ...passthrough].map(q).join(",");
     // CRITICAL: capture the INNER node process exit code, not PowerShell's. Plain

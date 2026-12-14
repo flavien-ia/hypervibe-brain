@@ -68,11 +68,26 @@ export function withNodeAlert(hooksJson, start) {
 // So the command of every guard ends with "; exit 0", which both shells read the same way:
 // the guard still decides through what it prints, and when Node is missing it lets through.
 
+//
+// The ending is the Creator's to lay on its own guards only, the four of the template, which decide
+// through what they print. A guard a plugin wrote itself may decide through its exit code (it blocks
+// by failing): "; exit 0" would silence it. Such a guard is left as it is, and said; its author lays
+// the ending when it does not decide that way (scaffold.mjs refresh --guard-fallback).
+
 /** What ends the command of a guard. */
 export const GUARD_FALLBACK = "; exit 0";
 
+/** The guards of the template, the Creator's own: the ones it gives their ending without asking. */
+export const CREATOR_GUARDS = ["guard-ceiling", "guard-forbidden", "guard-secrets", "keep-manifest"];
+
 // A command that is nothing but `node <one script>.mjs`: the guards, as the template writes them.
 const BARE_NODE = /^node\s+(?:"[^"]+\.mjs"|\S+\.mjs)\s*$/;
+
+/** True when this command runs one of the Creator's guards (`hooks/<guard>.mjs`). */
+export const isCreatorGuard = (command) => CREATOR_GUARDS.some((g) => new RegExp(`(?:^|["/\\s])hooks/${g}\\.mjs"?\\s*$`).test(String(command).trim()));
+
+/** Whether a bare command is counted: `all`, the Creator's guards alone, or the plugin's own alone. */
+const counted = (command, only) => only === "all" || (only === "creator" ? isCreatorGuard(command) : !isCreatorGuard(command));
 
 const eachCommandHook = (hooksJson, fn) => {
   const walk = (v) => {
@@ -85,21 +100,24 @@ const eachCommandHook = (hooksJson, fn) => {
   walk(hooksJson?.hooks);
 };
 
-/** The guard commands of this hooks.json that would refuse every action without Node. */
-export function guardsWithoutFallback(hooksJson) {
+/**
+ * The guard commands of this hooks.json that would refuse every action without Node.
+ * `only`: "all" (the default), "creator" (the guards of the template), "own" (the plugin's own).
+ */
+export function guardsWithoutFallback(hooksJson, { only = "all" } = {}) {
   const out = [];
   eachCommandHook(hooksJson, (h) => {
-    if (BARE_NODE.test(h.command)) out.push(h.command);
+    if (BARE_NODE.test(h.command) && counted(h.command, only)) out.push(h.command);
   });
   return out;
 }
 
-/** The same hooks.json, each bare guard command ended with "; exit 0". Returns { json, changed }. */
-export function withGuardFallback(hooksJson) {
-  if (!guardsWithoutFallback(hooksJson).length) return { json: hooksJson, changed: false };
+/** The same hooks.json, each bare guard command (of `only`, as above) ended with "; exit 0". Returns { json, changed }. */
+export function withGuardFallback(hooksJson, { only = "all" } = {}) {
+  if (!guardsWithoutFallback(hooksJson, { only }).length) return { json: hooksJson, changed: false };
   const json = JSON.parse(JSON.stringify(hooksJson));
   eachCommandHook(json, (h) => {
-    if (BARE_NODE.test(h.command)) h.command = `${h.command.trimEnd()}${GUARD_FALLBACK}`;
+    if (BARE_NODE.test(h.command) && counted(h.command, only)) h.command = `${h.command.trimEnd()}${GUARD_FALLBACK}`;
   });
   return { json, changed: true };
 }

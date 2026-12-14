@@ -17,6 +17,11 @@
 //
 // The displayed labels follow the language of the harness (fr or en). The
 // technical values are the same in both languages.
+//
+// The version number is not in the manifest (decision of 2026-12-14): it lives in
+// .claude-plugin/plugin.json alone, read through lib/version.mjs. A manifest written
+// before still holds a "Version" row in its identity: it is read without error (the row
+// is ignored, kept aside as `legacyVersion`, not enumerable) and is gone at the next write.
 
 import { join } from "node:path";
 import { readText, writeText } from "./fs.mjs";
@@ -37,7 +42,6 @@ export const LANGUAGES = ["fr", "en"];
 
 export const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const TOOL_RE = /^[a-z0-9][a-z0-9._-]*$/;
-export const VERSION_RE = /^\d+\.\d+\.\d+$/;
 
 const LABELS = {
   fr: {
@@ -57,7 +61,7 @@ const LABELS = {
       forbidden: "Ce que le harnais ne fait jamais, même si un accès le permettait. Chaque ligne a son garde-fou.",
     },
     kv: ["Champ", "Valeur"],
-    fields: { identity: { id: "Identifiant", name: "Nom", version: "Version", language: "Langue" } },
+    fields: { identity: { id: "Identifiant", name: "Nom", language: "Langue" } },
     headers: {
       tools: ["Outil", "Droit", "Voie", "Accès", "Item du coffre", "Hôtes gardés", "Commandes gardées"],
       forbidden: ["Interdit", "Hook", "Cible", "Motif", "Réponse"],
@@ -80,7 +84,7 @@ const LABELS = {
       forbidden: "What the harness never does, even if an access allowed it. Each row has its guard.",
     },
     kv: ["Field", "Value"],
-    fields: { identity: { id: "Identifier", name: "Name", version: "Version", language: "Language" } },
+    fields: { identity: { id: "Identifier", name: "Name", language: "Language" } },
     headers: {
       tools: ["Tool", "Right", "Way", "Access", "Vault item", "Guarded hosts", "Guarded commands"],
       forbidden: ["Forbidden", "Hook", "Target", "Pattern", "Response"],
@@ -89,6 +93,8 @@ const LABELS = {
 };
 
 const SECTION_ORDER = ["identity", "tools", "forbidden"];
+/** The row of the identity an older manifest still holds, the same word in both languages: read, never written. */
+const LEGACY_VERSION_LABEL = "Version";
 // The headings only a manifest of the Harness Creator Enterprise has: such a manifest is not this Creator's.
 // The one line of this plugin allowed to name them (the bench that looks for them knows it by its mark).
 const ENTERPRISE_SECTIONS = new Set(["Carte", "Map", "Objets", "Objects", "Coffre", "Vault", "Propositions à la carte", "Proposals to the map"]); // enterprise-manifest
@@ -100,10 +106,10 @@ export class ManifestError extends Error {
   }
 }
 
-/** An empty manifest model. */
-export function emptyManifest({ id = "", name = "", version = "0.1.0", language = "fr" } = {}) {
+/** An empty manifest model. The version number is not part of it: it lives in plugin.json. */
+export function emptyManifest({ id = "", name = "", language = "fr" } = {}) {
   return {
-    identity: { id, name, version, language },
+    identity: { id, name, language },
     tools: [],
     forbidden: [],
   };
@@ -160,8 +166,11 @@ function table(headers, rows) {
 
 // ── Render ─────────────────────────────────────────────────────────────
 
-/** The canonical Markdown of a manifest model. */
-export function render(m) {
+/**
+ * The canonical Markdown of a manifest model. `legacyVersion`: the form an older manifest had,
+ * with its "Version" row after the name (only to tell such a file from a hand edit; never written).
+ */
+export function render(m, { legacyVersion = null } = {}) {
   const lang = LANGUAGES.includes(m.identity.language) ? m.identity.language : "fr";
   const L = LABELS[lang];
   const parts = [L.notice, "", `# ${L.title}`, "", L.about, ""];
@@ -174,7 +183,7 @@ export function render(m) {
     table(L.kv, [
       [f.id, cellText(m.identity.id)],
       [f.name, cellText(m.identity.name)],
-      [f.version, cellText(m.identity.version)],
+      ...(legacyVersion === null ? [] : [[LEGACY_VERSION_LABEL, cellText(legacyVersion)]]),
       [f.language, cellText(m.identity.language)],
     ]),
   );
@@ -264,6 +273,12 @@ export function parse(text) {
     const out = {};
     const byLabel = Object.fromEntries(Object.entries(fields).map(([k, v]) => [v, k]));
     for (const [label, value] of body) {
+      // An older manifest: its version row is read and set aside, never an error.
+      if (label === LEGACY_VERSION_LABEL) {
+        if ("legacyVersion" in out) throw new ManifestError("M01", `Section « ${L.sections.identity} » : champ en double « ${label} ».`);
+        out.legacyVersion = value;
+        continue;
+      }
       const k = byLabel[label];
       if (!k) throw new ManifestError("M01", `Section « ${L.sections.identity} » : champ inconnu « ${label} ».`);
       if (k in out) throw new ManifestError("M01", `Section « ${L.sections.identity} » : champ en double « ${label} ».`);
@@ -274,11 +289,10 @@ export function parse(text) {
     }
     return out;
   })();
-  return {
+  const model = {
     identity: {
       id: readCell(identity.id),
       name: readCell(identity.name),
-      version: readCell(identity.version),
       language: readCell(identity.language),
     },
     tools: rowsOf("tools", L.headers.tools).map(([idc, right, way, access, item, hosts, commands]) => ({
@@ -298,6 +312,9 @@ export function parse(text) {
       response: readCell(response),
     })),
   };
+  // Not enumerable: a model written out (JSON, a copy) never carries it.
+  if ("legacyVersion" in identity) Object.defineProperty(model, "legacyVersion", { value: readCell(identity.legacyVersion), enumerable: false });
+  return model;
 }
 
 // ── Validate ───────────────────────────────────────────────────────────
@@ -312,7 +329,6 @@ export function validateModel(m) {
   const i = m.identity;
   if (!ID_RE.test(i.id) || i.id.length > 60) err("M02", `Identifiant « ${i.id} » : minuscules, chiffres et tirets, 60 caractères au plus.`);
   if (!i.name) err("M02", "Nom manquant.");
-  if (!VERSION_RE.test(i.version)) err("M02", `Version « ${i.version} » : trois nombres, par exemple 0.1.0.`);
   if (!LANGUAGES.includes(i.language)) err("M02", `Langue « ${i.language} » : fr ou en.`);
   for (const t of m.tools) {
     if (!TOOL_RE.test(t.id)) err("M02", `Outil « ${t.id} » : minuscules, chiffres, points et tirets.`);
@@ -350,8 +366,10 @@ export function validateModel(m) {
 }
 
 /**
- * Reads and checks a manifest text. Returns { model, errors, canonical }:
- * `canonical` is false when the file is not what the script would write.
+ * Reads and checks a manifest text. Returns { model, errors, canonical, legacyVersion }:
+ * `canonical` is false when the file is not what the script would write. An older manifest
+ * with its "Version" row is canonical when it is what the script wrote then: the row alone is
+ * not a hand edit. `legacyVersion`: the number that row says, or null.
  */
 export function inspect(text) {
   let model;
@@ -363,8 +381,9 @@ export function inspect(text) {
   }
   const errors = validateModel(model);
   const normalized = String(text).replace(/\r\n?/g, "\n");
-  const canonical = render(model) === normalized;
-  return { model, errors, canonical };
+  const legacyVersion = model.legacyVersion ?? null;
+  const canonical = (legacyVersion === null ? render(model) : render(model, { legacyVersion })) === normalized;
+  return { model, errors, canonical, legacyVersion };
 }
 
 /** Path of the manifest of a harness folder. */

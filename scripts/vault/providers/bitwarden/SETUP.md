@@ -96,7 +96,7 @@ node "$VAULT" status
 
 ## Before you start {#prepare}
 
-What the person needs before the first use, said once, before anything is created (`/start` reads it for the stack's list).
+What the person needs before the first use, said once, before anything is created (the harness's start skill reads it for the stack's list).
 
 - **Account**: a Bitwarden account, on its European server by default (`vault.bitwarden.eu`), with a master password the person writes down offline: nobody can recover it.
 - **Payment**: none.

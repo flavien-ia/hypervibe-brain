@@ -25,7 +25,7 @@
 // lists, and "the inventory carries no value").
 //
 // AMENDED on 10/12/2026, by the author's decision of 10/12/2026 (filing the organisation's keys
-// took 12 minutes at the administrator's /start, 4 when everything was already filed: every
+// took 12 minutes in the administrator's run of the harness's start skill, 4 when everything was already filed: every
 // launch of the default vault's tool costs about 3 seconds whatever it does, and each key cost
 // one to three command lines of four to twelve launches each): the organisation side gains two
 // OPTIONAL verbs that do for a whole space what get-secret and put-secret do for one item.

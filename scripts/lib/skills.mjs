@@ -192,8 +192,9 @@ export const skillsToRename = (root, id) => NAMED_SKILLS.filter((role) => common
 // one path per line (`#` for a comment):
 //   skills/start-<id>/         a common skill kept as its author wrote it: the Creator does not
 //                              compare it with its template, and never replaces it;
-//   !hooks/guard-secrets.mjs   a guard or a script of the Creator this harness chose not to
-//                              carry: the Creator does not ask for it, and never lays it again.
+//   !hooks/guard-secrets.mjs   a guard, a script or a text of the Creator (the text that sets the
+//                              vault up, next to the start skill) this harness chose not to carry:
+//                              the Creator does not ask for it, and never lays it again.
 // The file ships with the harness: its own controls read it, wherever it is installed.
 
 export const KEEP_FILE = ".harnesskeep";
@@ -202,12 +203,12 @@ const KEEP_NOTICE = {
   fr: [
     "# Ce que ce harnais garde à lui, et ce qu'il a choisi de ne pas porter. Un chemin par ligne.",
     "# Une skill listée ici est celle de son auteur : le Harness Creator ne la compare pas à son gabarit et ne la remplace jamais.",
-    "# Une ligne qui commence par ! nomme un garde-fou ou un script du Creator que ce harnais ne porte pas : le Creator ne le réclame pas et ne le repose pas.",
+    "# Une ligne qui commence par ! nomme un garde-fou, un script ou un texte du Creator que ce harnais ne porte pas : le Creator ne le réclame pas et ne le repose pas.",
   ],
   en: [
     "# What this harness keeps as its own, and what it chose not to carry. One path per line.",
     "# A skill listed here is its author's: the Harness Creator does not compare it with its template and never replaces it.",
-    "# A line starting with ! names a guard or a script of the Creator this harness does not carry: the Creator does not ask for it and never lays it again.",
+    "# A line starting with ! names a guard, a script or a text of the Creator this harness does not carry: the Creator does not ask for it and never lays it again.",
   ],
 };
 
@@ -229,14 +230,19 @@ export const keepsSkill = (root, folder) => keptPaths(root).includes(`skills/${f
 
 /**
  * The text of the file once these skill folders are kept and these files left out too: what
- * was there stays, nothing is listed twice.
+ * was there stays, nothing is listed twice. `why`: a comment to write just before a line it adds,
+ * keyed by its path as written (`skills/<folder>/` or the path left out, without its `!`).
  */
-export function keepText(root, folders, language = "fr", left = []) {
+export function keepText(root, folders, language = "fr", left = [], why = {}) {
   const before = readText(join(root, KEEP_FILE));
   const lines = before === null ? [...(KEEP_NOTICE[language] ?? KEEP_NOTICE.fr)] : before.replace(/\n+$/, "").split("\n");
   const kept = new Set(keptPaths(root));
   const out = new Set(leftOut(root));
-  for (const f of folders) if (!kept.has(`skills/${f}`)) lines.push(`skills/${f}/`);
-  for (const f of left) if (!out.has(f)) lines.push(`!${f}`);
+  const add = (key, line) => {
+    if (why[key]) lines.push(`# ${why[key]}`);
+    lines.push(line);
+  };
+  for (const f of folders) if (!kept.has(`skills/${f}`)) add(`skills/${f}/`, `skills/${f}/`);
+  for (const f of left) if (!out.has(f)) add(f, `!${f}`);
   return `${lines.join("\n")}\n`;
 }

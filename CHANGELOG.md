@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The plugin follows the Harness Creator of December 14.** Its version number now lives in one place, and its vault module is brought up to date. Nothing changes in how you use it.
+
 ## 0.23.0 (2026-12-13)
 
 - **The weekly letter is short.** It opens with what waits for your answer, the proposals and the notes to forget. What the brain did without you comes down to three figures and a link.

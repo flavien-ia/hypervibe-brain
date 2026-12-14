@@ -5,7 +5,13 @@
 // written again in full, in its canonical form. Nobody edits it by hand,
 // nor the AI with a free-form write.
 //
-//   node scripts/manifest.mjs init --id <id> --name "<name>" [--language fr|en] [--version 0.1.0] [--force]
+// The version number is not in the manifest: it lives in .claude-plugin/plugin.json alone
+// (lib/version.mjs). `get version` and `set version` read and write it there, and `bump`
+// writes the new number there and the changelog entry, nowhere else. `bump` also takes away
+// the copies an older harness still holds (the "Version" row of its manifest, the version of
+// its entry in marketplace.json, a README line that only says the version).
+//
+//   node scripts/manifest.mjs init --id <id> --name "<name>" [--language fr|en] [--force]
 //   node scripts/manifest.mjs get [--json] [field]          (field: id, name, version, language, tools, forbidden)
 //   node scripts/manifest.mjs set id|name|version|language <value>
 //   node scripts/manifest.mjs add-tool <tool> --right lecture|ecriture --way <way> --access compte|coffre|projet [--item "<vault item>"] [--hosts a,b] [--commands a,b]
@@ -20,20 +26,19 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { listOption, parseArgs, usage } from "./lib/args.mjs";
-import { readJson, readText, writeJson, writeText } from "./lib/fs.mjs";
+import { readText, writeText } from "./lib/fs.mjs";
 import { PENDING_HEADING } from "./lib/manifest.mjs";
 import {
   emptyManifest,
   inspect,
   ManifestError,
   manifestPath,
-  render,
   saveManifest,
   validateModel,
-  VERSION_RE,
   WAYS,
   ACCESSES,
 } from "./lib/manifest.mjs";
+import { readVersion, removeVersionCopies, VERSION_RE, writeVersion } from "./lib/version.mjs";
 
 // Git Bash on Windows rewrites an argument that looks like a POSIX path
 // ("/exports/" becomes "C:/Program Files/Git/exports/"): a pattern or a
@@ -81,13 +86,19 @@ function save(model, message) {
 const FIELDS = {
   id: (m, v) => (m.identity.id = v),
   name: (m, v) => (m.identity.name = v),
-  version: (m, v) => (m.identity.version = v),
   language: (m, v) => (m.identity.language = v),
 };
 
 function getField(m, field) {
   if (field in m.identity) return m.identity[field];
   return m[field];
+}
+
+/** The version number of the harness, read in its plugin.json; stops with its message when it cannot be read. */
+function currentVersion() {
+  const v = readVersion(dir);
+  if (!v.ok) fail(v.message);
+  return v.version;
 }
 
 function nextVersion(current, how) {
@@ -107,12 +118,17 @@ switch (command) {
       id: args.id,
       name: args.name,
       language: args.language ?? "fr",
-      version: args.version ?? "0.1.0",
     });
     save(m, `Manifest créé : ${manifestPath(dir)}`);
     break;
   }
   case "get": {
+    // The version number is read where it lives, in plugin.json.
+    if (rest[0] === "version") {
+      const v = currentVersion();
+      say(args.json ? JSON.stringify(v) : v);
+      break;
+    }
     const m = load();
     const field = rest[0];
     const value = field ? getField(m, field) : m;
@@ -123,7 +139,17 @@ switch (command) {
   case "set": {
     const [field, value] = rest;
     if (!field || value === undefined) usage("set <champ> <valeur>");
-    if (!FIELDS[field]) usage(`Champ inconnu : ${field}. Champs : ${Object.keys(FIELDS).join(", ")}.`);
+    if (field === "version") {
+      // Written in plugin.json, the one file that holds it. The manifest is not touched.
+      try {
+        writeVersion(dir, value);
+      } catch (e) {
+        fail(`Refusé, rien n'est écrit :\n${e.message}`);
+      }
+      say(`version = ${value} (.claude-plugin/plugin.json)`);
+      break;
+    }
+    if (!FIELDS[field]) usage(`Champ inconnu : ${field}. Champs : ${[...Object.keys(FIELDS), "version"].join(", ")}.`);
     const m = load();
     FIELDS[field](m, value);
     save(m, `${field} = ${value}`);
@@ -205,36 +231,18 @@ switch (command) {
     const notes = readText(resolve(args["notes-file"]));
     if (notes === null || !notes.trim()) fail("Le fichier des notes est vide ou introuvable.");
     const m = load();
-    const version = nextVersion(m.identity.version, how);
+    const version = nextVersion(currentVersion(), how);
     const date = args.date ?? today();
-    m.identity.version = version;
     const errors = validateModel(m);
     if (errors.length) fail(errors.map((e) => e.message).join("\n"));
+    // The number is written in plugin.json, and nowhere else.
     const changed = [];
-    const pj = join(dir, ".claude-plugin", "plugin.json");
-    const plugin = readJson(pj);
-    if (plugin) {
-      plugin.version = version;
-      writeJson(pj, plugin);
-      changed.push(".claude-plugin/plugin.json");
+    try {
+      writeVersion(dir, version);
+    } catch (e) {
+      fail(`Refusé, rien n'est écrit :\n${e.message}`);
     }
-    const mj = join(dir, ".claude-plugin", "marketplace.json");
-    const market = readJson(mj);
-    if (market && Array.isArray(market.plugins)) {
-      for (const p of market.plugins) if (p.name === m.identity.id) p.version = version;
-      writeJson(mj, market);
-      changed.push(".claude-plugin/marketplace.json");
-    }
-    for (const readme of ["README.md", "README.fr.md"]) {
-      const rp = join(dir, readme);
-      const t = readText(rp);
-      if (t === null) continue;
-      const nt = t.replace(/(\bversion\s*:?\s*v?)(\d+\.\d+\.\d+)/i, `$1${version}`);
-      if (nt !== t) {
-        writeText(rp, nt);
-        changed.push(readme);
-      }
-    }
+    changed.push(".claude-plugin/plugin.json");
     const cp = join(dir, "CHANGELOG.md");
     const log = readText(cp) ?? "# Changelog\n";
     const lines = log.split("\n");
@@ -258,9 +266,9 @@ switch (command) {
     else lines.splice(headAt >= 0 ? headAt : titleAt >= 0 ? titleAt + 1 : 0, 0, ...(headAt >= 0 ? entry.slice(1) : entry));
     writeText(cp, lines.join("\n").replace(/\n{3,}/g, "\n\n"));
     changed.push("CHANGELOG.md");
-    writeText(manifestPath(dir), render(m));
-    changed.push("MANIFEST.md");
-    say(JSON.stringify({ ok: true, version, date, changed }, null, 2));
+    // The copies of the number an older harness still holds go: they would only fall behind.
+    const removed = removeVersionCopies(dir, { id: m.identity.id });
+    say(JSON.stringify({ ok: true, version, date, changed, removed }, null, 2));
     break;
   }
   default:

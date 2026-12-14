@@ -36,7 +36,8 @@ const olderVersion = (a, b) => {
   return false;
 };
 import { findPersonalPaths, findSecrets } from "./lib/scan.mjs";
-import { commonSkillName, docProblems, frontmatterProblems, leftOut, listSkills, MAX_PLUGIN_DESCRIPTION, missingUseRules, NAMED_SKILLS, needsUseRules } from "./lib/skills.mjs";
+import { findVersionCopies, PLUGIN_FILE, readVersion } from "./lib/version.mjs";
+import { commonSkillName, docProblems, frontmatterProblems, keepsSkill, leftOut, listSkills, MAX_PLUGIN_DESCRIPTION, missingUseRules, NAMED_SKILLS, needsUseRules } from "./lib/skills.mjs";
 import { findLongDashes, findUnicodeEscapes } from "./lib/words.mjs";
 
 const args = parseArgs(process.argv.slice(2), { flags: ["json", "audit"] });
@@ -102,6 +103,8 @@ if (mtext === null) {
 const skills = listSkills(dir);
 const plugin = readJson(join(dir, ".claude-plugin", "plugin.json"));
 const id = manifest?.identity.id ?? plugin?.name ?? null;
+// The version number lives in plugin.json alone (2026-12-14).
+const version = readVersion(dir);
 // The Creator is a harness too, whose skills build harnesses: they hold no data of a job,
 // so the rules of use are not asked of them. It is known by its template.
 const isCreator = existsSync(join(dir, "template", "plugin.tmpl.json"));
@@ -117,7 +120,14 @@ const standardNames = new Set(REQUIRED_SKILLS.map(commonSkill).filter(Boolean).m
 if (wants("structure")) {
   for (const f of REQUIRED_FILES) if (!existsSync(join(dir, f))) add("structure", "S03", `Fichier obligatoire manquant : ${f}.`, { file: f });
   for (const s of REQUIRED_SKILLS) {
-    if (!commonSkill(s)) add("structure", "S04", `Skill obligatoire manquante : ${ownName(s)}.`, { file: `skills/${ownName(s)}/SKILL.md` });
+    if (commonSkill(s)) continue;
+    // A skill of its own its .harnesskeep keeps under this name, still bearing another (adopt --own-update): renamed, never laid.
+    if (manifest && keepsSkill(dir, ownName(s))) {
+      add("structure", "S04", `La skill ${ROLE_LABEL[s]} de ce harnais est la sienne, et ne porte pas encore son nom : « ${ownName(s)} ».`, {
+        file: `skills/${ownName(s)}/SKILL.md`,
+        fix: "Renommer sa skill (son dossier, le name de son en-tête, et ce qui la cite), avec son auteur : .harnesskeep dit laquelle.",
+      });
+    } else add("structure", "S04", `Skill obligatoire manquante : ${ownName(s)}.`, { file: `skills/${ownName(s)}/SKILL.md` });
   }
   // One warning per common skill that still bears its older name.
   for (const role of NAMED_SKILLS) {
@@ -168,16 +178,18 @@ if (wants("structure")) {
   // rows of the harness the session works in, its own repository included.
   const hookOk = (name) => wired(name) || (name === "guard-forbidden" && wired("guard-harness"));
   if (manifest) {
+    // An adopted plugin carries only the guards its author chose (.harnesskeep): the ones it left out are not asked for.
+    const left = leftOut(dir);
     for (const x of manifest.forbidden) {
       if (!hookOk(x.hook)) {
         add("structure", "S07", `Interdit « ${x.text} » : son garde-fou « ${x.hook} » est absent de hooks/ ou n'est pas branché dans hooks/hooks.json.`, {
           file: "hooks/hooks.json",
-          fix: "Créer le garde-fou (skill add-guard), ou rattacher l'interdit à guard-forbidden avec un motif.",
+          fix: left.includes("hooks/guard-forbidden.mjs")
+            ? "Ce harnais a son propre garde-fou et ne porte pas celui des interdits (.harnesskeep) : rattacher l'interdit à son garde-fou à lui, celui qui l'applique."
+            : "Créer le garde-fou (skill add-guard), ou rattacher l'interdit à guard-forbidden avec un motif.",
         });
       }
     }
-    // An adopted plugin carries only the guards its author chose (.harnesskeep): the ones it left out are not asked for.
-    const left = leftOut(dir);
     const standard = ["guard-secrets", "keep-manifest", ...(manifest.tools.length ? ["guard-ceiling"] : [])].filter((h) => !left.includes(`hooks/${h}.mjs`));
     for (const h of standard) {
       if (!hookOk(h)) add("structure", "S07", `Garde-fou « ${h} » absent de hooks/ ou non branché dans hooks/hooks.json.`, { file: "hooks/hooks.json" });
@@ -199,12 +211,22 @@ if (wants("structure")) {
         fix: "Le Creator l'ajoute (script du squelette, commande refresh) sans toucher aux garde-fous du harnais.",
       });
     }
-    const bare = guardsWithoutFallback(hooksJson);
+    // The guards of the template get their ending from the Creator; a guard of the harness's own may
+    // decide through its exit code, which the ending would silence: its author decides.
+    const bare = guardsWithoutFallback(hooksJson, { only: "creator" });
     if (bare.length) {
-      add("structure", "S11", `${bare.length} garde-fou${bare.length > 1 ? "x" : ""} sans « ; exit 0 » en fin de commande : sur un Windows sans Git ni Node, un garde-fou qui ne démarre pas refuse toutes les commandes, y compris celle qui installe Node.`, {
+      add("structure", "S11", `${bare.length} garde-fou${bare.length > 1 ? "s" : ""} du gabarit sans « ; exit 0 » en fin de commande : sur un Windows sans Git ni Node, un garde-fou qui ne démarre pas refuse toutes les commandes, y compris celle qui installe Node.`, {
         file: "hooks/hooks.json",
         level: "avertissement",
         fix: "Le Creator corrige les commandes (script du squelette, commande refresh) sans rien changer à ce que les garde-fous décident.",
+      });
+    }
+    const ownBare = guardsWithoutFallback(hooksJson, { only: "own" });
+    if (ownBare.length) {
+      add("structure", "S11", `${ownBare.length} garde-fou${ownBare.length > 1 ? "s" : ""} propre${ownBare.length > 1 ? "s" : ""} au harnais sans « ; exit 0 » en fin de commande : sur un Windows sans Git ni Node, un garde-fou qui ne démarre pas refuse toutes les commandes, y compris celle qui installe Node.`, {
+        file: "hooks/hooks.json",
+        level: "avertissement",
+        fix: "Si ces garde-fous décident par ce qu'ils écrivent, et non par leur code de sortie, le Creator leur pose cette fin (script du squelette, commande refresh --guard-fallback). Un garde-fou qui bloque en sortant en erreur serait cassé par elle : il garde sa commande.",
       });
     }
   }
@@ -280,34 +302,38 @@ if (wants("hygiene")) {
       fix: "Le commiter et le fusionner d'abord, ou confirmer qu'il attend la version suivante.",
     });
   }
-  // One version everywhere.
-  const v = manifest?.identity.version ?? plugin?.version ?? null;
-  if (v) {
-    const seen = [];
-    if (manifest) seen.push(["MANIFEST.md", manifest.identity.version]);
-    if (plugin) seen.push([".claude-plugin/plugin.json", plugin.version ?? "absente"]);
-    const market = readJson(join(dir, ".claude-plugin", "marketplace.json"));
-    for (const p of market?.plugins ?? []) if (p.name === id && p.version !== undefined) seen.push([".claude-plugin/marketplace.json", p.version]);
-    for (const readme of ["README.md", "README.fr.md"]) {
-      const t = read(readme);
-      if (t === null) continue;
-      const m = /\bversion\s*:?\s*v?(\d+\.\d+\.\d+)/i.exec(t);
-      if (m || !audit) seen.push([readme, m ? m[1] : "absente"]);
+  // One version, in one file: plugin.json. A copy of the number anywhere else is said (the same
+  // number) or blocks (another one); the changelog keeps one entry per version.
+  if (plugin) {
+    if (!version.ok) {
+      add("hygiene", "H04", version.message, {
+        file: PLUGIN_FILE,
+        level: audit ? "avertissement" : "erreur",
+        fix: audit ? "Écrire dans plugin.json un numéro en trois nombres (par exemple 0.1.0) : l'adoption le demande." : "Écrire le numéro dans plugin.json (script du manifest, commande set version).",
+      });
     }
-    const log = read("CHANGELOG.md");
+    const v = version.ok ? version.version : null;
+    const outside = audit ? "Le retirer de ce fichier : le numéro de version vit dans plugin.json seul." : "La remise au pas du Creator la retire (script du squelette, commande refresh), comme la prochaine montée de version.";
+    for (const c of v ? findVersionCopies(dir, { id }) : []) {
+      if (c.version === v) {
+        add("hygiene", "H04", `Le numéro de version est aussi écrit dans ${c.file} (${c.where}) : il vit dans plugin.json seul.`, { file: c.file, line: c.line ?? null, level: "avertissement", fix: outside });
+      } else {
+        add("hygiene", "H04", `Version ${c.version} dans ${c.file} (${c.where}), ${v} dans plugin.json : le numéro vit dans plugin.json seul, et cette copie le contredit.`, { file: c.file, line: c.line ?? null, fix: outside });
+      }
+    }
+    const log = v ? read("CHANGELOG.md") : null;
     if (log !== null) {
       const lines = log.split("\n");
       const m = lines.find((l) => /^##\s.*\d+\.\d+\.\d+/.test(l));
       const x = m ? /(\d+\.\d+\.\d+)/.exec(m)[1] : "absente";
       // A changelog that opens with what is to come ("À venir", "Unreleased") has not written the
-      // entry of the manifest's version yet: the export turns that section into it. Its last
-      // numbered entry may then be older than the manifest's version, never newer.
+      // entry of the current version yet: the export turns that section into it. Its last
+      // numbered entry may then be older than the version of plugin.json, never newer.
       const head = lines.find((l) => /^##\s/.test(l));
       const pending = head !== undefined && PENDING_HEADING.test(head.trimEnd());
-      if (!(pending && (x === "absente" || olderVersion(x, v)))) seen.push(["CHANGELOG.md", x]);
-    }
-    for (const [f, x] of seen) {
-      if (x !== v) add("hygiene", "H04", `Version ${x} dans ${f}, ${v} dans ${manifest ? "le manifest" : "plugin.json"}.`, { file: f, fix: "Monter la version par le script du manifest (commande bump), qui l'écrit partout." });
+      if (x !== v && !(pending && (x === "absente" || olderVersion(x, v)))) {
+        add("hygiene", "H04", `Version ${x} dans CHANGELOG.md, ${v} dans plugin.json.`, { file: "CHANGELOG.md", fix: "Monter la version par le script du manifest (commande bump), qui écrit plugin.json et l'entrée du journal." });
+      }
     }
   }
 }
@@ -339,11 +365,11 @@ const warnings = findings.filter((f) => f.level === "avertissement");
 const TITLES = { structure: "Structure", hygiene: "Hygiène", access: "Accès" };
 if (args.json) {
   process.stdout.write(
-    `${JSON.stringify({ ok: errors.length === 0, audit, harnais: id, version: manifest?.identity.version ?? plugin?.version ?? null, erreurs: errors.length, avertissements: warnings.length, notes, ecarts: findings }, null, 2)}\n`,
+    `${JSON.stringify({ ok: errors.length === 0, audit, harnais: id, version: version.ok ? version.version : (version.version ?? null), erreurs: errors.length, avertissements: warnings.length, notes, ecarts: findings }, null, 2)}\n`,
   );
 } else {
   const what = audit ? "Audit du plugin" : "Contrôle du harnais";
-  const out = [`${what} ${id ?? "(sans nom lisible)"}${manifest || plugin?.version ? `, version ${manifest?.identity.version ?? plugin.version}` : ""}`, ""];
+  const out = [`${what} ${id ?? "(sans nom lisible)"}${version.version ? `, version ${version.version}` : ""}`, ""];
   if (audit) out.push("Lecture seule : rien n'a été modifié.", "");
   for (const fam of FAMILIES) {
     if (!wants(fam)) continue;
