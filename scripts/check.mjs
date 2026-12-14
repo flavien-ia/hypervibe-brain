@@ -24,6 +24,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { listOption, parseArgs, usage } from "./lib/args.mjs";
+import { testGaps } from "./lib/archive.mjs";
 import { isTextFile, listFiles, listWorkingCopies, readIgnore, readJson, readText, sizeOf, WORKING_COPIES } from "./lib/fs.mjs";
 import { guardsWithoutFallback, hasNodeAlert } from "./lib/node-alert.mjs";
 import { inspect, isManifestText, manifestPath, PENDING_HEADING } from "./lib/manifest.mjs";
@@ -220,6 +221,28 @@ if (wants("structure")) {
     t.split("\n").forEach((l, i) => {
       if (/\{\{[a-z_]+\}\}/.test(l)) add("structure", "S09", "Marqueur du gabarit non remplacé.", { file: f, line: i + 1 });
     });
+  }
+  // The tests of a harness stay with its author: in the `tests` folder of its root, saved with
+  // the rest, never in what people install (lib/archive.mjs says what is left out).
+  {
+    const gaps = testGaps(dir);
+    for (const f of gaps.shipped)
+      add("structure", "S14", `Fichier de test hors d'un dossier « tests » : ${f}. Il partirait dans l'archive et dans la copie posée sur un poste.`, {
+        file: f,
+        fix: "Le ranger dans le dossier tests, à la racine du harnais.",
+      });
+    for (const d of gaps.elsewhere)
+      add("structure", "S15", `Des tests sont rangés ailleurs que dans le dossier « tests » de la racine : ${d}.`, {
+        file: /\.[a-z0-9]+$/i.test(d) ? d : `${d}/`,
+        level: "avertissement",
+        fix: "Les remonter dans le dossier tests de la racine, avec l'accord de l'auteur : un seul endroit pour les tests d'un harnais.",
+      });
+    for (const c of gaps.cited)
+      add("structure", "S16", `Ce fichier part avec le harnais et cite ${c.what}, qui est dans un dossier « tests » et ne part pas : chez la personne, il le chercherait en vain.`, {
+        file: c.file,
+        line: c.line,
+        fix: "Sortir du dossier tests ce dont le harnais a besoin pour tourner, ou retirer la mention.",
+      });
   }
 }
 
