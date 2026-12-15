@@ -203,8 +203,9 @@ export function pathsOf(input) {
 // its arguments, and the brain's own tools (brain_search, brain_get...). Those
 // meet the lock of the keys alone, as Read and Grep do. A tool whose name says
 // it writes or runs meets every lock, as before.
-/** The words of a tool's name that say it writes or runs: the ones the plugin's hook was called for until 2026-12-14. */
-const MCP_WRITES = /(write|edit|create|move|rename|delete|remove|append|save|copy|patch|replace|insert|exec|shell|command|process)/i;
+/** The words of a tool's name that say it writes or runs: the ones the plugin's hook was called for until 2026-12-14.
+ *  An editor is not an edit (2026-12-15): open_in_editor puts a file in front of the person, it writes nothing. */
+const MCP_WRITES = /(write|edit(?!or)|create|move|rename|delete|remove|append|save|copy|patch|replace|insert|exec|shell|command|process)/i;
 /** A word of a tool's own name that says it only reads or shows. */
 const MCP_READS = /^(get|read|list|search|find|fetch|view|show|reveal|open|query|describe|inspect|stat|stats|status|lookup|preview|info|metadata)$/i;
 /** The brain's own tools, on Claude Code (mcp__plugin_brain_brain__) and where its server is named brain. */
