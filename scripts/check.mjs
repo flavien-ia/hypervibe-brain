@@ -27,6 +27,7 @@ import { listOption, parseArgs, usage } from "./lib/args.mjs";
 import { testGaps } from "./lib/archive.mjs";
 import { isTextFile, listFiles, listWorkingCopies, readIgnore, readJson, readText, sizeOf, WORKING_COPIES } from "./lib/fs.mjs";
 import { guardsWithoutFallback, hasNodeAlert } from "./lib/node-alert.mjs";
+import { keepsHooksJson, needsPathGuard, pathGuardState } from "./lib/path-guard.mjs";
 import { inspect, isManifestText, manifestPath, PENDING_HEADING } from "./lib/manifest.mjs";
 
 /** True when version a comes before version b (three numbers each). */
@@ -199,6 +200,20 @@ if (wants("structure")) {
       file: "hooks/hooks.json",
       level: "avertissement",
       fix: "L'adoption pose le garde-fou des interdits du manifest ; les trois autres (plafond, secrets, manifest tenu par son script) ne se posent que sur demande.",
+    });
+  }
+  // A forbidden row on a path holds for reading the file only if the guard of the forbidden rows
+  // starts before Read, Grep, Glob and connectors (lib/path-guard.mjs): a row without it guards writes alone.
+  if (manifest && needsPathGuard(manifest) && wired("guard-forbidden") && !pathGuardState(hooksJson).wired) {
+    const own = keepsHooksJson(dir);
+    add("structure", "S17", own
+      ? "Un interdit sur un chemin, et le hooks.json que ce harnais garde comme le sien ne lance pas le garde-fou des interdits avant Read, Grep, Glob et les connecteurs : lire le fichier n'est pas gardé."
+      : "Un interdit sur un chemin, et hooks/hooks.json ne lance pas le garde-fou des interdits avant Read, Grep, Glob et les connecteurs : lire le fichier n'est pas gardé.", {
+      file: "hooks/hooks.json",
+      level: own ? "avertissement" : "erreur",
+      fix: own
+        ? "Son auteur y branche guard-forbidden avant Read|Grep|Glob et mcp__.* : ce fichier est le sien, le Creator n'y écrit pas."
+        : "Le Creator le branche (script du gabarit, commande refresh) ; le script du manifest le pose aussi quand il ajoute un interdit sur un chemin.",
     });
   }
   if (commands.length || !audit) {

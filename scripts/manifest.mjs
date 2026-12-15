@@ -26,6 +26,7 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { listOption, parseArgs, usage } from "./lib/args.mjs";
+import { reconcilePathGuard } from "./lib/path-guard.mjs";
 import { readText, writeText } from "./lib/fs.mjs";
 import { PENDING_HEADING } from "./lib/manifest.mjs";
 import {
@@ -81,6 +82,11 @@ function save(model, message) {
     throw e;
   }
   if (message) say(message);
+  // A forbidden row on a path needs the guard of the forbidden rows before a file is read: the wiring follows the manifest.
+  const wiring = reconcilePathGuard(dir, model);
+  if (wiring.state === "laid") say("Branchement : le garde-fou des interdits se lance aussi avant la lecture d'un fichier (Read, Grep, Glob) et avant un connecteur, pour l'interdit sur un chemin (hooks/hooks.json).");
+  if (wiring.state === "taken") say("Branchement : plus aucun interdit sur un chemin ; le garde-fou des interdits ne se lance plus avant la lecture d'un fichier ni avant un connecteur (hooks/hooks.json).");
+  if (wiring.state === "kept") process.stderr.write("Attention : ce harnais garde son hooks.json comme le sien. Pour qu'un interdit sur un chemin vaille à la lecture, son auteur y lance le garde-fou des interdits avant Read, Grep, Glob et les connecteurs (le contrôle le signale).\n");
 }
 
 const FIELDS = {
