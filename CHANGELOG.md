@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.23.1 (2026-12-15)
 
-- **The plugin follows the Harness Creator of December 14.** Its version number now lives in one place, and its vault module is brought up to date. Nothing changes in how you use it.
-- **Three ways around the locks are closed.** A tool that sends a file of your computer elsewhere (publishing a page, uploading a file to a browser) was not looked at, and could have taken a key of your live view out of the computer: every tool of another server is now looked at, and the ones that only read are left free. Lifting a lock or approving a program, written with quotes or a backslash, is now recognised as your own gesture. And the AI can no longer switch off or remove the brain's plugin with `claude plugin disable` or `uninstall`: that stays yours.
+- **Three ways around the locks are closed.** A tool that sends a file of your computer elsewhere (publishing a page, uploading a file to a browser) was not looked at, and could have taken a key of your live view out of the computer: every tool of another server is now looked at, and the ones that only read are left free, opening a file in your editor among them. Lifting a lock or approving a program, written with quotes or a backslash, is now recognised as your own gesture. And the AI can no longer switch off or remove the brain's plugin with `claude plugin disable` or `uninstall`: that stays yours.
+- **Two names brought up to date.** The map of your brain, published as a web app, now calls Hypervibe Code by its current name, and a message about your keys points to the plugin's own update skill.
+- **The plugin follows the Harness Creator of December 15.** Its version number now lives in one place, and its vault module is brought up to date. Nothing changes in how you use it.
+- To update: `/brain:update-brain`, or upload the new zip.
 
 ## 0.23.0 (2026-12-13)
 
