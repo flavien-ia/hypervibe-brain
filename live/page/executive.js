@@ -95,18 +95,39 @@ export function setFocus(to) {
  * gives the floor it keeps at once (2026-12-08: reading it anew takes seconds,
  * and the crown came long after the map). When it says that floor may have
  * changed (`stale`), a fresh one is asked for behind, and drawn if it differs.
- * @param {() => void} [onFresh] what redraws the floor when a fresh one differs
+ * When it could give none (2026-12-16: the first reading after the plugin
+ * changed took longer than the server waits, and the Harnesses layer, ticked
+ * again from the last visit, stayed empty until it was unticked and ticked),
+ * it is asked for again a few times, and drawn when it comes.
+ * @param {() => void} [onFresh] what redraws the floor when a fresh one differs or arrives late
  */
 export async function loadExecutive(onFresh) {
   const answer = await attempt(getExecutive());
   floor = answer ?? { ok: false, skills: [], guards: [] };
-  if (!answer?.stale) return;
+  if (!answer || answer.ok === false) return void askAgain(onFresh);
+  if (!answer.stale) return;
   const drawn = floorPrint(answer);
   void attempt(getExecutive(true)).then((fresh) => {
     if (!fresh || fresh.ok === false || floorPrint(fresh) === drawn) return;
     floor = fresh;
     onFresh?.();
   });
+}
+/** How long the page waits before asking again for a floor the server could not give. */
+const AGAIN_MS = [3_000, 10_000, 30_000];
+/**
+ * Asks again for the floor after a failure; stops at the first one read, or
+ * after the last wait (the next ticking of the layer asks again).
+ * @param {(() => void) | undefined} onFresh @param {number} [tries]
+ */
+function askAgain(onFresh, tries = 0) {
+  if (tries >= AGAIN_MS.length) return;
+  setTimeout(async () => {
+    const fresh = await attempt(getExecutive(true));
+    if (!fresh || fresh.ok === false) return askAgain(onFresh, tries + 1);
+    floor = fresh;
+    onFresh?.();
+  }, AGAIN_MS[tries]);
 }
 /** A floor as it is compared: without the word that it was kept. @param {object} f */
 const floorPrint = (f) => JSON.stringify({ ...f, stale: undefined });

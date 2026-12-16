@@ -98,10 +98,16 @@ function setUpLayers() {
   $input("#layer-harnesses").addEventListener("change", async (ev) => {
     const box = /** @type {HTMLInputElement} */ (ev.target);
     state.showHarnesses = box.checked;
-    // (A fresher floor that arrives behind is placed and painted where the first one was.)
+    // (A fresher floor that arrives behind, or one that came late after a
+    // failure, is placed and painted; the framing follows when the person has
+    // not moved the map meanwhile.)
     if (state.showHarnesses) await loadExecutive(() => {
       if (!state.showHarnesses) return;
       arrange();
+      if (!state.moved) {
+        state.baseScale = overview().k;
+        glideTo(overview());
+      }
       paint();
     });
     applyFocus();
