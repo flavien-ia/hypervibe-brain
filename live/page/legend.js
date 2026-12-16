@@ -49,7 +49,6 @@ const DRAWINGS = {
   seeds: `<circle cx="14" cy="34" r="1.6" fill="#A39A90" opacity=".3"/><circle cx="50" cy="38" r="1.6" fill="#A39A90" opacity=".3"/><circle cx="32" cy="8" r="1.6" fill="#A39A90" opacity=".3"/><g fill="#3FD4AE" stroke="#3FD4AE" stroke-width="1.4"><circle cx="20" cy="18" r="6" fill-opacity=".25"/><circle cx="20" cy="18" r="2.6"/><circle cx="42" cy="22" r="6" fill-opacity=".25"/><circle cx="42" cy="22" r="2.6"/><circle cx="30" cy="36" r="6" fill-opacity=".25"/><circle cx="30" cy="36" r="2.6"/></g>`,
   chosenNote: `<path d="M26 26L48 12M26 26L52 34M26 26L8 38" fill="none" stroke="#FAF8F5" stroke-opacity=".4"/><circle cx="48" cy="12" r="2.4" fill="#FAF8F5"/><circle cx="52" cy="34" r="2.4" fill="#FAF8F5"/><circle cx="8" cy="38" r="2.4" fill="#FAF8F5"/><circle cx="26" cy="26" r="12" fill="#FFE500" opacity=".25"/><circle cx="26" cy="26" r="4.5" fill="#FFE500"/>`,
   status: () => `<rect x="4" y="14" width="56" height="20" rx="5" fill="rgba(63,212,174,.14)" stroke="#3FD4AE"/><text x="32" y="27.5" fill="#3FD4AE" font-size="9" text-anchor="middle">${escapeHtml(t("validateNote"))}</text>`,
-  refresh: () => `<rect x="4" y="14" width="56" height="20" rx="5" fill="rgba(0,200,150,.14)" stroke="#00C896"/><text x="32" y="27.5" fill="#3FD4AE" font-size="9" text-anchor="middle">${escapeHtml(t("refresh"))}</text>`,
   history: `<path d="M12 12v24" fill="none" stroke="#A39A90" stroke-opacity=".5" stroke-width="2"/><rect x="18" y="9" width="36" height="8" rx="2" fill="none" stroke="#00C896"/><rect x="18" y="20" width="36" height="8" rx="2" fill="none" stroke="#A39A90" stroke-opacity=".6"/><rect x="18" y="31" width="36" height="8" rx="2" fill="none" stroke="#FF6040"/>`,
   usage: `<path d="M10 40h44" fill="none" stroke="#A39A90" stroke-opacity=".6"/><rect x="14" y="26" width="8" height="14" fill="#4B7BFF"/><rect x="14" y="20" width="8" height="5" fill="#FF6040"/><rect x="28" y="14" width="8" height="26" fill="#4B7BFF"/><rect x="28" y="8" width="8" height="5" fill="#FF6040"/><rect x="42" y="30" width="8" height="10" fill="#4B7BFF"/>`,
   notices: `<rect x="6" y="10" width="52" height="28" rx="6" fill="rgba(255,229,0,.1)" stroke="#FFE500" stroke-opacity=".7"/><path d="M13 20h38M13 28h26" fill="none" stroke="#A39A90" stroke-width="2" stroke-linecap="round"/>`,
@@ -120,7 +119,7 @@ const SECTIONS = [
 // (icones-hypervibe.js): the legend shows the same icon, in the colour of a
 // text, instead of a drawing of its own.
 /** @type {Record<string, string>} */
-const AS_ICONS = { move: "cible", activity: "cerveau", layers: "couches", filter: "filtrer", openFile: "document", settings: "reglages", index: "menu", keysPage: "cle" };
+const AS_ICONS = { move: "cible", activity: "cerveau", layers: "couches", filter: "filtrer", openFile: "document", settings: "reglages", index: "menu", keysPage: "cle", refresh: "boucle" };
 
 /** @param {string} name */
 function drawing(name) {

@@ -171,7 +171,7 @@ function drawTool(tool, answer) {
   const next = answer?.next;
   state.toolNotes = new Set(week?.notes ?? []);
   panelContent.innerHTML = `
-      <div class="tool-head"><h2>${escapeHtml(tool.name)}</h2>${detail?.sources?.length ? `<button class="now" data-tool="${escapeHtml(tool.id)}" data-tip="${escapeHtml(t("refreshTip"))}">${t("refresh")}</button>` : ""}</div>
+      <div class="tool-head"><h2>${escapeHtml(tool.name)}</h2>${detail?.sources?.length ? `<button class="now" type="button" data-tool="${escapeHtml(tool.id)}" aria-label="${escapeHtml(t("refresh"))}" data-tip="${escapeHtml(t("refreshTip"))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3" /><path d="M16 3.5v3.2h-3.2" /></svg></button><span class="now-status" aria-live="polite"></span>` : ""}</div>
       <p class="meta"><span class="dot" style="background:${dataColor(family.color, "family")}"></span> ${escapeHtml(family.name)}</p>
       ${detail?.sources?.length ? hubNotice() + detail.sources.map((source) => tokenNotice(source.name)).join("") : ""}
       ${next ? `<p class="next-run">${escapeHtml(t("colon", next.catchUp ? t("catchingUp", Math.round((100 * next.catchUp.done) / Math.max(1, next.catchUp.total))) : next.due ? t("nextRunIn", untilThen(next.due)) : t("waiting"), next.reason))}</p>` : ""}
@@ -200,22 +200,28 @@ const buttonOf = (ev, selector) => /** @type {HTMLButtonElement | null} */ (clos
 export function setUpToolCard() {
   // The card closes (Esc, the cross, a click beside it): the map goes back where it was.
   whenToolCardCloses(restoreView);
-  // The "Refresh" button: the tool's sources run at the hub's next beat, in
-  // less than a minute.
+  // The "Refresh" button, an icon beside the tool's name (2026-12-16): the
+  // tool's sources run at the hub's next beat, in less than a minute. The icon
+  // turns while the hub is asked; what it answered is written beside it.
   panelContent.addEventListener("click", async (ev) => {
     const button = buttonOf(ev, ".now");
     if (!button) return;
     ev.preventDefault();
+    const status = button.nextElementSibling?.classList.contains("now-status") ? button.nextElementSibling : null;
+    /** @param {string} text */
+    const say = (text) => { if (status) status.textContent = text; };
     button.disabled = true;
-    button.textContent = t("launched");
+    button.classList.add("spinning");
+    say(t("launched"));
     try {
       const answer = await runNow(button.dataset.tool ?? "");
-      button.textContent = answer.ok ? t("leavesSoon") : t("nothingToRun");
+      say(answer.ok ? t("leavesSoon") : t("nothingToRun"));
     } catch {
-      button.textContent = t("failed");
+      say(t("failed"));
     }
+    button.classList.remove("spinning");
     loadNext();
-    setTimeout(() => { button.disabled = false; button.textContent = t("refresh"); }, 60_000);
+    setTimeout(() => { button.disabled = false; say(""); }, 60_000);
   });
   // A folder the brain follows: show it in the computer's file manager.
   panelContent.addEventListener("click", async (ev) => {

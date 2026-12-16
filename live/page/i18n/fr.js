@@ -377,7 +377,7 @@ const fr = {
 
   // ---- the card of a tool
   refresh: "Rafraîchir",
-  refreshTip: "Lancer ses sources tout de suite, sans attendre leur heure, le calme de leur dossier ni le regroupement du juge",
+  refreshTip: "Rafraîchir : lancer ses sources tout de suite, sans attendre leur heure, le calme de leur dossier ni le regroupement du juge",
   catchingUp: (percent) => `En rattrapage (${percent} %)`,
   nextRunIn: (when) => `Prochain passage ${when}`,
   waiting: "En attente",
@@ -890,7 +890,7 @@ const fr = {
   legendOpenFileText: "Le bouton en bas de la fiche montre le fichier de la note dans l’explorateur de l’ordinateur, pour la retoucher à la main. Il dit quand le fichier n’est pas sur cet ordinateur.",
   legendCard: "La fiche d’un outil",
   legendRefreshTitle: "Rafraîchir et ce que dit la fiche",
-  legendRefreshText: "Quand l’outil a des sources, <span class=\"button-like\">Rafraîchir</span> les lance tout de suite, sans attendre leur heure, le calme de leur dossier ni le regroupement du juge (elles partent dans la minute). Dessous : quand aura lieu le prochain passage et pourquoi, et la petite clé quand une source attend le coffre. Puis ses rôles, ce à quoi sert l’outil, un bouton pour ouvrir son site ou son dossier, la liste de ses bases ou de ses dossiers quand il en contient plusieurs, chacune de ses sources avec son rythme et son dernier passage, ce qu’il a fait entrer dans le brain cette semaine (pour une base, combien de fois elle a été lue) et comment ton IA l’atteint.",
+  legendRefreshText: "Quand l’outil a des sources, le bouton rond à la flèche en boucle, juste à droite de son nom (Rafraîchir), les lance tout de suite, sans attendre leur heure, le calme de leur dossier ni le regroupement du juge (elles partent dans la minute). Dessous : quand aura lieu le prochain passage et pourquoi, et la petite clé quand une source attend le coffre. Puis ses rôles, ce à quoi sert l’outil, un bouton pour ouvrir son site ou son dossier, la liste de ses bases ou de ses dossiers quand il en contient plusieurs, chacune de ses sources avec son rythme et son dernier passage, ce qu’il a fait entrer dans le brain cette semaine (pour une base, combien de fois elle a été lue) et comment ton IA l’atteint.",
   legendHistoryTitle: "Historique",
   legendHistoryText: "Les trois derniers passages sont en aperçu sur la fiche. <b>Historique ↗</b> ouvre tous les passages des trente derniers jours dans une nouvelle fenêtre, jour par jour : quand, pourquoi, ce qu’ils ont fait ; on peut n’y montrer qu’une source. Là, un clic sur une fiche montre ce que le passage y a changé, et <span class=\"button-like\">Annuler</span> défait cette écriture : un fait quitte sa fiche, une fiche créée par la machine est supprimée, un changement est défait.",
   legendPages: "Les pages",

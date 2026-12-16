@@ -378,7 +378,7 @@ const en = {
 
   // ---- the card of a tool
   refresh: "Refresh",
-  refreshTip: "Run its sources right away, without waiting for their time, for their folder to be calm or for the judge's batch",
+  refreshTip: "Refresh: run its sources right away, without waiting for their time, for their folder to be calm or for the judge's batch",
   catchingUp: (percent) => `Catching up (${percent}%)`,
   nextRunIn: (when) => `Next run ${when}`,
   waiting: "Waiting",
@@ -918,7 +918,7 @@ const en = {
   legendOpenFileText: "The button at the bottom of the card shows the note's file in the computer's file manager, to edit it by hand. It says so when the file is not on this computer.",
   legendCard: "A tool's card",
   legendRefreshTitle: "Refresh and what the card says",
-  legendRefreshText: "When the tool has sources, <span class=\"button-like\">Refresh</span> runs them right away, without waiting for their time, the calm of their folder or the judge's gathering (they leave within a minute). Below: when the next run is and why, and the small key when a source waits for the vault. Then its roles, what the tool is for, a button to open its site or its folder, the list of its databases or its folders when it holds several, each of its sources with its rhythm and its last run, what it brought into the brain this week (for data, how many times it was read) and how your AI reaches it.",
+  legendRefreshText: "When the tool has sources, the round button with the looping arrow, right beside its name (Refresh), runs them right away, without waiting for their time, the calm of their folder or the judge's gathering (they leave within a minute). Below: when the next run is and why, and the small key when a source waits for the vault. Then its roles, what the tool is for, a button to open its site or its folder, the list of its databases or its folders when it holds several, each of its sources with its rhythm and its last run, what it brought into the brain this week (for data, how many times it was read) and how your AI reaches it.",
   legendHistoryTitle: "History",
   legendHistoryText: "The last three runs are shown on the card. <b>History ↗</b> opens every run of the last thirty days in a new window, day by day: when, why, what it did; it can show one source only. There, a click on a note shows what the run changed in it, and <span class=\"button-like\">Undo</span> takes that write back: a fact leaves its note, a note the machine created is removed, a change is reversed.",
   legendPages: "The pages",

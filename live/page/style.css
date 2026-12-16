@@ -203,12 +203,17 @@ body.dimmed #background { opacity: 0.1; }
 .period-choices button[data-v=""].active { background: rgba(255, 255, 255, 0.1); color: var(--text); box-shadow: none; }
 
 /* The card of a tool (2026-11-08): the "Refresh" button, the next run and the
-   history of its runs. */
-.tool-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-right: 30px; }
-.tool-head h2 { margin: 0; }
-.now { flex: none; padding: 5px 11px; border-radius: 6px; border: 1px solid rgba(126, 227, 107, 0.5); background: rgba(126, 227, 107, 0.12); color: #b9f5ad; font-size: 12px; cursor: pointer; }
-.now:hover { background: rgba(126, 227, 107, 0.22); }
+   history of its runs. The button is an icon alone, right beside the name of
+   the tool (2026-12-16); what the hub answered is written after it. */
+.tool-head { display: flex; align-items: center; gap: 8px; padding-right: 30px; }
+.tool-head h2 { margin: 0; min-width: 0; }
+.now { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--panel); color: var(--muted); cursor: pointer; }
+.now:hover:not(:disabled) { color: var(--text); }
 .now:disabled { opacity: 0.7; cursor: default; }
+.now svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.now.spinning svg { animation: spin 1s linear infinite; }
+.now-status { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 12px; }
+.now-status:empty { display: none; }
 .next-run { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 12px; }
 .runs li { padding-left: 9px; border-left: 2px solid rgba(255, 255, 255, 0.12); }
