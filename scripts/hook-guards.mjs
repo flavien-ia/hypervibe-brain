@@ -17,8 +17,8 @@
 // patterns of tools), never what the brain's guards.json says today: a wiring
 // that arrives by a pull changes nothing until it is approved, exactly as a
 // settings file does not rewrite itself. Each guard goes through the launcher:
-// one that changed since its approval is not run, and what it guards is
-// refused meanwhile.
+// one that changed since its approval is not run, the version approved runs
+// instead, from its copy (hook-guard.mjs, "the approved copies").
 //
 // INERT IN CLAUDE CODE, where the settings do this work: it leaves at once.
 //

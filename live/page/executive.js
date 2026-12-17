@@ -927,6 +927,7 @@ export function choosePiece(p) {
         ${row(t("execLivesIn"), `<code>${escapeHtml(`${floor?.floor ?? ""}/guards/${g.file}`)}</code>`)}
         ${row(t("execWhen"), escapeHtml([...new Set(g.hooks.map((h) => whenText(h.event)))].join(" ")))}
         ${row(t("execWired"), wires || escapeHtml(t("execNotWired")))}
+        ${g.runsCase ? row(t("execRuns"), escapeHtml(t(/** @type {any} */ (`execRuns_${g.runsCase.replace(":", "_")}`)))) : ""}
         ${p.tool ? row(t("execInFront"), escapeHtml(toolById(p.tool.id)?.name ?? p.tool.id)) : ""}
         ${row(t("execWrite"), escapeHtml(t("execGuardWrite")))}
         ${row(t("execSwitch"), escapeHtml(t("execGuardNoSwitch")))}

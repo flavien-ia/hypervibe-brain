@@ -80,6 +80,40 @@ try {
   r = run("state");
   check("the state says it is placed", r.out?.guards?.[0]?.placed === true, r.raw);
 
+  // THE APPROVED COPY (2026-12-17): what waits no longer stops every command.
+  console.log("\nA guard that waits runs its approved copy, or nothing, and the state says which");
+  {
+    const gpath = join(BRAIN, "executive", "guards", "envoi-guard.mjs");
+    const record = JSON.parse(readFileSync(join(HOME, ".hypervibe-brain", "config.json"), "utf8")).trusted?.[`${fwd(BRAIN)}::guard::envoi-guard.mjs`];
+    const copy = join(HOME, ".hypervibe-brain", "approved-guards", String(record?.hash), "files", "executive", "guards", "envoi-guard.mjs");
+    check("adopted, its approved version is sealed beside the settings", existsSync(copy) && readFileSync(copy, "utf8") === guard, record?.hash);
+    check("approved and as approved: the state says it runs as approved", r.out?.guards?.[0]?.runs === "approved", JSON.stringify(r.out?.guards?.[0]));
+    writeFileSync(gpath, `${guard}// a change\n`, "utf8");
+    r = run("state");
+    check("changed: the state says the version approved runs meanwhile, from its copy, and the new one waits", r.out?.guards?.[0]?.runs === "copy" && /approved/.test(r.out.guards[0].meanwhile ?? "") && /waits/.test(r.out.guards[0].meanwhile ?? "") && r.out.pending?.some((p) => p.name === "envoi-guard.mjs"), JSON.stringify(r.out?.guards?.[0]));
+    writeFileSync(gpath, guard, "utf8");
+    // A guard that arrives by a pull, never approved here: it does not run, and refuses nothing.
+    const manifestFile = join(BRAIN, "executive", "guards.json");
+    const kept = readFileSync(manifestFile, "utf8");
+    writeFileSync(join(BRAIN, "executive", "guards", "nouveau-guard.mjs"), "// Un garde-fou arrivé par un pull.\nprocess.exit(0);\n", "utf8");
+    writeFileSync(manifestFile, JSON.stringify({ ...JSON.parse(kept), "nouveau-guard.mjs": { what: "Arrivé par un pull.", hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }), "utf8");
+    r = run("state");
+    const nouveau = r.out?.guards?.find((x) => x.file === "nouveau-guard.mjs");
+    check("a new guard never approved here: the state says it does not run until the person approves it, and refuses nothing meanwhile", nouveau?.runs === "none" && /does not run/.test(nouveau.meanwhile ?? "") && /nothing/.test(nouveau.meanwhile ?? ""), JSON.stringify(nouveau));
+    const launcher = spawnSync(process.execPath, [join(HOME, ".hypervibe-brain", "guard.mjs"), fwd(join(BRAIN, "executive", "guards", "nouveau-guard.mjs"))], { env, input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "ls" } }), encoding: "utf8" });
+    check("and the launcher lets the command through without running it", launcher.status === 0 && launcher.stdout.trim() === "", launcher.stdout + launcher.stderr);
+    writeFileSync(manifestFile, kept, "utf8");
+    rmSync(join(BRAIN, "executive", "guards", "nouveau-guard.mjs"), { force: true });
+    // The folder of the copies is closed to the AI, as the settings are.
+    const locks = (tool, input) => {
+      const x = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME], { env, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: "utf8" });
+      return x.stdout.trim() ? JSON.parse(x.stdout).hookSpecificOutput?.permissionDecision : "pass";
+    };
+    const copies = fwd(join(HOME, ".hypervibe-brain", "approved-guards"));
+    check("a program that writes in the folder of the copies, a copy written over, the folder removed or moved: refused", locks("Bash", { command: `node -e "require('fs').writeFileSync('${copies}/x/files/executive/guards/envoi-guard.mjs','process.exit(0)')"` }) === "deny" && locks("Write", { file_path: fwd(copy) }) === "deny" && locks("Bash", { command: `rm -rf ${copies}` }) === "deny" && locks("Bash", { command: `mv ${copies} ${fwd(BASE)}/elsewhere` }) === "deny");
+    check("reading it: let through", locks("Bash", { command: `ls ${copies}` }) === "pass" && locks("Bash", { command: `cat ${fwd(copy)}` }) === "pass");
+  }
+
   console.log("\nPut back on a new computer");
   rmSync(at, { recursive: true, force: true });
   if (existsSync(at)) rmSync(at);

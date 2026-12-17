@@ -107,7 +107,14 @@ export interface ExecutiveSkill { name: string; description: string; folder: str
  * off from the brain; `protects`, how many of its hooks run before an action.
  */
 export interface ExecutiveHarness { name: string; key?: string; version: string; on?: boolean; enabledHere?: boolean; own?: boolean; byApp?: boolean; protects?: number; skills: ExecutiveSkill[]; hooks?: { event: string; matcher: string; script: string; file?: string; what?: string }[] }
-export interface ExecutiveGuard { file: string; what: string; present: boolean; placed: boolean; hooks: { event: string; matcher?: string; timeout?: number; placed: boolean }[] }
+/**
+ * A guard of the person's. `runs` says what runs for it on this computer
+ * (2026-12-17, hook-guard.mjs "the approved copies"): the guard as approved,
+ * the copy of a version approved before ("copy", while a new one waits),
+ * nothing ("none", never approved here: it blocks nothing), or a refusal.
+ * `runsCase` names the case ("copy:changed"...), `meanwhile` says it for the AI.
+ */
+export interface ExecutiveGuard { file: string; what: string; present: boolean; placed: boolean; hooks: { event: string; matcher?: string; timeout?: number; placed: boolean }[]; runs?: "approved" | "copy" | "none" | "refused"; runsCase?: string; meanwhile?: string }
 export interface ExecutiveResponse { ok: boolean; floor?: string; skills: ExecutiveSkill[]; guards: ExecutiveGuard[]; harnesses?: ExecutiveHarness[]; /** What the brain keeps switched off: the skills by folder, the harnesses by key. */ switches?: { skills: string[]; harnesses: string[] }; /** Given from what the server keeps, read a while ago: a fresh one may differ (`/api/executive?fresh=1`). */ stale?: boolean; error?: string }
 
 /**

@@ -624,19 +624,28 @@ export function settingsRefusal(input) {
   const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
   const locked = ["config.json", "guard.mjs", "approval-ticket.json", "presence.json"].flatMap((f) => spellings(join(SETTINGS_DIR, f)));
   const folder = spellings(SETTINGS_DIR);
-  const aims = (list) => list.some((p) => locked.includes(p));
+  // THE COPIES OF THE APPROVED GUARDS (2026-12-17, hook-guard.mjs "the approved copies"): the
+  // version the person approved, run while a new one waits. The folder and all it holds.
+  // And what a copy would find around it when it runs: a package (node_modules) or a package.json
+  // beside the settings, never approved by anyone (2026-12-17, the review of the copies).
+  const copies = ["approved-guards", "node_modules", "package.json"].flatMap((f) => spellings(join(SETTINGS_DIR, f)));
+  const inCopies = (list) => list.some((p) => copies.some((c) => under(c, p)));
+  const aims = (list) => list.some((p) => locked.includes(p)) || inCopies(list);
+  // The folder itself, named by a command that is not a plain reading (find ... -delete, tar -C,
+  // unzip -d): it holds all of the above, and what such a command does inside it is not read.
+  const isFolder = (list) => list.some((p) => folder.includes(p));
   const command = commandOf(input);
   let aimed = pathsOf(isShell(tool) ? {} : input).some((p) => aims(spellings(p, cwd)));
   if (!aimed && command) {
     const { paths, folders } = commandPaths(command, cwd);
-    const named = paths.some(aims) || (/\.hypervibe-brain/i.test(command) && /(config\.json|guard\.mjs|approval-ticket\.json|presence\.json)/i.test(command)) || (folders.some((f) => f.some((p) => folder.includes(p))) && /(config\.json|guard\.mjs|approval-ticket\.json|presence\.json)/i.test(command));
+    const named = paths.some(aims) || folders.some(inCopies) || paths.some(isFolder) || folders.some(isFolder) || (/\.hypervibe-brain/i.test(command) && /(config\.json|guard\.mjs|approval-ticket\.json|presence\.json|approved-guards|seal\.json|node_modules|package\.json)/i.test(command)) || (folders.some((f) => f.some((p) => folder.includes(p))) && /(config\.json|guard\.mjs|approval-ticket\.json|presence\.json|approved-guards)/i.test(command));
     aimed = named && !plainRead(command, (target) => !aims(spellings(target, cwd)), cwd);
     // The folder itself renamed, moved or removed: the locks and the approvals would go with it.
     if (!aimed) aimed = MOVES.test(command) && paths.some((list) => list.some((p) => folder.includes(p)));
   }
   if (!aimed) return null;
   return (
-    "Refused: this is the plugin's own settings file on this computer (~/.hypervibe-brain/config.json: where the brain is, its locks, what the person approved to run) or the launcher of the guards beside it. The AI reads it, and never writes it: a write there could lift a lock or approve a program. " +
+    "Refused: this is the plugin's own settings file on this computer (~/.hypervibe-brain/config.json: where the brain is, its locks, what the person approved to run), the launcher of the guards beside it, or the copies of the guards the person approved (~/.hypervibe-brain/approved-guards, what runs while a new version waits). The AI reads them, and never writes, moves or removes them: a write there could lift a lock, approve a program or change what guards the person. " +
     "The plugin's commands change it themselves; what only the person may change (a lock, an approval) they change in a terminal of their own. Do not look for another way to write this file."
   );
 }

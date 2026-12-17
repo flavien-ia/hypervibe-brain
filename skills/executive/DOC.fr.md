@@ -46,6 +46,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 - Les plugins que vous installez ne sont pas déplacés : chacun est un produit, avec son propre dépôt. La vue les montre à côté de vos skills.
 - Une skill que votre IA crée plus tard entre toute seule dans votre brain, à la sauvegarde suivante : vous n'avez jamais à penser à la ranger.
 - Pour changer un garde-fou, ouvrez son fichier vous-même : l'IA n'y a pas accès, c'est le principe.
+- Un garde-fou que vous avez modifié attend votre accord, mais ne bloque rien : en attendant, c'est la version que vous aviez autorisée qui tourne. Un garde-fou arrivé avec le brain et jamais autorisé sur cet ordinateur ne tourne pas, et ne bloque rien non plus.
 - Une fois vos consignes dans votre brain, votre IA n'écrit plus dans les instructions générales de Claude Code : une nouvelle règle va dans votre brain, où elle vous suit. Les plugins y tiennent toujours leurs propres blocs.
 - Des réglages qui semblent contenir une clé ne sont pas copiés dans votre brain : la sauvegarde vous dit quelle variable, jamais sa valeur. Rangez la clé dans un coffre et la copie se fait.
 - Rien de tout cela ne part dans la copie en ligne de votre brain : cela décrit un ordinateur et ce qui y tourne.

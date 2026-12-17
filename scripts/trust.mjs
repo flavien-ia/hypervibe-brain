@@ -47,7 +47,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path
 import { randomInt } from "node:crypto";
 import { createInterface } from "node:readline";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, setUserConfig, sha256, userConfig } from "./lib.mjs";
-import { accordProblem, approvalOf, presenceOf, printFiles } from "./hook-guard.mjs";
+import { accordProblem, approvalOf, guardPlan, presenceOf, printFiles, printText, pruneCopies, sealGuard } from "./hook-guard.mjs";
 import { logEvent } from "./journal.mjs";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -208,6 +208,8 @@ export function approve(list, how, signed) {
     const accords = Object.fromEntries(Object.entries({ ...(c.accords ?? {}), ...(signed ? { [signed.id]: signed.accord } : {}) }).filter(([id]) => named.has(id)));
     return { trusted, accords };
   });
+  // THE APPROVED COPY (2026-12-17, hook-guard.mjs "the approved copies"): a guard's version approved here is kept beside the settings.
+  for (const [kind, name] of list) if (kind === "guard") sealApproved(String(name));
   for (const [kind, name] of list) logEvent({ act: "signal", who: how === "person" ? "person" : "trust", what: "approved", kind, ...(name === undefined ? {} : { name: String(name) }), how });
 }
 
@@ -298,6 +300,78 @@ export function guardPrint(file, entry) {
   const files = [...new Set([...own.map((p) => fwd(relative(ROOT, p))), ...closure(own)])].sort();
   return { hash: printFiles(ROOT, files), files, wiring: wiringOf(entry) };
 }
+/** The plugin's folder on this computer, where the copies of the approved guards are kept. */
+const SETTINGS_DIR = () => join(HOME, ".hypervibe-brain");
+/**
+ * Keeps beside the settings the copy of the version of this guard approved
+ * here (hook-guard.mjs, "the approved copies"), from the brain as it is, or,
+ * with `rescue`, from the brain's git history when the brain no longer holds
+ * that version (a guard approved before the copies were kept, and changed
+ * since): any version whose files give the approval's fingerprint IS the
+ * approved one, wherever it is read from. Returns the copy's folder, or null.
+ * @param {string} file @param {{ rescue?: boolean }} [o]
+ */
+export function sealApproved(file, { rescue = false } = {}) {
+  const cfg = userConfig();
+  const key = keyOf("guard", file);
+  const record = approvalOf(cfg, key);
+  if (!record || !Array.isArray(record.files) || !record.files.length) return null;
+  const dir = SETTINGS_DIR();
+  const accord = typeof record.accord === "string" ? (cfg.accords?.[record.accord] ?? null) : null;
+  let at = sealGuard(dir, key, record, accord, ROOT);
+  if (!at && rescue) at = sealGuard(dir, key, record, accord, ROOT, fromHistory(record));
+  if (at) pruneCopies(dir, key, userConfig());
+  return at;
+}
+/**
+ * Reads each file of an approval as it was approved: from the brain when it
+ * is still so, else from the last versions git kept of it. Known file by
+ * file from the approval's own prints (approve(), "prints"); an approval of
+ * one file only is its own print.
+ * @param {any} record @returns {(rel: string) => Buffer | string | null}
+ */
+function fromHistory(record) {
+  const files = record.files.map(String);
+  return (rel) => {
+    const want = record.prints?.[rel] ?? (files.length === 1 ? record.hash : undefined);
+    const now = readText(join(ROOT, rel));
+    if (!want || (now !== null && printText(rel, now) === want)) return now;
+    const log = spawnSync("git", ["-C", ROOT, "log", "-n", "40", "--format=%H", "--", rel], { encoding: "utf8", windowsHide: true, timeout: 15_000 });
+    if (log.status !== 0) return null;
+    for (const sha of String(log.stdout).split("\n").map((s) => s.trim()).filter((s) => /^[0-9a-f]{7,64}$/.test(s))) {
+      const shown = spawnSync("git", ["-C", ROOT, "show", `${sha}:${rel}`], { windowsHide: true, timeout: 15_000, maxBuffer: 4_000_000 });
+      if (shown.status === 0 && printText(rel, shown.stdout.toString("utf8")) === want) return shown.stdout;
+    }
+    return null;
+  };
+}
+/**
+ * What runs for one guard on this computer meanwhile, in the words the AI
+ * passes on (hook-guard.mjs, guardPlan): { runs, meanwhile }.
+ * @param {string} file
+ */
+export function guardRuns(file) {
+  const cfg = userConfig();
+  const plan = guardPlan(SETTINGS_DIR(), cfg, fwd(ROOT), String(file));
+  const day = (at) => (at ? ` on ${String(at).slice(0, 10)}` : "");
+  /** @type {Record<string, string>} */
+  const said = {
+    "approved:": "it runs as the person approved it",
+    "copy:changed": `it changed since its approval: the version the person approved${day(plan.at)} runs meanwhile, from its copy kept beside the settings, and the new one waits for their approval`,
+    "copy:missing": `its file is not where the brain should hold it: the version the person approved${day(plan.at)} runs meanwhile, from its copy kept beside the settings`,
+    "copy:gesture": `the last version the person approved with this computer's gesture${day(plan.at)} runs meanwhile, from its copy kept beside the settings, and the new one waits for their gesture`,
+    "none:never": "it does not run until the person approves it on this computer, and nothing it guards is refused meanwhile",
+    "none:gesture": "no version of it was approved with this computer's gesture: it does not run until the person gives it, and nothing it guards is refused meanwhile",
+    "refused:altered": "what it guards is refused meanwhile: the copy of the version the person approved, kept beside the settings, was altered, so nothing approved can run (approving it again puts the copy right)",
+    "refused:absent": `what it guards is refused meanwhile: no copy of the version the person approved is kept on this computer (it was approved before the copies were kept), so nothing approved can run; approving it again ends this`,
+    "refused:keys": "what it guards is refused meanwhile: this computer's keys of presence cannot be checked",
+    "refused:packages": `what it guards is refused meanwhile: the version the person approved uses packages (${(plan.packages ?? []).join(", ")}) its copy beside the settings cannot hold, so it cannot run from there; approving the new version ends this`,
+  };
+  const runs = /** @type {string} */ (plan.runs);
+  const runsCase = `${runs}:${runs === "copy" ? plan.cause : runs === "approved" ? "" : plan.why}`;
+  return { runs, runsCase, meanwhile: said[runsCase] ?? "" };
+}
+
 /** Why a guard is not approved as it stands, or null. */
 export function guardPending(file, entry) {
   const kept = keptApproval("guard", file);
@@ -575,7 +649,8 @@ export async function pending() {
   try {
     const { state } = await import("./executive.mjs");
     const floor = state({ harnesses: false });
-    out.guards = floor.guards.filter((g) => g.pending).map((g) => ({ file: g.file, what: g.what ?? "", hooks: g.hooks.map((h) => ({ event: h.event, matcher: h.matcher ?? "" })), why: g.pending }));
+    // (What runs for it meanwhile, 2026-12-17: its approved copy, nothing, or a refusal.)
+    out.guards = floor.guards.filter((g) => g.pending).map((g) => ({ file: g.file, what: g.what ?? "", hooks: g.hooks.map((h) => ({ event: h.event, matcher: h.matcher ?? "" })), why: g.pending, ...(g.runs ? { runs: g.runs, runsCase: g.runsCase, meanwhile: g.meanwhile } : {}) }));
     out.skills = [...floor.skills, ...floor.shared].filter((s) => s.pending).map((s) => ({ folder: s.folder, name: s.name ?? s.folder, description: s.description ?? "", why: s.pending }));
     if (floor.scripts?.pending) out.scripts = [{ folder: "scripts", files: floor.scripts.files, why: floor.scripts.pending }];
   } catch (e) {
@@ -673,6 +748,9 @@ function plain(item, L) {
   if (item.kind === "guard") {
     what = L.aGuard(safe(item.file));
     does = item.what ? said(item.what.split("\n")[0]) : L.saysNothing;
+    // What runs meanwhile (2026-12-17): the person knows the new version waits, and what guards them until then.
+    const meanwhile = L.guardMeanwhile?.[item.runsCase ?? ""];
+    if (meanwhile) does += ` (${meanwhile})`;
     kept = keptApproval("guard", item.file);
     files = filesOfItem(item);
     extra.push(`${L.when} ${item.hooks.map((h) => `${h.event}${h.matcher ? ` (${h.matcher})` : ""}`).join(", ") || "?"}`);
@@ -1143,6 +1221,16 @@ const SAY = {
     does: "What it does:",
     saysNothing: "It does not say what it does",
     aGuard: (f) => `The guard "${f}"`,
+    guardMeanwhile: {
+      "copy:changed": "meanwhile, the version you approved runs",
+      "copy:missing": "meanwhile, the version you approved runs, from the copy kept on this computer",
+      "copy:gesture": "meanwhile, the last version you approved with your gesture runs",
+      "none:never": "meanwhile it does not run, and blocks nothing",
+      "none:gesture": "meanwhile it does not run, and blocks nothing",
+      "refused:altered": "meanwhile, what it guards is refused: the copy of the version you approved was altered",
+      "refused:absent": "meanwhile, what it guards is refused: no copy of the version you approved is kept on this computer",
+      "refused:packages": "meanwhile, what it guards is refused: the version you approved needs packages its copy cannot hold",
+    },
     aSkill: (n) => `The skill "${n}"`,
     theScripts: (n) => `Your own scripts (${n} file${n === 1 ? "" : "s"}), the programs your skills and your routines call`,
     scriptsDo: "What it does: they are put back where your skills look for them. Asked once on this computer; nothing is asked again when a script runs or changes here",
@@ -1210,6 +1298,16 @@ const SAY = {
     does: "Ce qu'il fait :",
     saysNothing: "Il ne dit pas ce qu'il fait",
     aGuard: (f) => `Le garde-fou « ${f} »`,
+    guardMeanwhile: {
+      "copy:changed": "en attendant, la version que vous avez autorisée tourne",
+      "copy:missing": "en attendant, la version que vous avez autorisée tourne, depuis la copie gardée sur cet ordinateur",
+      "copy:gesture": "en attendant, la dernière version autorisée par votre geste tourne",
+      "none:never": "en attendant, il ne tourne pas et ne bloque rien",
+      "none:gesture": "en attendant, il ne tourne pas et ne bloque rien",
+      "refused:altered": "en attendant, ce qu'il garde est refusé : la copie de la version autorisée a été modifiée",
+      "refused:absent": "en attendant, ce qu'il garde est refusé : aucune copie de la version autorisée n'est gardée sur cet ordinateur",
+      "refused:packages": "en attendant, ce qu'il garde est refusé : la version autorisée a besoin de paquets que sa copie ne peut pas tenir",
+    },
     aSkill: (n) => `La skill « ${n} »`,
     theScripts: (n) => `Vos scripts (${n} fichier${n === 1 ? "" : "s"}), les programmes que vos skills et vos routines appellent`,
     scriptsDo: "Ce qu'il fait : ils sont remis là où vos skills les cherchent. Demandé une fois sur cet ordinateur ; rien n'est redemandé quand un script tourne ou change ici",

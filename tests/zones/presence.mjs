@@ -25,7 +25,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -254,7 +254,12 @@ try {
   p = door({ do: "state" });
   check("the state says a key is registered, that the gesture is asked, and nothing odd", p.registered === true && p.required === true && !p.changed && p.keys?.[0]?.id === softKey("person").id, p.all);
   check("what was approved without the gesture now waits for it, with the reason said", waiting() === "guard:send-guard.mjs,source:mail,source:notes" && whys().every((w) => /gesture/.test(w)), `${waiting()} ${JSON.stringify(whys())}`);
-  check("meanwhile the guard is not run and what it guards is refused, with the reason", guardRefused() && /gesture/.test(launched(bash("ls")).reason), JSON.stringify(launched(bash("ls"))));
+  // (2026-12-17) No version of it was ever approved with the gesture: it does not run, and refuses nothing meanwhile.
+  check("meanwhile the guard, never approved with the gesture, does not run, and what it guards is not refused", launched(bash("send it")).decision === "pass" && launched(bash("ls")).decision === "pass", JSON.stringify(launched(bash("send it"))));
+  check("the floor's state says it does not run until the gesture is given", (() => {
+    const g = exec(["state"])?.guards?.[0];
+    return g?.runs === "none" && /gesture/.test(g.meanwhile ?? "");
+  })(), JSON.stringify(exec(["state"])?.guards));
   check("and a program is not approved", trustedHere("mail") === false);
   mail = eveningMail();
   check("with the gesture asked, the evening's mail says the accord page and the gesture, never a confirmation that would not come", /Approve what waits in my brain/.test(mail) && /accord page/.test(mail) && /your gesture/.test(mail) && !/in a confirmation/.test(mail), mail);
@@ -306,9 +311,50 @@ try {
     c.trusted[keyOfThing("source", "mail")] = { ...printNow, at: new Date().toISOString(), how: "person", accord: accordId };
     c.accords[accordId].items = c.accords[accordId].items.map(([k, v]) => (k === keyOfThing("source", "mail") ? [k, G.recordPrint(printNow)] : [k, v]));
   });
-  check("nor the accord's own list rewritten to hold the new file: the gesture signed the list of before", trustedHere("mail") === false && trustedHere("notes") === false && guardRefused(), waiting());
+  // (The guard's own accord is broken with the list: the version the gesture signed, kept beside the settings with its signature, runs.)
+  check("nor the accord's own list rewritten to hold the new file: the gesture signed the list of before", trustedHere("mail") === false && trustedHere("notes") === false && guardRuns(), waiting());
   writeFileSync(CONFIG, goodConfig, "utf8");
   check("(put back: the two others stand again, the changed one still waits)", trustedHere("notes") === true && guardRuns() && trustedHere("mail") === false);
+  {
+    // (2026-12-17) A new version of the guard, approved without the gesture (a program, a terminal): it does
+    // not run. The last version approved WITH the gesture runs, from its copy, checked against its signature.
+    const guardPath = join(BRAIN, "executive", "guards", "send-guard.mjs");
+    const NEW = "import { readFileSync } from 'node:fs';\nconst i = JSON.parse(readFileSync(0, 'utf8'));\nif (String(i.tool_input?.command ?? '').includes('ls')) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'the new version says no' } }));\n";
+    writeFileSync(guardPath, NEW, "utf8");
+    writeFileSync(join(BASE, "guard-print.mjs"), `const T = await import(${JSON.stringify(pathToFileURL(join(SCRIPTS, "trust.mjs")).href)});\nconst m = JSON.parse((await import("node:fs")).readFileSync(process.argv[2], "utf8"));\nconsole.log(JSON.stringify(T.guardPrint("send-guard.mjs", m["send-guard.mjs"])));\n`, "utf8");
+    const newPrint = json(node(join(BASE, "guard-print.mjs"), [join(BRAIN, "executive", "guards.json")]).out);
+    forge((c) => {
+      c.trusted[keyOfThing("guard", "send-guard.mjs")] = { ...newPrint, at: new Date().toISOString(), how: "person" };
+    });
+    check("a new version approved without the gesture does not run: the last version approved with it runs, from its copy", launched(bash("ls")).decision === "pass" && launched().reason === "the guard says no", JSON.stringify([newPrint, launched(bash("ls")), launched()]));
+    forge((c) => {
+      delete c.trusted[keyOfThing("guard", "send-guard.mjs")];
+    });
+    check("its approval taken out of the settings: what the gesture signed still runs", launched().reason === "the guard says no" && launched(bash("ls")).decision === "pass", JSON.stringify([launched(), launched(bash("ls"))]));
+    forge((c) => {
+      c.trusted[keyOfThing("guard", "send-guard.mjs")] = { ...newPrint, at: new Date().toISOString(), how: "person" };
+    });
+    check("the floor's state says the version approved with the gesture runs meanwhile", (() => {
+      const g = exec(["state"])?.guards?.[0];
+      return g?.runs === "copy" && /gesture/.test(g.meanwhile ?? "");
+    })(), JSON.stringify(exec(["state"])?.guards));
+    // The copy's signature made to name another fingerprint: it is not the gesture's for this guard any more.
+    const sealsDir = join(HB, "approved-guards");
+    const sealFile = readdirSync(sealsDir).map((d) => join(sealsDir, d, "seal.json")).find((s) => existsSync(s));
+    const sealKept = read(sealFile);
+    const sealed = JSON.parse(sealKept);
+    writeJ(sealFile, { ...sealed, accord: { ...sealed.accord, items: [[keyOfThing("guard", "send-guard.mjs"), "0".repeat(64)]] } });
+    check("a copy whose signature does not hold is never run: nothing approved with the gesture is left, so the guard does not run and refuses nothing", launched(bash("ls")).decision === "pass" && launched().decision === "pass", JSON.stringify([launched(bash("ls")), launched()]));
+    writeFileSync(sealFile, sealKept, "utf8");
+    const copied = join(dirname(sealFile), "files", "executive", "guards", "send-guard.mjs");
+    writeFileSync(copied, "process.exit(0);\n", "utf8");
+    const altered = launched(bash("ls"));
+    check("a signed copy whose files were altered is never run, and what it guards is refused, with the reason", altered.decision === "deny" && /altered/.test(altered.reason), JSON.stringify(altered));
+    writeFileSync(copied, GUARD, "utf8");
+    writeFileSync(guardPath, GUARD, "utf8");
+    writeFileSync(CONFIG, goodConfig, "utf8");
+    check("(put back: the guard runs as approved with the gesture)", guardRuns());
+  }
 
   console.log("\n4. Everything of the account read: the public key, the accords kept");
   {

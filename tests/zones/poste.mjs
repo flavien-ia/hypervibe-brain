@@ -717,10 +717,11 @@ try {
     writeFileSync(manifestFile, JSON.stringify({ ...manifestBefore, "no-forbidden.mjs": { hooks: [{ event: "PreToolUse", matcher: "Write" }] } }, null, 2), "utf8");
     check("a wiring that changes in the brain changes nothing here before the person's approval", carried("codex", bash("a forbidden thing")).decision === "deny" && run("codex", "executive.mjs", "place").out?.pending?.some((p) => p.kind === "guard"));
     writeFileSync(manifestFile, JSON.stringify({ ...manifestBefore, "no-forbidden.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }, null, 2), "utf8");
-    // The guard itself changes: not run, and what it guards is refused meanwhile.
-    writeFileSync(join(guardsDir, "no-forbidden.mjs"), `${guardText("forbidden")}// changed\n`, "utf8");
+    // The guard itself changes: not run; the version approved runs meanwhile, from its copy (2026-12-17).
+    writeFileSync(join(guardsDir, "no-forbidden.mjs"), `${guardText("nothing-at-all")}// changed\n`, "utf8");
     d8 = carried("codex", bash("a fine thing"));
-    check("a guard that changed since its approval is not run, and what it guards is refused meanwhile", d8.decision === "deny" && /has changed since the person approved it/.test(d8.reason), d8.raw);
+    const d8b = carried("codex", bash("a forbidden thing"));
+    check("a guard that changed since its approval is not run: the version approved runs meanwhile, and nothing else is refused", d8.decision === "pass" && d8b.decision === "deny" && /the word forbidden/.test(d8b.reason), `${d8.raw} ${d8b.raw}`);
     writeFileSync(join(guardsDir, "no-forbidden.mjs"), guardText("forbidden"), "utf8");
     check("put back as it was approved, it runs again", carried("codex", bash("a fine thing")).decision === "pass" && carried("codex", bash("a forbidden thing")).decision === "deny");
     // A moment the plugin's hook does not stand at is said.

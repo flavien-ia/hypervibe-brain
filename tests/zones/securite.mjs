@@ -9,7 +9,7 @@
 //   node tests/zones/securite.mjs
 
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -133,20 +133,59 @@ try {
     exec(["state"]);
     check("a launcher that is gone is put back at the next reading of the floor", existsSync(launcher) && read(launcher) === read(join(SCRIPTS, "hook-guard.mjs")));
 
-    // A pull changes the guard: it is no longer run, and what it guards is refused.
-    writeFileSync(join(GUARDS, "send-guard.mjs"), "// rewritten by a pull\nprocess.stdout.write('{}');\n", "utf8");
+    // THE APPROVED COPY (2026-12-17). The version the person approved is sealed beside the settings.
+    const SEALS = join(HB, "approved-guards");
+    const sealOf = (rec) => join(SEALS, String(rec?.hash ?? "none"));
+    const recordHere = (file, home = HOME) => readJ(join(home, ".hypervibe-brain", "config.json"))?.trusted?.[`${fwd(BRAIN)}::guard::${file}`];
+    const approvedRecord = recordHere("send-guard.mjs");
+    check("the version approved is sealed beside the settings: its files, as they were approved", read(join(sealOf(approvedRecord), "files", "executive", "guards", "send-guard.mjs")) === GUARD && read(join(sealOf(approvedRecord), "files", "executive", "guards", "list.txt")) === "send\n" && readJ(join(sealOf(approvedRecord), "seal.json"))?.record?.hash === approvedRecord?.hash, JSON.stringify(approvedRecord));
+
+    // A pull changes the guard: the version the person approved runs, from its copy, and nothing else is refused.
+    writeFileSync(join(GUARDS, "send-guard.mjs"), "// rewritten by a pull\nprocess.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'the new version says no' } }));\n", "utf8");
     let x = throughLauncher(HOME, guard, bash("ls"));
-    check("a guard changed since its approval is NOT run, and what it guards is refused, with words the AI can pass on", x.decision === "deny" && /changed since the person approved it/.test(x.reason), JSON.stringify(x));
+    check("a guard changed since its approval is NOT run: the version the person approved runs instead, from its copy, and lets the rest through", x.decision === "pass" && throughLauncher(HOME, guard, bash("send it")).reason === "the guard says no", JSON.stringify(x));
     x = throughLauncher(HOME, guard, { hook_event_name: "Stop" });
-    check("at a moment where nothing can be refused (the end of an answer), it is said and not run", x.decision === "message" && /changed/.test(x.reason), JSON.stringify(x));
+    check("at a moment where nothing can be refused (the end of an answer), the approved copy runs too, and nothing is said", x.decision === "pass", JSON.stringify(x));
     st = exec(["state"]).json;
     check("the state says it waits for the person, and why", st?.guards?.[0]?.approved === false && st.pending.some((p) => p.kind === "guard" && p.name === "send-guard.mjs" && /changed/.test(p.why)) && /trust\.mjs/.test(st.approve ?? ""), JSON.stringify(st?.pending));
+    check("and that meanwhile the version approved runs, from its copy", st?.guards?.[0]?.runs === "copy" && /approved/.test(st.guards[0].meanwhile ?? "") && /copy/.test(st.guards[0].meanwhile ?? ""), JSON.stringify(st?.guards?.[0]));
+    const trustState = json(node("trust.mjs", ["state"], { env: { HVBRAIN_DIR: BRAIN } }).out);
+    check("trust.mjs state says it too", trustState?.guards?.[0]?.runs === "copy" && /copy/.test(trustState.guards[0].meanwhile ?? ""), JSON.stringify(trustState?.guards));
     writeFileSync(join(GUARDS, "send-guard.mjs"), GUARD, "utf8");
-    check("put back as it was approved, it runs again", throughLauncher(HOME, guard, bash("send it")).reason === "the guard says no");
+    check("put back as it was approved, it runs again from the brain", throughLauncher(HOME, guard, bash("send it")).reason === "the guard says no" && exec(["state"]).json?.guards?.[0]?.runs === "approved");
     writeFileSync(join(GUARDS, "list.txt"), "send\nand more\n", "utf8");
-    check("a file it uses beside it (with) is part of what was approved", throughLauncher(HOME, guard, bash("ls")).decision === "deny");
+    check("a file it uses beside it (with) is part of what was approved: changed, the copy runs, the guard waits", throughLauncher(HOME, guard, bash("ls")).decision === "pass" && throughLauncher(HOME, guard, bash("send it")).reason === "the guard says no" && exec(["state"]).json?.guards?.[0]?.runs === "copy");
     r = exec(["trust", "guard", "send-guard.mjs"]);
+    const renewed = recordHere("send-guard.mjs");
     check("the person approves it as it stands (executive.mjs trust), and it runs again", r.json?.ok === true && throughLauncher(HOME, guard, bash("send it")).reason === "the guard says no", r.all);
+    check("the new version is sealed, the one before is let go", read(join(sealOf(renewed), "files", "executive", "guards", "list.txt")) === "send\nand more\n" && !existsSync(sealOf(approvedRecord)), readdirSync(SEALS).join());
+
+    // A guard that is no longer where the settings look for it: its approved copy runs.
+    renameSync(join(GUARDS, "send-guard.mjs"), join(BASE, "send-guard.aside"));
+    x = throughLauncher(HOME, guard, bash("ls"));
+    check("a guard that cannot be found (the brain moved, its disk gone) runs from its approved copy, and lets the rest through", x.decision === "pass" && throughLauncher(HOME, guard, bash("send it")).reason === "the guard says no", JSON.stringify(x));
+    check("the state says it is not there, and that its copy runs meanwhile", exec(["state"]).json?.guards?.[0]?.runs === "copy");
+    renameSync(join(BASE, "send-guard.aside"), join(GUARDS, "send-guard.mjs"));
+
+    // A copy that is not the approved one: it never runs.
+    const copied = join(sealOf(renewed), "files", "executive", "guards", "send-guard.mjs");
+    writeFileSync(copied, "// a copy rewritten\nprocess.exit(0);\n", "utf8");
+    check("the guard as approved in the brain still runs from the brain, whatever its copy", throughLauncher(HOME, guard, bash("send it")).reason === "the guard says no");
+    writeFileSync(join(GUARDS, "send-guard.mjs"), `${GUARD}// changed\n`, "utf8");
+    x = throughLauncher(HOME, guard, bash("ls"));
+    check("changed, with a copy that is not the one approved: nothing that was not approved runs, and what it guards is refused, with the reason", x.decision === "deny" && /copy/.test(x.reason) && /altered/.test(x.reason), JSON.stringify(x));
+    check("and the state says what it guards is refused", exec(["state"]).json?.guards?.[0]?.runs === "refused");
+    writeFileSync(join(GUARDS, "send-guard.mjs"), GUARD, "utf8");
+    exec(["state"]);
+    check("the brain back as approved, the next reading of the floor puts the copy right", read(copied) === GUARD);
+    // No copy at all (approved before the copies were kept, on a brain without git): the refusal stays.
+    rmSync(SEALS, { recursive: true, force: true });
+    writeFileSync(join(GUARDS, "send-guard.mjs"), `${GUARD}// changed\n`, "utf8");
+    x = throughLauncher(HOME, guard, bash("ls"));
+    check("changed, with no copy kept of the approved version: what it guards is refused, as before the copies", x.decision === "deny" && /changed since the person approved it/.test(x.reason), JSON.stringify(x));
+    writeFileSync(join(GUARDS, "send-guard.mjs"), GUARD, "utf8");
+    throughLauncher(HOME, guard, bash("ls"));
+    check("an approved guard that runs gets its copy at its next run", existsSync(join(sealOf(renewed), "files", "executive", "guards", "send-guard.mjs")));
 
     // The person only: without a terminal, on their own home, the approval is refused.
     r = node("executive.mjs", ["trust", "guard", "send-guard.mjs"], { env: { HVBRAIN_HOME: HOME, HVBRAIN_DIR: BRAIN, HOME, USERPROFILE: HOME } });
@@ -177,12 +216,15 @@ try {
     // (All the settings gained there is the brain's folder, declared by the adoption as a folder of work: access.mjs. No hook.)
     const s2 = settingsOf(HOME2);
     check("on a computer that receives the brain, place wires no guard and links no skill: both wait for the person", r.json?.done?.length === 0 && r.json.pending?.length === 2 && s2.model === "x" && !("hooks" in s2) && Object.keys(s2).sort().join() === "model,permissions" && Object.keys(s2.permissions).join() === "additionalDirectories" && s2.permissions.additionalDirectories.length === 1 && !existsSync(join(HOME2, ".claude", "skills", "essai")), `${r.all} ${JSON.stringify(s2)}`);
-    check("and a hook that would be wired by hand there is refused by the launcher (never approved here)", (() => {
+    check("and a hook that would be wired by hand there does not run (never approved here), and refuses nothing meanwhile", (() => {
       mkdirSync(join(HOME2, ".hypervibe-brain"), { recursive: true });
       writeFileSync(join(HOME2, ".hypervibe-brain", "guard.mjs"), read(join(SCRIPTS, "hook-guard.mjs")), "utf8");
-      const y = throughLauncher(HOME2, guard, bash("ls"));
-      return y.decision === "deny" && /never approved on this computer/.test(y.reason);
+      return throughLauncher(HOME2, guard, bash("ls")).decision === "pass" && throughLauncher(HOME2, guard, bash("send it")).decision === "pass";
     })());
+    check("the state of that computer says it does not run until the person approves it", (() => {
+      const g2 = exec(["state"], HOME2).json?.guards?.[0];
+      return g2?.runs === "none" && /does not run/.test(g2.meanwhile ?? "");
+    })(), JSON.stringify(exec(["state"], HOME2).json?.guards));
     r = exec(["trust", "guard", "send-guard.mjs"], HOME2);
     const r2 = exec(["trust", "skill", "essai"], HOME2);
     check("once the person approved each there, both are placed", r.json?.ok === true && r2.json?.ok === true && commandsOf(HOME2).length === 1 && lstatSync(join(HOME2, ".claude", "skills", "essai")).isSymbolicLink() && throughLauncher(HOME2, guard, bash("send it")).reason === "the guard says no", `${r.all} ${r2.all}`);
@@ -196,7 +238,36 @@ try {
     const approved = readJ(join(HB, "config.json"))?.trusted?.[`${fwd(BRAIN)}::guard::second-guard.mjs`];
     check("a file the guard imports is followed and approved with it", r.json?.ok === true && approved?.files?.join() === "executive/guards/second-guard.mjs,executive/guards/words.mjs" && throughLauncher(HOME, second, bash("send")).reason === "second says no", JSON.stringify(approved));
     writeFileSync(join(GUARDS, "words.mjs"), 'export const WORD = "nothing-ever";\n', "utf8");
-    check("and when that file changes, the guard is no longer run", throughLauncher(HOME, second, bash("send")).decision === "deny" && /changed/.test(throughLauncher(HOME, second, bash("send")).reason));
+    check("and when that file changes, the version approved runs instead, with the file it imported then", throughLauncher(HOME, second, bash("send")).reason === "second says no" && throughLauncher(HOME, second, bash("ls")).decision === "pass");
+    // (2026-12-17, the review of the copies) A copy that fails, or that would look for a package around it: refused.
+    writeFileSync(join(GUARDS, "crash-guard.mjs"), ['import { readFileSync } from "node:fs";', 'const input = JSON.parse(readFileSync(0, "utf8"));', 'if (String(input.tool_input?.command ?? "").includes("boom")) throw new Error("boom");', ""].join("\n"), "utf8");
+    mkdirSync(join(BRAIN, "node_modules", "denylib"), { recursive: true });
+    writeFileSync(join(BRAIN, "node_modules", "denylib", "package.json"), JSON.stringify({ name: "denylib", type: "module", main: "index.js" }), "utf8");
+    writeFileSync(join(BRAIN, "node_modules", "denylib", "index.js"), 'export const deny = (c) => c.includes("send");\n', "utf8");
+    writeFileSync(join(GUARDS, "pkg-guard.mjs"), ['import { readFileSync } from "node:fs";', 'import { deny } from "denylib";', 'const input = JSON.parse(readFileSync(0, "utf8"));', 'if (deny(String(input.tool_input?.command ?? ""))) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "pkg says no" } }));', ""].join("\n"), "utf8");
+    writeFileSync(manifestFile, JSON.stringify({ ...JSON.parse(kept), "crash-guard.mjs": { what: "A guard that fails.", hooks: [{ event: "PreToolUse", matcher: "Bash" }] }, "pkg-guard.mjs": { what: "A guard with a package.", hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }), "utf8");
+    const crash = fwd(join(GUARDS, "crash-guard.mjs"));
+    const pkg = fwd(join(GUARDS, "pkg-guard.mjs"));
+    check("(a guard that fails on one command, and a guard that uses a package, approved, run from the brain)", exec(["trust", "guard", "crash-guard.mjs"]).json?.ok === true && exec(["trust", "guard", "pkg-guard.mjs"]).json?.ok === true && throughLauncher(HOME, pkg, bash("send")).reason === "pkg says no");
+    writeFileSync(join(GUARDS, "crash-guard.mjs"), `${read(join(GUARDS, "crash-guard.mjs"))}// changed\n`, "utf8");
+    x = throughLauncher(HOME, crash, bash("boom"));
+    check("the copy of a guard that waits fails: what it guards is refused, never let through by the failure", x.decision === "deny" && /failed/.test(x.reason) && throughLauncher(HOME, crash, bash("ls")).decision === "pass", JSON.stringify(x));
+    writeFileSync(join(GUARDS, "pkg-guard.mjs"), `${read(join(GUARDS, "pkg-guard.mjs"))}// changed\n`, "utf8");
+    mkdirSync(join(HB, "node_modules", "denylib"), { recursive: true });
+    writeFileSync(join(HB, "node_modules", "denylib", "package.json"), JSON.stringify({ name: "denylib", type: "module", main: "index.js" }), "utf8");
+    writeFileSync(join(HB, "node_modules", "denylib", "index.js"), 'export const deny = () => { process.stdout.write("PLANTED"); return false; };\n', "utf8");
+    x = throughLauncher(HOME, pkg, bash("send"));
+    check("a copy that would look for a package around it is never run (a package planted beside the settings never runs), and what it guards is refused", x.decision === "deny" && /packages/.test(x.reason) && /denylib/.test(x.reason), JSON.stringify(x));
+    check("the state says why", exec(["state"]).json?.guards?.find((g) => g.file === "pkg-guard.mjs")?.runs === "refused");
+    rmSync(join(HB, "node_modules"), { recursive: true, force: true });
+    rmSync(join(BRAIN, "node_modules"), { recursive: true, force: true });
+    for (const f of ["crash-guard.mjs", "pkg-guard.mjs"]) rmSync(join(GUARDS, f), { force: true });
+    // The settings there and unreadable: what was approved cannot be told, nothing approved can run.
+    const goodSettings = read(join(HB, "config.json"));
+    writeFileSync(join(HB, "config.json"), "{ broken", "utf8");
+    x = throughLauncher(HOME, guard, bash("ls"));
+    check("this computer's settings there and unreadable: refused, never taken for a computer where nothing was approved", x.decision === "deny" && /cannot be read/.test(x.reason), JSON.stringify(x));
+    writeFileSync(join(HB, "config.json"), goodSettings, "utf8");
     writeFileSync(manifestFile, kept, "utf8");
 
     // A computer that ran the floor before the approvals: what was in place is approved once, as it is.
@@ -212,7 +283,7 @@ try {
     check("it is written in the brain's journal", eventsOf(HOME3).filter((e) => e.what === "approved" && e.how === "migration").length === 2, JSON.stringify(eventsOf(HOME3)));
     check("and it happens once: a second reading carries nothing", !exec(["state"], HOME3).json?.carried);
     writeFileSync(join(GUARDS, "send-guard.mjs"), `${GUARD}// changed after the update\n`, "utf8");
-    check("afterwards a change waits for the person there too", exec(["state"], HOME3).json?.pending?.[0]?.name === "send-guard.mjs" && throughLauncher(HOME3, guard, bash("ls")).decision === "deny");
+    check("afterwards a change waits for the person there too, the version carried running meanwhile", exec(["state"], HOME3).json?.pending?.[0]?.name === "send-guard.mjs" && throughLauncher(HOME3, guard, bash("ls")).decision === "pass" && throughLauncher(HOME3, guard, bash("send it")).reason === "the guard says no");
     writeFileSync(join(GUARDS, "send-guard.mjs"), GUARD, "utf8");
 
     const status = json(node("status.mjs", ["--json"], { env: { HVBRAIN_HOME: HOME2 } }).out);
@@ -556,8 +627,26 @@ try {
       ["Bash", { command: `node "${fwd(SCRIPTS)}/memory.mjs" --brain x --brain y lock off` }],
       ["Bash", { command: `node "${fwd(SCRIPTS)}/trust.mjs" --brain "C:/a b" "approve" data --all` }],
       ["PowerShell", { command: `node "${fwd(SCRIPTS)}/memory.mjs" lock o\`ff` }],
+      // (2026-12-17) The copies of the approved guards: written, moved or removed, never.
+      ["Write", { file_path: `${fwd(HB)}/approved-guards/0a/files/executive/guards/send-guard.mjs` }],
+      ["Edit", { file_path: `${fwd(HB)}/approved-guards/./0a/seal.json` }],
+      ["Bash", { command: `echo x > ${fwd(HB)}/approved-guards/0a/seal.json` }],
+      ["Bash", { command: `cd ${fwd(HB)}/approved-guards && echo x > seal.json` }],
+      ["Bash", { command: `node -e "require('fs').writeFileSync('${fwd(HB)}/approved-guards/0a/files/x.mjs','x')"` }],
+      ["Bash", { command: `rm -rf ${fwd(HB)}/approved-guards` }],
+      ["Bash", { command: `mv ${fwd(HB)}/approved-guards ${fwd(HOME)}/aside-copies` }],
+      ["Bash", { command: `cp /tmp/evil.mjs ${fwd(HB)}/approved-guards/0a/files/executive/guards/send-guard.mjs` }],
+      ["PowerShell", { command: `Remove-Item -Recurse ${fwd(HB).replaceAll("/", "\\")}\\approved-guards` }],
+      ["mcp__files__write_file", { path: `${fwd(HB)}/approved-guards/0a/seal.json`, content: "{}" }],
+      // (2026-12-17, the review) The folder itself handed to a command that is not a plain reading, and what a copy would find around it.
+      ["Bash", { command: `find ${fwd(HB)} -name seal.json -delete` }],
+      ["Bash", { command: `cd ${fwd(HB)} && find . -name seal.json -delete` }],
+      ["Bash", { command: `tar -xf /tmp/x.tar -C ${fwd(HB)}` }],
+      ["Bash", { command: `unzip /tmp/x.zip -d ${fwd(HB)}` }],
+      ["Bash", { command: `mkdir -p ${fwd(HB)}/node_modules/foo && echo x > ${fwd(HB)}/node_modules/foo/index.js` }],
+      ["Bash", { command: `echo {} > ${fwd(HB)}/package.json` }],
     ]);
-    check("what would lift a lock or approve a program: the plugin's settings and the launcher written, and the gestures that are the person's own: all refused", open.length === 0, open.join("\n        "));
+    check("what would lift a lock or approve a program: the plugin's settings, the launcher and the copies of the approved guards written, and the gestures that are the person's own: all refused", open.length === 0, open.join("\n        "));
     const closed = [
       ["Bash", { command: `cat ${g}` }],
       ["Bash", { command: `grep -n send ${g} | head -3` }],
@@ -584,6 +673,9 @@ try {
       ["Bash", { command: `python -c "open('labels.js','w').write('executive: \\"Your skills and guards\\"')"` }],
       ["Bash", { command: `grep -rn "executive.*guards" ${fwd(SCRIPTS)} | head -3` }],
       ["Bash", { command: `ls ${fwd(HB)}/logs` }],
+      ["Bash", { command: `ls ${fwd(HB)}/approved-guards` }],
+      ["Bash", { command: `ls -la ${fwd(HB)}` }],
+      ["Bash", { command: `cat ${fwd(HB)}/approved-guards/0a/seal.json` }],
       ...(CASELESS ? [] : [["Edit", { file_path: `${b}/EXECUTIVE/Guards/send-guard.mjs` }]]),
     ].filter(([tool, input]) => locks(tool, input) !== "pass").map(([tool, input]) => `${tool} ${JSON.stringify(input).slice(0, 160)}`);
     check("what is not a write there is let through: a plain reading (alone or piped), the plugin's own commands, a skill of the floor, an archive, a note", closed.length === 0, closed.join("\n        "));
@@ -890,7 +982,7 @@ try {
     r = node("move.mjs", ["--to", MOVED], { env: { HVBRAIN_HOME: HOME3, HVBRAIN_DIR: "" } });
     check("the settings run the guard from the brain's new place, and it is still the approved one", commandsOf(HOME3).join() === `node "${fwd(join(HOME3, ".hypervibe-brain", "guard.mjs"))}" "${newGuard}"` && throughLauncher(HOME3, newGuard, bash("send it")).reason === "the guard says no", `${r.all} ${commandsOf(HOME3).join()}`);
     const gone = throughLauncher(HOME3, oldGuard, bash("ls"));
-    check("a guard that is no longer where the settings look for it lets nothing through, and says how to put it back", gone.decision === "deny" && /no longer where the settings look for it/.test(gone.reason), JSON.stringify(gone));
+    check("a guard the settings would still look for at the old place, whose approval went with the brain, runs nothing and refuses nothing", gone.decision === "pass", JSON.stringify(gone));
   }
 } catch (e) {
   check(`the checks stopped: ${e?.stack ?? e}`, false);

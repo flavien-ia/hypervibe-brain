@@ -64,7 +64,8 @@
 // is listed as `pending`. A guard is no longer run straight from the brain:
 // the settings run a small program beside them (hook-guard.mjs, copied to
 // ~/.hypervibe-brain/guard.mjs) that checks the fingerprint at each run and,
-// when the guard changed, refuses what it guards instead of running it.
+// when the guard changed, runs the version the person approved instead, from
+// its copy beside the settings (2026-12-17, hook-guard.mjs "the approved copies").
 // A name of file, a moment or a pattern of tools that is not well formed is
 // never written in the settings.
 //
@@ -115,7 +116,7 @@ import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, setUserC
 import { readFolder } from "./plugin-folder.mjs";
 import { noteSwitch } from "./reload-reminder.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
-import { WORD_NOT_TYPED, approve, keptApproval, keyboardWord, noTerminalApproval, guardPending, guardPrint, scriptsCount, scriptsPending, scriptsPrint, skillPending, skillPrint } from "./trust.mjs";
+import { WORD_NOT_TYPED, approve, keptApproval, keyboardWord, noTerminalApproval, guardPending, guardPrint, guardRuns, scriptsCount, scriptsPending, scriptsPrint, sealApproved, skillPending, skillPrint } from "./trust.mjs";
 
 export const FLOOR = join(ROOT, "executive");
 export const SKILLS = join(FLOOR, "skills");
@@ -349,7 +350,19 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
     const present = !invalid && existsSync(join(GUARDS, file));
     // Why it waits for the person: a line that is not well formed, a file that is gone, a fingerprint that is not the approved one.
     const pending = invalid ?? (present ? guardPending(file, g) : "its file is not in the brain's executive floor");
-    return { file: String(file).slice(0, 200), what: (invalid ? "" : guardWhat(file)) || String(g?.what ?? ""), present, hooks: wired, placed: wired.length > 0 && wired.every((h) => h.placed), approved: !pending, pending, ...(invalid ? { invalid } : {}) };
+    // WHAT RUNS MEANWHILE (2026-12-17, hook-guard.mjs "the approved copies"): the copy of the
+    // version approved here is kept (put right when it is not, found again in git when the brain
+    // no longer holds it), then what the launcher does for this guard is said.
+    let runs = null;
+    if (!invalid && GUARD_FILE.test(file)) {
+      try {
+        if (keptApproval("guard", file)) sealApproved(file, { rescue: Boolean(pending) });
+        runs = guardRuns(file);
+      } catch {
+        runs = null;
+      }
+    }
+    return { file: String(file).slice(0, 200), what: (invalid ? "" : guardWhat(file)) || String(g?.what ?? ""), present, hooks: wired, placed: wired.length > 0 && wired.every((h) => h.placed), approved: !pending, pending, ...(runs ? runs : {}), ...(invalid ? { invalid } : {}) };
   });
   // A folder other skills use (no SKILL.md of its own, "_presta"): kept and linked like a skill, not shown as one.
   const shared = existsSync(SKILLS) ? readdirSync(SKILLS, { withFileTypes: true }).filter((d) => d.isDirectory() && !existsSync(join(SKILLS, d.name, "SKILL.md"))).map((d) => ({ folder: d.name, placed: placement(d.name), pending: waits(d.name) })) : [];

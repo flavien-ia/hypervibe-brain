@@ -10,9 +10,11 @@
 // settings now run this program, which runs the guard only when its files are
 // to the byte those the person approved (executive.mjs trust, kept in
 // ~/.hypervibe-brain/config.json, never in the brain). A guard that changed,
-// or that was never approved here, is NOT run, and what it guards is refused
-// meanwhile (a PreToolUse answer "deny"): a guard that may have been rewritten
-// must not decide, and an action it would have stopped must not pass.
+// or that was never approved here, is NOT run: a guard that may have been
+// rewritten must not decide. Until 2026-12-17 what it guards was refused
+// meanwhile; since, the version the person approved runs instead, from a copy
+// kept beside the settings, and a guard never approved here blocks nothing
+// (see "the approved copies" below).
 //
 // IT IS COPIED BESIDE THE SETTINGS. executive.mjs copies this file to
 // ~/.hypervibe-brain/guard.mjs and the platform's settings run that copy: an
@@ -27,9 +29,10 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { isBuiltin } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -50,7 +53,7 @@ export function printFiles(root, rels) {
   for (const rel of [...rels].map(fwd).sort()) {
     let content = "missing";
     try {
-      content = createHash("sha256").update(readFileSync(join(root, rel), "utf8").replace(/\r\n/g, "\n")).digest("hex");
+      content = contentPrint(readFileSync(join(root, rel), "utf8"));
     } catch {
       content = "missing";
     }
@@ -58,6 +61,14 @@ export function printFiles(root, rels) {
   }
   return h.digest("hex");
 }
+/** The fingerprint of one file's text, line endings aside. @param {string} text */
+const contentPrint = (text) => createHash("sha256").update(String(text).replace(/\r\n/g, "\n")).digest("hex");
+/**
+ * The fingerprint of one file by itself, from its text: what printFiles(root,
+ * [rel]) gives when that is the file's text (a version read from git, say).
+ * @param {string} rel @param {string} text
+ */
+export const printText = (rel, text) => createHash("sha256").update(`${fwd(rel)}\n${contentPrint(text)}\n`).digest("hex");
 
 /** The approval of one thing in this computer's settings, or null. @param {any} settings @param {string} key */
 export function approvalOf(settings, key) {
@@ -191,12 +202,304 @@ export function accordProblem(settings, presence, key, record) {
   return checked.get(memo) ?? null;
 }
 
-/** The answer of a hook that refuses, for the moment it runs at. @param {string} reason */
-function refuse(reason) {
+// ------------------------------------------------------------ the approved copies
+//
+// WHAT WAITS NO LONGER STOPS EVERYTHING (2026-12-17). Until then a guard that
+// waited for the person (changed since its approval, never approved here,
+// not found, approved without the gesture a computer asks for) was not run,
+// and what it guards was refused. Most guards are wired on every command of
+// the terminal: one guard that waited stopped every command, in every
+// conversation, until the person came. The rule of the audit stays, read to
+// the letter: a guard that may have been rewritten never decides. What
+// decides instead is the version the person DID approve:
+//   - at each approval, the files of the guard (its own, those beside it, and
+//     what they import or start) are copied beside the settings
+//     (~/.hypervibe-brain/approved-guards/<fingerprint>/files/...), with the
+//     approval and, where the gesture is asked, its signed accord
+//     (seal.json). The plugin's lock keeps the AI out of that folder as it
+//     keeps it out of the settings (lock-paths.mjs, settingsRefusal);
+//   - CHANGED since its approval, or NOT FOUND: the copy of the approved
+//     version runs, read only when its files give, to the byte, the
+//     fingerprint of the approval (an approval kept in the settings, never
+//     in the copy). The new version waits for the person, as before;
+//   - APPROVED WITHOUT THE GESTURE a computer asks for: the last version
+//     approved WITH it runs, from its copy, whose accord is checked against
+//     the computer's key as any accord is. None: as below;
+//   - NEVER APPROVED HERE (with the gesture, where it is asked): it does not
+//     run, and nothing is refused meanwhile, exactly as before it came
+//     (the person's choice of 2026-12-17);
+//   - a copy that is NOT what was approved (altered), no copy at all of a
+//     guard approved before the copies were kept, a copy that names a package
+//     (it would look for it around the copy, where nobody approved one), a
+//     copy that fails as it runs, settings there and unreadable, or keys of
+//     presence that cannot be read: nothing approved can be run, so the
+//     refusal stays, the one case where it does (a hook that fails would let
+//     the action through). Reviewed by a reader who had not seen the work,
+//     2026-12-17: its findings are each a check of tests/zones/securite.mjs.
+// The state of the floor says, for each guard, which of these holds
+// (executive.mjs state: "runs" and "meanwhile").
+// What a copy does not hold: a file the guard reads at run time without its
+// text naming it (it is run from the copy's folder), a package of the brain's
+// node_modules. Said in docs/executive.md.
+
+/** The folder of the copies, beside the settings. */
+export const COPIES = "approved-guards";
+const HASH = /^[0-9a-f]{64}$/;
+/** Whether a path of an approval may be a file of a copy: relative, and inside it. @param {unknown} rel */
+const insideCopy = (rel) => typeof rel === "string" && rel.length > 0 && rel.length < 400 && !/^([\\/]|[a-z]:)/i.test(rel) && !fwd(rel).split("/").some((s) => s === ".." || s === "." || s === "");
+/** A JSON file, or null. A file too big to be a seal is not read (a hook has seconds, not minutes). @param {string} file */
+const readJson = (file) => {
+  try {
+    if (statSync(file).size > 512_000) return null;
+    const raw = readFileSync(file, "utf8");
+    return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The copy of one approved version, checked against the fingerprint of its
+ * approval: { root } (the folder that holds its files, laid out as in the
+ * brain), or why there is none ("absent", "altered").
+ * @param {string} dir the plugin's folder on this computer @param {string} hash @param {string[]} files
+ * @returns {{ root: string, why?: undefined } | { root?: undefined, why: "absent" | "altered" }}
+ */
+export function copyOf(dir, hash, files) {
+  if (!HASH.test(String(hash)) || !Array.isArray(files) || !files.length || !files.every(insideCopy)) return { why: "absent" };
+  const root = join(dir, COPIES, String(hash), "files");
+  if (!existsSync(root)) return { why: "absent" };
+  return printFiles(root, files) === hash ? { root } : { why: "altered" };
+}
+
+/**
+ * Keeps beside the settings a copy of one version of a guard the person
+ * approved: its files as `read` gives them (by default as they are under
+ * `root`), kept only when they give the approval's fingerprint, to the byte.
+ * A copy already there and right is left as it is, its seal.json brought up
+ * to date (an accord given since). Returns the copy's folder, or null.
+ * @param {string} dir @param {string} key the approval's key (<brain>::guard::<file>) @param {any} record the approval as kept
+ * @param {any} accord the signed accord it names, or null @param {string} root the brain
+ * @param {(rel: string) => Buffer | string | null} [read]
+ */
+export function sealGuard(dir, key, record, accord, root, read) {
+  const hash = String(record?.hash ?? "");
+  const files = Array.isArray(record?.files) ? record.files.map(String) : [];
+  if (!HASH.test(hash) || !files.length || !files.every(insideCopy)) return null;
+  const at = join(dir, COPIES, hash);
+  const seal = { key: String(key), file: String(key).split("::guard::").pop(), record, accord: accord ?? null };
+  const reader = read ?? ((rel) => readFileSync(join(root, rel)));
+  const tmp = `${at}.tmp-${process.pid}-${Date.now()}`;
+  try {
+    if (copyOf(dir, hash, files).root) {
+      const before = readJson(join(at, "seal.json"));
+      if (before && canonical({ ...before, sealed: undefined }) === canonical(seal)) return at;
+      // A seal whose accord holds is never replaced by one whose accord does not (an approval
+      // written since without the gesture, a list of the settings rewritten): it is what runs then.
+      const holds = (s) => Boolean(s?.accord && typeof s.record?.accord === "string" && !accordProblem({ accords: { [s.record.accord]: s.accord } }, presenceOf(dir, {}), String(s.key ?? ""), s.record));
+      if (holds(before) && !holds(seal)) return at;
+      writeFileSync(`${tmp}.json`, JSON.stringify({ ...seal, sealed: new Date().toISOString() }, null, 2), "utf8");
+      renameSync(`${tmp}.json`, join(at, "seal.json"));
+      return at;
+    }
+    for (const rel of files) {
+      let content = null;
+      try {
+        content = reader(rel);
+      } catch {
+        content = null;
+      }
+      // (A file the approval counted missing stays missing: the fingerprint says which.)
+      if (content === null || content === undefined) continue;
+      mkdirSync(dirname(join(tmp, "files", rel)), { recursive: true });
+      writeFileSync(join(tmp, "files", rel), content);
+    }
+    mkdirSync(join(tmp, "files"), { recursive: true });
+    if (printFiles(join(tmp, "files"), files) !== hash) return null;
+    writeFileSync(join(tmp, "seal.json"), JSON.stringify({ ...seal, sealed: new Date().toISOString() }, null, 2), "utf8");
+    rmSync(at, { recursive: true, force: true });
+    renameSync(tmp, at);
+    return at;
+  } catch {
+    return null;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+    rmSync(`${tmp}.json`, { force: true });
+  }
+}
+
+/**
+ * Lets go the copies of one guard nobody needs any more: every version an
+ * approval of this computer names is kept (whatever the guard or the brain),
+ * and, for this guard, the last one approved with a gesture (what runs when a
+ * later approval bears none).
+ * @param {string} dir @param {string} key @param {any} settings
+ */
+export function pruneCopies(dir, key, settings) {
+  // (Letting a copy go is never worth a failed run: a file held open is left for the next time.)
+  try {
+    pruneOnce(dir, key, settings);
+  } catch {
+    // left as it is
+  }
+}
+/** @param {string} dir @param {string} key @param {any} settings */
+function pruneOnce(dir, key, settings) {
+  const gone = (/** @type {string} */ p) => {
+    try {
+      rmSync(p, { recursive: true, force: true });
+    } catch {
+      // held open: the next time
+    }
+  };
+  const named = new Set(Object.values(settings?.trusted ?? {}).map((r) => String(r?.hash ?? "")));
+  let names = [];
+  try {
+    names = readdirSync(join(dir, COPIES));
+  } catch {
+    return;
+  }
+  /** @type {{ name: string, at: string }[]} */
+  const signed = [];
+  for (const name of names) {
+    const at = join(dir, COPIES, name);
+    // (A copy left half written by a run that stopped: gone after an hour.)
+    if (/\.tmp-/.test(name)) {
+      try {
+        if (Date.now() - statSync(at).mtimeMs > 3600_000) gone(at);
+      } catch {
+        // gone already
+      }
+      continue;
+    }
+    if (!HASH.test(name) || named.has(name)) continue;
+    const seal = readJson(join(at, "seal.json"));
+    if (!seal || !sameKey(String(seal.key ?? ""), key)) continue;
+    if (seal.accord && typeof seal.record?.accord === "string") signed.push({ name, at: String(seal.record?.at ?? "") });
+    else gone(at);
+  }
+  signed.sort((a, b) => (a.at < b.at ? 1 : -1));
+  for (const old of signed.slice(1)) gone(join(dir, COPIES, old.name));
+}
+
+/**
+ * The last version of a guard approved WITH the person's gesture whose copy
+ * is right: { root, record }, or { altered: true } when such versions are kept
+ * and none of their copies is what was signed, or null.
+ * @param {string} dir @param {string} key @param {ReturnType<typeof presenceOf>} presence
+ */
+export function signedCopy(dir, key, presence) {
+  let names = [];
+  try {
+    names = readdirSync(join(dir, COPIES));
+  } catch {
+    return null;
+  }
+  /** @type {{ root: string, record: any }[]} */
+  const found = [];
+  let altered = false;
+  // (Bounded: a folder filled with thousands of copies must not make the hook miss its time.)
+  for (const name of names.filter((n) => HASH.test(n)).slice(0, 200)) {
+    const seal = readJson(join(dir, COPIES, name, "seal.json"));
+    const record = seal?.record;
+    if (!record || record.hash !== name || !sameKey(String(seal.key ?? ""), key) || typeof record.accord !== "string" || !seal.accord || typeof seal.accord !== "object") continue;
+    // The accord is checked as any accord is: the computer's key, over exactly this approval.
+    if (accordProblem({ accords: { [record.accord]: seal.accord } }, presence, key, record)) continue;
+    const copy = copyOf(dir, name, Array.isArray(record.files) ? record.files.map(String) : []);
+    if (copy.root) found.push({ root: copy.root, record });
+    else altered = true;
+  }
+  found.sort((a, b) => (String(a.record.at ?? "") < String(b.record.at ?? "") ? 1 : -1));
+  return found[0] ?? (altered ? { altered: true } : null);
+}
+
+/**
+ * WHAT RUNS FOR ONE GUARD on this computer, and why. One reading for the
+ * launcher and for the state of the floor:
+ *   runs "approved": the guard as it is in the brain, approved here;
+ *   runs "copy": a version the person approved, from its copy (cause:
+ *     "changed", "missing", "gesture"), or from the brain when the brain
+ *     holds that very version;
+ *   runs "none": nothing runs, nothing is refused (why: "never", "gesture");
+ *   runs "refused": what it guards is refused (why: "altered", "absent", "keys").
+ * @param {string} dir the plugin's folder on this computer @param {any} settings @param {string} root the brain @param {string} file
+ * @param {ReturnType<typeof presenceOf>} [presence]
+ */
+export function guardPlan(dir, settings, root, file, presence = presenceOf(dir, settings)) {
+  const key = `${fwd(root)}::guard::${file}`;
+  const rel = `executive/guards/${file}`;
+  const own = join(root, rel);
+  const record = approvalOf(settings, key);
+  const files = Array.isArray(record?.files) && record.files.length ? record.files.map(String) : null;
+  const present = existsSync(own);
+  if (!record || !files) {
+    // On a computer that asks for the gesture, an approval gone from the settings does not take away
+    // what the gesture signed: the last version it approved still runs. Elsewhere: never approved.
+    const signed = presence.required && presence.keys.length && !presence.unreadable ? signedCopy(dir, key, presence) : null;
+    if (signed && "root" in signed) return fromCopy({ runs: "copy", cause: "gesture", path: join(signed.root, rel), root: signed.root, files: signed.record.files, at: String(signed.record.at ?? ""), key });
+    if (signed?.altered) return { runs: "refused", why: "altered", cause: "gesture", key };
+    return { runs: "none", why: "never", key };
+  }
+  const unsigned = accordProblem(settings, presence, key, record);
+  if (unsigned) {
+    // The keys themselves cannot be read, or are gone: nothing can be checked, and the person is told first.
+    if (presence.unreadable || !presence.keys.length) return { runs: "refused", why: "keys", unsigned, key };
+    const signed = signedCopy(dir, key, presence);
+    if (signed && "root" in signed) {
+      const here = present && printFiles(root, signed.record.files) === signed.record.hash;
+      const plan = { runs: "copy", cause: "gesture", path: here ? own : join(signed.root, rel), at: String(signed.record.at ?? ""), unsigned, key };
+      return here ? plan : fromCopy({ ...plan, root: signed.root, files: signed.record.files });
+    }
+    if (signed?.altered) return { runs: "refused", why: "altered", cause: "gesture", unsigned, key };
+    return { runs: "none", why: "gesture", unsigned, key };
+  }
+  if (present && printFiles(root, files) === record.hash) return { runs: "approved", path: own, record, key };
+  const cause = present ? "changed" : "missing";
+  const copy = copyOf(dir, record.hash, files);
+  if (copy.root) return fromCopy({ runs: "copy", cause, path: join(copy.root, rel), root: copy.root, files, at: String(record.at ?? ""), key });
+  return { runs: "refused", why: copy.why, cause, key };
+}
+
+/**
+ * A copy runs only if all it needs is in it. A package (a bare name in an
+ * import or a require that is not one of Node's own) would be looked for in
+ * folders around the copy that nobody approved (~/.hypervibe-brain/node_modules,
+ * ~/node_modules...): such a copy is not run, and what the guard guards is
+ * refused (the person approves the new version, which runs from the brain).
+ * @param {{ runs: string, root: string, files: string[], [k: string]: any }} plan
+ */
+function fromCopy(plan) {
+  const { root, files, ...rest } = plan;
+  const wanted = packagesOf(root, files);
+  return wanted.length ? { runs: "refused", why: "packages", cause: rest.cause, packages: wanted, key: rest.key } : rest;
+}
+/** The packages the code files of a copy name. @param {string} root @param {string[]} files */
+export function packagesOf(root, files) {
+  const found = new Set();
+  for (const rel of (Array.isArray(files) ? files : []).map(String)) {
+    if (!/\.(mjs|cjs|js)$/i.test(rel)) continue;
+    let text = "";
+    try {
+      text = readFileSync(join(root, rel), "utf8");
+    } catch {
+      continue;
+    }
+    for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(["'`])([^"'`\n]{1,200})\1/g)) {
+      const spec = m[2];
+      if (/^(\.{1,2}\/|\/|node:|file:|data:|[A-Za-z]:[\\/])/.test(spec) || spec === "." || spec === "..") continue;
+      if (isBuiltin(spec) || !/^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(\/[\w.@-]+)*$/i.test(spec)) continue;
+      found.add(spec);
+    }
+  }
+  return [...found].sort();
+}
+
+/** The answer of a hook that refuses, for the moment it runs at. @param {string} reason @param {string} [read] the hook's input, when it was read already */
+function refuse(reason, read) {
   let event = "";
   let tool = false;
   try {
-    const input = JSON.parse(readFileSync(0, "utf8") || "{}");
+    const input = JSON.parse((read ?? readFileSync(0, "utf8")) || "{}");
     event = String(input?.hook_event_name ?? "");
     tool = typeof input?.tool_name === "string";
   } catch {
@@ -217,44 +520,82 @@ async function main() {
   const dir = basename(here) === ".hypervibe-brain" ? here : join(process.env.HVBRAIN_HOME || homedir(), ".hypervibe-brain");
   const guard = resolve(String(process.argv[2] ?? ""));
   const m = /^(.*)\/executive\/guards\/([\w.-]+\.m?js)$/.exec(fwd(guard));
+  /** @type {any} */
   let settings = {};
+  let unreadable = false;
   try {
     const raw = readFileSync(join(dir, "config.json"), "utf8");
     settings = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw) ?? {};
-  } catch {
+    if (typeof settings !== "object" || Array.isArray(settings)) unreadable = true;
+  } catch (e) {
+    // NOT THERE is a computer where nothing was approved; THERE AND UNREADABLE is not (2026-12-17):
+    // what was approved cannot be told, so nothing approved can run, and what it guards is refused.
+    unreadable = /** @type {any} */ (e)?.code !== "ENOENT";
     settings = {};
   }
   const how = settings.pluginRoot ? `node "${fwd(join(String(settings.pluginRoot), "scripts", "trust.mjs"))}" guide` : "/brain:executive";
   const ask = `Tell the person, in their words: they read what the guard does and approve it themselves, in a terminal of their own (${how}). Do not look for another way to do what was refused.`;
   if (!m) refuse(`Refused: "${fwd(String(process.argv[2] ?? ""))}" is not a guard of a brain's executive floor (executive/guards/<file>.mjs), so nothing was run. ${ask}`);
   const [, root, file] = /** @type {RegExpExecArray} */ (m);
-  const record = approvalOf(settings, `${root}::guard::${file}`);
-  const files = Array.isArray(record?.files) && record.files.length ? record.files.map(String) : null;
-  // A guard that is no longer where the settings look for it (the brain was
-  // moved, its disk is not there): nothing can be checked, so nothing passes.
-  if (!existsSync(guard)) {
-    const place = settings.pluginRoot ? `node "${fwd(join(String(settings.pluginRoot), "scripts", "executive.mjs"))}" place` : "/brain:executive";
-    refuse(`Refused: the guard ${file} is no longer where the settings look for it (${fwd(guard)}): the brain may have been moved, or its disk is not there. It could not be run, so what it guards is refused meanwhile. Tell the person, in their words: once their brain is back, they put its guards in place again themselves, in a terminal of their own (${place}). Do not look for another way to do what was refused.`);
+  if (unreadable) refuse(`Refused: this computer's settings of the brain (${fwd(join(dir, "config.json"))}) cannot be read, so what the person approved cannot be told: the guard ${file} was not run, and what it guards is refused meanwhile. Tell the person, in their words: the file must be repaired (a copy of it may be kept beside it, config.json.bad); /brain:status says how. Do not look for another way to do what was refused.`);
+  /** @type {any} */
+  let plan;
+  try {
+    plan = guardPlan(dir, settings, root, file, presenceOf(dir, settings));
+  } catch (e) {
+    // (A launcher that fails would let the action through: it refuses instead.)
+    refuse(`Refused: the guard ${file} of the brain's executive floor could not be checked (${String(/** @type {any} */ (e)?.message ?? e).slice(0, 160)}), so it was not run, and what it guards is refused meanwhile. Tell the person. Do not look for another way to do what was refused.`);
   }
-  if (!record || !files) refuse(`Refused: the guard ${file} of the brain's executive floor was never approved on this computer, so it was not run, and what it guards is refused meanwhile. ${ask}`);
-  if (printFiles(root, /** @type {string[]} */ (files)) !== record.hash) refuse(`Refused: the guard ${file} of the brain's executive floor has changed since the person approved it on this computer, so it was not run, and what it guards is refused meanwhile. ${ask}`);
-  // On a computer that asks for the person's own gesture, the approval must bear it (see "the gesture").
-  const unsigned = accordProblem(settings, presenceOf(dir, settings), `${root}::guard::${file}`, record);
-  if (unsigned) refuse(`Refused: the guard ${file} of the brain's executive floor does not bear the person's own gesture on this computer (${unsigned}), so it was not run, and what it guards is refused meanwhile. Tell the person, in their words: this computer asks for their own gesture (their fingerprint, their face or its code) before anything runs by itself; they give it on the page of their brain's live view, where what waits is shown${settings.pluginRoot ? ` (you may open it for them: node "${fwd(join(String(settings.pluginRoot), "scripts", "live.mjs"))}" accord)` : " (/brain:live)"}. Do not look for another way to do what was refused.`);
+  // NEVER APPROVED HERE (with the gesture, where it is asked): not run, and nothing refused (see "the approved copies").
+  if (plan.runs === "none") process.exit(0);
+  if (plan.runs === "refused") {
+    const gesture = `Tell the person, in their words: this computer asks for their own gesture (their fingerprint, their face or its code) before anything runs by itself; they give it on the page of their brain's live view, where what waits is shown${settings.pluginRoot ? ` (you may open it for them: node "${fwd(join(String(settings.pluginRoot), "scripts", "live.mjs"))}" accord)` : " (/brain:live)"}. Do not look for another way to do what was refused.`;
+    if (plan.why === "keys") refuse(`Refused: the guard ${file} of the brain's executive floor does not bear the person's own gesture on this computer (${plan.unsigned}), so it was not run, and what it guards is refused meanwhile. ${gesture}`);
+    if (plan.why === "packages") refuse(`Refused: the guard ${file} of the brain's executive floor ${plan.cause === "missing" ? "is no longer where the settings look for it" : plan.cause === "gesture" ? "waits for the person's own gesture" : "has changed since the person approved it on this computer"}, and the version they approved uses packages (${plan.packages.join(", ")}) that its copy beside the settings cannot hold: it cannot run from there, so what it guards is refused meanwhile. ${ask}`);
+    if (plan.why === "altered") refuse(`Refused: the guard ${file} of the brain's executive floor ${plan.cause === "missing" ? "is no longer where the settings look for it" : plan.cause === "gesture" ? "waits for the person's own gesture" : "has changed since the person approved it on this computer"}, and the copy of the version they approved, kept beside the settings, is no longer that version (it was altered): nothing they did not approve may run, so what it guards is refused meanwhile. ${plan.cause === "gesture" ? gesture : ask}`);
+    if (plan.cause === "missing") {
+      const place = settings.pluginRoot ? `node "${fwd(join(String(settings.pluginRoot), "scripts", "executive.mjs"))}" place` : "/brain:executive";
+      refuse(`Refused: the guard ${file} is no longer where the settings look for it (${fwd(guard)}): the brain may have been moved, or its disk is not there, and no copy of the version the person approved is kept on this computer. It could not be run, so what it guards is refused meanwhile. Tell the person, in their words: once their brain is back, they put its guards in place again themselves, in a terminal of their own (${place}). Do not look for another way to do what was refused.`);
+    }
+    refuse(`Refused: the guard ${file} of the brain's executive floor has changed since the person approved it on this computer, and no copy of the version they approved is kept here (it was approved before the copies were kept), so it was not run, and what it guards is refused meanwhile. ${ask}`);
+  }
+  // Approved and as approved: it runs from the brain, and its copy is kept if it is not yet.
+  if (plan.runs === "approved" && !existsSync(join(dir, COPIES, String(plan.record.hash), "seal.json"))) {
+    sealGuard(dir, plan.key, plan.record, typeof plan.record.accord === "string" ? (settings.accords?.[plan.record.accord] ?? null) : null, root);
+    pruneCopies(dir, plan.key, settings);
+  }
+  const path = String(plan.path);
+  // FROM A COPY, A FAILURE REFUSES (2026-12-17). A hook that fails lets the action through: a copy
+  // that cannot load (a file it needs is not in it) must not open what the guard guards. So a copy
+  // runs as a program of its own, handed the input, and only an answer it gives is passed on.
+  if (plan.runs === "copy" && path !== join(root, "executive", "guards", file)) {
+    let input = "";
+    try {
+      input = readFileSync(0, "utf8");
+    } catch {
+      input = "";
+    }
+    const r = spawnSync(process.execPath, [path], { input, stdio: ["pipe", "pipe", "inherit"], windowsHide: true, maxBuffer: 4_000_000 });
+    if (r.status === 0 || r.status === 2) {
+      process.stdout.write(r.stdout ?? "");
+      process.exit(r.status);
+    }
+    refuse(`Refused: the guard ${file} of the brain's executive floor waits for the person, and the version they approved, run from its copy beside the settings, failed (${r.error ? String(r.error.message).slice(0, 120) : `exit ${r.status ?? r.signal}`}), so what it guards is refused meanwhile. ${ask}`, input);
+  }
   let text = "";
   try {
-    text = readFileSync(guard, "utf8");
+    text = readFileSync(path, "utf8");
   } catch {
     text = "";
   }
   // A guard that asks whether it is the program that was started is started as
   // one: loaded here, it would answer no, and guard nothing.
   if (/\.mjs$/.test(file) && !/import\.meta\.main|require\.main|process\.mainModule|module\.parent/.test(text)) {
-    process.argv.splice(1, process.argv.length - 1, guard);
-    await import(pathToFileURL(guard).href);
+    process.argv.splice(1, process.argv.length - 1, path);
+    await import(pathToFileURL(path).href);
     return;
   }
-  const r = spawnSync(process.execPath, [guard], { stdio: "inherit", windowsHide: true });
+  const r = spawnSync(process.execPath, [path], { stdio: "inherit", windowsHide: true });
   process.exit(r.status ?? 1);
 }
 
