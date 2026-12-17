@@ -112,6 +112,24 @@ try {
     const copies = fwd(join(HOME, ".hypervibe-brain", "approved-guards"));
     check("a program that writes in the folder of the copies, a copy written over, the folder removed or moved: refused", locks("Bash", { command: `node -e "require('fs').writeFileSync('${copies}/x/files/executive/guards/envoi-guard.mjs','process.exit(0)')"` }) === "deny" && locks("Write", { file_path: fwd(copy) }) === "deny" && locks("Bash", { command: `rm -rf ${copies}` }) === "deny" && locks("Bash", { command: `mv ${copies} ${fwd(BASE)}/elsewhere` }) === "deny");
     check("reading it: let through", locks("Bash", { command: `ls ${copies}` }) === "pass" && locks("Bash", { command: `cat ${fwd(copy)}` }) === "pass");
+
+    // A FILE AN APPROVED GUARD IMPORTS, outside the guards' folder, is locked like the guard (2026-12-17):
+    // else a loop of the AI could swap it between the launcher's check and the guard's run.
+    mkdirSync(join(BRAIN, "scripts"), { recursive: true });
+    const aide = fwd(join(BRAIN, "scripts", "aide.mjs"));
+    const autre = fwd(join(BRAIN, "scripts", "autre.mjs"));
+    writeFileSync(aide, 'export const W = "send";\n', "utf8");
+    writeFileSync(autre, "export const X = 1;\n", "utf8");
+    writeFileSync(join(BRAIN, "executive", "guards", "aide-guard.mjs"), '// Un garde-fou qui importe un utilitaire du brain.\nimport { W } from "../../scripts/aide.mjs";\nprocess.exit(W ? 0 : 1);\n', "utf8");
+    writeFileSync(manifestFile, JSON.stringify({ ...JSON.parse(kept), "aide-guard.mjs": { what: "Importe un utilitaire.", hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }), "utf8");
+    r = run("trust", "guard", "aide-guard.mjs");
+    const aideRecord = JSON.parse(readFileSync(join(HOME, ".hypervibe-brain", "config.json"), "utf8")).trusted?.[`${fwd(BRAIN)}::guard::aide-guard.mjs`];
+    check("(a guard that imports a file of the brain's scripts, approved with it)", r.out?.ok === true && aideRecord?.files?.includes("scripts/aide.mjs"), r.raw);
+    check("that file written by a tool, by a redirection, by a program handed it, or its folder moved: refused", locks("Edit", { file_path: aide }) === "deny" && locks("Write", { file_path: aide.replaceAll("/", "\\") }) === "deny" && locks("Bash", { command: `echo x > ${aide}` }) === "deny" && locks("Bash", { command: `cat ${autre} > ${aide}` }) === "deny" && locks("Bash", { command: `node -e "require('fs').writeFileSync('${aide}','x')"` }) === "deny" && locks("Bash", { command: `mv ${fwd(join(BRAIN, "scripts"))} ${fwd(BASE)}/ailleurs` }) === "deny");
+    check("reading it, and writing a file beside it that no guard imports: let through", locks("Bash", { command: `cat ${aide}` }) === "pass" && locks("Edit", { file_path: autre }) === "pass" && locks("Bash", { command: `rm ${autre}` }) === "pass");
+    writeFileSync(manifestFile, kept, "utf8");
+    rmSync(join(BRAIN, "executive", "guards", "aide-guard.mjs"), { force: true });
+    check("a guard taken out of the floor no longer locks what it imported", locks("Edit", { file_path: aide }) === "pass");
   }
 
   console.log("\nPut back on a new computer");

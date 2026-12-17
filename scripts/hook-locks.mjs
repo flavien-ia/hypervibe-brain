@@ -92,7 +92,7 @@ try {
     } else {
       // (A tool that only reads meets the lock of the keys alone: reading stays free everywhere else.
       // Since 2026-12-14 every tool of another server comes here: lock-paths.mjs, readsOnly, says which only read.)
-      const reason = readsOnly(input) ? keyRefusal(input) :gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
+      const reason = readsOnly(input) ? keyRefusal(input) :gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain, settings) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
       if (reason) out = deny(reason);
     }
   } catch (e) {
