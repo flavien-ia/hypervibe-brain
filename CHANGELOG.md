@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.24.0 (2026-12-18)
+
+- **A guard that waits for your approval no longer stops your commands.** Until now, a guard of your brain that had changed, that came with your brain and was never approved on this computer, or that was approved without your gesture, refused everything it watches while it waited, and most guards watch every command of the terminal: one guard waiting stopped every command, in every conversation. Now the version you approved keeps running in its place, from a copy kept on your computer, and the new one waits for your approval. A guard never approved on this computer does not run and blocks nothing. No version you did not approve ever runs: a copy is used only when it is, to the byte, what you approved.
+- **You see what runs meanwhile.** The card of a guard in the live view has a line "What runs", and the question that asks for your approval says what runs until you give it.
+- **The AI cannot touch what your guards rely on.** The copies of your approved guards, and any file of your brain a guard uses outside its own folder, are closed to the AI, as your guards already were.
+- **The live view.** The Refresh of a tool's card is now a small icon beside its name. The ring of your harnesses, ticked from your last visit, no longer stays empty when the view opens right after an update.
+- **Less at the opening of each conversation.** The plugin no longer checks Node there: its start skill checks it and installs it when needed.
+- To update: `/brain:update-brain`, or upload the new zip.
+
 ## 0.23.1 (2026-12-15)
 
 - **Three ways around the locks are closed.** A tool that sends a file of your computer elsewhere (publishing a page, uploading a file to a browser) was not looked at, and could have taken a key of your live view out of the computer: every tool of another server is now looked at, and the ones that only read are left free, opening a file in your editor among them. Lifting a lock or approving a program, written with quotes or a backslash, is now recognised as your own gesture. And the AI can no longer switch off or remove the brain's plugin with `claude plugin disable` or `uninstall`: that stays yours.
