@@ -42,6 +42,14 @@ export const LANGUAGES = ["fr", "en"];
 
 export const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const TOOL_RE = /^[a-z0-9][a-z0-9._-]*$/;
+// Sections a manifest may lack: one written before them is still read, and stays canonical.
+// Knowledge (2026-12-15): absent, the harness has not said what it knows (a warning of the control);
+// present without a row, it has no knowledge of its own.
+const OPTIONAL_SECTIONS = ["knowledge"];
+/** The folder of the knowledge of a harness, at its root, apart from its skills. */
+export const KNOWLEDGE_ROOT = "knowledge";
+/** The entry sheet of a topic, when none is given: knowledge/<topic>/<topic>.md. */
+export const defaultEntry = (topic) => `${KNOWLEDGE_ROOT}/${topic}/${topic}.md`;
 
 const LABELS = {
   fr: {
@@ -52,18 +60,22 @@ const LABELS = {
     sections: {
       identity: "Identité",
       tools: "Outils",
+      knowledge: "Connaissances",
       forbidden: "Interdits",
     },
     intros: {
       identity: "L'identifiant est aussi le nom du plugin.",
       tools:
         "Les outils que le harnais touche, le droit qu'il se donne sur chacun et par où il passe. Un outil en lecture n'est jamais écrit : les hôtes et les commandes gardés sont ce que le garde-fou du plafond surveille. Un accès par le coffre nomme son item, jamais sa valeur.",
+      knowledge:
+        "Ce que le harnais sait de son métier, rangé dans son dossier knowledge et lu au besoin. Un thème par ligne : sa fiche d'entrée et quand la lire. Sans ligne : le harnais n'a pas de connaissance propre.",
       forbidden: "Ce que le harnais ne fait jamais, même si un accès le permettait. Chaque ligne a son garde-fou.",
     },
     kv: ["Champ", "Valeur"],
     fields: { identity: { id: "Identifiant", name: "Nom", language: "Langue" } },
     headers: {
       tools: ["Outil", "Droit", "Voie", "Accès", "Item du coffre", "Hôtes gardés", "Commandes gardées"],
+      knowledge: ["Thème", "Fiche d'entrée", "Quand la lire"],
       forbidden: ["Interdit", "Hook", "Cible", "Motif", "Réponse"],
     },
   },
@@ -75,24 +87,28 @@ const LABELS = {
     sections: {
       identity: "Identity",
       tools: "Tools",
+      knowledge: "Knowledge",
       forbidden: "Forbidden",
     },
     intros: {
       identity: "The identifier is also the plugin name.",
       tools:
         "The tools the harness touches, the right it gives itself on each and the way it goes through. A read-only tool is never written: guarded hosts and commands are what the ceiling guard watches. An access through the vault names its item, never its value.",
+      knowledge:
+        "What the harness knows of its job, kept in its knowledge folder and read when needed. One topic per row: its entry sheet and when to read it. No row: the harness has no knowledge of its own.",
       forbidden: "What the harness never does, even if an access allowed it. Each row has its guard.",
     },
     kv: ["Field", "Value"],
     fields: { identity: { id: "Identifier", name: "Name", language: "Language" } },
     headers: {
       tools: ["Tool", "Right", "Way", "Access", "Vault item", "Guarded hosts", "Guarded commands"],
+      knowledge: ["Topic", "Entry sheet", "When to read it"],
       forbidden: ["Forbidden", "Hook", "Target", "Pattern", "Response"],
     },
   },
 };
 
-const SECTION_ORDER = ["identity", "tools", "forbidden"];
+const SECTION_ORDER = ["identity", "tools", "knowledge", "forbidden"];
 /** The row of the identity an older manifest still holds, the same word in both languages: read, never written. */
 const LEGACY_VERSION_LABEL = "Version";
 // The headings only a manifest of the Harness Creator Enterprise has: such a manifest is not this Creator's.
@@ -111,6 +127,7 @@ export function emptyManifest({ id = "", name = "", language = "fr" } = {}) {
   return {
     identity: { id, name, language },
     tools: [],
+    knowledge: [],
     forbidden: [],
   };
 }
@@ -194,6 +211,8 @@ export function render(m, { legacyVersion = null } = {}) {
       m.tools.map((t) => [cellText(t.id), cellText(t.right), cellText(t.way), cellText(t.access), cellText(t.item), cellList(t.hosts), cellList(t.commands)]),
     ),
   );
+  // Written only when the harness has said what it knows, even that it knows nothing of its own.
+  if (Array.isArray(m.knowledge)) section("knowledge", table(L.headers.knowledge, m.knowledge.map((k) => [cellText(k.topic), cellText(k.entry), cellText(k.when)])));
   section(
     "forbidden",
     table(
@@ -250,7 +269,7 @@ export function parse(text) {
     if (current && line.trim().startsWith("|")) sections[current].push(splitRow(line));
   }
   for (const key of SECTION_ORDER) {
-    if (!sections[key]) throw new ManifestError("M01", `Section manquante : « ${L.sections[key]} ».`);
+    if (!sections[key] && !OPTIONAL_SECTIONS.includes(key)) throw new ManifestError("M01", `Section manquante : « ${L.sections[key]} ».`);
   }
   const rowsOf = (key, headers) => {
     const rows = sections[key];
@@ -304,6 +323,7 @@ export function parse(text) {
       hosts: readList(hosts),
       commands: readList(commands),
     })),
+    knowledge: sections.knowledge ? rowsOf("knowledge", L.headers.knowledge).map(([topic, entry, when]) => ({ topic: readCell(topic), entry: readCell(entry), when: readCell(when) })) : null,
     forbidden: rowsOf("forbidden", L.headers.forbidden).map(([text, hook, target, pattern, response]) => ({
       text: readCell(text),
       hook: readCell(hook),
@@ -341,6 +361,18 @@ export function validateModel(m) {
   }
   const ids = m.tools.map((x) => x.id);
   for (const d of new Set(ids.filter((x, k) => ids.indexOf(x) !== k))) err("M03", `Outil « ${d} » en double.`);
+  if (Array.isArray(m.knowledge)) {
+    for (const k of m.knowledge) {
+      if (!ID_RE.test(k.topic)) err("M02", `Thème « ${k.topic} » : minuscules, chiffres et tirets.`);
+      const prefix = `${KNOWLEDGE_ROOT}/${k.topic}/`;
+      if (!k.entry.startsWith(prefix) || !k.entry.endsWith(".md") || k.entry.split("/").some((s) => s === ".." || s === "." || s === "")) {
+        err("M02", `Thème « ${k.topic} » : la fiche d'entrée est un fichier .md de son dossier, ${prefix}.`);
+      }
+      if (!k.when) err("M02", `Thème « ${k.topic} » : dire quand la lire.`);
+    }
+    const topics = m.knowledge.map((k) => k.topic);
+    for (const d of new Set(topics.filter((x, k) => topics.indexOf(x) !== k))) err("M03", `Thème « ${d} » en double.`);
+  }
   const texts = m.forbidden.map((x) => x.text);
   for (const x of m.forbidden) {
     if (!x.text) err("M02", "Un interdit sans texte.");

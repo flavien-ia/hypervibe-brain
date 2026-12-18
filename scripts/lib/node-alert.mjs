@@ -1,21 +1,23 @@
-// node-alert.mjs - The one guard that cannot be written in Node: the one that says
-// Node is missing.
+// node-alert.mjs - The line that said Node is missing, now taken away from the harnesses; and the
+// ending that keeps a guard from refusing everything when Node is missing.
 //
-// Every guard of the Creator and of a harness is a Node script. Without Node (or with
-// a Node older than 18) the guards cannot start, and a guard that cannot start lets the
-// action through: tried on 2026-12-04, a forbidden command ran, and Claude was told
-// nothing. So one hook, at the opening of a conversation, is a plain shell line: it stays
-// silent when Node answers, and otherwise prints a message Claude reads before its first
-// answer. The same line in the Creator, in the template and in every harness, but for the folder
-// of the start skill, which carries the name of the plugin (`start-<id>`, in the Creator as in a
-// harness; `start` in a harness born before 2026-12-10): every function here takes that folder.
-// This file is the only place the line is written, check.mjs looks for it and scaffold.mjs brings
-// it to the harnesses born before it.
+// Until 2026-12-16 every harness carried, at the opening of each conversation, a plain shell line
+// that stayed silent when Node answered and otherwise told Claude to offer to install it. A plugin
+// installed is active in every conversation: that line ran at the start of every session, on every
+// computer, for nothing almost always. Decision of Flavien of 2026-12-16 (brain: « Le Harness
+// Creator ne pose plus le hook de début de session qui vérifie Node »): the harnesses no longer
+// carry it. Node is checked, and installed, by the start skill of each harness (start-<id>, its
+// NODE.md); without Node the scripts of the skills fail where it shows. The Creator took the line
+// out of its own hooks.json the same day, for the same reason: its start skill installs Node.
+//
+// What stays here: how to recognise that line in a harness born before, so that the control says it
+// and scaffold.mjs refresh takes it away, the harness's other hooks kept as they are.
 
 /** How the line is recognised in a hooks.json, whatever its version. */
 export const NODE_ALERT_MARK = /skills\/start(?:-[a-z0-9-]+)?\/NODE\.md/;
 
 // No double quote, no backquote, and no dollar but the plugin folder's: it sits inside a shell string.
+// Kept to recognise the line in a harness born before, and for the benches.
 export const nodeAlertMessage = (start) =>
   "Node is missing on this computer, or older than version 18, or this conversation does not see it. " +
   "The guards of this plugin cannot run: nothing checks the actions of this conversation, and its scripts fail. " +
@@ -25,27 +27,26 @@ export const nodeAlertMessage = (start) =>
   "/NODE.md: " +
   "it also says what to do when this computer refuses the installation (the person asks their IT team, with a message ready to send).";
 
-/** The shell line: silent with Node 18 or later, the message otherwise. */
+/** The shell line, as it was written: silent with Node 18 or later, the message otherwise. */
 export const nodeAlertCommand = (start) => `node -e 'process.exit(parseInt(process.versions.node)<18?1:0)' 2>/dev/null || echo "${nodeAlertMessage(start)}"`;
 
 const isAlert = (h) => typeof h?.command === "string" && NODE_ALERT_MARK.test(h.command) && h.command.includes("|| echo");
 
-/** True when this hooks.json carries the line, word for word, for this folder of the start skill. */
-export function hasNodeAlert(hooksJson, start) {
+/** True when this hooks.json still carries the line, whatever its version and its folder. */
+export function hasNodeAlert(hooksJson) {
   const groups = hooksJson?.hooks?.SessionStart;
-  return Array.isArray(groups) && groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => h?.type === "command" && h.command === nodeAlertCommand(start)));
+  return Array.isArray(groups) && groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some(isAlert));
 }
 
 /**
- * The same hooks.json with the line at the opening of a conversation: an older version
- * of the line is replaced, every other hook is kept as it is. Returns { json, changed }.
+ * The same hooks.json without the line: every other hook is kept as it is, a group left empty
+ * goes, and so does SessionStart when nothing is left in it. Returns { json, changed }.
  */
-export function withNodeAlert(hooksJson, start) {
-  if (hasNodeAlert(hooksJson, start)) return { json: hooksJson, changed: false };
-  const json = JSON.parse(JSON.stringify(hooksJson ?? {}));
-  if (!json.hooks || typeof json.hooks !== "object" || Array.isArray(json.hooks)) json.hooks = {};
+export function withoutNodeAlert(hooksJson) {
+  if (!hasNodeAlert(hooksJson)) return { json: hooksJson, changed: false };
+  const json = JSON.parse(JSON.stringify(hooksJson));
   const kept = [];
-  for (const g of Array.isArray(json.hooks.SessionStart) ? json.hooks.SessionStart : []) {
+  for (const g of json.hooks.SessionStart) {
     if (!Array.isArray(g?.hooks)) {
       kept.push(g);
       continue;
@@ -53,9 +54,8 @@ export function withNodeAlert(hooksJson, start) {
     const rest = g.hooks.filter((h) => !isAlert(h));
     if (rest.length) kept.push({ ...g, hooks: rest });
   }
-  const entry = { hooks: [{ type: "command", command: nodeAlertCommand(start), timeout: 10 }] };
-  // SessionStart first, as in the template: it is the first thing that runs.
-  json.hooks = { SessionStart: [entry, ...kept], ...Object.fromEntries(Object.entries(json.hooks).filter(([k]) => k !== "SessionStart")) };
+  if (kept.length) json.hooks.SessionStart = kept;
+  else delete json.hooks.SessionStart;
   return { json, changed: true };
 }
 

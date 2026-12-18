@@ -167,7 +167,8 @@ export function addUseRules(text) {
 export const NAMED_SKILLS = ["start", "update"];
 
 /** The longest identifier of a harness: `update-<id>`, the longest of the two names, holds in a skill name. */
-export const MAX_ID = MAX_NAME - Math.max(...NAMED_SKILLS.map((role) => role.length + 1));
+// `knowledge-<id>`, the skill the Creator writes when the harness declares a topic of knowledge, is the longest (2026-12-15).
+export const MAX_ID = MAX_NAME - Math.max(...[...NAMED_SKILLS, "knowledge"].map((role) => role.length + 1));
 
 /** The name of a common skill in the harness of this identifier: `<role>-<id>` for the two that carry it, the role itself for any other. */
 export const commonSkillName = (role, id) => (id && NAMED_SKILLS.includes(role) ? `${role}-${id}` : role);

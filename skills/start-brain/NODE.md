@@ -2,8 +2,6 @@
 
 Every script and every guard of the Harness Creator and of a harness runs on Node (version 18 or later). Without it the scripts fail, and the guards do not run at all: a guard that cannot start lets the action through. So Node is installed as soon as it is found missing, **without asking the person**: say in one sentence what is happening, in their language ("Node, a small program this needs to work, is missing on your computer: I am installing it, it takes a minute or two"), then do it. The same file serves the Creator and every harness it builds: it is copied into the harness as it is.
 
-One case differs: when the warning shown at the opening of a conversation sent you here, the person did not launch anything. You told them Node was missing and offered to install it; they have just said yes. Go on from step 2.
-
 ## 1. Check
 
 ```bash
