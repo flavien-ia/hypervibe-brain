@@ -4,9 +4,8 @@
 // Until 2026-12-16 every harness carried, at the opening of each conversation, a plain shell line
 // that stayed silent when Node answered and otherwise told Claude to offer to install it. A plugin
 // installed is active in every conversation: that line ran at the start of every session, on every
-// computer, for nothing almost always. Decision of Flavien of 2026-12-16 (brain: « Le Harness
-// Creator ne pose plus le hook de début de session qui vérifie Node »): the harnesses no longer
-// carry it. Node is checked, and installed, by the start skill of each harness (start-<id>, its
+// computer, for nothing almost always. Decision of its author of 2026-12-16: the harnesses no
+// longer carry it. Node is checked, and installed, by the start skill of each harness (start-<id>, its
 // NODE.md); without Node the scripts of the skills fail where it shows. The Creator took the line
 // out of its own hooks.json the same day, for the same reason: its start skill installs Node.
 //
