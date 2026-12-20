@@ -347,7 +347,35 @@ function groupedSave(wrote) {
  * written only when the mail left, or when the letter's channel keeps alerts
  * on this computer by design (no channel, the connector). A mail that failed
  * is tried again at the judge's next failure, an hour later at the earliest.
+ *
+ * SAME CAUSE, ONE MAIL (2026-12-20). The judges share what they fail on most
+ * often: the plan's limit, the token, the network, the claude program. On
+ * 2026-12-19 the weekly limit stopped two judges an hour apart, and the person
+ * received two mails telling the same thing. Now:
+ *   - the alert notes its cause on the judge ("alertedCause");
+ *   - a judge that fails for a cause the judges share, while another judge's
+ *     alert for that cause is less than a day old, sends nothing: it is noted
+ *     as covered ("alertedWith": that judge), in its state, in alert.json and
+ *     in the log;
+ *   - judges already down for that same cause when an alert leaves are named
+ *     in it, and noted as covered by it.
+ * A cause of its own (instructions that cannot be read, an error nobody has
+ * seen) keeps its own alert, judge by judge.
  */
+const SHARED_CAUSES = new Set(["limit", "token", "no-token", "no-claude", "network"]);
+/** The other live judges' states, read as they are. @param {string} name @returns {{ name: string, file: string, st: any }[]} */
+function otherJudges(name) {
+  const out = [];
+  for (const s of liveSources()) {
+    if (s.name === name) continue;
+    const file = join(SOURCES(), s.name, "state.json");
+    const read = readJsonFile(file, {});
+    if (read.unreadable || !read.value || typeof read.value !== "object") continue;
+    out.push({ name: s.name, file, st: read.value });
+  }
+  return out;
+}
+const alertedLately = (st) => Date.now() - (Date.parse(st?.alertedAt ?? "") || 0) < ALERT_AGAIN_MS;
 const NETWORK_ALERT_AFTER_MS = 3600_000;
 /** @type {Map<string, number>} when an alert of each judge last failed to leave */
 const alertTried = new Map();
@@ -368,12 +396,30 @@ function alertJudge(name, error) {
   if (judgeErrorClass(error || st.lastError) === "network" && Date.now() - (Date.parse(st.failingSince ?? "") || Date.now()) < NETWORK_ALERT_AFTER_MS) return;
   const left = pileSize(name);
   const problem = String(error || st.lastError || "").slice(0, 300);
+  const cause = judgeErrorClass(problem);
+  const shared = SHARED_CAUSES.has(cause);
+  const others = shared ? otherJudges(name) : [];
+  // Covered by another judge's alert for the same cause, less than a day old: nothing leaves.
+  const cover = others.find((o) => o.st.alertedCause === cause && alertedLately(o.st));
+  if (cover) {
+    try {
+      spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "letter.mjs"), "alert"], { input: JSON.stringify({ judge: { name, error: problem, failures, waiting: left, since: st.failingSince ?? st.lastRun ?? null }, covered: cover.name }), encoding: "utf8", windowsHide: true, timeout: 60_000 });
+    } catch {
+      // the record on this computer only; the state below says it either way
+    }
+    writeJson(f, { ...st, alertedAt: new Date().toISOString(), alertedCause: cause, alertedWith: cover.name });
+    logEvent({ act: "signal", who: `source:${name}`, what: "alert", failures, waiting: left, error: problem, sent: false, with: cover.name });
+    log(`${name}: ${failures} failures in a row, ${left} item(s) waiting; no mail of its own, same cause as ${cover.name}, whose alert already said it`);
+    return;
+  }
+  // Judges already down for this same cause, not told of yet: named in this alert.
+  const along = others.filter((o) => (Number(o.st.failures) || 0) >= 2 && !alertedLately(o.st) && judgeErrorClass(o.st.lastError) === cause);
   let sent = false;
   // Given: the mail left, or the channel keeps alerts on this computer by design.
   let given = false;
   let said = "";
   try {
-    const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "letter.mjs"), "alert"], { input: JSON.stringify({ judge: { name, error: problem, failures, waiting: left, since: st.failingSince ?? st.lastRun ?? null } }), encoding: "utf8", windowsHide: true, timeout: 2 * 60_000 });
+    const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "letter.mjs"), "alert"], { input: JSON.stringify({ judge: { name, error: problem, failures, waiting: left, since: st.failingSince ?? st.lastRun ?? null, ...(along.length ? { with: along.map((o) => ({ name: o.name, waiting: pileSize(o.name) })) } : {}) } }), encoding: "utf8", windowsHide: true, timeout: 2 * 60_000 });
     let a = {};
     try {
       a = JSON.parse(String(r.stdout ?? "").trim().split("\n").pop() || "{}");
@@ -387,10 +433,13 @@ function alertJudge(name, error) {
   } catch (e) {
     said = `NOT sent: ${e.message}`;
   }
-  if (given) writeJson(f, { ...st, alertedAt: new Date().toISOString() });
-  else alertTried.set(name, Date.now());
+  if (given) {
+    const at = new Date().toISOString();
+    writeJson(f, { ...st, alertedAt: at, alertedCause: cause });
+    for (const o of along) writeJson(o.file, { ...o.st, alertedAt: at, alertedCause: cause, alertedWith: name });
+  } else alertTried.set(name, Date.now());
   logEvent({ act: "signal", who: `source:${name}`, what: "alert", failures, waiting: left, error: problem, sent });
-  log(`${name}: ${failures} failures in a row, ${left} item(s) waiting; alert ${said}`);
+  log(`${name}: ${failures} failures in a row, ${left} item(s) waiting; alert ${said}${along.length ? `, naming also ${along.map((o) => o.name).join(", ")} (same cause)` : ""}`);
 }
 
 /**

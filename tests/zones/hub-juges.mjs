@@ -415,7 +415,29 @@ try {
     node("judge.mjs", ["now", "panne"]);
     h = hub(failing);
     check("the next failure tries again, and an alert kept on this computer by design is noted as given", state("panne").failures === 3 && Boolean(state("panne").alertedAt), `${JSON.stringify(h)} ${JSON.stringify(state("panne"))}`);
+    check("the alert notes its cause, for the judges that fail later for the same one", state("panne").alertedCause === "token", JSON.stringify(state("panne")));
+
+    // SAME CAUSE, ONE MAIL (2026-12-20). Two judges down for the plan's limit sent two mails, an hour apart.
+    judge("panne2");
+    toPile("panne2", ["test:panne2-1"]);
+    setState("panne2", { lastRun: ago(2), lastError: "exit 1: OAuth token has expired", failures: 1, failingSince: ago(5) });
+    h = hub(failing);
+    check("a second judge down for the same cause the same day sends no mail of its own: it is covered by the first", state("panne2").failures === 2 && Boolean(state("panne2").alertedAt) && state("panne2").alertedWith === "panne" && /panne2: .*same cause as panne/.test(hubLog()), `${JSON.stringify(state("panne2"))} ${hubLog().split("\n").filter((l) => /panne2/.test(l)).join(" | ")}`);
+    const kept2 = readJ(join(HB, "alert.json"), {});
+    check("and the alert kept on this computer still names it, with the judge whose alert covers it", (kept2.judges ?? []).some((j) => j.judge === "panne2" && j.with === "panne"), JSON.stringify(kept2.judges));
+    // A cause of its own (an error nobody has seen), the others paused: its own alert.
     patch("panne", { paused: true });
+    patch("panne2", { paused: true });
+    judge("autre");
+    toPile("autre", ["test:autre-1"]);
+    setState("autre", { lastRun: ago(2), lastError: "exit 1: something nobody has seen", failures: 1, failingSince: ago(5) });
+    h = hub({ ...failing, FAUX_CLAUDE_SAYS: "something nobody has seen" });
+    check("a judge down for a cause of its own (an error nobody has seen) still has its own alert", state("autre").failures === 2 && Boolean(state("autre").alertedAt) && state("autre").alertedCause === "other" && !state("autre").alertedWith, JSON.stringify(state("autre")));
+    // Judges already down for the same cause when the alert leaves are named in it: one mail, every judge.
+    r = node("letter.mjs", ["alert", "--dry"], { input: JSON.stringify({ judge: { name: "conversations", error: "exit 1: You've hit your weekly limit", failures: 2, waiting: 2, since: ago(1), with: [{ name: "jugement", waiting: 3 }] } }) });
+    const both = json(r.out);
+    check("one mail for two judges down for the same cause names both, in its subject and its text, with all that waits", r.ok && /conversations/.test(both.subject ?? "") && /jugement/.test(both.subject ?? "") && /jugement/.test(both.text ?? "") && /5 /.test(both.text ?? "") && /same cause|même cause/.test(both.text ?? ""), r.out.slice(0, 900));
+    patch("autre", { paused: true });
   }
 
   // ------------------------------------------- git that fails, settings that break

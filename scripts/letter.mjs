@@ -86,6 +86,11 @@ const WORDS = {
     and: " et ",
     judgeSubject: (name, judge) => `Brain de ${name} : le juge « ${judge} » est en panne`,
     judgeTitle: (judge) => `Le juge « ${judge} » est en panne`,
+    judgesSubject: (name, judges) => `Brain de ${name} : les juges ${judges} sont en panne`,
+    judgesTitle: (judges) => `Les juges ${judges} sont en panne`,
+    judgesAlong: (judges, n) => `${n > 1 ? `Les juges ${judges} se sont arrêtés` : `Le juge ${judges} s'est arrêté`} pour la même cause.`,
+    judgesWaiting: (w) => `Rien n'est perdu. ${w === 0 ? "Leurs piles sont vides pour l'instant, et ce qui arrivera les attendra" : w === 1 ? "1 élément les attend dans leurs piles et ils le liront une fois réparés" : `${w} éléments les attendent dans leurs piles et ils les liront une fois réparés`}. En attendant, ils réessaient toutes les heures.`,
+    judgeShared: "Les autres juges de votre brain en dépendent aussi : si l'un d'eux s'arrête pour la même cause dans la journée, ce mail vaut pour lui, et vous n'en recevrez pas d'autre.",
     judgeWhat: { conversations: " (celui qui lit vos conversations avec Claude)", documents: " (celui qui lit les documents de vos dossiers suivis)" },
     judgeIntro: (judge, what, since, n) => `Le juge « ${judge} »${what} n'arrive plus à travailler${since ? ` depuis ${since}` : ""}. Ses ${n} derniers passages ont échoué.`,
     judgeWaiting: (w) => `Rien n'est perdu. ${w === 0 ? "Sa pile est vide pour l'instant, et ce qui arrivera l'attendra" : w === 1 ? "1 élément l'attend dans sa pile et il le lira une fois réparé" : `${w} éléments l'attendent dans sa pile et il les lira une fois réparé`}. En attendant, il réessaie toutes les heures.`,
@@ -142,6 +147,11 @@ const WORDS = {
     and: " and ",
     judgeSubject: (name, judge) => `${name}'s brain: the judge "${judge}" is down`,
     judgeTitle: (judge) => `The judge "${judge}" is down`,
+    judgesSubject: (name, judges) => `${name}'s brain: the judges ${judges} are down`,
+    judgesTitle: (judges) => `The judges ${judges} are down`,
+    judgesAlong: (judges, n) => `${n > 1 ? `The judges ${judges} stopped` : `The judge ${judges} stopped`} for the same cause.`,
+    judgesWaiting: (w) => `Nothing is lost. ${w === 0 ? "Their piles are empty for now, and what comes will wait for them" : w === 1 ? "1 item waits in their piles, and they will read it once mended" : `${w} items wait in their piles, and they will read them once mended`}. Meanwhile, they try again every hour.`,
+    judgeShared: "The other judges of your brain depend on it too: if one of them stops for the same cause within the day, this mail stands for it, and you will not receive another.",
     judgeWhat: { conversations: " (the one that reads your conversations with Claude)", documents: " (the one that reads the documents of your watched folders)" },
     judgeIntro: (judge, what, since, n) => `The judge "${judge}"${what} has not been able to work${since ? ` since ${since}` : ""}. Its last ${n} runs failed.`,
     judgeWaiting: (w) => `Nothing is lost. ${w === 0 ? "Its pile is empty for now, and what arrives will wait for it" : w === 1 ? "1 item waits in its pile and it will read it once repaired" : `${w} items wait in its pile and it will read them once repaired`}. Meanwhile it tries again every hour.`,
@@ -428,6 +438,9 @@ if (command === "setup") {
   let failed = [];
   let vaultLocked = false;
   let judge = null;
+  // A judge whose alert another judge's covers (2026-12-20, hub.mjs "same cause, one mail"):
+  // kept on this computer, never sent.
+  let covered = null;
   // Or, from the hub (2026-11-21): this computer's settings, there and
   // unreadable ("settings" on stdin: { error, file }). The hub then runs
   // nothing at all; said once, in words of its own.
@@ -437,6 +450,7 @@ if (command === "setup") {
     failed = input.failed ?? [];
     vaultLocked = input.vaultLocked === true;
     judge = input.judge?.name ? input.judge : null;
+    covered = judge && typeof input.covered === "string" ? input.covered : null;
     settings = !judge && input.settings?.error ? input.settings : null;
   } catch {
     failed = [];
@@ -498,14 +512,21 @@ if (command === "setup") {
   // A judge down: which one, since when, what waits, the likely cause in
   // plain words, the sentence that has it repaired; the raw error last.
   const cause = judge ? judgeErrorClass(judge.error) : null;
+  // The judges already down for the same cause, named in this one mail (hub.mjs "same cause, one mail").
+  const along = judge && Array.isArray(judge.with) ? judge.with.filter((o) => o && typeof o.name === "string").slice(0, 20) : [];
+  const allNames = judge ? namesOf([judge.name, ...along.map((o) => o.name)]) : "";
+  const allWaiting = judge ? (Number(judge.waiting) || 0) + along.reduce((n, o) => n + (Number(o.waiting) || 0), 0) : 0;
+  const shared = ["limit", "token", "no-token", "no-claude", "network"].includes(String(cause));
   const md = judge
     ? [
-        `# ${WORDS.judgeTitle(judge.name)}`,
+        `# ${along.length ? WORDS.judgesTitle(allNames) : WORDS.judgeTitle(judge.name)}`,
         WORDS.judgeIntro(judge.name, WORDS.judgeWhat[judge.name] ?? "", sinceWords(judge.since), Number(judge.failures) || 2),
+        ...(along.length ? [WORDS.judgesAlong(namesOf(along.map((o) => o.name)), along.length)] : []),
         "",
-        WORDS.judgeWaiting(Number(judge.waiting) || 0),
+        along.length ? WORDS.judgesWaiting(allWaiting) : WORDS.judgeWaiting(allWaiting),
         `## ${WORDS.judgeCauseTitle}`,
         WORDS.judgeCause[cause](judge.name),
+        ...(shared ? [WORDS.judgeShared] : []),
         `## ${WORDS.judgeFixTitle}`,
         WORDS.judgeFixSay,
         "",
@@ -541,7 +562,7 @@ if (command === "setup") {
           ...(problems.length ? [...(waiting.length ? [""] : []), `${waiting.length ? "##" : "#"} ${WORDS.alertTitle}`, WORDS.alertIntro(problems.length), ...problems.map((p, i) => `${i + 1}. ${p}`)] : []),
           WORDS.alertFoot(`~/.hypervibe-brain/logs/${logFile}`),
         ].join("\n");
-  const subject = judge ? WORDS.judgeSubject(cfg.name ?? "", judge.name) : settings ? WORDS.settingsSubject(cfg.name ?? "") : waiting.length && !problems.length ? WORDS.approvalSubject(cfg.name ?? "", waiting.length) : WORDS.alertSubject(cfg.name ?? "");
+  const subject = judge ? (along.length ? WORDS.judgesSubject(cfg.name ?? "", allNames) : WORDS.judgeSubject(cfg.name ?? "", judge.name)) : settings ? WORDS.settingsSubject(cfg.name ?? "") : waiting.length && !problems.length ? WORDS.approvalSubject(cfg.name ?? "", waiting.length) : WORDS.alertSubject(cfg.name ?? "");
   const letter = cfg.letter ?? { channel: "none" };
   // Kept on this computer either way, BEFORE sending: status.mjs and the weekly
   // review show it, and a mail that cannot leave (its key in a locked vault)
@@ -553,14 +574,18 @@ if (command === "setup") {
   const alertFile = join(HOME, ".hypervibe-brain", "alert.json");
   const before = readJsonFile(alertFile, null).value;
   const earlier = (Array.isArray(before?.judges) ? before.judges : before?.judge ? [{ judge: before.judge, cause: before.cause ?? null, since: before.since ?? null, waiting: before.waiting ?? 0, date: before.date, sent: before.sent === true }] : [])
-    .filter((j) => j && typeof j.judge === "string" && j.judge !== judge?.name && Date.now() - Date.parse(j.date) < 7 * 86400_000);
+    .filter((j) => j && typeof j.judge === "string" && j.judge !== judge?.name && !along.some((o) => o.name === j.judge) && Date.now() - Date.parse(j.date) < 7 * 86400_000);
   const keep = (sent) => {
     const date = new Date().toISOString();
-    const mine = judge ? { judge: judge.name, cause, since: judge.since ?? null, waiting: Number(judge.waiting) || 0 } : settings ? { settings: true } : {};
-    const judges = [...earlier, ...(judge ? [{ ...mine, date, sent: Boolean(sent) }] : [])];
+    const mine = judge ? { judge: judge.name, cause, since: judge.since ?? null, waiting: Number(judge.waiting) || 0, ...(covered ? { with: covered } : {}) } : settings ? { settings: true } : {};
+    const judges = [...earlier, ...(judge ? [{ ...mine, date, sent: Boolean(sent) }, ...along.map((o) => ({ judge: o.name, cause, waiting: Number(o.waiting) || 0, with: judge.name, date, sent: Boolean(sent) }))] : [])];
     writeFileAtomic(alertFile, `${JSON.stringify({ date, ...mine, problems, ...(waiting.length ? { waiting } : {}), sent: Boolean(sent), ...(judges.length ? { judges } : {}) }, null, 2)}\n`);
   };
   keep(false);
+  if (covered) {
+    out({ ok: true, alert: true, sent: false, covered, channel: (cfg.letter ?? {}).channel ?? "none", subject, ...(cause ? { cause } : {}), problems });
+    process.exit(0);
+  }
   let sent = null;
   try {
     sent = args.includes("--dry") ? null : await deliver(letter, subject, toHtml(md, isoWeek()), md);

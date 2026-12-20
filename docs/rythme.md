@@ -51,6 +51,7 @@ Un juge ne lit que pendant ses heures (`"hours": [7, 23]` par défaut).
 - Un programme qui échoue attend son tic suivant.
 - Un juge qui échoue se repose une heure avant de réessayer, dix minutes si la cause est le réseau.
 - Au deuxième échec de suite, la personne reçoit un mail, une fois par jour au plus. Si la cause est le réseau, le mail ne part qu'après une heure de panne continue : une coupure qui se répare seule ne dérange personne.
+- **Une même cause, un seul mail** (20 décembre 2026). Les juges partagent ce qui les arrête le plus souvent : la limite du forfait Claude, le jeton, le réseau, le programme `claude`. Le 19 décembre, la limite hebdomadaire a arrêté deux juges à une heure d'intervalle, et la personne a reçu deux mails qui disaient la même chose. Désormais, le mail nomme tous les juges déjà arrêtés pour la même cause et dit que les suivants n'en déclencheront pas d'autre. Un juge qui s'arrête ensuite pour cette cause, dans la journée, n'envoie rien : il est noté comme couvert par l'alerte du premier (`alertedWith` dans son état, et dans `alert.json`, que le statut lit). Une cause propre à un juge (ses consignes illisibles, une erreur que le brain ne reconnaît pas) garde son mail à elle.
 - Un coffre fermé n'est pas un échec : la source attend dans une file, et passe au premier battement qui trouve le coffre ouvert.
 
 ## Le coffre fermé met une source en attente
