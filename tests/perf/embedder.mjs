@@ -4,7 +4,8 @@
 //   node tests/perf/embedder.mjs <concepts.json> [--delay <ms>]
 //
 // It prints its port on its first line. GET /count: how many calls it
-// answered, and how many of them were questions (one text).
+// answered, how many of them were questions (one text), and how many
+// questions at most were waiting for their answer at the same time.
 //
 // A text's vector is a stable function of its words. The words of one idea
 // (concepts.json: word => number of its idea, written by brains.mjs) all fall
@@ -27,6 +28,8 @@ const SMALL = new Set("le la de des une pour avec dans sur et qui que au du par 
 
 let calls = 0;
 let questions = 0;
+let waiting = 0;
+let together = 0;
 const vectorOf = (text, dims) => {
   const v = new Array(dims).fill(0);
   for (const w of String(text).toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "").match(/[a-z0-9]+/g) ?? []) {
@@ -44,7 +47,7 @@ const vectorOf = (text, dims) => {
 
 const server = createServer((req, res) => {
   if (req.method === "GET") {
-    res.end(JSON.stringify({ calls, questions }));
+    res.end(JSON.stringify({ calls, questions, together }));
     return;
   }
   let body = "";
@@ -54,7 +57,9 @@ const server = createServer((req, res) => {
     const { input, dimensions } = JSON.parse(body);
     const one = input.length === 1;
     if (one) questions++;
+    if (one) together = Math.max(together, ++waiting);
     const answer = () => {
+      if (one) waiting--;
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ data: input.map((t, index) => ({ index, embedding: vectorOf(t, dimensions) })) }));
     };

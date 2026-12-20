@@ -140,12 +140,28 @@ async function runHere(name, args) {
   return answerHere(name, args ?? {}, { who: { client, conv: bg ?? String(process.pid), background: Boolean(bg) }, resident: true });
 }
 
-// One question at a time: two refreshes of the index in parallel would race.
+// Two refreshes of the index in parallel would race. Answered here, the questions run side by
+// side and only the refresh is taken in turn (tool.mjs, 2026-12-20); sent to a program started
+// for each, they still go one at a time.
 let queue = Promise.resolve();
 function call(name, args) {
-  const p = queue.then(() => (resident() ? runHere(name, args) : runTool(name, args)));
+  if (resident()) return runHere(name, args);
+  const p = queue.then(() => runTool(name, args));
   queue = p.catch(() => {});
   return p;
+}
+
+// READY BEFORE THE FIRST QUESTION (2026-12-20). The first question of a conversation paid for
+// what the server had not done yet: the look at the whole vault (half a second for ten thousand
+// notes) and, for a search by meaning with the key in a vault, the reading of that key (seconds,
+// the whole server held meanwhile). Both are done as the server starts, once the handshake is
+// answered; a question that comes meanwhile waits for the same work, never for a second one.
+// HVBRAIN_WARM=off: nothing before the first question, as before.
+function warm() {
+  if (process.env.HVBRAIN_WARM === "off" || !resident()) return;
+  setTimeout(() => {
+    import("./tool.mjs").then((t) => t.warmUp()).catch(() => {});
+  }, 10);
 }
 
 if (process.argv.includes("--self-test")) {
@@ -208,6 +224,7 @@ if (process.argv.includes("--self-test")) {
       send({ id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities, serverInfo: { name: "brain", version: "1.0.0" }, instructions } });
       const fixed = instructions.length + JSON.stringify(toolsNow()).length;
       logUsage({ tool: "(connection)", what: "instructions and tool descriptions", in: 0, out: fixed, tokIn: tokens(fixed), tokOut: 0, ms: 0, ok: true });
+      warm();
     } else if (method === "ping") send({ id, result: {} });
     else if (method === "tools/list") send({ id, result: { tools: toolsNow() } });
     else if (method === "prompts/list") {

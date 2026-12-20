@@ -28,7 +28,7 @@ const words = () => {
 };
 const say = (kind, v, voc = words()) => voc?.[kind]?.[v] ?? v;
 const sayKeys = (kind, o) => Object.fromEntries(Object.entries(o).map(([k, n]) => [say(kind, k), n]));
-import { embed, embeddingsAvailable } from "./embeddings.mjs";
+import { embed, embeddingsAvailable, keySettled } from "./embeddings.mjs";
 import { cutBody, ftsAny, ftsQuery, fuse, nearest as nearestRows, pickKnown, pickLeads, snippet, weighted } from "./pure.mjs";
 import { readWeights } from "./weights.mjs";
 import { readFileSync, statSync } from "node:fs";
@@ -410,7 +410,7 @@ export function resolveFilters(db, { type, domain, nature } = {}) {
  * for it otherwise.
  */
 // (`includePrivate`, of before, is accepted and changes nothing: see the top.)
-export async function search(db, q, { semantic = false, by, limit = 10, type, domain, nature, everything = false, entries = true, vector = null, timeout, where: fieldFilters, show, budget } = {}) {
+export async function search(db, q, { semantic = false, by, limit = 10, type, domain, nature, everything = false, entries = true, vector = null, timeout, where: fieldFilters, show, budget, how = null } = {}) {
   limit = bounded(limit, 10, 50);
   const voc = words();
   // A filter in another word than the brain's (lecon for lesson): taken as the brain's.
@@ -419,10 +419,22 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   // meaning only when asked. `semantic` is the former way of asking meaning.
   loadEnv();
   let mode = BY.includes(by) ? by : semantic ? "meaning" : "both";
-  Object.assign(lastSearch, { by: mode, cached: null, note: null, query: q, qv: null });
+  // HOW THIS SEARCH WENT, FOR THE CALL THAT ASKED IT (2026-12-20). A server that stays up now
+  // answers several questions side by side: each search keeps its own account (`how`, given by
+  // its caller), and `lastSearch` is the latest one, whole, never a mix of two.
+  const mine = { by: mode, cached: null, note: null, query: q, qv: null };
+  const mark = (o = {}) => {
+    Object.assign(mine, o);
+    Object.assign(lastSearch, mine);
+    if (how) Object.assign(how, mine);
+  };
+  mark();
+  // (A server that is asking the vault for the key as it starts: this search waits for that reading.)
+  if (mode !== "words" && !vector) await keySettled();
   if (mode !== "words" && !vector && !embeddingsAvailable()) {
     if (mode === "meaning") throw new Error("search by meaning needs an embeddings key in the brain's .env (see the brain's CLAUDE.md)");
-    mode = lastSearch.by = "words";
+    mode = "words";
+    mark({ by: "words" });
   }
   // The catalogue answers too, unless the question is about notes only.
   const hasFieldFilters = fieldFilters && typeof fieldFilters === "object" && Object.keys(fieldFilters).length > 0;
@@ -491,14 +503,13 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
     try {
       const r = await queryVector(q, { timeout });
       qv = r.v;
-      lastSearch.cached = r.cached;
+      mark({ cached: r.cached });
     } catch (e) {
       if (mode === "meaning") throw e;
-      lastSearch.by = "words";
-      lastSearch.note = `meaning left out: ${String(e.message).slice(0, 120)}`;
+      mark({ by: "words", note: `meaning left out: ${String(e.message).slice(0, 120)}` });
     }
   }
-  if (mode !== "words") lastSearch.qv = qv;
+  if (mode !== "words") mark({ qv });
 
   // Every word must appear: in words-only mode, every word the question has;
   // in hybrid search, every MEANINGFUL word (the small ones would only narrow

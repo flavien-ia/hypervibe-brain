@@ -229,6 +229,128 @@ try {
     return JSON.stringify(tool("brain_search", { query: "stegosaurus", words: true }).map((x) => x.slug)) === '["fill-6"]';
   })());
 
+  // ---------------------------------------------------------------- F
+  section("F. Several questions at once, a server ready before the first one");
+  {
+    // An API that takes its time (a real one takes a few hundred milliseconds a question).
+    const slow = spawn("node", [join(HERE, "..", "perf", "embedder.mjs"), "", "--delay", "600"], { windowsHide: true });
+    const slowPort = await new Promise((res) => slow.stdout.once("data", (d) => res(Number(String(d).trim()))));
+    try {
+      const p = stay(
+        `await ask("brain_stats", {});
+         const raw = (name, args) => answer(name, args, { resident: true });
+         const all = await Promise.all([raw("brain_search", { query: "membrane kinase one" }), raw("brain_search", { query: "filler", words: true }), raw("brain_search", { query: "membrane kinase two" }), raw("brain_get", { slug: "ada-king" }), raw("brain_search", { query: "membrane kinase three" })]);
+         out.ok = all.every((r) => r.ok); out.by = all.map((r) => r.how?.by ?? null); out.title = all[3].result?.title;
+         out.together = (await (await fetch("http://127.0.0.1:${slowPort}/count")).json()).together;`,
+        { env: { EMBEDDINGS_BASE_URL: `http://127.0.0.1:${slowPort}/v1` } },
+      );
+      check("three searches by meaning sent at once wait for the API together, not one after the other", p?.ok === true && p.together === 3, JSON.stringify(p));
+      check("each answer says how its own search went, and a note read meanwhile is the right one", JSON.stringify(p?.by) === '["both","words","both",null,"both"]' && p?.title === "Ada King", JSON.stringify(p));
+    } finally {
+      slow.kill();
+    }
+
+    let w2 = stay(`
+      const t = await import(${JSON.stringify(U("tool.mjs"))});
+      await t.warmUp(); out.afterWarm = b.looks.walks; out.watching = b.looks.watching;
+      await ask("brain_search", { query: "filler", words: true }); out.afterCall = b.looks.walks;
+    `);
+    check("warmed as it starts, a server has looked at the vault once, and its first question does not look again", w2?.afterWarm === 1 && w2.afterCall === 1 && w2.watching === true, JSON.stringify(w2));
+
+    // A vault that holds the key and takes its time to give it (a real one takes seconds).
+    const HV = join(BASE, "hv-plugin");
+    const LOG = join(BASE, "vault-runs.log");
+    mkdirSync(join(HV, "scripts", "vault"), { recursive: true });
+    mkdirSync(join(HOME, ".claude", "plugins"), { recursive: true });
+    writeFileSync(join(HV, "scripts", "vault", "vault.mjs"), `import { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(LOG)}, "start " + Date.now() + "\\n");\nsetTimeout(() => { appendFileSync(${JSON.stringify(LOG)}, "end " + Date.now() + "\\n"); console.log("key-from-the-vault"); }, 2500);\n`, "utf8");
+    writeFileSync(join(HOME, ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "hypervibe@a-market": [{ installPath: HV }] } }), "utf8");
+    const runs = () => {
+      try {
+        return readFileSync(LOG, "utf8").trim().split("\n").filter(Boolean).map((l) => ({ what: l.split(" ")[0], at: Number(l.split(" ")[1]) }));
+      } catch {
+        return [];
+      }
+    };
+    /** A real MCP server, spoken to as an assistant does. */
+    const server = (more = {}) => {
+      const child = spawn("node", [join(SCRIPTS, "mcp.mjs")], { windowsHide: true, env: { ...env, HVBRAIN_VAULT: "", EMBEDDINGS_API_KEY: "", OPENAI_API_KEY: "", ...more }, stdio: ["pipe", "pipe", "ignore"] });
+      const waitingFor = new Map();
+      let id = 0;
+      let buffer = "";
+      child.stdout.on("data", (d) => {
+        buffer += d;
+        let nl;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl);
+          buffer = buffer.slice(nl + 1);
+          try {
+            const msg = JSON.parse(line);
+            waitingFor.get(msg.id)?.({ msg, at: Date.now() });
+          } catch {
+            // not a message
+          }
+        }
+      });
+      const request = (method, params = {}) => new Promise((res) => (waitingFor.set(++id, res), child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n")));
+      const call = async (name, args) => {
+        const r = await request("tools/call", { name, arguments: args });
+        let result = null;
+        try {
+          result = JSON.parse(r.msg.result?.content?.[0]?.text ?? "null");
+        } catch {
+          result = r.msg.result?.content?.[0]?.text;
+        }
+        return { result, at: r.at };
+      };
+      return { request, call, stop: () => child.kill() };
+    };
+    const pause = (ms) => new Promise((res) => setTimeout(res, ms));
+    const until = async (cond, ms = 15_000) => {
+      for (const t0 = Date.now(); Date.now() - t0 < ms; await pause(100)) if (cond()) return true;
+      return false;
+    };
+
+    rmSync(LOG, { force: true });
+    let s = server();
+    try {
+      await s.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "zone" } });
+      const asked = await until(() => runs().some((r) => r.what === "start"));
+      check("as it starts, the server asks the vault for the key of the search by meaning, before any question", asked, JSON.stringify(runs()));
+      // While the vault is still answering: a note is read without waiting for it, and a search by meaning waits for that one read.
+      const [got, found] = await Promise.all([s.call("brain_get", { slug: "ada-king" }), s.call("brain_search", { query: "membrane kinase signalling", limit: 3 })]);
+      const end = runs().find((r) => r.what === "end")?.at ?? 0;
+      check("meanwhile the server still answers: a note is read before the vault has given the key", got.result?.title === "Ada King" && end > 0 && got.at < end, JSON.stringify({ got: got.at, end }));
+      check("a search by meaning sent meanwhile waits for that one reading of the vault, and is by meaning", Array.isArray(found.result) && found.result.some((x) => (x.found ?? []).includes("meaning")) && runs().filter((r) => r.what === "start").length === 1, JSON.stringify({ found: found.result, runs: runs() }).slice(0, 600));
+      await s.call("brain_search", { query: "another question on receptors", limit: 3 });
+      check("and the vault is not asked again by the questions that follow", runs().filter((r) => r.what === "start").length === 1, JSON.stringify(runs()));
+    } finally {
+      s.stop();
+    }
+
+    rmSync(LOG, { force: true });
+    s = server({ HVBRAIN_WARM: "off" });
+    try {
+      await s.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "zone" } });
+      await pause(1500);
+      const quiet = runs().length === 0;
+      const r = await s.call("brain_search", { query: "membrane kinase signalling", limit: 3 });
+      check("with HVBRAIN_WARM=off nothing is asked before the first question, which still finds the key", quiet && Array.isArray(r.result) && r.result.some((x) => (x.found ?? []).includes("meaning")) && runs().filter((x) => x.what === "start").length === 1, JSON.stringify({ quiet, runs: runs() }));
+    } finally {
+      s.stop();
+    }
+    writeFileSync(join(HOME, ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: {} }), "utf8");
+
+    // brain.json read once for one state of the file, and read again when it changes.
+    const c = mod(`const l = await import(${JSON.stringify(U("lib.mjs"))}); const fs = await import("node:fs"); const f = ${JSON.stringify(join(BRAIN, "brain.json"))};
+      const before = fs.readFileSync(f, "utf8"); const old = new Date(Date.now() - 60_000); fs.utimesSync(f, old, old);
+      const a = l.config(); a.name = "changed in memory"; const b2 = l.config();
+      let reads = 0; const t0 = performance.now(); for (let i = 0; i < 2000; i++) { l.config(); reads++; } const ms = performance.now() - t0;
+      const j = JSON.parse(before); j.name = "Renamed"; fs.writeFileSync(f, JSON.stringify(j));
+      const after = l.config().name; fs.writeFileSync(f, before);
+      console.log(JSON.stringify({ kept: b2.name !== "changed in memory", after, back: l.config().name === JSON.parse(before).name, each: ms / reads }));`).value;
+    check("the brain's settings are given whole each time (what a caller changes in its copy stays there), and read again as soon as the file changes", c?.kept === true && c.after === "Renamed" && c.back === true, JSON.stringify(c));
+  }
+
   // ---------------------------------------------------------------- E
   section("E. What the AI is told");
   const told = mod(`const m = await import(${JSON.stringify(U("tools.mjs"))}); const s = (await import(${JSON.stringify(U("summary.mjs"))})).summary; const b = await import(${JSON.stringify(U("build.mjs"))}); const db = b.openDb({ readonly: true });
@@ -236,7 +358,7 @@ try {
   check("the table of contents names the fields each type carries, with the dates first", /experiment: ran_on \(date\)/.test(told?.summary ?? ""), told?.summary);
   check("the instructions say which tool for which question: the closest notes, every note that passes, several notes at once", /brain_timeline/.test(told?.instructions ?? "") && /every/i.test(told.instructions) && /slugs/.test(told.instructions), told?.instructions);
   check("the tools say the new arguments", Boolean(told?.timeline?.inputSchema?.properties?.by && told.timeline.inputSchema.properties.where && told.get?.inputSchema?.properties?.slugs && told.search?.inputSchema?.properties?.where && told.search.inputSchema.properties.show));
-  check("what every connection pays stays bounded: the tools of this computer under 7,500 characters, those shared with the cloud copy unchanged", told?.size < 7500 && told?.shared < 4800, `${told?.size} ${told?.shared}`);
+  check("what every connection pays stays bounded: the tools of this computer under 6,600 characters, those shared with the cloud copy unchanged", told?.size < 6600 && told?.shared < 4800, `${told?.size} ${told?.shared}`);
 } catch (e) {
   check(`the checks ran to their end: ${e?.stack ?? e}`, false);
 } finally {

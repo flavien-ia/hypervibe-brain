@@ -5,7 +5,7 @@
 // is a small fixed format read below, and the MCP server speaks its protocol
 // by hand. Nothing to install means nothing that breaks on a new computer.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
@@ -430,8 +430,31 @@ export const DEFAULT_NEVER_PROMOTED = { en: ["idea"], fr: ["idee"] };
 const SKIPPED_DIRS = new Set(["danger-zone"]);
 const SKIPPED_FILES = new Set(["CLAUDE.md", "README.md"]);
 
+// READ ONCE FOR ONE STATE OF THE FILE (2026-12-20). brain.json was read and parsed again at
+// every call, and an answer calls this many times (the words of the format for each line, the
+// folders kept out of search, the known domains...): half a millisecond to a millisecond and a
+// half each, a hundred milliseconds in a list of two hundred notes. It is now read again only
+// when the file's date or size changed. Each caller gets its own copy: what it changes in it
+// stays with it. A file written less than three seconds ago is always read again: a second
+// writing in the same instant, of the same size, would otherwise be missed where a disk keeps
+// dates to the second.
+let configKept = null;
 export function config() {
-  const cfg = JSON.parse(readFileSync(join(ROOT, "brain.json"), "utf8"));
+  const file = join(ROOT, "brain.json");
+  let key = null;
+  try {
+    const st = statSync(file);
+    if (Date.now() - st.mtimeMs > 3000) key = `${st.mtimeMs}:${st.size}:${st.ino}`;
+  } catch {
+    key = null; // no file: the reading below says so
+  }
+  if (key && configKept?.key === key) return structuredClone(configKept.cfg);
+  const cfg = readConfig(file);
+  configKept = key ? { key, cfg: structuredClone(cfg) } : null;
+  return cfg;
+}
+function readConfig(file) {
+  const cfg = JSON.parse(readFileSync(file, "utf8"));
   cfg.embeddings ??= {};
   cfg.embeddings.model ??= "text-embedding-3-small";
   cfg.embeddings.dims ??= 512;
@@ -862,6 +885,31 @@ export function hypervibeVault(item, field) {
   for (const v of hypervibeVaultScripts()) {
     const r = spawnSync(process.execPath, [v, "get", item, field], { encoding: "utf8", windowsHide: true, timeout: 60_000 });
     if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
+  }
+  return null;
+}
+
+/**
+ * The same key, asked without stopping the program: a server that stays up asks for it as it
+ * starts and goes on answering meanwhile (a vault takes seconds to give a key, and the reading
+ * above holds the whole program until it has). Resolves to the key, or to null.
+ */
+export async function hypervibeVaultLater(item, field) {
+  for (const v of hypervibeVaultScripts()) {
+    const got = await new Promise((res) => {
+      let out = "";
+      let child;
+      try {
+        child = spawn(process.execPath, [v, "get", item, field], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+      } catch {
+        return res(null);
+      }
+      const timer = setTimeout(() => child.kill(), 60_000);
+      child.stdout.on("data", (d) => (out += d));
+      child.on("error", () => (clearTimeout(timer), res(null)));
+      child.on("close", (code) => (clearTimeout(timer), res(code === 0 && out.trim() ? out.trim() : null)));
+    });
+    if (got) return got;
   }
   return null;
 }

@@ -21,7 +21,7 @@ export function instructionsFor(name, summary = "", { local = false } = {}) {
     // "the talks of March" searched, got the closest notes, and missed one in five.
     ...(local
       ? [
-          'Which tool: brain_search gives the notes CLOSEST to a question (a few, never all of them). brain_timeline gives EVERY note that passes filters, with their `total`: use it for "all the...", "which... in March", a count; `by` names the date to go by (a field of the notes, such as the day an event took place, not only the day a note was written), `where` filters on the fields of the notes. To read several notes, one call: brain_get with `slugs`, or `show: "text"` on a search or a list. A list that comes back empty means there is none; a search whose results are all `found: ["meaning"]` with a low `closeness` means the brain may hold nothing on it.',
+          'brain_search gives the notes CLOSEST to a question, never all of them: for "all the...", "which... in March", a count, use brain_timeline (every note that passes, with `total`; its `by` and `where` take the fields of the notes, such as the day an event took place). Read several notes in one call (brain_get with `slugs`, or `show: "text"`). Results all `found: ["meaning"]` with a low `closeness`: the brain may hold nothing on it.',
         ]
       : []),
     // The table of contents (summary.mjs): what the brain holds, so that the AI
@@ -91,44 +91,42 @@ export const TOOLS = [
 // seconds): the notes' own fields can be filtered and ordered by, every note that passes can be
 // listed, and a search or a list can bring the texts with it. `description` here replaces the
 // shared one; `required` too.
-const WHERE = 'Only the notes whose fields pass: {"<field>": value} or {"<field>": {"gte": a, "lt": b}} (also gt, lte, ne, in, prefix, exists). A date as YYYY-MM-DD; a month (YYYY-MM) is the whole month. Fields: those of the notes (brain_stats lists them by type), and created, updated, status, title; {"links": "<slug>"}: the notes that link to that note';
-const SHOW = '"text": each note with its text, its fields and its links, so that no brain_get is needed after; "fields": with its fields only';
+const WHERE = 'Filters on fields: {"<field>": value} or {"<field>": {"gte": a, "lt": b}} (gt, lte, ne, in, prefix, exists); a month (YYYY-MM) is the whole month. Also created, updated, status, title, and {"links": "<slug>"}: the notes that link to it';
 const LOCAL = {
   brain_search: {
     properties: {
-      where: { type: "object", description: WHERE },
-      show: { type: "string", description: SHOW },
+      where: { type: "object", description: "Filters on the fields of the notes, as in brain_timeline" },
+      show: { type: "string", description: '"text": each note with its text, fields and links (no brain_get after); "fields": with its fields' },
     },
   },
   brain_get: {
-    description:
-      "Open one note, or several at once (`slugs`): its text, its source, its status (seed, or graine in a French brain = written by a machine, not validated yet; trusted, or fiable = validated), its nature when it has one, its own `fields` (the day of an event, a number...), its links and backlinks. `data` lists the addresses of the data it routes to (brain_fetch reads them). `next` proposes the linked notes closest to the question being asked, with the sentence that links them: follow them to build a synthesis or a context, not for a single fact. A long note comes cut, and its links stop at 20 each way: `omitted` says what was left out and how to get it.",
+    // (The shared description, with what this computer adds: several notes at once, the note's own fields.)
+    describe: (d) => d.replace("Open one note:", "Open one note, or several (`slugs`):").replace("its nature when it has one,", "its nature when it has one, its own `fields` (the day of an event, a number...),"),
     required: [],
     properties: {
-      slugs: { type: "array", items: { type: "string" }, description: "Several notes in one call (at most 50) instead of one call each; `missing` names those that do not exist" },
-      budget: { type: "number", description: "With slugs: how many characters in all (default 40,000); the texts are cut to fit" },
+      slugs: { type: "array", items: { type: "string" }, description: "Several notes in one call (at most 50); `missing` names those that do not exist" },
       full: { type: "boolean", description: "A longer piece of the text (30,000 characters) and up to 200 links each way (default: cut past 6,000 characters and 20 links)" },
       offset: { type: "number", description: "Read the text from this character on: `omitted.body.next` of the piece before gives it" },
     },
   },
   brain_timeline: {
-    description:
-      'EVERY note that passes, in order (most recent first), a page at a time: `total` says how many there are, `next` where the following page starts. For "all the...", "which... in March 2025", a count: a search gives the closest notes, never all of them. `by` is the date the notes are ordered by and that since/until narrow: the day the note was written by default (created), or a field of the notes, such as the day an event took place (the fields of each type are in the summary of the brain and in brain_stats); asked by a field, only the notes that carry it come. `also` names the other dates of the notes that fall between since and until.',
+    describe: () =>
+      'EVERY note that passes the filters, most recent first, by pages: `total` counts them, `next` starts the following page. For "all the...", "which... in March 2025", "how many": a search only gives the closest. `by`: the date the notes are ordered by and that since/until narrow, the day the note was written by default, or a field of the notes, such as the day an event took place (the summary and brain_stats list the fields of each type).',
     properties: {
-      since: { type: "string", description: "From this date on (YYYY, YYYY-MM or YYYY-MM-DD)" },
-      until: { type: "string", description: "Up to this date, included (a month is the whole month)" },
-      by: { type: "string", description: 'The date to go by: "created" (default), "updated", or a field of the notes; a number field orders by it' },
+      since: { type: "string", description: "YYYY, YYYY-MM or YYYY-MM-DD" },
+      until: { type: "string", description: "Included (a month is the whole month)" },
+      by: { type: "string", description: 'A date or number field of the notes, "updated", or "created" (default)' },
       order: { type: "string", description: '"asc": the oldest first' },
       domain: { type: "string" },
       nature: { type: "string" },
       where: { type: "object", description: WHERE },
-      show: { type: "string", description: SHOW },
-      offset: { type: "number", description: "Where the page starts (`next` of the page before)" },
+      show: { type: "string", description: "As in brain_search" },
+      offset: { type: "number", description: "`next` of the page before" },
     },
   },
 };
 export const LOCAL_TOOLS = TOOLS.map((t) => {
   const more = LOCAL[t.name];
   if (!more) return t;
-  return { ...t, ...(more.description ? { description: more.description } : {}), inputSchema: { ...t.inputSchema, ...(more.required ? { required: more.required } : {}), properties: { ...t.inputSchema.properties, ...more.properties } } };
+  return { ...t, ...(more.describe ? { description: more.describe(t.description) } : {}), inputSchema: { ...t.inputSchema, ...(more.required ? { required: more.required } : {}), properties: { ...t.inputSchema.properties, ...more.properties } } };
 });

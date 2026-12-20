@@ -7,7 +7,7 @@
 // Cost, for scale: a few thousand notes cost a few cents once; afterwards
 // only the notes whose text changed are sent again.
 
-import { hypervibeVault } from "./lib.mjs";
+import { hypervibeVault, hypervibeVaultLater } from "./lib.mjs";
 
 const BATCH = 64;
 
@@ -32,6 +32,29 @@ const key = () => {
   return fromVault ?? "";
 };
 export const embeddingsAvailable = () => Boolean(key());
+
+// ASKED AS THE SERVER STARTS, WITHOUT STOPPING IT (2026-12-20). The first search by meaning of
+// a conversation asked the vault for the key and held the whole server until it had it: seconds,
+// in front of the person. A server that stays up now asks as it starts (warmKey), and goes on
+// answering meanwhile; a search by meaning that comes before the vault has answered waits for
+// that one reading (keySettled) instead of starting a second. Nothing is asked when the key is
+// in the brain's .env, and a vault that gave none is left alone for ten minutes, as before.
+let warming = null;
+export function warmKey() {
+  if (process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY || fromVault || vaultAskedAt) return Promise.resolve();
+  vaultAskedAt = Date.now();
+  warming = hypervibeVaultLater("OPENAI", "api_key")
+    .then((v) => {
+      fromVault = v || undefined;
+    })
+    .catch(() => {})
+    .finally(() => {
+      warming = null;
+    });
+  return warming;
+}
+/** Resolves once the vault, if it is being asked, has answered. */
+export const keySettled = () => warming ?? Promise.resolve();
 
 /**
  * `timeout`: how long one call to the API may take. Ninety seconds for a

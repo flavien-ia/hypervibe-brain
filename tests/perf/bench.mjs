@@ -131,6 +131,11 @@ async function prepare(o, say) {
     if (!b.json?.ok) throw new Error(`the index could not be built: ${b.out}${b.err}`.slice(0, 1500));
     build = { ms: b.json.ms, notes: b.json.notes, vectors: b.json.vectors, warnings: b.json.warnings?.length ?? 0 };
     writeFileSync(join(base, "perf.json"), JSON.stringify({ made, build }));
+   } else {
+    // A brain kept from a run before: its index is brought to the form of the scripts being measured
+    // (another copy of the plugin may have written it last), so that no measure pays for it.
+    const b = node(join(HERE, "worker.mjs"), ["build", ...(o.vectors ? [] : ["--text"])], env);
+    if (!b.json?.ok) throw new Error(`the index could not be brought up to date: ${b.out}${b.err}`.slice(0, 1500));
    }
   } catch (e) {
     embedder.stop();

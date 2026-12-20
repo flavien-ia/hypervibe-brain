@@ -14,9 +14,10 @@
 import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hasBrain } from "./lib.mjs";
+import { hasBrain, loadEnv } from "./lib.mjs";
+import { keySettled, warmKey } from "./embeddings.mjs";
 import { logEvent } from "./journal.mjs";
-import { FULL_BODY, FULL_LINKS, filterProblem, freshDb, get, lastSearch, list, neighbors, nextSteps, refreshVectors, search, stats, whereProblem } from "./engine.mjs";
+import { FULL_BODY, FULL_LINKS, filterProblem, freshDb, get, lastSearch as latestSearch, list, neighbors, nextSteps, refreshVectors, search, stats, whereProblem } from "./engine.mjs";
 import { readDirectory, searchDirectory } from "./directory.mjs";
 import { fetchAddress, shorten } from "./fetch.mjs";
 import { LINKS_LIMIT } from "./pure.mjs";
@@ -54,9 +55,9 @@ const MANY_BUDGET = 40_000;
 
 const RUN = {
   // A filter this brain does not have answers with the values it has, not with an empty list.
-  brain_search: (db, a) => {
+  brain_search: (db, a, ctx = {}) => {
     if (!String(a.query ?? "").trim()) return { error: "a search needs a question (query). Every note that passes filters, without a question: brain_timeline (type, domain, nature, where, by)" };
-    return filterProblem(db, a) ?? whereProblem(db, a) ?? search(db, a.query, { by: a.words ? "words" : a.meaning ? "meaning" : a.by, limit: a.limit, type: a.type, domain: a.domain, nature: a.nature, entries: a.entries !== false, everything: Boolean(a.everything), where: a.where, show: a.show, budget: a.budget });
+    return filterProblem(db, a) ?? whereProblem(db, a) ?? search(db, a.query, { by: a.words ? "words" : a.meaning ? "meaning" : a.by, limit: a.limit, type: a.type, domain: a.domain, nature: a.nature, entries: a.entries !== false, everything: Boolean(a.everything), where: a.where, show: a.show, budget: a.budget, how: ctx.how });
   },
   brain_get: (db, a, ctx = {}) => {
     if (Array.isArray(a.slugs)) {
@@ -80,7 +81,7 @@ const RUN = {
     // last search (engine.mjs, nextSteps). Every note has them, a private
     // one too (2026-11-21: the AI reads the whole brain).
     // The background does not walk from note to note: no next steps for it.
-    const next = brief ? [] : nextSteps(db, a.slug, { query: lastSearch.qv });
+    const next = brief ? [] : nextSteps(db, a.slug, { query: latestSearch.qv });
     if (next.length) f.next = next;
     return f;
   },
@@ -90,7 +91,8 @@ const RUN = {
   brain_timeline: (db, a) => filterProblem(db, { type: a.type, domain: a.domain, nature: a.nature }) ?? list(db, { type: a.type, domain: a.domain, nature: a.nature, where: a.where, by: a.by, order: a.order, since: a.since, until: a.until, limit: a.limit, offset: a.offset, show: a.show, budget: a.budget, everything: Boolean(a.everything) }),
   // The data a note routes to, read where it lives (fetch.mjs): read only.
   brain_fetch: (db, a) => fetchAddress(String(a.address ?? "")),
-  brain_stats: (db) => stats(db),
+  // (Whether search by meaning is available: said once the vault, if it is being asked for the key, has answered.)
+  brain_stats: async (db) => (await keySettled(), stats(db)),
   // The directory is data, not notes: it is read from its file, not the index.
   brain_contact: (db, a) => {
     const dir = readDirectory();
@@ -110,14 +112,42 @@ export const TOOL_NAMES = Object.keys(RUN);
  * caller stays up (`resident`: the MCP server) or answers one question and
  * leaves. Returns { ok, result, how } or { ok: false, error }.
  */
+// ONE REFRESH AT A TIME, THE ANSWERS SIDE BY SIDE (2026-12-20). A server that stays up took its
+// questions one after the other, whole: three searches an assistant sent together waited for
+// the embeddings API three times in a row. Only what must not run twice at once is taken in
+// turn now: bringing the index up to date. Each answer then reads the index through its own
+// connection, and several can wait for the API together.
+let turn = Promise.resolve();
+function freshInTurn(o) {
+  const p = turn.then(() => freshDb(o));
+  turn = p.catch(() => {});
+  return p;
+}
+
+/**
+ * What a server that stays up does as it starts, before any question (mcp.mjs): the index is
+ * brought up to date and the vault watched, so that the first question finds it done, and the
+ * key of the search by meaning is asked to the vault without stopping the server.
+ */
+export async function warmUp() {
+  if (!hasBrain()) return;
+  loadEnv();
+  warmKey();
+  const { db } = await freshInTurn({ vectors: false, resident: true });
+  db.close();
+}
+
 export async function answer(name, args = {}, { who = {}, resident = false } = {}) {
   try {
     if (!RUN[name]) throw new Error(`unknown tool ${name}`);
     if (!hasBrain()) return { ok: true, result: { error: "no second brain is set up on this computer yet: the person can create one with /brain:create" } };
-    const { db, warning, owed, buildError } = await freshDb({ vectors: false, resident });
+    const { db, warning, owed, buildError } = await (resident ? freshInTurn : freshDb)({ vectors: false, resident });
     let out;
     try {
-      const result = fit(await RUN[name](db, args, { background: Boolean(who.background) }));
+      // How its own search went (engine.mjs): several answers may be on their way at once.
+      const ctx = { background: Boolean(who.background), how: {} };
+      const result = fit(await RUN[name](db, args, ctx));
+      const lastSearch = ctx.how;
       // How the search went (engine.mjs), for the usage journal of mcp.mjs: on
       // the side, never in what the AI reads. `buildError`: why the index
       // could not be refreshed before this answer, when it could not.
