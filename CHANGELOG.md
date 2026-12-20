@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Your AI gets a whole answer in one question.** Asked for "my talks of March 2025", it used to search, receive the ten closest notes, open them one by one, and still miss some. It can now list every note that passes a filter, with how many there are, by the day things happened and not only the day a note was written. It can filter on what your notes carry (a date, a number, a box ticked, a link to another note), whatever names you gave those fields: your brain tells it which fields each kind of note has. And it can read several notes in one call.
+- **It says when your brain holds nothing.** A search by meaning always returns the least distant notes, even when none answers. Each of them now says how close it is, so that your AI can tell you your brain has nothing on a subject.
+- **A note asked for by its title comes first.** In a large brain, a person asked for by name could come second, behind a note that mentions them often.
+- **No more wait between two questions.** Before each answer, the brain read the date of every note to know whether its index was up to date: about a tenth of a second for a thousand notes, half a second for ten thousand. It now watches your notes' folder and reads it again only when something moved.
+- **The first question of a conversation no longer pays for the others.** The brain gets ready as the conversation opens. When the key of the search by meaning is in your vault, it is asked then, without holding the answer to anything else.
+- **Questions sent together are answered together.** Three searches your AI sends at once no longer wait for one another.
+- **What it costs.** Each conversation opens with about 600 tokens more than before, the description of the new arguments. One question that needed ten calls now needs one.
+- Nothing to do in your brain: its index is rewritten by itself, once, at the first question.
+
 ## 0.25.0 (2026-12-20)
 
 - **Your guards answer faster.** Each guard of your brain ran in its own program, and Claude starts every guard of a moment at once: on a busy computer, starting those programs one after another took long enough for a hook to run out of time, and Claude then let the action through unchecked. Your guards that watch the same tools at the same moment now run together in one program, each still checked against what you approved, and the strictest answer wins: a refusal over a question, a question over a plain yes. Five guards answer in the time of one.

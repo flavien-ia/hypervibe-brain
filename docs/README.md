@@ -16,6 +16,8 @@ Une page dit ce que fait le plugin et pourquoi, sans recopier le code. Elle se t
 | [L'oubli](oubli.md) | La durabilité et la vivacité d'une fiche, ce qui compte comme un usage, ce qui n'est jamais proposé, la lettre et les réponses, une fiche archivée |
 | [La sauvegarde du brain](sauvegarde.md) | Ce qu'elle prend (tout le brain), ce qu'elle ne prend jamais, le contrôle des secrets avant chaque commit et la façon d'autoriser une ligne retenue à tort |
 | [Le rythme du brain](rythme.md) | Les deux horloges, le tic commun, la pile d'un juge, ce qui se passe quand un passage est long, la source qui attend un coffre fermé |
+| [Interroger le brain en un appel](interroger.md) | Les champs des fiches indexés quels que soient leurs noms, la liste de toutes les fiches qui passent, plusieurs fiches en un appel, un index à jour sans relire le coffre, le serveur prêt avant la première question |
+| [Le banc de performances](performances.md) | Les brains synthétiques, les questions à réponse connue, ce qui est mesuré et comment, les chiffres avant et après le 20 décembre 2026, les limites |
 
 ## Les pages à écrire
 
