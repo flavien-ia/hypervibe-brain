@@ -231,6 +231,9 @@ async function throughMcp(b, o, paths) {
   out.burstOfFive = { total: round(performance.now() - t0), each: summary(burst.map((x) => x.clientMs)) };
   // The questions, by each path, through the protocol.
   for (const [name, path] of Object.entries(paths)) {
+    // (The path before changed a note, and a build of its vectors may still run behind its answer:
+    // it is left to finish, so that each path starts from a settled index.)
+    node(join(HERE, "worker.mjs"), ["build", ...(o.vectors ? [] : ["--text"])], b.env);
     const rawCall = async (tool, args) => {
       const r = await mcp.call(tool, args);
       return { result: r.result, chars: r.chars };
@@ -268,6 +271,7 @@ async function measure(o, say) {
     res.engine = m.json;
     res.inProcess = {};
     for (const name of Object.keys(paths)) {
+      node(join(HERE, "worker.mjs"), ["build", ...(o.vectors ? [] : ["--text"])], b.env);
       const p = node(join(HERE, "worker.mjs"), ["play", b.files.truth, name], b.env);
       if (!p.json?.ok) throw new Error(`the questions could not be played (${name}): ${p.out.slice(-600)}${p.err.slice(-900)}`);
       res.inProcess[name] = p.json.questions;

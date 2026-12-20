@@ -53,6 +53,11 @@ import { HOME } from "./lib.mjs";
 export async function freshDb({ vectors = true, resident = false } = {}) {
   const warningOf = (r, buildError) => {
     const n = r.errors?.length ?? 0;
+    // ANOTHER PROGRAM IS BUILDING (2026-12-20). A question never waits for another program's
+    // build: it reads the index as it is. It said nothing of it, and a note written seconds
+    // before (while the vectors of an earlier change were computed, for instance) was missing
+    // from an answer that looked whole.
+    if (r.busy) return "the index is being brought up to date by another program: a note written or changed in the last seconds may be missing from this answer; ask again in a moment";
     return buildError
       ? `the index could not be refreshed (${buildError}); answers come from the previous index`
       : r.ok || !n

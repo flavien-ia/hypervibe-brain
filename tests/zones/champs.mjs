@@ -225,6 +225,16 @@ try {
     out.atOnce = (await ask("brain_search", { query: "triceratops", words: true })).map((x) => x.slug);
   `);
   check("an edit made the instant before a call is seen by that call", JSON.stringify(w?.atOnce) === '["fill-5"]', JSON.stringify(w));
+  {
+    // Another program holds the build (its lock, with a number a living program has): the answer says so.
+    const LOCK = join(BRAIN, "index", "brain.sqlite.build.lock");
+    writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), "utf8");
+    writeFileSync(join(BRAIN, "vault", "notes", "fill-7.md"), readFileSync(join(BRAIN, "vault", "notes", "fill-7.md"), "utf8").replace("alpha", "diplodocus"), "utf8");
+    const held = lastJson(node("tool.mjs", ["brain_search"], { input: JSON.stringify({ query: "diplodocus", words: true }) }).stdout);
+    rmSync(LOCK, { force: true });
+    const free = lastJson(node("tool.mjs", ["brain_search"], { input: JSON.stringify({ query: "diplodocus", words: true }) }).stdout);
+    check("while another program builds the index, an answer that may miss a note just written says so; then the note is found, without a word", /being brought up to date/.test(held?.result?.warning ?? "") && Array.isArray(held.result.result) && Array.isArray(free?.result) && free.result[0]?.slug === "fill-7", JSON.stringify({ held, free }).slice(0, 600));
+  }
   check("a program that answers one question and leaves still looks at the vault itself", (() => {
     writeFileSync(join(BRAIN, "vault", "notes", "fill-6.md"), readFileSync(join(BRAIN, "vault", "notes", "fill-6.md"), "utf8").replace("alpha", "stegosaurus"), "utf8");
     return JSON.stringify(tool("brain_search", { query: "stegosaurus", words: true }).map((x) => x.slug)) === '["fill-6"]';
