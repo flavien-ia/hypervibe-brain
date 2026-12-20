@@ -203,7 +203,7 @@ if (process.argv.includes("--self-test")) {
       } catch {
         skillsText = "";
       }
-      const instructions = [instructionsFor(info?.name ?? null, summaryText), skillsText].filter(Boolean).join(" ");
+      const instructions = [instructionsFor(info?.name ?? null, summaryText, { local: true }), skillsText].filter(Boolean).join(" ");
       const capabilities = servesSkills ? { tools: {}, prompts: {} } : { tools: {} };
       send({ id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities, serverInfo: { name: "brain", version: "1.0.0" }, instructions } });
       const fixed = instructions.length + JSON.stringify(toolsNow()).length;

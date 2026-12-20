@@ -52,6 +52,7 @@ const SUITES = [
   ["zone: the index and the search",join(ROOT, "tests", "zones", "index-recherche.mjs")],
   ["zone: the memory of the notes and the forgetting", join(ROOT, "tests", "zones", "oubli.mjs")],
   ["zone: the usage and the limits", join(ROOT, "tests", "zones", "usage.mjs")],
+  ["zone: the fields of the notes, the list, several notes at once, the vault watched", join(ROOT, "tests", "zones", "champs.mjs")],
   ["zone: the switches", join(ROOT, "tests", "zones", "interrupteurs.mjs")],
   ["zone: the live view", join(ROOT, "tests", "zones", "vue.mjs")],
   ["the update of the plugin", join(ROOT, "tests", "banc-update.mjs")],

@@ -16,7 +16,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasBrain } from "./lib.mjs";
 import { logEvent } from "./journal.mjs";
-import { FULL_BODY, FULL_LINKS, TIMELINE_MAX, filterProblem, freshDb, get, lastSearch, neighbors, nextSteps, refreshVectors, search, stats, timeline } from "./engine.mjs";
+import { FULL_BODY, FULL_LINKS, filterProblem, freshDb, get, lastSearch, list, neighbors, nextSteps, refreshVectors, search, stats, whereProblem } from "./engine.mjs";
 import { readDirectory, searchDirectory } from "./directory.mjs";
 import { fetchAddress, shorten } from "./fetch.mjs";
 import { LINKS_LIMIT } from "./pure.mjs";
@@ -46,10 +46,33 @@ const BRIEF_LINKS = 8;
 const MAX_ANSWER = 80_000;
 const fit = (result) => shorten(result, MAX_ANSWER);
 
+// SEVERAL NOTES IN ONE CALL (2026-12-20): an assistant that found six notes made six calls to read
+// them, each one a round trip of its own model. At most MANY notes a call, within a budget of
+// characters shared between them: a text that does not fit is cut, and says where the rest starts.
+const MANY = 50;
+const MANY_BUDGET = 40_000;
+
 const RUN = {
   // A filter this brain does not have answers with the values it has, not with an empty list.
-  brain_search: (db, a) => filterProblem(db, a) ?? search(db, a.query, { by: a.words ? "words" : a.meaning ? "meaning" : a.by, limit: a.limit, type: a.type, domain: a.domain, nature: a.nature, entries: a.entries !== false, everything: Boolean(a.everything) }),
+  brain_search: (db, a) => {
+    if (!String(a.query ?? "").trim()) return { error: "a search needs a question (query). Every note that passes filters, without a question: brain_timeline (type, domain, nature, where, by)" };
+    return filterProblem(db, a) ?? whereProblem(db, a) ?? search(db, a.query, { by: a.words ? "words" : a.meaning ? "meaning" : a.by, limit: a.limit, type: a.type, domain: a.domain, nature: a.nature, entries: a.entries !== false, everything: Boolean(a.everything), where: a.where, show: a.show, budget: a.budget });
+  },
   brain_get: (db, a, ctx = {}) => {
+    if (Array.isArray(a.slugs)) {
+      const asked = [...new Set(a.slugs.map(String))];
+      if (asked.length > MANY) return { error: `at most ${MANY} notes a call (${asked.length} asked): ask for them in several calls, or list them with brain_timeline and show: "text"` };
+      const budget = Math.min(Math.max(Number(a.budget) || MANY_BUDGET, 1000), 80_000);
+      const share = Math.max(300, Math.floor(budget / Math.max(1, asked.length)) - 400);
+      const notes = [];
+      const missing = [];
+      for (const slug of asked) {
+        const f = get(db, slug, { full: true, maxLinks: a.full ? FULL_LINKS : LINKS, bodyLimit: Math.min(share, a.full ? FULL_BODY : 6000) });
+        if (f) notes.push(f);
+        else missing.push(slug);
+      }
+      return { notes, ...(missing.length ? { missing } : {}) };
+    }
     const brief = Boolean(ctx.background) && !a.full;
     const f = get(db, a.slug, { full: Boolean(a.full), maxLinks: a.full ? FULL_LINKS : brief ? BRIEF_LINKS : LINKS, offset: a.offset, bodyLimit: FULL_BODY, brief: brief ? BRIEF_BODY : 0 });
     if (!f) return { error: `no note named "${a.slug}": search for it with brain_search` };
@@ -62,13 +85,9 @@ const RUN = {
     return f;
   },
   brain_neighbors: (db, a) => neighbors(db, a.slug, { limit: a.limit, everything: Boolean(a.everything), maxLinks: LINKS }) ?? { error: `no note named "${a.slug}"` },
-  brain_timeline: (db, a) => {
-    const problem = filterProblem(db, { type: a.type });
-    if (problem) return problem;
-    const rows = timeline(db, a);
-    // Asked for more than a call gives: the answer says so, and how to go on.
-    return Number(a.limit) > TIMELINE_MAX && rows.length === TIMELINE_MAX ? { cut: { shown: rows.length, more: `at most ${TIMELINE_MAX} notes a call: narrow with since and until (the oldest shown is of ${rows.at(-1).created})` }, result: rows } : rows;
-  },
+  // Every note that passes, in order, a page at a time (engine.mjs, list): `total` says how many
+  // there are, `next` where the following page starts.
+  brain_timeline: (db, a) => filterProblem(db, { type: a.type, domain: a.domain, nature: a.nature }) ?? list(db, { type: a.type, domain: a.domain, nature: a.nature, where: a.where, by: a.by, order: a.order, since: a.since, until: a.until, limit: a.limit, offset: a.offset, show: a.show, budget: a.budget, everything: Boolean(a.everything) }),
   // The data a note routes to, read where it lives (fetch.mjs): read only.
   brain_fetch: (db, a) => fetchAddress(String(a.address ?? "")),
   brain_stats: (db) => stats(db),
@@ -105,7 +124,8 @@ export async function answer(name, args = {}, { who = {}, resident = false } = {
       const how = { ...(name === "brain_search" ? { by: lastSearch.by, cached: lastSearch.cached, note: lastSearch.note ?? undefined, n: Array.isArray(result) ? result.length : undefined } : {}), ...(buildError ? { buildError } : {}) };
       out = { ok: true, result: warning ? { warning, result } : result, how };
       // What Claude read: a seed read is a seed that serves (see review.mjs).
-      const read = name === "brain_fetch" && result && !result.error ? [String(args.address)] : name === "brain_get" && result && !result.error ? [args.slug] : name === "brain_search" && Array.isArray(result) ? result.slice(0, 5).map((r) => r.slug ?? r.address) : [];
+      // (Notes brought with their text, by a list or by several at once, were read too.)
+      const read = name === "brain_fetch" && result && !result.error ? [String(args.address)] : name === "brain_get" && result && !result.error ? (Array.isArray(result.notes) ? result.notes.map((n) => n.slug).slice(0, 50) : [args.slug]) : name === "brain_search" && Array.isArray(result) ? result.slice(0, 5).map((r) => r.slug ?? r.address) : name === "brain_timeline" && args.show === "text" && Array.isArray(result?.notes) ? result.notes.map((n) => n.slug).slice(0, 50) : [];
       if (read.length) {
         // The brain's journal (journal.mjs): which notes, never what the
         // question was about. `client` and `conv` (see mcp.mjs): which AI, which conversation.

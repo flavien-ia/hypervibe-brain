@@ -149,7 +149,7 @@ try {
   t = tool("brain_search", { query: "Marc", domain: "Atelier", words: true });
   check("a domain asked by its label is the domain", t.ok && Array.isArray(t.result) && t.result.length === 4, JSON.stringify(t).slice(0, 300));
   t = tool("brain_timeline", { type: "interventions" });
-  check("the timeline takes a type by its folder too", t.ok && Array.isArray(t.result) && t.result.length === 6, JSON.stringify(t).slice(0, 300));
+  check("the timeline takes a type by its folder too", t.ok && Array.isArray(t.result?.notes) && t.result.notes.length === 6, JSON.stringify(t).slice(0, 300));
   r = node("query.mjs", ["search", "potager", "--nature", "lecon", "--words", "--json"]);
   check("and so does the command line", r.ok && json(r.out).some((x) => x.slug === "lecon-arrosage"), r.out);
   {

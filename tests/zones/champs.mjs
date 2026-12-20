@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// tests/zones/champs.mjs - The checks of one zone of the plugin: what lets an
+// AI get a whole and right answer in one call (2026-12-20, the performance
+// work). The fields of a note's front matter beyond the format's own, indexed
+// whatever their names; the list of every note that passes filters, by the day
+// things happened; several notes read at once; and an index that stays fresh
+// without the vault being walked at every call.
+//
+// In throwaway brains under the system's temporary folder (one in English, one
+// in French, with other fields), with a fake home (HVBRAIN_HOME) and a fake
+// embeddings API. Nothing here touches the real brain nor a paid API.
+//
+//   node tests/zones/champs.mjs [--keep]
+//
+// Prints one line per check (ok / FAIL), and exits 1 when one failed.
+
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SCRIPTS = join(HERE, "..", "..", "scripts");
+const BASE = join(tmpdir(), `brain-zone-champs-${process.pid}`);
+const HOME = join(BASE, "home");
+const BRAIN = join(BASE, "brain");
+const FR_BRAIN = join(BASE, "cerveau");
+rmSync(BASE, { recursive: true, force: true });
+mkdirSync(HOME, { recursive: true });
+
+let failures = 0;
+let total = 0;
+const check = (name, cond, detail = "") => {
+  total++;
+  if (cond) console.log(`  ok    ${name}`);
+  else {
+    failures++;
+    console.log(`  FAIL  ${name}${detail ? `\n        ${String(detail).slice(0, 900)}` : ""}`);
+  }
+};
+const section = (name) => console.log(`\n${name}`);
+
+const fake = spawn("node", [join(HERE, "..", "faux-embeddings.mjs")], { windowsHide: true });
+const port = await new Promise((res) => fake.stdout.once("data", (d) => res(Number(String(d).trim()))));
+const env = {
+  ...process.env, HVBRAIN_HOME: HOME, HVBRAIN_DIR: BRAIN, OPENAI_API_KEY: "", HVBRAIN_NO_WINDOW: "1", HVBRAIN_RULES_BLOCK: "off", HVBRAIN_ACCESS: "off",
+  HVBRAIN_VAULT: "off", HVBRAIN_WHO: "", CLAUDE_CODE_OAUTH_TOKEN: "", BRAIN_LIVE_PORT: "1", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1`,
+};
+const run = (cmd, a, o = {}) => {
+  const r = spawnSync(cmd, a, { cwd: BASE, env: { ...env, ...o.env }, input: o.input ?? "", encoding: "utf8", windowsHide: true, timeout: 120_000 });
+  const err = String(r.stderr ?? "").split("\n").filter((l) => !/ExperimentalWarning|trace-warnings/.test(l)).join("\n").trim();
+  return { ok: r.status === 0, out: r.status === 0 ? r.stdout : `${r.stdout}${err}`, stdout: r.stdout ?? "" };
+};
+const node = (script, a = [], o = {}) => run("node", [join(SCRIPTS, script), ...a], o);
+const U = (f) => pathToFileURL(join(SCRIPTS, f)).href;
+const lastJson = (s) => {
+  const lines = String(s).trim().split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    try {
+      return JSON.parse(lines[i]);
+    } catch {
+      // not that line
+    }
+  }
+  return null;
+};
+/** A few lines that import the plugin's modules, in a program of their own; what they print last, as JSON. */
+const mod = (code, o = {}) => {
+  const r = run("node", ["--input-type=module", "-e", code], o);
+  return { ...r, value: lastJson(r.stdout) };
+};
+/** One tool, in a program started for it; the answer unwrapped. */
+const tool = (name, args = {}, o = {}) => {
+  const r = node("tool.mjs", [name], { ...o, input: JSON.stringify(args) });
+  const a = lastJson(r.stdout);
+  return a?.ok ? (a.result?.warning ? a.result.result : a.result) : { failed: a?.error ?? r.out };
+};
+const note = (dir, folder, slug, front, body = "x") => {
+  mkdirSync(join(dir, "vault", folder), { recursive: true });
+  writeFileSync(join(dir, "vault", folder, `${slug}.md`), `---\n${front.join("\n")}\n---\n\n${body}\n`, "utf8");
+};
+const en = (slug, { type = "note", folder = "notes", title = slug, domains = "[biology]", created = "2026-02-01", extra = [], body = "x" } = {}) =>
+  note(BRAIN, folder, slug, [`type: ${type}`, `title: "${title}"`, `domains: ${domains}`, "status: seed", "visibility: internal", `created: ${created}`, `updated: ${created}`, 'source: "zone"', ...extra], body);
+
+try {
+  console.log(`\nZone champs, in ${BASE}\n`);
+  let r = node("init.mjs", ["--dir", BRAIN, "--name", "Zoe", "--domains", "biology,methods", "--lang", "en", "--switch", "--no-git", "--types", "note:notes,person:people,experiment:experiments"]);
+  if (!r.ok) throw new Error(`the throwaway brain could not be created: ${r.out}`);
+  // Experiments that ran in March 2025, their notes written in 2026; others around; notes written in March 2025.
+  en("ada-king", { type: "person", folder: "people", title: "Ada King", body: "Ada King runs the bench." });
+  const ran = [["exp-a", "2025-03-04", 120, true, "blind", "[cells, light]"], ["exp-b", "2025-03-11", 410, true, "open", "[cells]"], ["exp-c", "2025-03-27", 350, false, "blind", "[light]"], ["exp-d", "2025-02-27", 500, true, "pilot", "[cells]"], ["exp-e", "2025-04-02", 90, false, "open", "[salt]"]];
+  for (const [slug, day, score, passed, protocol, tags] of ran) {
+    en(slug, { type: "experiment", folder: "experiments", title: `Experiment ${slug.slice(-1).toUpperCase()}`, domains: slug === "exp-c" ? "[methods]" : "[biology]", created: "2026-01-15", extra: [`ran_on: ${day}`, `score: ${score}`, `passed: ${passed}`, `protocol: ${protocol}`, `tags: ${tags}`], body: `The run of ${slug}, with [[ada-king]]. Nothing here says when.` });
+  }
+  en("written-in-march", { created: "2025-03-15", body: "A note written in March 2025 about something else." });
+  en("exp-late", { type: "experiment", folder: "experiments", title: "Experiment written in March", created: "2025-03-20", extra: ["ran_on: 2024-11-02", "score: 10", "passed: false", "protocol: open"], body: "Written in March 2025, ran in 2024." });
+  for (let i = 0; i < 30; i++) en(`fill-${i}`, { body: `Filler ${i} alpha beta gamma.` });
+
+  // ---------------------------------------------------------------- A
+  section("A. The fields of a note beyond the format's own are indexed, whatever their names");
+  let stats = tool("brain_stats");
+  const fields = stats.fields?.experiment ?? {};
+  check("the state of the brain lists the fields each type carries, with their kind", fields.ran_on?.kind === "date" && fields.score?.kind === "number" && fields.passed?.kind === "flag" && fields.protocol?.kind === "text" && fields.tags?.kind === "text", JSON.stringify(stats.fields));
+  check("a date and a number say their range, a field of a few words says its values", fields.ran_on?.from === "2024-11-02" && fields.ran_on?.to === "2025-04-02" && fields.score?.from === 10 && fields.score?.to === 500 && JSON.stringify([...(fields.protocol?.values ?? [])].sort()) === '["blind","open","pilot"]', JSON.stringify(fields));
+  check("the format's own keys are not fields, and a type without any has none", !("title" in fields) && !("created" in fields) && !("status" in fields) && !stats.fields?.person, JSON.stringify(stats.fields));
+  let one = tool("brain_get", { slug: "exp-b" });
+  check("an opened note shows its fields, a number as a number, a flag as a flag, a list as a list", one.fields?.ran_on === "2025-03-11" && one.fields.score === 410 && one.fields.passed === true && JSON.stringify(one.fields.tags) === '["cells"]', JSON.stringify(one.fields));
+  // A French brain, with other names: nothing of the engine knows these words.
+  r = node("init.mjs", ["--dir", FR_BRAIN, "--name", "Léa", "--domains", "tech,art", "--lang", "fr", "--switch", "--no-git", "--types", "note:notes,personne:personnes,intervention:interventions"], { env: { HVBRAIN_DIR: "" } });
+  const fr = { env: { HVBRAIN_DIR: FR_BRAIN } };
+  for (const [slug, day] of [["conf-lyon", "2025-03-06"], ["conf-nantes", "2025-03-19"], ["conf-lille", "2025-05-02"]]) {
+    note(FR_BRAIN, "interventions", slug, ["type: intervention", `titre: "Conférence ${slug.slice(5)}"`, "domaines: [tech]", "statut: graine", "visibilite: interne", "cree: 2026-04-01", "touche: 2026-04-01", 'source: "zone"', `date_evenement: ${day}`, "audience: 200"], "Une conférence.");
+  }
+  const frStats = tool("brain_stats", {}, fr);
+  check("in a French brain, with other fields: the same, and its own keys (titre, statut) are not fields", r.ok && frStats.fields?.intervention?.date_evenement?.kind === "date" && frStats.fields.intervention.audience?.kind === "number" && !("titre" in frStats.fields.intervention) && !("statut" in frStats.fields.intervention), JSON.stringify(frStats.fields ?? frStats));
+  // An index written by the version before has no fields: it is written again once, by itself.
+  const old = mod(`const b = await import(${JSON.stringify(U("build.mjs"))}); const db = b.openDb(); db.exec("DELETE FROM field"); db.prepare("UPDATE meta SET v = '3|en' WHERE k = 'schema'").run(); db.close(); console.log(JSON.stringify({ ok: true }));`);
+  stats = tool("brain_stats");
+  check("an index of the version before is written again once, by itself: the fields are back", old.value?.ok === true && stats.fields?.experiment?.ran_on?.kind === "date", JSON.stringify(stats.fields ?? stats));
+
+  // ---------------------------------------------------------------- B
+  section("B. Every note that passes, by the day things happened (brain_timeline)");
+  let t = tool("brain_timeline", { since: "2025-03-01", until: "2025-03-31", type: "experiment" });
+  check("by default it goes by the day a note was created, and says so", t.by === "created" && JSON.stringify(t.notes?.map((n) => n.slug)) === '["exp-late"]' && t.total === 1, JSON.stringify(t));
+  check("and it says which other dates fall in the range, with the argument that asks for them", t.also?.some((a) => a.field === "ran_on" && a.notes === 3 && a.ask === 'by: "ran_on"'), JSON.stringify(t.also));
+  t = tool("brain_timeline", { since: "2025-03-01", until: "2025-03-31", type: "experiment", by: "ran_on" });
+  check("asked by the field that says when it happened: exactly the notes of that month, the latest first, each with its day", t.by === "ran_on" && t.total === 3 && JSON.stringify(t.notes.map((n) => [n.slug, n.at])) === '[["exp-c","2025-03-27"],["exp-b","2025-03-11"],["exp-a","2025-03-04"]]', JSON.stringify(t));
+  t = tool("brain_timeline", { since: "2025-03", until: "2025-03", by: "ran_on" });
+  check("a month given as YYYY-MM is the whole month, and no type is needed", t.total === 3, JSON.stringify(t));
+  t = tool("brain_timeline", { by: "ran_on", order: "asc", limit: 2 });
+  check("the oldest first when asked, a page at a time: the total stays, and the answer says where the next page starts", t.total === 6 && JSON.stringify(t.notes.map((n) => n.slug)) === '["exp-late","exp-d"]' && t.next === 2, JSON.stringify(t));
+  t = tool("brain_timeline", { by: "ran_on", order: "asc", limit: 2, offset: 4 });
+  check("the last page says nothing follows", JSON.stringify(t.notes.map((n) => n.slug)) === '["exp-c","exp-e"]' && t.next === undefined && t.total === 6, JSON.stringify(t));
+  t = tool("brain_timeline", { type: "experiment", by: "ran_at" });
+  check("a field this brain does not have is said, with the fields it has (never an empty list)", /no field "ran_at"/.test(t.error ?? "") && /ran_on/.test(t.error ?? ""), JSON.stringify(t));
+  t = tool("brain_timeline", { type: "experiment", where: { score: { gte: 300 }, passed: true } });
+  check("several filters at once: a number at least, a flag", JSON.stringify(t.notes.map((n) => n.slug).sort()) === '["exp-b","exp-d"]' && t.total === 2, JSON.stringify(t));
+  t = tool("brain_timeline", { type: "experiment", domain: "methods", where: { ran_on: { gte: "2025-01-01", lt: "2026-01-01" } } });
+  check("a domain and a range of dates, the end left out", JSON.stringify(t.notes.map((n) => n.slug)) === '["exp-c"]', JSON.stringify(t));
+  t = tool("brain_timeline", { where: { protocol: { in: ["blind", "pilot"] }, tags: "cells" } });
+  check("one of several values, and a value among those of a list", JSON.stringify(t.notes.map((n) => n.slug).sort()) === '["exp-a","exp-d"]', JSON.stringify(t));
+  t = tool("brain_timeline", { where: { ran_on: "2025-03" } });
+  check("a date given as a month matches the whole month", t.total === 3, JSON.stringify(t));
+  t = tool("brain_timeline", { type: "experiment", where: { tags: { exists: false } } });
+  check("the notes that do not carry a field", JSON.stringify(t.notes.map((n) => n.slug)) === '["exp-late"]', JSON.stringify(t));
+  t = tool("brain_timeline", { where: { created: { lt: "2025-04-01" }, score: { lt: 100 } } });
+  check("the format's own dates are filtered the same way", JSON.stringify(t.notes.map((n) => n.slug)) === '["exp-late"]', JSON.stringify(t));
+  t = tool("brain_timeline", { where: { links: "ada-king" } });
+  check("the notes that link to a note, as a filter like the others", t.total === 5 && t.notes.every((n) => n.type === "experiment"), JSON.stringify(t).slice(0, 300));
+  t = tool("brain_timeline", { where: { links: "ada-king", score: { gte: 400 } }, show: "fields" });
+  check("with other filters, and their fields in the same call", JSON.stringify(t.notes.map((n) => [n.slug, n.fields?.score]).sort()) === '[["exp-b",410],["exp-d",500]]', JSON.stringify(t).slice(0, 300));
+  t = tool("brain_timeline", { where: { scor: 3 } });
+  check("a filter on a field nobody carries is said, with the fields there are", /no field "scor"/.test(t.error ?? "") && /score/.test(t.error ?? ""), JSON.stringify(t));
+  t = tool("brain_timeline", { by: "ran_on", since: "2025-03", until: "2025-03", show: "text" });
+  check("asked with their text: each note comes with its text, its fields and its links, in the same call", t.notes.length === 3 && t.notes.every((n) => /with \[\[ada-king\]\]/.test(n.body ?? "") && n.fields?.score !== undefined && n.links?.some((l) => l.slug === "ada-king" && l.title === "Ada King")), JSON.stringify(t).slice(0, 600));
+  t = tool("brain_timeline", { by: "ran_on", show: "fields", limit: 2 });
+  check("asked with their fields only: no text", t.notes.every((n) => n.fields?.ran_on && n.body === undefined), JSON.stringify(t).slice(0, 400));
+  t = tool("brain_timeline", { by: "date_evenement", since: "2025-03", until: "2025-03" }, fr);
+  check("the same in the French brain, by its own field", t.total === 2 && JSON.stringify(t.notes.map((n) => n.slug)) === '["conf-nantes","conf-lyon"]' && t.notes[0].status === "graine", JSON.stringify(t));
+  t = tool("brain_timeline", { limit: 3 });
+  check("without a date nor a filter it is the timeline of before: the most recent notes, with how many there are", t.by === "created" && t.notes.length === 3 && t.total === 38 && t.next === 3, JSON.stringify(t).slice(0, 300));
+
+  // ---------------------------------------------------------------- C
+  section("C. Several notes read at once, and a search that brings what it found");
+  let many = tool("brain_get", { slugs: ["exp-a", "exp-b", "no-such-note", "ada-king"] });
+  check("several notes in one call, in the order asked, and the ones that do not exist named", JSON.stringify(many.notes?.map((n) => n.slug)) === '["exp-a","exp-b","ada-king"]' && JSON.stringify(many.missing) === '["no-such-note"]' && many.notes[0].fields?.score === 120 && many.notes[2].backlinks?.length === 5, JSON.stringify(many).slice(0, 500));
+  en("long-one", { body: Array.from({ length: 400 }, (_, i) => `Sentence number ${i} of a long note.`).join(" ") });
+  en("long-two", { body: Array.from({ length: 400 }, (_, i) => `Phrase number ${i} of another long note.`).join(" ") });
+  many = tool("brain_get", { slugs: ["long-one", "long-two"], budget: 3000 });
+  check("a budget of characters is kept: each text is cut, and says what is left", JSON.stringify(many).length < 4200 && many.notes.every((n) => n.omitted?.body?.next > 0), `${JSON.stringify(many).length} ${JSON.stringify(many.notes?.map((n) => n.omitted))}`);
+  check("more notes than a call gives are refused with the bound said", /at most/.test(tool("brain_get", { slugs: Array.from({ length: 60 }, (_, i) => `fill-${i}`) }).error ?? ""));
+  let s = tool("brain_search", { query: "run", where: { passed: true }, type: "experiment", words: true });
+  check("a search narrowed by a field: only the notes that pass", JSON.stringify(s.map((x) => x.slug).sort()) === '["exp-a","exp-b","exp-d"]', JSON.stringify(s));
+  s = tool("brain_search", { query: "the run of an experiment", where: { ran_on: "2025-03" } });
+  check("by words and meaning too: the filter is part of the question", s.length === 3 && s.every((x) => ["exp-a", "exp-b", "exp-c"].includes(x.slug)), JSON.stringify(s.map((x) => x.slug)));
+  s = tool("brain_search", { query: "run", words: true, type: "experiment", show: "text", limit: 2 });
+  check("a search asked with the text: no second call to read what it found", s.length === 2 && s.every((x) => /Nothing here says when/.test(x.body ?? "") && x.fields?.ran_on && x.links?.[0]?.slug === "ada-king"), JSON.stringify(s).slice(0, 500));
+  s = tool("brain_search", { query: "zzqx vvkw" });
+  check("a result found by meaning alone says how close it is, for the AI to tell the least far from an answer", s.length > 0 && s.every((x) => JSON.stringify(x.found) === '["meaning"]' && typeof x.closeness === "number"), JSON.stringify(s).slice(0, 400));
+  s = tool("brain_search", { where: { passed: true } });
+  check("a search without a question is sent to the list", /brain_timeline/.test(s.error ?? ""), JSON.stringify(s));
+
+  // ---------------------------------------------------------------- D
+  section("D. A server that stays up no longer walks the vault at every call");
+  const stay = (lines, o = {}) =>
+    mod(
+      `const { answer } = await import(${JSON.stringify(U("tool.mjs"))}); const b = await import(${JSON.stringify(U("build.mjs"))}); const fs = await import("node:fs");
+       const ask = async (name, args) => { const r = await answer(name, args, { resident: true }); return r.ok ? (r.result?.warning ? r.result.result : r.result) : { failed: r.error }; };
+       const wait = (ms) => new Promise((res) => setTimeout(res, ms)); const V = ${JSON.stringify(join(BRAIN, "vault"))};
+       const out = {}; ${lines} console.log(JSON.stringify(out)); process.exit(0);`,
+      o,
+    ).value;
+  let w = stay(`
+    await ask("brain_stats", {}); const first = b.looks.walks;
+    for (let i = 0; i < 5; i++) { await wait(1100); await ask("brain_search", { query: "filler", words: true }); }
+    out.walks = b.looks.walks - first; out.watching = b.looks.watching;
+    fs.writeFileSync(V + "/notes/new-one.md", "---\\ntype: note\\ntitle: \\"New one\\"\\ndomains: [biology]\\nstatus: seed\\nvisibility: internal\\ncreated: 2026-05-01\\nupdated: 2026-05-01\\nsource: \\"zone\\"\\n---\\n\\nquetzalcoatlus\\n");
+    await wait(300); out.added = (await ask("brain_search", { query: "quetzalcoatlus", words: true })).map((x) => x.slug);
+    fs.appendFileSync(V + "/notes/fill-3.md", "\\npterodactylus\\n");
+    await wait(300); out.edited = (await ask("brain_search", { query: "pterodactylus", words: true })).map((x) => x.slug);
+    fs.mkdirSync(V + "/notes/deeper", { recursive: true }); fs.renameSync(V + "/notes/new-one.md", V + "/notes/deeper/new-one.md");
+    await wait(300); out.moved = (await ask("brain_get", { slug: "new-one" })).file;
+    fs.appendFileSync(V + "/notes/deeper/new-one.md", "\\narchaeopteryx\\n");
+    await wait(300); out.inNewFolder = (await ask("brain_search", { query: "archaeopteryx", words: true })).map((x) => x.slug);
+    fs.rmSync(V + "/notes/deeper", { recursive: true });
+    await wait(300); out.removed = (await ask("brain_search", { query: "quetzalcoatlus", words: true })).length;
+  `);
+  check("five calls a second apart: the vault is not walked again (it is watched)", w?.watching === true && w.walks === 0, JSON.stringify(w));
+  check("a note added, a note edited in place: found at the next call", JSON.stringify(w?.added) === '["new-one"]' && JSON.stringify(w?.edited) === '["fill-3"]', JSON.stringify(w));
+  check("a note moved into a new folder, then edited there, then its folder removed: all seen", w?.moved === "vault/notes/deeper/new-one.md" && JSON.stringify(w?.inNewFolder) === '["new-one"]' && w?.removed === 0, JSON.stringify(w));
+  w = stay(
+    `await ask("brain_stats", {}); const first = b.looks.walks;
+     for (let i = 0; i < 3; i++) { await wait(1100); await ask("brain_search", { query: "filler", words: true }); }
+     out.walks = b.looks.walks - first; out.watching = b.looks.watching;
+     fs.appendFileSync(V + "/notes/fill-4.md", "\\nvelociraptor\\n"); await wait(1100);
+     out.edited = (await ask("brain_search", { query: "velociraptor", words: true })).map((x) => x.slug);`,
+    { env: { HVBRAIN_WATCH: "off" } },
+  );
+  check("where the vault cannot be watched (HVBRAIN_WATCH=off), it is walked as before, and an edit is still seen", w?.watching === false && w.walks === 3 && JSON.stringify(w?.edited) === '["fill-4"]', JSON.stringify(w));
+  w = stay(`
+    await ask("brain_stats", {});
+    fs.appendFileSync(V + "/notes/fill-5.md", "\\ntriceratops\\n");
+    out.atOnce = (await ask("brain_search", { query: "triceratops", words: true })).map((x) => x.slug);
+  `);
+  check("an edit made the instant before a call is seen by that call", JSON.stringify(w?.atOnce) === '["fill-5"]', JSON.stringify(w));
+  check("a program that answers one question and leaves still looks at the vault itself", (() => {
+    writeFileSync(join(BRAIN, "vault", "notes", "fill-6.md"), readFileSync(join(BRAIN, "vault", "notes", "fill-6.md"), "utf8").replace("alpha", "stegosaurus"), "utf8");
+    return JSON.stringify(tool("brain_search", { query: "stegosaurus", words: true }).map((x) => x.slug)) === '["fill-6"]';
+  })());
+
+  // ---------------------------------------------------------------- E
+  section("E. What the AI is told");
+  const told = mod(`const m = await import(${JSON.stringify(U("tools.mjs"))}); const s = (await import(${JSON.stringify(U("summary.mjs"))})).summary; const b = await import(${JSON.stringify(U("build.mjs"))}); const db = b.openDb({ readonly: true });
+    console.log(JSON.stringify({ size: JSON.stringify(m.LOCAL_TOOLS).length, shared: JSON.stringify(m.TOOLS).length, instructions: m.instructionsFor("Zoe", "", { local: true }), summary: s(db), timeline: m.LOCAL_TOOLS.find((x) => x.name === "brain_timeline"), get: m.LOCAL_TOOLS.find((x) => x.name === "brain_get"), search: m.LOCAL_TOOLS.find((x) => x.name === "brain_search") }));`).value;
+  check("the table of contents names the fields each type carries, with the dates first", /experiment: ran_on \(date\)/.test(told?.summary ?? ""), told?.summary);
+  check("the instructions say which tool for which question: the closest notes, every note that passes, several notes at once", /brain_timeline/.test(told?.instructions ?? "") && /every/i.test(told.instructions) && /slugs/.test(told.instructions), told?.instructions);
+  check("the tools say the new arguments", Boolean(told?.timeline?.inputSchema?.properties?.by && told.timeline.inputSchema.properties.where && told.get?.inputSchema?.properties?.slugs && told.search?.inputSchema?.properties?.where && told.search.inputSchema.properties.show));
+  check("what every connection pays stays bounded: the tools of this computer under 7,500 characters, those shared with the cloud copy unchanged", told?.size < 7500 && told?.shared < 4800, `${told?.size} ${told?.shared}`);
+} catch (e) {
+  check(`the checks ran to their end: ${e?.stack ?? e}`, false);
+} finally {
+  fake.kill();
+  if (!process.argv.includes("--keep")) {
+    for (let tries = 0; tries < 5; tries++) {
+      try {
+        rmSync(BASE, { recursive: true, force: true });
+        break;
+      } catch {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+      }
+    }
+  }
+}
+
+console.log(`\n${total - failures} ok, ${failures} FAIL (${total} checks)\n`);
+process.exit(failures ? 1 : 0);

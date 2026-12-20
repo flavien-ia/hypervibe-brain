@@ -597,12 +597,18 @@ export function slugify(title, max = 60) {
   return cut.slice(0, cut.lastIndexOf("-") > 30 ? cut.lastIndexOf("-") : max);
 }
 
-/** Every note of the vault, as absolute paths. */
-export function listFiches() {
+/**
+ * Every note of the vault, as absolute paths. `onDir` is told each folder
+ * BEFORE it is read (build.mjs watches it from that moment: what changes in it
+ * afterwards is known, what changed before is read).
+ * @param {{ onDir?: (dir: string) => void }} [o]
+ */
+export function listFiches({ onDir } = {}) {
   const out = [];
   const excluded = new Set((safeConfig()?.exclude ?? []).map((x) => String(x).replace(/\\/g, "/").replace(/^\/+|\/+$/g, "")));
   const walk = (dir) => {
     if (!existsSync(dir)) return;
+    if (onDir) onDir(dir);
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.name.startsWith(".")) continue;
       const p = join(dir, e.name);

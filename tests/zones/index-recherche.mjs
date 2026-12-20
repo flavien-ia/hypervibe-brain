@@ -158,7 +158,7 @@ try {
   section("The build writes only what changed (constats 4, 10, 12)");
   let b = build();
   const count = () => sql("SELECT COUNT(*) n FROM fiche")[0].n;
-  check("a first build indexes every note and says which version of the index it wrote", b?.ok && b.fiches === FILL + 2 && count() === FILL + 2 && meta("schema") === "3|en", JSON.stringify(b)?.slice(0, 300));
+  check("a first build indexes every note and says which version of the index it wrote", b?.ok && b.fiches === FILL + 2 && count() === FILL + 2 && meta("schema") === "4|en", JSON.stringify(b)?.slice(0, 300));
   const rowBefore = sql("SELECT rowid AS id FROM fiche WHERE slug = 'fond-100'")[0].id;
   writeFileSync(notePath("ville-qui-reve"), readFileSync(notePath("ville-qui-reve"), "utf8").replace("de baleines", "de cachalots"), "utf8");
   b = build({ vectors: false });
@@ -199,7 +199,7 @@ try {
     db.close();
   }
   b = build({ vectors: false });
-  check("an index of another version is written again whole, once", b?.text?.written === count() && meta("schema") === "3|en" && build({ vectors: false })?.text?.written === 0, JSON.stringify(b?.text));
+  check("an index of another version is written again whole, once", b?.text?.written === count() && meta("schema") === "4|en" && build({ vectors: false })?.text?.written === 0, JSON.stringify(b?.text));
   check("and its full text still answers", search("ornithorynque", ["--words"]).length === 1 && sql("SELECT COUNT(*) n FROM fts")[0].n === count());
 
   // The catalogue is skipped when it did not move.
@@ -363,11 +363,11 @@ try {
 
   section("No answer without an end (constat 11)");
   t = tool("brain_timeline", { limit: 5000 });
-  check("a timeline of 5,000 gives 200 notes and says how to go on", t.ok && t.result?.result?.length === 200 && String(t.result.cut?.more).includes("since"), JSON.stringify(t).slice(0, 300));
+  check("a timeline of 5,000 gives 200 notes and says how to go on", t.ok && t.result?.notes?.length === 200 && t.result.total > 200 && t.result.next === 200, JSON.stringify(t).slice(0, 300));
   t = tool("brain_timeline", { limit: -1 });
-  check("a negative limit is the usual one, not the whole brain", t.ok && Array.isArray(t.result) && t.result.length === 30, JSON.stringify(t).slice(0, 200));
+  check("a negative limit is the usual one, not the whole brain", t.ok && Array.isArray(t.result?.notes) && t.result.notes.length === 30, JSON.stringify(t).slice(0, 200));
   t = tool("brain_timeline", { type: "person", limit: 10 });
-  check("a timeline of one type", t.ok && t.result.length === 3 && t.result.every((x) => x.type === "person"), JSON.stringify(t).slice(0, 200));
+  check("a timeline of one type", t.ok && t.result.notes?.length === 3 && t.result.total === 3 && t.result.notes.every((x) => x.type === "person"), JSON.stringify(t).slice(0, 200));
   const paragraphs = Array.from({ length: 900 }, (_, i) => `Paragraphe ${i} ${soup(18)}.`);
   const LONG = paragraphs.join("\n\n");
   writeNote("tres-longue", { title: "Très longue", body: LONG });

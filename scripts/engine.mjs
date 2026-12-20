@@ -10,18 +10,23 @@
 
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { buildIndex, openDb } from "./build.mjs";
+import { buildIndex, isStale, leftOut, openDb, vectorsOwed } from "./build.mjs";
 import { BRAIN, ROOT, config, listFiches, loadEnv, parseFiche, readJsonFile, sha256, vocab, writeFileAtomic } from "./lib.mjs";
+import { fieldsOf, knownFields, schema, whereSql } from "./fields.mjs";
 
 // The index keeps the canonical words (seed, private...); what the engine
 // returns speaks the brain's own (graine, prive in a French brain).
-const say = (kind, v) => {
+// `voc`: the brain's words, read once by an answer that says many of them
+// (2026-12-20: they were read again from brain.json for each line of an
+// answer; a timeline of 200 notes spent 100 ms of its 110 reading that file).
+const words = () => {
   try {
-    return vocab()[kind][v] ?? v;
+    return vocab();
   } catch {
-    return v;
+    return null;
   }
 };
+const say = (kind, v, voc = words()) => voc?.[kind]?.[v] ?? v;
 const sayKeys = (kind, o) => Object.fromEntries(Object.entries(o).map(([k, n]) => [say(kind, k), n]));
 import { embed, embeddingsAvailable } from "./embeddings.mjs";
 import { cutBody, ftsAny, ftsQuery, fuse, nearest as nearestRows, pickKnown, pickLeads, snippet, weighted } from "./pure.mjs";
@@ -46,22 +51,46 @@ import { HOME } from "./lib.mjs";
  * the cause to the usage journal (tool.mjs, mcp.mjs).
  */
 export async function freshDb({ vectors = true, resident = false } = {}) {
+  const warningOf = (r, buildError) => {
+    const n = r.errors?.length ?? 0;
+    return buildError
+      ? `the index could not be refreshed (${buildError}); answers come from the previous index`
+      : r.ok || !n
+        ? null
+        : `the index could not be refreshed for ${n} note${n > 1 ? "s that are" : " that is"} not valid (${n > 1 ? "first: " : ""}${r.errors[0].rel}: ${r.errors[0].msg}); the index keeps what it knew of ${n > 1 ? "them" : "it"}, the other notes are up to date`;
+  };
+  // NOTHING MOVED: THE INDEX IS ONLY READ (2026-12-20). Every call used to open
+  // the index to write it (its tables declared again each time), ask whether
+  // it was stale, close it, and open it again to read. Now the index is opened
+  // once, to be read, and asked there; it is opened to be written only when
+  // something did move. A server that stays up watches the vault (build.mjs):
+  // it lets the system say what moved (one turn of the event loop) before it asks.
+  if (resident) await new Promise((res) => setImmediate(res));
+  let early = null;
+  try {
+    early = openDb({ readonly: true });
+    if (early && !isStale(early, { text: !vectors, maxAge: resident ? 1000 : 0, watched: resident })) {
+      const errors = leftOut(early);
+      return { db: early, owed: vectorsOwed(early), warning: warningOf({ ok: !errors.length, errors }, null), buildError: null };
+    }
+  } catch {
+    // an index of before, or one being written: the build below says what it is
+  }
+  try {
+    early?.close();
+  } catch {
+    // closed already
+  }
   let r = { ok: true, owed: false, errors: [] };
   let buildError = null;
   try {
-    r = await buildIndex({ quiet: true, ifStale: true, vectors, maxAge: resident ? 1000 : 0 });
+    r = await buildIndex({ quiet: true, ifStale: true, vectors, maxAge: resident ? 1000 : 0, watched: resident });
   } catch (e) {
     buildError = String(e?.message ?? e).slice(0, 300);
   }
   const db = openDb({ readonly: true });
   if (!db) throw new Error(buildError ? `the index could not be built (${buildError})` : "the index does not exist yet: run pnpm build");
-  const n = r.errors?.length ?? 0;
-  const warning = buildError
-    ? `the index could not be refreshed (${buildError}); answers come from the previous index`
-    : r.ok || !n
-      ? null
-      : `the index could not be refreshed for ${n} note${n > 1 ? "s that are" : " that is"} not valid (${n > 1 ? "first: " : ""}${r.errors[0].rel}: ${r.errors[0].msg}); the index keeps what it knew of ${n > 1 ? "them" : "it"}, the other notes are up to date`;
-  return { db, owed: Boolean(r.owed), warning, buildError };
+  return { db, owed: Boolean(r.owed), warning: warningOf(r, buildError), buildError };
 }
 
 /**
@@ -198,6 +227,23 @@ const isHidden = (rel) => {
   return hiddenPrefixes().some((p) => r.startsWith(p));
 };
 
+// THE NOTES SET ASIDE BY DEFAULT (archived, or in a folder kept out of search),
+// kept by a program that stays up until a note is written or removed
+// (2026-12-20). Every search by meaning asked the index for every note that
+// was NOT set aside, to narrow the vectors: ten thousand rows read to take
+// away none, at each search.
+let asideCache = null;
+function asideSlugs(db) {
+  const hidden = hiddenPrefixes();
+  const key = `${rev(db, "rev_note")}|${hidden.join("|")}`;
+  if (asideCache?.key === key) return asideCache;
+  const archived = new Set(db.prepare("SELECT slug FROM fiche WHERE status = 'archived'").all().map((r) => r.slug));
+  const out = new Set();
+  for (const p of hidden) for (const r of db.prepare("SELECT slug FROM fiche WHERE substr(rel, 1, ?) = ?").all(`vault/${p}`.length, `vault/${p}`)) out.add(r.slug);
+  asideCache = { key, archived, hidden: out, all: new Set([...archived, ...out]) };
+  return asideCache;
+}
+
 /** A note's facets: its nature, and the addresses of the data it routes to. */
 function facets(db, slug) {
   let r;
@@ -319,14 +365,22 @@ export function filterProblem(db, { type, domain, nature } = {}) {
 }
 
 /** The values a filter can take in this brain: what brain.json declares and what the index holds. */
+let valuesCache = { rev: null, sql: new Map() };
 function knownValues(db, kind) {
   const cfg = config();
+  // (What the index holds is asked once for one state of the notes, by a program that stays up.)
+  const noteRev = rev(db, "rev_note");
+  if (valuesCache.rev !== noteRev) valuesCache = { rev: noteRev, sql: new Map() };
   const inIndex = (sql) => {
+    if (valuesCache.sql.has(sql)) return valuesCache.sql.get(sql);
+    let found = [];
     try {
-      return db.prepare(sql).all().map((r) => r.k).filter(Boolean);
+      found = db.prepare(sql).all().map((r) => r.k).filter(Boolean);
     } catch {
-      return [];
+      found = [];
     }
+    valuesCache.sql.set(sql, found);
+    return found;
   };
   if (kind === "type") return [...new Set([...Object.keys(cfg.types ?? {}), ...inIndex("SELECT DISTINCT type k FROM fiche")])];
   if (kind === "domain") return [...new Set([...(cfg.domains ?? []), ...inIndex("SELECT DISTINCT j.value k FROM fiche f, json_each(f.domains) j")])];
@@ -356,8 +410,9 @@ export function resolveFilters(db, { type, domain, nature } = {}) {
  * for it otherwise.
  */
 // (`includePrivate`, of before, is accepted and changes nothing: see the top.)
-export async function search(db, q, { semantic = false, by, limit = 10, type, domain, nature, everything = false, entries = true, vector = null, timeout } = {}) {
+export async function search(db, q, { semantic = false, by, limit = 10, type, domain, nature, everything = false, entries = true, vector = null, timeout, where: fieldFilters, show, budget } = {}) {
   limit = bounded(limit, 10, 50);
+  const voc = words();
   // A filter in another word than the brain's (lecon for lesson): taken as the brain's.
   ({ type, domain, nature } = { type, domain, nature, ...resolveFilters(db, { type, domain, nature }) });
   // How to search: both by default when meaning is available; words only or
@@ -370,7 +425,8 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
     mode = lastSearch.by = "words";
   }
   // The catalogue answers too, unless the question is about notes only.
-  const withEntries = entries && !type && !nature;
+  const hasFieldFilters = fieldFilters && typeof fieldFilters === "object" && Object.keys(fieldFilters).length > 0;
+  const withEntries = entries && !type && !nature && !hasFieldFilters;
 
   // THE FILTERS ARE PART OF THE QUESTION (2026-11-21). They used to be applied
   // to the first results, after the limit: "conference" with type person found
@@ -385,6 +441,14 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   if (type) where.push("f.type = ?"), params.push(String(type));
   if (domain) where.push("EXISTS (SELECT 1 FROM json_each(f.domains) j WHERE j.value = ?)"), params.push(String(domain));
   if (nature) where.push("EXISTS (SELECT 1 FROM facet x WHERE x.slug = f.slug AND x.nature = ?)"), params.push(String(nature));
+  // The fields of the notes (fields.mjs): part of the question too.
+  if (hasFieldFilters) {
+    const w = whereSql(db, fieldFilters, { type, builtin: builtinKeys(voc) });
+    if (w.error) throw new Error(w.error);
+    where.push(...w.conds), params.push(...w.params);
+  }
+  // Only what the question itself narrows: what is set aside by default is taken away apart.
+  const narrowed = where.length > 0;
   for (const p of everything ? [] : hiddenPrefixes()) where.push("substr(f.rel, 1, ?) != ?"), params.push(`vault/${p}`.length, `vault/${p}`);
   // An archived note is set aside (forgetting.mjs, 2026-11-30): out of the
   // default search, found again with `everything`. The index keeps the
@@ -398,7 +462,12 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   const eCond = eWhere.map((w) => ` AND ${w}`).join("");
   const noteVectors = () => {
     const all = allVectors(db);
-    if (!where.length) return all;
+    if (!narrowed) {
+      // Nothing narrows the question: only the notes set aside by default leave (kept in memory).
+      if (everything) return all;
+      const aside = asideSlugs(db).all;
+      return aside.size ? all.filter((r) => !aside.has(r.slug)) : all;
+    }
     const ok = new Set(db.prepare(`SELECT f.slug FROM fiche f WHERE 1${cond}`).all(...params).map((r) => r.slug));
     return all.filter((r) => ok.has(r.slug));
   };
@@ -440,11 +509,12 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   const shown = [...new Set([...any.words, ...strict.words])];
   // Each result says how far it can be trusted (a seed is handled with care)
   // and when it was last touched, in the brain's own words.
+  const perNote = bodyShare(show, budget, limit);
   const noteOut = (r, score) => ({
     slug: r.slug,
     type: r.type,
     title: r.title,
-    status: say("status", r.status),
+    status: say("status", r.status, voc),
     // ASKED BY NATURE (the lessons, the decisions), a seed says so in clear,
     // with where it comes from (2026-11-27): what is asked for as the person's
     // rules must never hold, unmarked, a note a machine wrote and nobody
@@ -454,7 +524,9 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
     ...(nature && r.status === "seed" ? { care: `seed, not validated${r.source ? `, from ${String(r.source).replace(/\s+/g, " ").slice(0, 120)}` : ""}` } : {}),
     updated: r.updated,
     ...(score !== undefined ? { score } : {}),
-    excerpt: snippet(r.body, shown),
+    // Asked with its text, a result needs no excerpt: the text is there.
+    ...(show === "text" ? {} : { excerpt: snippet(r.body, shown) }),
+    ...shownOf(db, r, show, perNote),
   });
 
   // MEANING ONLY: notes and entries ranked together, on the same measure.
@@ -531,6 +603,7 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   const nearE = withEntries && qv ? nearestRows(entryVecs(), qv, DEPTH) : [];
   const best = Math.max(nearN[0]?.score ?? 0, nearE[0]?.score ?? 0);
   const close = new Map(nearE.map((n) => ["e:" + n.slug, n.score]));
+  const closeN = new Map(nearN.map((n) => [n.slug, n.score]));
   add(
     nearN
       .map((n) => rowOf(getN.get(n.slug)))
@@ -586,7 +659,11 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   return chosen.map((f) => {
     const x = items.get(f.key);
     const found = [...new Set(f.from.map((i) => ways[i]))];
-    return x.r ? { ...noteOut(x.r), found } : { ...asEntry(x.e, shown), found };
+    // FOUND BY MEANING ALONE, a note says how close it is (2026-12-20): the closest notes are
+    // given whatever the question, and a question the brain has nothing on came back with
+    // five notes that looked like an answer.
+    const alone = x.r && found.length === 1 && found[0] === "meaning" ? { closeness: Math.round((closeN.get(x.r.slug) ?? 0) * 1000) / 1000 } : {};
+    return x.r ? { ...noteOut(x.r), found, ...alone } : { ...asEntry(x.e, shown), found };
   });
 }
 
@@ -655,6 +732,7 @@ export function get(db, slug, { full = true, maxLinks = Infinity, offset = 0, bo
     ...(outAll.length > out.length ? { links: outAll.length } : {}),
     ...(innAll.length > inn.length ? { backlinks: innAll.length, more: full ? `the ${inn.length} most recent are shown` : "the most recent are shown; brain_get with full: true lists them all" } : {}),
   };
+  const own = fieldsOf(db, slug);
   return {
     slug: f.slug, file: f.rel, type: f.type, title: f.title, domains: f.domains, status: say("status", f.status), visibility: say("visibility", f.visibility),
     created: f.created, updated: f.updated, source: f.source,
@@ -662,6 +740,8 @@ export function get(db, slug, { full = true, maxLinks = Infinity, offset = 0, bo
       const x = facets(db, slug);
       return { ...(x.nature ? { nature: x.nature } : {}), ...(x.data.length ? { data: x.data } : {}) };
     })(),
+    // What the note carries beyond the format's own (the day of an event, a number, a flag...).
+    ...(own ? { fields: own } : {}),
     ...(from ? { bodyFrom: from } : {}),
     body: text.body,
     links: out, backlinks: inn,
@@ -736,9 +816,11 @@ export function neighbors(db, slug, { limit = 8, everything = false, maxLinks = 
     // The folders kept out of search are set aside BEFORE the closest are
     // taken (2026-11-21): taken after, a note close to hundreds of contacts'
     // notes had no neighbour left.
-    const shown = keep || !hiddenPrefixes().length ? allVectors(db) : allVectors(db).filter((r) => !isHidden(title.get(r.slug)?.rel));
-    const archived = aside ? new Set(db.prepare("SELECT slug FROM fiche WHERE status = 'archived'").all().map((r) => r.slug)) : new Set();
-    const rows = archived.size ? shown.filter((r) => !archived.has(r.slug)) : shown;
+    // (Which notes are set aside is kept in memory: each vector's note used to be asked to the index.)
+    const sets = asideSlugs(db);
+    const noHidden = !keep && sets.hidden.size > 0;
+    const noArchived = aside && sets.archived.size > 0;
+    const rows = !noHidden && !noArchived ? allVectors(db) : allVectors(db).filter((r) => !(noHidden && sets.hidden.has(r.slug)) && !(noArchived && sets.archived.has(r.slug)));
     similar = nearestRows(rows, q, limit, new Set([slug]))
       .map((n) => ({ slug: n.slug, known: title.get(n.slug), score: Math.round(n.score * 1000) / 1000 }))
       .filter((n) => n.known)
@@ -756,7 +838,131 @@ export function timeline(db, { since, until, limit = 30, type } = {}) {
   const rows = db.prepare(`SELECT slug, title, type, created, status FROM fiche WHERE created >= ? AND created <= ?${type ? " AND type = ?" : ""} ORDER BY created DESC, slug LIMIT ?`)
     // Dates compare as text: "2026-09" is before every day of September, "2026-09~" after them.
     .all(...[since ? String(since) : "0000", until ? `${until}~` : "9999", ...(type ? [String(type)] : []), bounded(limit, 30, TIMELINE_MAX)]);
-  return rows.map((r) => ({ ...r, status: say("status", r.status) }));
+  const voc = words();
+  return rows.map((r) => ({ ...r, status: say("status", r.status, voc) }));
+}
+
+// ------------------------------------------------------------ what a result shows
+//
+// show: "fields"  each note with the fields it carries beyond the format's own
+//       "text"    each note with its text, its fields and what it links to: what
+//                 a second call (brain_get) would have brought
+// A budget of characters is shared between the notes shown: a text is cut at a
+// paragraph, and says where the rest starts.
+export const SHOW = ["fields", "text"];
+const TEXT_BUDGET = 24_000;
+/** How many characters of text each of `n` notes may bring. */
+function bodyShare(show, budget, n) {
+  if (show !== "text") return 0;
+  const all = Math.min(Math.max(Number(budget) || TEXT_BUDGET, 1000), 80_000);
+  return Math.max(300, Math.min(6000, Math.floor(all / Math.max(1, n)) - 250));
+}
+function shownOf(db, r, show, perNote) {
+  if (show !== "fields" && show !== "text") return {};
+  const own = fieldsOf(db, r.slug);
+  if (show === "fields") return own ? { fields: own } : {};
+  const piece = cutBody(String(r.body ?? ""), perNote);
+  const links = db.prepare("SELECT l.dst slug, f.title title FROM link l LEFT JOIN fiche f ON f.slug = l.dst WHERE l.src = ? LIMIT 20").all(r.slug).map((l) => (l.title ? l : { slug: l.slug, missing: true }));
+  return {
+    ...(own ? { fields: own } : {}),
+    ...(r.source ? { source: r.source } : {}),
+    body: piece.body,
+    ...(piece.cut ? { omitted: { body: { shown: piece.cut.shown, total: String(r.body).length, next: piece.cut.shown, more: `brain_get with offset: ${piece.cut.shown} gives what follows` } } } : {}),
+    ...(links.length ? { links } : {}),
+  };
+}
+
+/** The format's own keys a filter may name, by every name they have (created, and cree in a French brain). */
+function builtinKeys(voc) {
+  const back = (map) => (v) => Object.entries(map ?? {}).find(([, w]) => String(w).toLowerCase() === String(v).toLowerCase())?.[0] ?? v;
+  const b = { created: { col: "f.created" }, updated: { col: "f.updated" }, status: { col: "f.status", back: back(voc?.status) }, visibility: { col: "f.visibility", back: back(voc?.visibility) }, title: { col: "f.title" } };
+  for (const k of Object.keys(b)) if (voc?.keys?.[k]) b[voc.keys[k]] ??= b[k];
+  // The notes that link to a note: { links: "<slug>" }.
+  b.links = { sub: "SELECT src FROM link WHERE dst" };
+  return b;
+}
+
+/** A filter on a field this brain does not have, said with the fields it has (never an empty list). Null when all is known. */
+export function whereProblem(db, { where, type } = {}) {
+  if (where === undefined || where === null) return null;
+  const t = type ? resolveFilters(db, { type }).type : undefined;
+  const w = whereSql(db, where, { type: t, builtin: builtinKeys(words()) });
+  return w.error ? { error: w.error } : null;
+}
+
+// EVERY NOTE THAT PASSES, IN ORDER (2026-12-20). A search gives the closest
+// notes and stops at ten: it cannot say "these are all of them". This gives
+// every note that passes the filters (a type, a domain, a nature, the fields),
+// ordered by a date or a number, a page at a time, with how many there are.
+//   by: the field the notes are ordered by, and that `since` and `until`
+//       narrow: "created" (the day the note was written) by default,
+//       "updated", or any field of the notes (the day an event took place).
+//       Asked by a field, only the notes that carry it are given.
+// Asked between two dates by the day notes were written, it also says which
+// other dates of the notes fall in that range (`also`): the question "what
+// happened in March" is rarely about the day a note was written.
+export function list(db, { type, domain, nature, where: fieldFilters, by, order, since, until, limit = 30, offset = 0, show, budget, everything = false } = {}) {
+  const voc = words();
+  ({ type, domain, nature } = { type, domain, nature, ...resolveFilters(db, { type, domain, nature }) });
+  const builtin = builtinKeys(voc);
+  const where = [];
+  const params = [];
+  if (type) where.push("f.type = ?"), params.push(String(type));
+  if (domain) where.push("EXISTS (SELECT 1 FROM json_each(f.domains) j WHERE j.value = ?)"), params.push(String(domain));
+  if (nature) where.push("EXISTS (SELECT 1 FROM facet x WHERE x.slug = f.slug AND x.nature = ?)"), params.push(String(nature));
+  const w = whereSql(db, fieldFilters, { type, builtin });
+  if (w.error) return { error: w.error };
+  where.push(...w.conds), params.push(...w.params);
+  for (const p of everything ? [] : hiddenPrefixes()) where.push("substr(f.rel, 1, ?) != ?"), params.push(`vault/${p}`.length, `vault/${p}`);
+  if (!everything) where.push("f.status != ?"), params.push("archived");
+  const cond = where.map((x) => ` AND ${x}`).join("");
+
+  // What the notes are ordered by: one of the format's own dates, or a field.
+  const byName = String(by ?? "created");
+  const ownDate = builtin[byName] && /created|updated/.test(builtin[byName].col) ? builtin[byName].col : null;
+  const fields = knownFields(db);
+  if (!ownDate && !fields.has(byName)) {
+    const names = [...knownFields(db, type).keys()];
+    return { error: `this brain has no field "${byName}" to order by${type ? ` (the fields of its ${type} notes: ${names.join(", ") || "none"})` : ` (its fields: ${names.join(", ") || "none"})`}; also: created, updated` };
+  }
+  const numeric = !ownDate && fields.get(byName).kind === "number";
+  const lo = since ? String(since) : null;
+  const hi = until ? `${until}~` : null; // "2026-09" is before every day of September, "2026-09~" after them
+  let from = "fiche f";
+  const fromParams = [];
+  let at = ownDate;
+  if (!ownDate) {
+    // The notes that carry the field, each at its first value; the range is taken on the field's own index.
+    const range = numeric ? "" : `${lo ? " AND text >= ?" : ""}${hi ? " AND text <= ?" : ""}`;
+    from = `(SELECT slug, MIN(${numeric ? "num" : "text"}) at FROM field WHERE key = ?${range} GROUP BY slug) w JOIN fiche f ON f.slug = w.slug`;
+    fromParams.push(byName, ...(numeric ? [] : [lo, hi].filter((x) => x !== null)));
+    at = "w.at";
+  }
+  const dateCond = ownDate ? `${lo ? ` AND ${at} >= ?` : ""}${hi ? ` AND ${at} <= ?` : ""}` : "";
+  const dateParams = ownDate ? [lo, hi].filter((x) => x !== null) : [];
+  const all = [...fromParams, ...params, ...dateParams];
+  const total = db.prepare(`SELECT COUNT(*) n FROM ${from} WHERE 1${cond}${dateCond}`).get(...all).n;
+  const n = bounded(limit, 30, TIMELINE_MAX);
+  const skip = Math.max(0, Math.floor(Number(offset) || 0));
+  const dir = String(order ?? "desc").toLowerCase() === "asc" ? "ASC" : "DESC";
+  const rows = db
+    .prepare(`SELECT f.slug, f.title, f.type, f.created, f.status${ownDate ? "" : ", w.at at"}${show === "text" ? ", f.body, f.source" : ""} FROM ${from} WHERE 1${cond}${dateCond} ORDER BY ${at} ${dir}, f.slug LIMIT ? OFFSET ?`)
+    .all(...all, n, skip);
+  const perNote = bodyShare(show, budget, rows.length);
+  const notes = rows.map(({ body, source, ...r }) => ({ ...r, status: say("status", r.status, voc), ...shownOf(db, { slug: r.slug, body, source }, show, perNote) }));
+  const out = { by: byName, total, notes };
+  if (skip + notes.length < total) out.next = skip + notes.length;
+  // Asked between two dates by the day notes were written: the other dates of the notes that fall there.
+  if (ownDate && by === undefined && (lo || hi)) {
+    const also = [];
+    for (const [key, f] of knownFields(db, type)) {
+      if (f.kind !== "date") continue;
+      const c = db.prepare(`SELECT COUNT(DISTINCT x.slug) n FROM field x JOIN fiche f ON f.slug = x.slug WHERE x.key = ?${lo ? " AND x.text >= ?" : ""}${hi ? " AND x.text <= ?" : ""}${cond}`).get(key, ...[lo, hi].filter((x) => x !== null), ...params).n;
+      if (c) also.push({ field: key, notes: c, ask: `by: "${key}"` });
+    }
+    if (also.length) out.also = also.sort((a, b) => b.notes - a.notes).slice(0, 5);
+  }
+  return out;
 }
 
 export function stats(db) {
@@ -789,6 +995,9 @@ export function stats(db) {
     byDomain: domains,
     links: db.prepare("SELECT COUNT(*) n FROM link").get().n,
     vectors: db.prepare("SELECT COUNT(*) n FROM vec").get().n,
+    // The fields the notes of each type carry beyond the format's own (fields.mjs): what
+    // brain_timeline orders by and filters on (by, where).
+    fields: schema(db),
     searchByMeaning: (loadEnv(), embeddingsAvailable()),
     lastBuild: db.prepare("SELECT v FROM meta WHERE k = 'built'").get()?.v ?? null,
   };

@@ -28,12 +28,14 @@ import { DatabaseSync } from "node:sqlite";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DB_PATH, EMB_DIR, INDEX, ROOT, config, embText, isRunner, listFiches, loadEnv, readVault, requireBrain, sha256, toPosix, validate } from "./lib.mjs";
+import { DB_PATH, EMB_DIR, INDEX, ROOT, config, embText, isRunner, listFiches, loadEnv, readVault, requireBrain, sha256, toPosix, validate, vocab } from "./lib.mjs";
 import { embed, embeddingsAvailable } from "./embeddings.mjs";
 import { computeWeights } from "./weights.mjs";
 import { keptDays, truthy } from "./forgetting.mjs";
 import { CATALOGUE_VEC_DIR, addressKey, catalogueFingerprint, catalogueStamp, readCatalogue, readPending, readVector, setPending, writeVector } from "./catalogue.mjs";
 import { unligature } from "./pure.mjs";
+import { describeFields, fieldRows } from "./fields.mjs";
+import { watch as watchFolder } from "node:fs";
 
 // THE VERSION OF WHAT THE INDEX HOLDS. An index written by another version
 // (or in the other language of the format) is written again whole, once.
@@ -41,7 +43,9 @@ import { unligature } from "./pure.mjs";
 //     its rows carry the number of their note's row, to be removed one by one.
 //   3 (2026-11-21): a private note's text is in the full text and has a
 //     vector, like any other (see below): an index of before held them empty.
-const SCHEMA_VERSION = 3;
+//   4 (2026-12-20): the fields of a note beyond the format's own are indexed
+//     (fields.mjs, the table `field`): an index of before held none of them.
+const SCHEMA_VERSION = 4;
 const schemaKey = (cfg) => `${SCHEMA_VERSION}|${cfg.format}`;
 
 const SCHEMA = `
@@ -58,6 +62,13 @@ CREATE TABLE IF NOT EXISTS entry (address TEXT PRIMARY KEY, tool TEXT, title TEX
 CREATE VIRTUAL TABLE IF NOT EXISTS entry_fts USING fts5(address UNINDEXED, title, excerpt, tokenize = 'unicode61 remove_diacritics 2');
 CREATE TABLE IF NOT EXISTS entry_vec (address TEXT PRIMARY KEY, dims INTEGER, vec BLOB);
 CREATE TABLE IF NOT EXISTS entry_vec_hash (address TEXT PRIMARY KEY, hash TEXT);
+CREATE TABLE IF NOT EXISTS field (slug TEXT, key TEXT, kind TEXT, text TEXT, num REAL, many INTEGER);
+CREATE INDEX IF NOT EXISTS field_slug ON field(slug);
+CREATE INDEX IF NOT EXISTS field_key_text ON field(key, text);
+CREATE INDEX IF NOT EXISTS field_key_num ON field(key, num);
+CREATE INDEX IF NOT EXISTS fiche_type ON fiche(type, created, slug);
+CREATE INDEX IF NOT EXISTS fiche_created ON fiche(created, slug);
+CREATE INDEX IF NOT EXISTS fiche_status ON fiche(status, slug);
 `;
 
 export function openDb({ readonly = false } = {}) {
@@ -99,10 +110,84 @@ function readVectorFile(slug) {
  * a moment ago, so that a burst of questions walks the vault once.
  */
 let lastLook = { at: 0, stamp: "" };
-export function vaultStamp({ maxAge = 0 } = {}) {
-  if (maxAge > 0 && lastLook.stamp && Date.now() - lastLook.at < maxAge) return lastLook.stamp;
+
+// THE VAULT IS WATCHED BY A PROGRAM THAT STAYS UP (2026-12-20). The look above
+// reads the date of every note: 0.07 ms a note on a real computer, so 80 ms for
+// a thousand notes and 600 to 900 ms for ten thousand, paid by EVERY call more
+// than a second after the one before (measured, tests/perf): for a brain of ten
+// thousand notes, nine tenths of what a call cost. The server of a conversation
+// now asks the system to tell it when something moves in the vault's folders
+// (fs.watch, one watcher a folder: a file added, removed, renamed or written
+// in it), and looks again only then.
+//   - A folder is watched from BEFORE it is read: what changes afterwards is
+//     told, what changed before is read. A folder that appears is told by its
+//     parent, and watched at the look that follows.
+//   - What a watcher could miss (a disk that tells nothing: some network
+//     drives; a burst the system dropped) is caught by a whole look every
+//     SAFETY_MS, as before.
+//   - A watcher that fails, a system that cannot watch, more folders than
+//     MAX_WATCHED, or HVBRAIN_WATCH=off: the vault is looked at as before, at
+//     every call more than a second after the last look.
+// A program that answers one question and leaves never watches: it looks.
+const SAFETY_MS = 30_000;
+const MAX_WATCHED = 2000;
+/** What the bench and the tests read: how many whole looks were taken, and whether the vault is watched. */
+export const looks = { walks: 0, watching: false };
+const watch = { handles: new Map(), dirty: true, broken: process.env.HVBRAIN_WATCH === "off" };
+function watchDir(dir) {
+  if (watch.broken || watch.handles.has(dir)) return;
+  if (watch.handles.size >= MAX_WATCHED) return stopWatching();
+  try {
+    const h = watchFolder(dir, { persistent: false }, (_event, name) => {
+      // (What a folder's own tools keep in it, .obsidian and the like, is not a note.)
+      if (name && String(name).startsWith(".")) return;
+      watch.dirty = true;
+    });
+    h.on("error", () => {
+      // The folder left, or the system stopped telling: looked at again, and no longer watched.
+      watch.dirty = true;
+      try {
+        h.close();
+      } catch {
+        // closed already
+      }
+      watch.handles.delete(dir);
+    });
+    watch.handles.set(dir, h);
+  } catch {
+    stopWatching();
+  }
+}
+function stopWatching() {
+  watch.broken = true;
+  for (const h of watch.handles.values()) {
+    try {
+      h.close();
+    } catch {
+      // closed already
+    }
+  }
+  watch.handles.clear();
+  looks.watching = false;
+}
+/** Whether something moved in the vault since the last whole look (always true where it is not watched). */
+export const vaultMoved = () => watch.broken || watch.dirty || !lastLook.stamp || Date.now() - lastLook.at >= SAFETY_MS;
+
+/**
+ * `watched`: the caller stays up (the server of a conversation); the vault is
+ * then watched, and the look of before is given back while nothing moved.
+ */
+export function vaultStamp({ maxAge = 0, watched = false } = {}) {
+  if (watched && !watch.broken) {
+    if (!vaultMoved()) return lastLook.stamp;
+  } else if (maxAge > 0 && lastLook.stamp && Date.now() - lastLook.at < maxAge) return lastLook.stamp;
+  const watching = watched && !watch.broken;
+  // Lowered BEFORE the folders are read: what moves while they are read raises it again.
+  if (watching) watch.dirty = false;
+  looks.walks++;
   const lines = [];
-  for (const abs of listFiches()) {
+  const seen = new Set();
+  for (const abs of listFiches(watching ? { onDir: (dir) => (seen.add(dir), watchDir(dir)) } : {})) {
     try {
       const st = statSync(abs);
       lines.push(`${toPosix(relative(ROOT, abs))}|${Math.round(st.mtimeMs)}|${st.size}`);
@@ -111,6 +196,19 @@ export function vaultStamp({ maxAge = 0 } = {}) {
     }
   }
   lines.sort();
+  if (watching && !watch.broken) {
+    // The folders that left are no longer watched.
+    for (const [dir, h] of watch.handles) {
+      if (seen.has(dir)) continue;
+      try {
+        h.close();
+      } catch {
+        // closed already
+      }
+      watch.handles.delete(dir);
+    }
+  }
+  looks.watching = watching && !watch.broken && watch.handles.size > 0;
   lastLook = { at: Date.now(), stamp: `${lines.length}:${sha256(lines.join("\n")).slice(0, 24)}` };
   return lastLook.stamp;
 }
@@ -120,14 +218,18 @@ export function vaultStamp({ maxAge = 0 } = {}) {
  * sizes first, which open nothing; their content only when one of those moved
  * (a file written again with the same lines is then remembered as seen).
  */
+let catalogueSeen = { stamp: "", print: "" };
 function catalogueMoved(db) {
   const stamp = catalogueStamp();
   if (meta(db, "catalogue_stamp") === stamp) return false;
-  if (meta(db, "catalogue") !== catalogueFingerprint()) return true;
+  // (Hashed once for one look of the files, by a program that stays up: an index opened
+  // to be read only cannot note the look, and the files were hashed again at every call.)
+  if (catalogueSeen.stamp !== stamp) catalogueSeen = { stamp, print: catalogueFingerprint() };
+  if (meta(db, "catalogue") !== catalogueSeen.print) return true;
   try {
     setMeta(db, "catalogue_stamp", stamp);
   } catch {
-    // another program is writing the index: asked again at the next question
+    // an index opened to be read, or another program writing it: asked again at the next question
   }
   return false;
 }
@@ -137,8 +239,8 @@ function catalogueMoved(db) {
  * (the notes, the catalogue): the vectors still owed do not count, they are
  * computed apart (vectorsOwed).
  */
-export function isStale(db, { text = false, maxAge = 0 } = {}) {
-  const moved = meta(db, "schema") !== schemaKey(config()) || meta(db, "vault") !== vaultStamp({ maxAge }) || catalogueMoved(db);
+export function isStale(db, { text = false, maxAge = 0, watched = false } = {}) {
+  const moved = meta(db, "schema") !== schemaKey(config()) || meta(db, "vault") !== vaultStamp({ maxAge, watched }) || catalogueMoved(db);
   return text ? moved : moved || readPending().length > 0 || vectorsOwed(db);
 }
 
@@ -271,14 +373,14 @@ function atomic(db, work) {
 // `maxAge`: see vaultStamp.
 // `ok: false` with `errors`: notes that are not valid were left out, the
 // others are indexed. `busy`: another program is building, nothing was done.
-export async function buildIndex({ quiet = false, ifStale = false, vectors: withVectors = true, full = false, maxAge = 0 } = {}) {
+export async function buildIndex({ quiet = false, ifStale = false, vectors: withVectors = true, full = false, maxAge = 0, watched = false } = {}) {
   const say = quiet ? () => {} : (l) => console.log(l);
   loadEnv();
   const cfg = config();
   const db = openDb();
   let locked = false;
   try {
-    if (ifStale && !isStale(db, { text: !withVectors, maxAge })) {
+    if (ifStale && !isStale(db, { text: !withVectors, maxAge, watched })) {
       // Nothing moved since a build that left notes out: they are still out,
       // and nothing is read again to say so (2026-11-21: one invalid note had
       // every question read and check the whole vault again, a second each).
@@ -295,7 +397,7 @@ export async function buildIndex({ quiet = false, ifStale = false, vectors: with
     // The look is taken BEFORE the notes are read: a note written while this
     // build runs makes the next look differ, and the next build takes it.
     const startedAt = new Date().toISOString();
-    const stamp = vaultStamp();
+    const stamp = vaultStamp({ watched });
     const { fiches: read, errors: parseErrors } = readVault();
     const { errors, warnings } = validate(read, cfg);
     const allErrors = [...parseErrors, ...errors];
@@ -338,14 +440,19 @@ export async function buildIndex({ quiet = false, ifStale = false, vectors: with
       const delF = db.prepare("DELETE FROM fiche WHERE slug = ?");
       const delL = db.prepare("DELETE FROM link WHERE src = ?");
       const delX = db.prepare("DELETE FROM facet WHERE slug = ?");
+      // The fields beyond the format's own (fields.mjs): one row a value.
+      const insD = db.prepare("INSERT INTO field (slug, key, kind, text, num, many) VALUES (?, ?, ?, ?, ?, ?)");
+      const delD = db.prepare("DELETE FROM field WHERE slug = ?");
+      const voc = vocab(cfg);
       const delV = db.prepare("DELETE FROM vec WHERE slug = ?");
       // An index of another version numbered its full text otherwise: emptied whole.
-      if (fullMode) db.exec("DELETE FROM fts");
+      if (fullMode) db.exec("DELETE FROM fts; DELETE FROM field;");
       const drop = (old) => {
         if (!fullMode) delT.run(old.id);
         delF.run(old.slug);
         delL.run(old.slug);
         delX.run(old.slug);
+        if (!fullMode) delD.run(old.slug);
       };
       for (const f of fiches) {
         const old = known.get(f.slug);
@@ -361,6 +468,7 @@ export async function buildIndex({ quiet = false, ifStale = false, vectors: with
         const data = Array.isArray(f.fm.data) ? f.fm.data : f.fm.data ? [f.fm.data] : [];
         if (f.fm.nature || data.length) insX.run(f.slug, f.fm.nature ? String(f.fm.nature) : null, JSON.stringify(data.map(String)));
         insT.run(lastInsertRowid, f.slug, unligature(f.fm.title), unligature(f.body));
+        for (const d of fieldRows(f.fm, voc)) insD.run(f.slug, d.key, d.kind, d.text, d.num, d.many);
         text.written++;
       }
       const again = db.prepare("SELECT rowid AS id, slug, title, body FROM fiche WHERE slug = ?");
@@ -590,6 +698,10 @@ export async function buildIndex({ quiet = false, ifStale = false, vectors: with
     // that could not reach the API owes nothing: its warning says so, the
     // evening retries.
     const owed = !withVectors && embeddingsAvailable() && (toCompute.length > 0 || pending.length > 0);
+    // What the fields of each type are, worked out once here (fields.mjs): the AI is told at the
+    // start of a conversation, without a question to the whole table.
+    const fieldsMoved = text.written > 0 || text.removed > 0 || fullMode || meta(db, "fields") === undefined;
+    const fieldsNow = fieldsMoved ? JSON.stringify(describeFields(db)) : null;
     atomic(db, () => {
       setMeta(db, "schema", schemaKey(cfg));
       setMeta(db, "vault", stamp);
@@ -605,6 +717,13 @@ export async function buildIndex({ quiet = false, ifStale = false, vectors: with
       const rev = `${startedAt}.${process.pid}`;
       if (vecMoved || meta(db, "rev_vec") === undefined) setMeta(db, "rev_vec", rev);
       if (!cat.skipped || meta(db, "rev_cat") === undefined) setMeta(db, "rev_cat", rev);
+      if (fieldsNow !== null) {
+        setMeta(db, "fields", fieldsNow);
+        setMeta(db, "rev_field", rev);
+      }
+      // What a program that stays up keeps of the notes themselves (which are archived, which are
+      // in a folder kept out of search): read again when a note was written or removed.
+      if (text.written > 0 || text.removed > 0 || fullMode || meta(db, "rev_note") === undefined) setMeta(db, "rev_note", rev);
       if (weighed) {
         setMeta(db, "rev_weight", rev);
         setMeta(db, "weights_at", startedAt);

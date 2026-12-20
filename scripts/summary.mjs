@@ -11,6 +11,7 @@
 // Built from the index (never from the notes' text), in the brain's language.
 
 import { config, domainLabel, isFrench } from "./lib.mjs";
+import { fieldsLine } from "./fields.mjs";
 
 const CAP = 3600; // characters, about a thousand tokens at most
 
@@ -47,6 +48,15 @@ export function summary(db, cfg = config()) {
     if (nat.length) lines.push(say("Natures (brain_search avec nature) : ", "Natures (brain_search with nature): ") + nat.map((x) => `${x.n} ${x.nature}`).join(", ") + say(". Avant une tâche, ses leçons ; avant de trancher, ses décisions.", ". Before a task, its lessons; before settling anything, its decisions."));
   } catch {
     // an index built before the facets
+  }
+
+  // The fields the notes carry beyond the format's own (fields.mjs): what a list is ordered by and
+  // filtered on. Named here, the AI asks by the right date at its first call (2026-12-20).
+  try {
+    const fields = fieldsLine(db);
+    if (fields) lines.push(say("Champs par type (brain_timeline : by, where) : ", "Fields by type (brain_timeline: by, where): ") + fields + ".");
+  } catch {
+    // an index built before the fields
   }
 
   // The hubs: the notes most linked to, the brain's main entry points.
