@@ -175,6 +175,7 @@ try {
   s = tool("brain_search", { query: "the run of an experiment", where: { ran_on: "2025-03" } });
   check("by words and meaning too: the filter is part of the question", s.length === 3 && s.every((x) => ["exp-a", "exp-b", "exp-c"].includes(x.slug)), JSON.stringify(s.map((x) => x.slug)));
   s = tool("brain_search", { query: "run", words: true, type: "experiment", show: "text", limit: 2 });
+  check("a note asked by its exact title comes first, before those that only speak of it", tool("brain_search", { query: "ada king", limit: 3 })[0]?.slug === "ada-king" && tool("brain_search", { query: "Experiment B", limit: 3 })[0]?.slug === "exp-b");
   check("a search asked with the text: no second call to read what it found", s.length === 2 && s.every((x) => /Nothing here says when/.test(x.body ?? "") && x.fields?.ran_on && x.links?.[0]?.slug === "ada-king"), JSON.stringify(s).slice(0, 500));
   s = tool("brain_search", { query: "zzqx vvkw" });
   check("a result found by meaning alone says how close it is, for the AI to tell the least far from an answer", s.length > 0 && s.every((x) => JSON.stringify(x.found) === '["meaning"]' && typeof x.closeness === "number"), JSON.stringify(s).slice(0, 400));

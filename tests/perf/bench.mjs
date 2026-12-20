@@ -272,7 +272,10 @@ async function measure(o, say) {
       if (!p.json?.ok) throw new Error(`the questions could not be played (${name}): ${p.out.slice(-600)}${p.err.slice(-900)}`);
       res.inProcess[name] = p.json.questions;
     }
-    // A call in a program started for it (what a brain created during the conversation gets).
+    // A call in a program started for it (what a brain created during the conversation gets). The
+    // questions above changed a note: the index is settled first (its vectors too), so that no
+    // build started behind an answer runs beside what is timed here.
+    node(join(HERE, "worker.mjs"), ["build", ...(o.vectors ? [] : ["--text"])], b.env);
     const cold = [];
     for (let i = 0; i < 5; i++) cold.push(node(join(SCRIPTS, "tool.mjs"), ["brain_search"], b.env, JSON.stringify({ query: b.truth.person.query, words: true })).ms);
     res.coldCall = summary(cold);

@@ -29,7 +29,7 @@ const words = () => {
 const say = (kind, v, voc = words()) => voc?.[kind]?.[v] ?? v;
 const sayKeys = (kind, o) => Object.fromEntries(Object.entries(o).map(([k, n]) => [say(kind, k), n]));
 import { embed, embeddingsAvailable, keySettled } from "./embeddings.mjs";
-import { cutBody, ftsAny, ftsQuery, fuse, nearest as nearestRows, pickKnown, pickLeads, snippet, weighted } from "./pure.mjs";
+import { cutBody, fold, ftsAny, ftsQuery, fuse, nearest as nearestRows, pickKnown, pickLeads, snippet, weighted } from "./pure.mjs";
 import { readWeights } from "./weights.mjs";
 import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -647,6 +647,16 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   const fusedN = pick(notesIdx)
     .map((f) => ({ ...f, score: weighted(f.score, W.get(f.key.slice(2))) }))
     .sort((a, b) => b.score - a.score || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  // A NOTE WHOSE TITLE IS THE QUESTION COMES FIRST (2026-12-20). Asked by its name (a person, the
+  // title of a project), a note could come after those that only speak of it: they gather points
+  // from the words and from the meaning, the note itself sometimes from its title alone. On a
+  // bench brain of ten thousand notes, a project asked by its exact title was not among the
+  // first six, and a person came second to a homonym. The title is compared without case,
+  // accents nor punctuation, among the notes that hold every word of the question.
+  const plain = (s) => fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const asked = plain(q);
+  const named = asked ? new Set(allWords.filter((r) => plain(r.title) === asked).map((r) => `n:${r.slug}`)) : new Set();
+  if (named.size) fusedN.sort((a, b) => Number(named.has(b.key)) - Number(named.has(a.key)));
   // WHICH ENTRIES ARE SHOWN, AND HOW MANY (2026-11-21). An entry used to pass
   // as soon as it held ONE meaningful word of the question (nearly always
   // true, with thousands of entries), and the catalogue took a third of the
