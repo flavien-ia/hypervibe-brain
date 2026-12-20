@@ -259,6 +259,63 @@ try {
     x = throughLauncher(HOME, pkg, bash("send"));
     check("a copy that would look for a package around it is never run (a package planted beside the settings never runs), and what it guards is refused", x.decision === "deny" && /packages/.test(x.reason) && /denylib/.test(x.reason), JSON.stringify(x));
     check("the state says why", exec(["state"]).json?.guards?.find((g) => g.file === "pkg-guard.mjs")?.runs === "refused");
+
+    const settingsKept = JSON.stringify(settingsOf(HOME), null, 2);
+    // SEVERAL GUARDS, ONE PROCESS (2026-12-20). One command of the settings names several guards: each is
+    // decided as when it runs alone, those that run, run side by side in threads, and the stricter answer wins.
+    writeFileSync(join(GUARDS, "ask-guard.mjs"), ['import { readFileSync, writeSync } from "node:fs";', 'const input = JSON.parse(readFileSync(0, "utf8"));', 'if (String(input.tool_input?.command ?? "").includes("please")) { writeSync(1, JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "ask says ask" } })); process.exit(0); }', 'process.exit(0);', ""].join("\n"), "utf8");
+    writeFileSync(join(GUARDS, "throw-guard.mjs"), ['import { readFileSync } from "node:fs";', 'const input = JSON.parse(readFileSync(0, "utf8"));', 'if (String(input.tool_input?.command ?? "").includes("kaboom")) throw new Error("kaboom inside");', ""].join("\n"), "utf8");
+    writeFileSync(join(GUARDS, "two-guard.mjs"), ['import { readFileSync, writeSync } from "node:fs";', 'const input = JSON.parse(readFileSync(0, "utf8"));', 'if (String(input.tool_input?.command ?? "").includes("halt")) { writeSync(2, "two says halt"); process.exit(2); }', ""].join("\n"), "utf8");
+    writeFileSync(manifestFile, JSON.stringify({ ...JSON.parse(read(manifestFile)), "ask-guard.mjs": { what: "Asks.", hooks: [{ event: "PreToolUse", matcher: "Bash" }] }, "throw-guard.mjs": { what: "Breaks.", hooks: [{ event: "PreToolUse", matcher: "Bash" }] }, "two-guard.mjs": { what: "Exits 2.", hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }), "utf8");
+    const trusted3 = ["ask-guard.mjs", "throw-guard.mjs", "two-guard.mjs"].map((f) => exec(["trust", "guard", f]));
+    check("(three more guards, approved)", trusted3.every((t) => t.json?.ok === true), trusted3.map((t) => t.all.slice(0, 300)).join(" | "));
+    const askG = fwd(join(GUARDS, "ask-guard.mjs"));
+    const throwG = fwd(join(GUARDS, "throw-guard.mjs"));
+    const twoG = fwd(join(GUARDS, "two-guard.mjs"));
+    const several = (guards, input) => {
+      const t0 = Date.now();
+      const y = spawnSync(process.execPath, [join(HB, "guard.mjs"), ...guards], { env: { ...base, HVBRAIN_HOME: HOME }, input: JSON.stringify(input), encoding: "utf8", windowsHide: true });
+      const text = String(y.stdout ?? "").trim();
+      const o = text ? JSON.parse(text) : {};
+      return { decision: text ? (o.hookSpecificOutput?.permissionDecision ?? (o.systemMessage ? "message" : "?")) : "pass", reason: String(o.hookSpecificOutput?.permissionDecisionReason ?? o.systemMessage ?? ""), status: y.status, err: clean(y.stderr), ms: Date.now() - t0, lines: text ? text.split("\n").length : 0 };
+    };
+    x = several([guard, askG, twoG], bash("ls"));
+    check("several guards on one command: nothing to say, the action passes, in silence", x.decision === "pass" && x.status === 0, JSON.stringify(x));
+    x = several([guard, askG], bash("please send"));
+    check("a refusal wins over a question, and says why", x.decision === "deny" && x.reason === "the guard says no" && x.lines === 1, JSON.stringify(x));
+    x = several([guard, askG], bash("please"));
+    check("a question alone is put, with its reason", x.decision === "ask" && x.reason === "ask says ask", JSON.stringify(x));
+    x = several([guard, twoG], bash("halt"));
+    check("a guard that ends with code 2 refuses, its message as the reason", x.decision === "deny" && /two says halt/.test(x.reason), JSON.stringify(x));
+    x = several([second, guard], bash("send"));
+    check("two refusals: both reasons are given (one of them run from its approved copy)", x.decision === "deny" && /the guard says no/.test(x.reason) && /second says no/.test(x.reason), JSON.stringify(x));
+    x = several([guard, pkg], bash("ls"));
+    check("a guard refused as it stands stays refused beside one that lets the action through", x.decision === "deny" && /packages/.test(x.reason), JSON.stringify(x));
+    x = several([guard, crash], bash("boom"));
+    check("a copy that fails refuses, as alone", x.decision === "deny" && /failed/.test(x.reason), JSON.stringify(x));
+    x = several([guard, throwG], bash("kaboom"));
+    check("a guard of the brain that breaks lets the action through, as alone, and it is said (an error that does not block)", x.decision === "pass" && x.status === 1 && /throw-guard\.mjs/.test(x.err) && /kaboom inside/.test(x.err), JSON.stringify(x));
+    x = several([guard, throwG], bash("send kaboom"));
+    check("and the others still judge: the refusal comes, and says a guard failed", x.decision === "deny" && /the guard says no/.test(x.reason) && /throw-guard\.mjs/.test(x.reason), JSON.stringify(x));
+    x = several([guard, `${fwd(BASE)}/elsewhere/not-a-guard.mjs`], bash("ls"));
+    check("a path that is not a guard of the floor is refused, as alone", x.decision === "deny" && /is not a guard/.test(x.reason), JSON.stringify(x));
+    // `place` gathers the guards of one group of the settings on one command, the longest time limit kept.
+    const bashGroup = () => (settingsOf(HOME).hooks?.PreToolUse ?? []).filter((g) => g.matcher === "Bash").flatMap((g) => g.hooks ?? []);
+    r = exec(["place"]);
+    const gathered = bashGroup().filter((h) => /guard\.mjs"/.test(String(h.command)));
+    check("place: the guards of the floor wired for Bash run from one command of the launcher", gathered.length === 1 && ["send-guard.mjs", "second-guard.mjs", "ask-guard.mjs", "throw-guard.mjs", "two-guard.mjs"].every((f) => String(gathered[0].command).includes(`${fwd(GUARDS)}/${f}"`)), JSON.stringify(bashGroup()));
+    const st2 = exec(["state"]).json;
+    check("and the state still sees each of them in place", ["send-guard.mjs", "ask-guard.mjs", "throw-guard.mjs", "two-guard.mjs"].every((f) => st2?.guards?.find((g) => g.file === f)?.placed === true), JSON.stringify(st2?.guards?.map((g) => [g.file, g.placed])));
+    const before2 = JSON.stringify(settingsOf(HOME));
+    exec(["place"]);
+    check("place again: nothing moves (no guard wired a second time)", JSON.stringify(settingsOf(HOME)) === before2);
+    const named = String(gathered[0]?.command ?? "").match(/"[^"]+"/g)?.slice(1).map((s) => s.slice(1, -1)) ?? [];
+    x = several(named, bash("please"));
+    check("the gathered command answers as its guards would (one of them refused as it stands: everything is refused)", x.decision === "deny" && /pkg-guard\.mjs/.test(x.reason), JSON.stringify(x));
+    x = several(named.filter((p) => !/(pkg|crash|second)-guard/.test(p)), bash("please"));
+    check("and without it, the question of the one that asks", x.decision === "ask", JSON.stringify(x));
+    for (const f of ["ask-guard.mjs", "throw-guard.mjs", "two-guard.mjs"]) rmSync(join(GUARDS, f), { force: true });
+    writeFileSync(join(HOME, ".claude", "settings.json"), settingsKept, "utf8");
     rmSync(join(HB, "node_modules"), { recursive: true, force: true });
     rmSync(join(BRAIN, "node_modules"), { recursive: true, force: true });
     for (const f of ["crash-guard.mjs", "pkg-guard.mjs"]) rmSync(join(GUARDS, f), { force: true });

@@ -27,13 +27,14 @@
 // as if it had been started alone. Any other guard is started as a program of
 // its own, the input and the output handed over as they are.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { isBuiltin } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
 const CASELESS = process.platform === "win32" || process.platform === "darwin";
@@ -512,59 +513,86 @@ function refuse(reason, read) {
   process.exit(0);
 }
 
-/** Runs the guard named on the command line, or refuses. */
-async function main() {
-  const here = dirname(fileURLToPath(import.meta.url));
-  // Beside the settings (its copy), the settings are its neighbours; run from
-  // the plugin (a test), they are those of the home folder.
-  const dir = basename(here) === ".hypervibe-brain" ? here : join(process.env.HVBRAIN_HOME || homedir(), ".hypervibe-brain");
-  const guard = resolve(String(process.argv[2] ?? ""));
-  const m = /^(.*)\/executive\/guards\/([\w.-]+\.m?js)$/.exec(fwd(guard));
-  /** @type {any} */
-  let settings = {};
-  let unreadable = false;
+/** This computer's settings of the brain, and whether they are there and cannot be read. @param {string} dir */
+function brainSettings(dir) {
   try {
     const raw = readFileSync(join(dir, "config.json"), "utf8");
-    settings = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw) ?? {};
-    if (typeof settings !== "object" || Array.isArray(settings)) unreadable = true;
+    const settings = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw) ?? {};
+    return { settings, unreadable: typeof settings !== "object" || Array.isArray(settings) };
   } catch (e) {
     // NOT THERE is a computer where nothing was approved; THERE AND UNREADABLE is not (2026-12-17):
     // what was approved cannot be told, so nothing approved can run, and what it guards is refused.
-    unreadable = /** @type {any} */ (e)?.code !== "ENOENT";
-    settings = {};
+    return { settings: {}, unreadable: /** @type {any} */ (e)?.code !== "ENOENT" };
   }
+}
+
+/** What the person is told to do when a guard waits for their approval. @param {any} settings */
+const askOf = (settings) => {
   const how = settings.pluginRoot ? `node "${fwd(join(String(settings.pluginRoot), "scripts", "trust.mjs"))}" guide` : "/brain:executive";
-  const ask = `Tell the person, in their words: they read what the guard does and approve it themselves, in a terminal of their own (${how}). Do not look for another way to do what was refused.`;
-  if (!m) refuse(`Refused: "${fwd(String(process.argv[2] ?? ""))}" is not a guard of a brain's executive floor (executive/guards/<file>.mjs), so nothing was run. ${ask}`);
-  const [, root, file] = /** @type {RegExpExecArray} */ (m);
-  if (unreadable) refuse(`Refused: this computer's settings of the brain (${fwd(join(dir, "config.json"))}) cannot be read, so what the person approved cannot be told: the guard ${file} was not run, and what it guards is refused meanwhile. Tell the person, in their words: the file must be repaired (a copy of it may be kept beside it, config.json.bad); /brain:status says how. Do not look for another way to do what was refused.`);
+  return `Tell the person, in their words: they read what the guard does and approve it themselves, in a terminal of their own (${how}). Do not look for another way to do what was refused.`;
+};
+
+/**
+ * What the launcher does for one guard named on its command line, decided as
+ * it was for the only one before 2026-12-20: { refuse: why } (what it guards
+ * is refused), { none: true } (nothing runs, nothing is refused), or { run }
+ * (its plan, the path that runs, its file and its brain).
+ * @param {string} arg @param {string} dir @param {any} settings @param {boolean} unreadable
+ * @returns {{ refuse: string } | { none: true } | { run: { plan: any, path: string, file: string, root: string } }}
+ */
+function decide(arg, dir, settings, unreadable) {
+  const guard = resolve(String(arg ?? ""));
+  const m = /^(.*)\/executive\/guards\/([\w.-]+\.m?js)$/.exec(fwd(guard));
+  const ask = askOf(settings);
+  if (!m) return { refuse: `Refused: "${fwd(String(arg ?? ""))}" is not a guard of a brain's executive floor (executive/guards/<file>.mjs), so nothing was run. ${ask}` };
+  const [, root, file] = m;
+  if (unreadable) return { refuse: `Refused: this computer's settings of the brain (${fwd(join(dir, "config.json"))}) cannot be read, so what the person approved cannot be told: the guard ${file} was not run, and what it guards is refused meanwhile. Tell the person, in their words: the file must be repaired (a copy of it may be kept beside it, config.json.bad); /brain:status says how. Do not look for another way to do what was refused.` };
   /** @type {any} */
   let plan;
   try {
     plan = guardPlan(dir, settings, root, file, presenceOf(dir, settings));
   } catch (e) {
     // (A launcher that fails would let the action through: it refuses instead.)
-    refuse(`Refused: the guard ${file} of the brain's executive floor could not be checked (${String(/** @type {any} */ (e)?.message ?? e).slice(0, 160)}), so it was not run, and what it guards is refused meanwhile. Tell the person. Do not look for another way to do what was refused.`);
+    return { refuse: `Refused: the guard ${file} of the brain's executive floor could not be checked (${String(/** @type {any} */ (e)?.message ?? e).slice(0, 160)}), so it was not run, and what it guards is refused meanwhile. Tell the person. Do not look for another way to do what was refused.` };
   }
   // NEVER APPROVED HERE (with the gesture, where it is asked): not run, and nothing refused (see "the approved copies").
-  if (plan.runs === "none") process.exit(0);
+  if (plan.runs === "none") return { none: true };
   if (plan.runs === "refused") {
     const gesture = `Tell the person, in their words: this computer asks for their own gesture (their fingerprint, their face or its code) before anything runs by itself; they give it on the page of their brain's live view, where what waits is shown${settings.pluginRoot ? ` (you may open it for them: node "${fwd(join(String(settings.pluginRoot), "scripts", "live.mjs"))}" accord)` : " (/brain:live)"}. Do not look for another way to do what was refused.`;
-    if (plan.why === "keys") refuse(`Refused: the guard ${file} of the brain's executive floor does not bear the person's own gesture on this computer (${plan.unsigned}), so it was not run, and what it guards is refused meanwhile. ${gesture}`);
-    if (plan.why === "packages") refuse(`Refused: the guard ${file} of the brain's executive floor ${plan.cause === "missing" ? "is no longer where the settings look for it" : plan.cause === "gesture" ? "waits for the person's own gesture" : "has changed since the person approved it on this computer"}, and the version they approved uses packages (${plan.packages.join(", ")}) that its copy beside the settings cannot hold: it cannot run from there, so what it guards is refused meanwhile. ${ask}`);
-    if (plan.why === "altered") refuse(`Refused: the guard ${file} of the brain's executive floor ${plan.cause === "missing" ? "is no longer where the settings look for it" : plan.cause === "gesture" ? "waits for the person's own gesture" : "has changed since the person approved it on this computer"}, and the copy of the version they approved, kept beside the settings, is no longer that version (it was altered): nothing they did not approve may run, so what it guards is refused meanwhile. ${plan.cause === "gesture" ? gesture : ask}`);
+    if (plan.why === "keys") return { refuse: `Refused: the guard ${file} of the brain's executive floor does not bear the person's own gesture on this computer (${plan.unsigned}), so it was not run, and what it guards is refused meanwhile. ${gesture}` };
+    if (plan.why === "packages") return { refuse: `Refused: the guard ${file} of the brain's executive floor ${plan.cause === "missing" ? "is no longer where the settings look for it" : plan.cause === "gesture" ? "waits for the person's own gesture" : "has changed since the person approved it on this computer"}, and the version they approved uses packages (${plan.packages.join(", ")}) that its copy beside the settings cannot hold: it cannot run from there, so what it guards is refused meanwhile. ${ask}` };
+    if (plan.why === "altered") return { refuse: `Refused: the guard ${file} of the brain's executive floor ${plan.cause === "missing" ? "is no longer where the settings look for it" : plan.cause === "gesture" ? "waits for the person's own gesture" : "has changed since the person approved it on this computer"}, and the copy of the version they approved, kept beside the settings, is no longer that version (it was altered): nothing they did not approve may run, so what it guards is refused meanwhile. ${plan.cause === "gesture" ? gesture : ask}` };
     if (plan.cause === "missing") {
       const place = settings.pluginRoot ? `node "${fwd(join(String(settings.pluginRoot), "scripts", "executive.mjs"))}" place` : "/brain:executive";
-      refuse(`Refused: the guard ${file} is no longer where the settings look for it (${fwd(guard)}): the brain may have been moved, or its disk is not there, and no copy of the version the person approved is kept on this computer. It could not be run, so what it guards is refused meanwhile. Tell the person, in their words: once their brain is back, they put its guards in place again themselves, in a terminal of their own (${place}). Do not look for another way to do what was refused.`);
+      return { refuse: `Refused: the guard ${file} is no longer where the settings look for it (${fwd(guard)}): the brain may have been moved, or its disk is not there, and no copy of the version the person approved is kept on this computer. It could not be run, so what it guards is refused meanwhile. Tell the person, in their words: once their brain is back, they put its guards in place again themselves, in a terminal of their own (${place}). Do not look for another way to do what was refused.` };
     }
-    refuse(`Refused: the guard ${file} of the brain's executive floor has changed since the person approved it on this computer, and no copy of the version they approved is kept here (it was approved before the copies were kept), so it was not run, and what it guards is refused meanwhile. ${ask}`);
+    return { refuse: `Refused: the guard ${file} of the brain's executive floor has changed since the person approved it on this computer, and no copy of the version they approved is kept here (it was approved before the copies were kept), so it was not run, and what it guards is refused meanwhile. ${ask}` };
   }
   // Approved and as approved: it runs from the brain, and its copy is kept if it is not yet.
   if (plan.runs === "approved" && !existsSync(join(dir, COPIES, String(plan.record.hash), "seal.json"))) {
     sealGuard(dir, plan.key, plan.record, typeof plan.record.accord === "string" ? (settings.accords?.[plan.record.accord] ?? null) : null, root);
     pruneCopies(dir, plan.key, settings);
   }
-  const path = String(plan.path);
+  return { run: { plan, path: String(plan.path), file, root } };
+}
+
+/** Why a copy that failed refuses what it guards. @param {string} file @param {string} failure @param {any} settings */
+const copyFailed = (file, failure, settings) =>
+  `Refused: the guard ${file} of the brain's executive floor waits for the person, and the version they approved, run from its copy beside the settings, failed (${failure}), so what it guards is refused meanwhile. ${askOf(settings)}`;
+
+/** Runs the guard named on the command line, or refuses; several named, they run in one process (several, below). */
+async function main() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  // Beside the settings (its copy), the settings are its neighbours; run from
+  // the plugin (a test), they are those of the home folder.
+  const dir = basename(here) === ".hypervibe-brain" ? here : join(process.env.HVBRAIN_HOME || homedir(), ".hypervibe-brain");
+  const { settings, unreadable } = brainSettings(dir);
+  const args = process.argv.slice(2);
+  if (args.length > 1) return several(args, dir, settings, unreadable);
+  const d = decide(String(args[0] ?? ""), dir, settings, unreadable);
+  if ("refuse" in d) refuse(d.refuse);
+  if ("none" in d) process.exit(0);
+  const { plan, path, file, root } = /** @type {any} */ (d).run;
   // FROM A COPY, A FAILURE REFUSES (2026-12-17). A hook that fails lets the action through: a copy
   // that cannot load (a file it needs is not in it) must not open what the guard guards. So a copy
   // runs as a program of its own, handed the input, and only an answer it gives is passed on.
@@ -580,7 +608,7 @@ async function main() {
       process.stdout.write(r.stdout ?? "");
       process.exit(r.status);
     }
-    refuse(`Refused: the guard ${file} of the brain's executive floor waits for the person, and the version they approved, run from its copy beside the settings, failed (${r.error ? String(r.error.message).slice(0, 120) : `exit ${r.status ?? r.signal}`}), so what it guards is refused meanwhile. ${ask}`, input);
+    refuse(copyFailed(file, r.error ? String(r.error.message).slice(0, 120) : `exit ${r.status ?? r.signal}`, settings), input);
   }
   let text = "";
   try {
@@ -597,6 +625,198 @@ async function main() {
   }
   const r = spawnSync(process.execPath, [path], { stdio: "inherit", windowsHide: true });
   process.exit(r.status ?? 1);
+}
+
+// ------------------------------------------------------------ several guards, one process
+//
+// ONE START OF NODE FOR SEVERAL GUARDS (2026-12-20). On Windows each process a
+// hook starts waits its turn (a security scan holds each new one: about a third
+// of a second at rest, a second when the computer is busy, measured on
+// Flavien's computer): five guards wired on every command were five turns, and
+// with several conversations at once the hooks of the plugins passed their
+// time limit and let actions through unchecked. One command of the settings
+// may now name several guards:
+//   node guard.mjs <brain>/executive/guards/a.mjs <brain>/executive/guards/b.mjs
+// Each is decided exactly as when it is named alone (decide: its approval, its
+// copy, a refusal that stays a refusal), then those that run, run side by side,
+// each in a thread of its own: it reads the hook's input from its standard
+// input and answers on its standard output, as if it had been started alone,
+// and its process.exit ends its thread only. The answer is the stricter of all,
+// as the platform does with separate hooks: a refusal (an answer "deny", or a
+// guard that ends with code 2), else a question, else an approval with what it
+// changes, else what was to be said. A guard that breaks lets the action
+// through as it did alone (the platform's own rule for a hook that fails), and
+// it is said. What is not run in a thread is started as a program of its own,
+// as before: a copy beside the settings (its failure refuses), a guard that
+// asks whether it is the program started, one that reads its standard input as
+// a stream, one that is not a module.
+
+/** The thread a guard runs in: its standard input given, its outputs and its end kept, then handed over. */
+const THREAD = `const { workerData, parentPort } = require("node:worker_threads");
+const fs = require("node:fs");
+const { syncBuiltinESMExports } = require("node:module");
+let out = "", err = "", sent = false;
+const send = (code, error) => { if (sent) return; sent = true; parentPort.postMessage({ out, err, code, error }); };
+const input = Buffer.from(workerData.input, "utf8");
+const readFile = fs.readFileSync, write = fs.writeSync;
+fs.readFileSync = function (p, o) { if (p === 0 || p === "/dev/stdin") { const enc = typeof o === "string" ? o : o && o.encoding; return enc ? input.toString(enc) : Buffer.from(input); } return readFile.apply(this, arguments); };
+fs.writeSync = function (fd, data) { if (fd === 1 || fd === 2) { const s = typeof data === "string" ? data : Buffer.from(data.buffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : data).toString("utf8"); if (fd === 1) out += s; else err += s; return Buffer.byteLength(s); } return write.apply(this, arguments); };
+const keep = (which) => function (chunk, enc, cb) { const s = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); if (which === 1) out += s; else err += s; const f = typeof enc === "function" ? enc : cb; if (f) f(); return true; };
+process.stdout.write = keep(1);
+process.stderr.write = keep(2);
+const end = process.exit;
+process.exit = function (code) { send(code ?? process.exitCode ?? 0); end.call(process, code); };
+syncBuiltinESMExports();
+process.argv[1] = workerData.path;
+import(workerData.url).then(() => send(process.exitCode ?? 0), (e) => send(1, String((e && e.message) || e)));`;
+
+/** Runs one guard in a thread of its own: { out, err, code, error }. @param {string} path @param {string} input @returns {Promise<any>} */
+function inThread(path, input) {
+  return new Promise((done) => {
+    /** @type {any} */
+    let got = null;
+    let worker;
+    try {
+      worker = new Worker(THREAD, { eval: true, argv: [], workerData: { path, url: pathToFileURL(path).href, input }, stdout: true, stderr: true });
+    } catch (e) {
+      done({ out: "", err: "", code: 1, error: String(/** @type {any} */ (e)?.message ?? e) });
+      return;
+    }
+    worker.on("message", (m) => (got = m));
+    worker.on("error", (e) => (got ??= { out: "", err: "", code: 1, error: String(e?.message ?? e) }));
+    worker.on("exit", (code) => done(got ?? { out: "", err: "", code, error: `its thread ended (${code})` }));
+  });
+}
+
+/** Runs one guard as a program of its own: { out, err, code, error }. @param {string} path @param {string} input @returns {Promise<any>} */
+function asProgram(path, input) {
+  return new Promise((done) => {
+    let out = "";
+    let err = "";
+    let child;
+    try {
+      child = spawn(process.execPath, [path], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    } catch (e) {
+      done({ out, err, code: 1, error: String(/** @type {any} */ (e)?.message ?? e) });
+      return;
+    }
+    child.stdout.on("data", (b) => (out += b));
+    child.stderr.on("data", (b) => (err += b));
+    child.on("error", (e) => done({ out, err, code: 1, error: String(e?.message ?? e) }));
+    child.on("close", (code, signal) => done({ out, err, code: code ?? 1, ...(code === null ? { error: `stopped (${signal})` } : {}) }));
+    child.stdin.on("error", () => {});
+    child.stdin.end(input);
+  });
+}
+
+/** The answer a guard gave on its standard output, when it is one JSON object (all of it, or its last line). @param {string} out */
+function answerOf(out) {
+  const text = String(out ?? "").trim();
+  if (!text) return null;
+  for (const candidate of [text, text.split(/\r?\n/).filter(Boolean).pop() ?? ""]) {
+    try {
+      const o = JSON.parse(candidate);
+      if (o && typeof o === "object" && !Array.isArray(o)) return o;
+    } catch {
+      // not JSON
+    }
+  }
+  return null;
+}
+
+/**
+ * Runs the guards named on the command line in one process, and answers once.
+ * @param {string[]} args @param {string} dir @param {any} settings @param {boolean} unreadable
+ */
+async function several(args, dir, settings, unreadable) {
+  let input = "";
+  try {
+    input = readFileSync(0, "utf8");
+  } catch {
+    input = "";
+  }
+  /** @type {any} */
+  let event = {};
+  try {
+    event = JSON.parse(input || "{}") ?? {};
+  } catch {
+    event = {};
+  }
+  const before = event.hook_event_name === "PreToolUse" || (!event.hook_event_name && typeof event.tool_name === "string");
+  /** @type {string[]} */
+  const denies = [];
+  /** @type {Promise<{ file: string, copy: boolean, r: any }>[]} */
+  const running = [];
+  for (const arg of [...new Set(args.map(String))]) {
+    const d = decide(arg, dir, settings, unreadable);
+    if ("refuse" in d) {
+      denies.push(d.refuse);
+      continue;
+    }
+    if ("none" in d) continue;
+    const { plan, path, file, root } = /** @type {any} */ (d).run;
+    const copy = plan.runs === "copy" && path !== join(root, "executive", "guards", file);
+    let text = "";
+    try {
+      text = readFileSync(path, "utf8");
+    } catch {
+      text = "";
+    }
+    // In a thread: a module of the brain that reads its input the way the guards do. Anything else: a program of its own.
+    const thread = !copy && /\.mjs$/.test(file) && !/import\.meta\.main|require\.main|process\.mainModule|module\.parent|process\.stdin/.test(text);
+    running.push((thread ? inThread(path, input) : asProgram(path, input)).then((r) => ({ file, copy, r })));
+  }
+  /** @type {string[]} */
+  const asks = [];
+  /** @type {any[]} */
+  const allows = [];
+  /** @type {any[]} */
+  const others = [];
+  /** @type {string[]} */
+  const broken = [];
+  for (const { file, copy, r } of await Promise.all(running)) {
+    const o = r.code === 0 && !r.error ? answerOf(r.out) : null;
+    const decision = o?.hookSpecificOutput?.permissionDecision;
+    if (r.code === 2) denies.push(String(r.err || `the guard ${file} refused this action`).trim());
+    else if (r.code !== 0 || r.error) {
+      // FROM A COPY, A FAILURE REFUSES, as when it runs alone; from the brain, it lets the action through, saying so.
+      if (copy) denies.push(copyFailed(file, r.error ? String(r.error).slice(0, 120) : `exit ${r.code}`, settings));
+      else broken.push(`${file}: ${String(r.error || r.err || `exit ${r.code}`).trim().slice(0, 300)}`);
+    } else if (decision === "deny") denies.push(String(o.hookSpecificOutput.permissionDecisionReason ?? ""));
+    else if (decision === "ask") asks.push(String(o.hookSpecificOutput.permissionDecisionReason ?? ""));
+    else if (decision === "allow") allows.push(o);
+    else if (o) others.push(o);
+  }
+  /** @param {string[]} list */
+  const joined = (list) => [...new Set(list.filter(Boolean))].join("\n\n");
+  /** @param {string} text */
+  const said = (text) => (broken.length ? `${text}\n\n(${broken.length > 1 ? "Guards that failed, and let it through" : "A guard that failed, and let it through"}: ${broken.join("; ")})` : text);
+  if (denies.length) {
+    if (before) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: said(joined(denies)) } }));
+    else process.stdout.write(JSON.stringify({ systemMessage: said(joined(denies)) }));
+    process.exit(0);
+  }
+  if (asks.length) {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: said(joined(asks)) } }));
+    process.exit(0);
+  }
+  if (allows.length) {
+    // An approval may carry what it changes (updatedInput): the first one is passed on as it is.
+    process.stdout.write(JSON.stringify(allows[0]));
+    process.exit(0);
+  }
+  if (others.length) {
+    const messages = others.map((o) => o.systemMessage).filter((m) => typeof m === "string");
+    const one = others.length === 1 || !messages.length ? others[0] : { systemMessage: joined(messages) };
+    process.stdout.write(JSON.stringify(broken.length && typeof one.systemMessage === "string" ? { ...one, systemMessage: said(one.systemMessage) } : one));
+    process.exit(0);
+  }
+  if (broken.length) {
+    // As a guard that fails alone: an error that does not block, which the platform shows; the action goes on.
+    process.stderr.write(`${broken.join("\n")}\n`);
+    process.exit(1);
+  }
+  process.exit(0);
 }
 
 if (/[\\/](hook-)?guard\.mjs$/i.test(process.argv[1] ?? "")) await main();

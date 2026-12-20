@@ -224,8 +224,21 @@ const guardCommand = (file) => `node "${fwd(LAUNCHER)}" "${fwd(join(GUARDS, file
 /** Whether a command of the settings runs this file (whatever its slashes or quotes). */
 const runs = (command, path) => fwd(String(command)).replaceAll('"', "").toLowerCase().includes(fwd(path).toLowerCase());
 const squeezed = (command) => fwd(String(command)).replaceAll('"', "").replace(/\s+/g, " ").trim().toLowerCase();
-/** Whether a command of the settings runs this guard through the launcher. */
-const viaLauncher = (command, file) => squeezed(command) === squeezed(guardCommand(file));
+// SEVERAL GUARDS ON ONE COMMAND (2026-12-20, hook-guard.mjs "several guards,
+// one process"). On Windows each process a hook starts waits its turn: the
+// guards of one group of the settings (one moment, one pattern of tools) run
+// from one command of the launcher, which runs them side by side and answers
+// for all. `place` gathers them; a command that names several is read here.
+/** The guards a command of the settings runs through the launcher (their paths, as written), or null for any other command. */
+export function launched(command) {
+  const m = /^\s*node\s+"([^"]+)"((?:\s+"[^"]+")+)\s*$/.exec(String(command ?? ""));
+  if (!m || squeezed(m[1]) !== squeezed(fwd(LAUNCHER))) return null;
+  return [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+}
+/** The command that runs these guards of the floor through the launcher, in one process. */
+const guardsCommand = (files) => `node "${fwd(LAUNCHER)}" ${files.map((f) => `"${fwd(join(GUARDS, f))}"`).join(" ")}`;
+/** Whether a command of the settings runs this guard through the launcher, alone or with others. */
+const viaLauncher = (command, file) => squeezed(command) === squeezed(guardCommand(file)) || (launched(command) ?? []).some((p) => squeezed(p) === squeezed(fwd(join(GUARDS, file))));
 /** Whether a command of the settings runs this guard straight from the brain, as before 2026-11-27. */
 const straight = (command, file) => squeezed(command) === squeezed(`node ${fwd(join(GUARDS, file))}`);
 /** Keeps the launcher beside the settings equal to the plugin's own (an update of the plugin may have changed it). */
@@ -1255,9 +1268,24 @@ export function place() {
       // command is put right. (Per matcher: one guard may be wired twice, for
       // two kinds of tools.)
       let found = false;
-      for (const group of groups.filter((x) => (x.matcher ?? "") === (h.matcher ?? ""))) for (const x of group.hooks ?? []) if (fwd(String(x.command)).replaceAll('"', "").trim().toLowerCase().endsWith(tail(file))) {
-        found = true;
-        if (x.command !== guardCommand(file)) { x.command = guardCommand(file); changed = true; done.push(`guard ${file}: path`); }
+      for (const group of groups.filter((x) => (x.matcher ?? "") === (h.matcher ?? ""))) for (const x of group.hooks ?? []) {
+        // A command of the launcher that names several guards: this one's path is put right in its list.
+        const several = launched(x.command);
+        if (several && several.length > 1) {
+          const at = several.findIndex((p) => fwd(p).toLowerCase().endsWith(tail(file)));
+          if (at < 0) continue;
+          found = true;
+          if (squeezed(several[at]) !== squeezed(fwd(join(GUARDS, file)))) {
+            x.command = `node "${fwd(LAUNCHER)}" ${several.map((p, i) => `"${i === at ? fwd(join(GUARDS, file)) : fwd(p)}"`).join(" ")}`;
+            changed = true;
+            done.push(`guard ${file}: path`);
+          }
+          continue;
+        }
+        if (fwd(String(x.command)).replaceAll('"', "").trim().toLowerCase().endsWith(tail(file))) {
+          found = true;
+          if (x.command !== guardCommand(file)) { x.command = guardCommand(file); changed = true; done.push(`guard ${file}: path`); }
+        }
       }
       if (found) continue;
       let group = groups.find((x) => (x.matcher ?? "") === (h.matcher ?? ""));
@@ -1265,6 +1293,29 @@ export function place() {
       group.hooks.push({ type: "command", command: guardCommand(file), ...(h.timeout ? { timeout: h.timeout } : {}) });
       changed = true;
       done.push(`guard ${file}`);
+    }
+  }
+  // ONE COMMAND A GROUP (2026-12-20): the guards of the floor a group of the settings runs (one
+  // moment, one pattern of tools) are gathered on one command of the launcher, which runs them in one
+  // process (hook-guard.mjs, "several guards, one process"). Its time limit is the longest of theirs
+  // (none, the platform's own, when one of them has none). What else the group runs stays as it is.
+  if (WIRED_IN_SETTINGS) {
+    for (const groups of Object.values(settings.hooks ?? {})) {
+      for (const group of Array.isArray(groups) ? groups : []) {
+        if (!Array.isArray(group?.hooks)) continue;
+        const ours = group.hooks.map((x, i) => ({ x, i, files: launched(x?.command) })).filter((o) => o.x?.type === "command" && o.files?.length && o.files.every((p) => fwd(p).toLowerCase().startsWith(`${fwd(GUARDS).toLowerCase()}/`)));
+        if (ours.length < 2) continue;
+        const files = [...new Set(ours.flatMap((o) => o.files.map((p) => fwd(p).split("/").pop() ?? "")))];
+        const limits = ours.map((o) => o.x.timeout);
+        const timeout = limits.some((t) => typeof t !== "number") ? undefined : Math.max(...limits);
+        const first = { ...ours[0].x, command: guardsCommand(files) };
+        if (timeout === undefined) delete first.timeout;
+        else first.timeout = timeout;
+        const drop = new Set(ours.slice(1).map((o) => o.i));
+        group.hooks = group.hooks.map((x, i) => (i === ours[0].i ? first : x)).filter((_, i) => !drop.has(i));
+        changed = true;
+        done.push(`guards ${files.join(", ")}: one command`);
+      }
     }
   }
   // The launcher the settings run, kept equal to the plugin's own.
