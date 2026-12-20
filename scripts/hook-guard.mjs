@@ -632,7 +632,7 @@ async function main() {
 // ONE START OF NODE FOR SEVERAL GUARDS (2026-12-20). On Windows each process a
 // hook starts waits its turn (a security scan holds each new one: about a third
 // of a second at rest, a second when the computer is busy, measured on
-// Flavien's computer): five guards wired on every command were five turns, and
+// a computer with a real-time antivirus): five guards wired on every command were five turns, and
 // with several conversations at once the hooks of the plugins passed their
 // time limit and let actions through unchecked. One command of the settings
 // may now name several guards:
