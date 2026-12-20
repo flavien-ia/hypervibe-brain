@@ -156,7 +156,7 @@ Sur un brain de 1 000 fiches, un passage de chaque côté.
 - **Un programme lancé pour une seule question** relit toujours tout le coffre. La ligne de commande n'a donc pas gagné ce que le serveur a gagné.
 - **Le démarrage du serveur** n'a pas changé (0,3 à 0,4 s, plus le regard sur le coffre que la première question payait déjà).
 - **Après une modification**, le serveur réécrit l'index avant de répondre : 0,2 à 0,3 s pour 1 000 fiches, 1 à 2 s pour 10 000, comme avant. Seules les fiches modifiées sont réécrites, mais tout le coffre est relu pour les trouver.
-- **La copie en ligne** (le Worker) n'a pas été mesurée et garde ses outils d'avant.
+- **La copie en ligne** (le Worker) n'a pas été mesurée. Elle garde ses outils d'avant, avec la proximité et la règle du titre en plus, pour répondre comme l'ordinateur.
 - **macOS et Linux** : le code de la surveillance est le même (un `fs.watch` par dossier, sans option récursive), mais le banc n'a tourné que sous Windows.
 
 ## Dans le code

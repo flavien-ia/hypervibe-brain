@@ -38,7 +38,7 @@
 // in one secret ({ key, base }), so that a key never meets another host
 // (2026-11-27; a copy deployed before has OPENAI_API_KEY, which was OpenAI's).
 
-import { LINKS_LIMIT, VOCAB, cutBody, ftsAny, ftsQuery, fuse, matchContacts, nearest, normOf, pickLeads, snippet, weighted } from "./pure.mjs";
+import { LINKS_LIMIT, VOCAB, cutBody, fold, ftsAny, ftsQuery, fuse, matchContacts, nearest, normOf, pickLeads, snippet, weighted } from "./pure.mjs";
 import { TOOLS as ALL_TOOLS, instructionsFor } from "./tools.mjs";
 import { SKILL_TOOL, findSkill, promptItem, renderSkill, skillList, skillsSentence } from "./skills-text.mjs";
 
@@ -240,11 +240,22 @@ async function search(env, rights, a0, m0, budget = { embeddings: EMBED_MAX }) {
   const rows = new Map([...all, ...loose, ...near.map((x) => x.r)].map((r) => [r.slug, r]));
   const ways = ["words", "words", "meaning"];
   const W = m0.weights ?? new Map();
-  return fuse([all.map((r) => r.slug), loose.map((r) => r.slug), near.map((x) => x.r.slug)], { weights: [2, all.length >= 3 ? 0.4 : 1, 1] })
+  const fused = fuse([all.map((r) => r.slug), loose.map((r) => r.slug), near.map((x) => x.r.slug)], { weights: [2, all.length >= 3 ? 0.4 : 1, 1] })
     .map((f) => ({ ...f, score: weighted(f.score, W.get(f.key)) }))
-    .sort((a, b) => b.score - a.score || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-    .slice(0, limit)
-    .map((f) => ({ ...out(rows.get(f.key), shown), found: [...new Set(f.from.map((i) => ways[i]))] }));
+    .sort((a, b) => b.score - a.score || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  // As on the computer (engine.mjs, 2026-12-20): a note whose title is the question comes
+  // first, and a note found by meaning alone says how close it is, for the AI to tell the
+  // least far from an answer.
+  const plain = (s) => fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const asked = plain(a.query ?? "");
+  const named = asked ? new Set(all.filter((r) => plain(r.title) === asked).map((r) => r.slug)) : new Set();
+  if (named.size) fused.sort((x, y) => Number(named.has(y.key)) - Number(named.has(x.key)));
+  const closeN = new Map(near.map((x) => [x.r.slug, x.score]));
+  return fused.slice(0, limit).map((f) => {
+    const found = [...new Set(f.from.map((i) => ways[i]))];
+    const alone = found.length === 1 && found[0] === "meaning" ? { closeness: closeN.get(f.key) ?? 0 } : {};
+    return { ...out(rows.get(f.key), shown), found, ...alone };
+  });
 }
 
 // Where to go next from an opened note, as on the computer (pure.mjs,

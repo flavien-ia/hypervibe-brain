@@ -47,11 +47,11 @@ Une fiche rendue avec son texte compte comme lue par l'IA, comme une fiche ouver
 
 ## Quand le brain n'a rien
 
-La recherche par le sens rend toujours les fiches les moins éloignées, même quand rien ne répond à la question. Un résultat trouvé par le sens seul porte maintenant `closeness`, entre 0 et 1 : des résultats tous trouvés par le sens seul, avec une proximité basse, veulent dire que le brain n'a sans doute rien sur le sujet. Les instructions du serveur le disent à l'IA.
+La recherche par le sens rend toujours les fiches les moins éloignées, même quand rien ne répond à la question. Un résultat trouvé par le sens seul porte maintenant `closeness`, entre 0 et 1 : des résultats tous trouvés par le sens seul, avec une proximité basse, veulent dire que le brain n'a sans doute rien sur le sujet. Les instructions du serveur le disent à l'IA. La copie en ligne du brain dit la même proximité.
 
 ## Une fiche demandée par son titre
 
-Une question qui est le titre d'une fiche, à la casse, aux accents et à la ponctuation près, rend cette fiche en premier. Sur un brain d'essai de dix mille fiches, une personne demandée par son nom arrivait derrière une fiche qui la citait souvent, et un projet demandé par son titre exact n'était pas dans les six premiers résultats.
+Une question qui est le titre d'une fiche, à la casse, aux accents et à la ponctuation près, rend cette fiche en premier. Sur un brain d'essai de dix mille fiches, une personne demandée par son nom arrivait derrière une fiche qui la citait souvent, et un projet demandé par son titre exact n'était pas dans les six premiers résultats. La copie en ligne suit la même règle.
 
 ## Un index à jour sans relire le coffre
 
@@ -92,4 +92,5 @@ Les réglages de `brain.json` ne sont plus relus à chaque ligne d'une réponse 
 - `scripts/summary.mjs` : la ligne des champs du sommaire.
 - `scripts/embeddings.mjs`, `scripts/lib.mjs` : la clé demandée sans arrêter le serveur (`warmKey`, `hypervibeVaultLater`), les réglages lus une fois (`config`).
 - `scripts/mcp.mjs` : les réponses de front, le préchauffage après la poignée de main.
+- `templates/cloud/worker.js` : la proximité et la règle du titre, pour que la copie en ligne réponde comme l'ordinateur (la parité est vérifiée par `tests/banc-cloud.mjs`).
 - Les vérifications : la zone `tests/zones/champs.mjs`.
