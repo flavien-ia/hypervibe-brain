@@ -187,9 +187,13 @@ try {
   const stay = (lines, o = {}) =>
     mod(
       `const { answer } = await import(${JSON.stringify(U("tool.mjs"))}); const b = await import(${JSON.stringify(U("build.mjs"))}); const fs = await import("node:fs");
-       const ask = async (name, args) => { const r = await answer(name, args, { resident: true }); return r.ok ? (r.result?.warning ? r.result.result : r.result) : { failed: r.error }; };
+       // An answer that says another program is building the index (the vectors of the note changed just
+       // before, computed by a program of their own) is asked again, as the answer itself tells the AI to:
+       // on a loaded computer that build outlasts the next question, and the check failed side by side.
+       let again = 0;
+       const ask = async (name, args) => { for (;;) { const r = await answer(name, args, { resident: true }); if (!r.ok) return { failed: r.error }; const w = r.result?.warning; if (w && String(w).includes("another program") && again < 200) { again++; await new Promise((res) => setTimeout(res, 300)); continue; } return w ? r.result.result : r.result; } };
        const wait = (ms) => new Promise((res) => setTimeout(res, ms)); const V = ${JSON.stringify(join(BRAIN, "vault"))};
-       const out = {}; ${lines} console.log(JSON.stringify(out)); process.exit(0);`,
+       const out = {}; ${lines} out.again = again; console.log(JSON.stringify(out)); process.exit(0);`,
       o,
     ).value;
   let w = stay(`
@@ -243,8 +247,10 @@ try {
   // ---------------------------------------------------------------- F
   section("F. Several questions at once, a server ready before the first one");
   {
-    // An API that takes its time (a real one takes a few hundred milliseconds a question).
-    const slow = spawn("node", [join(HERE, "..", "perf", "embedder.mjs"), "", "--delay", "600"], { windowsHide: true });
+    // An API that takes its time (a real one takes a few hundred milliseconds a question). Here it takes
+    // far longer than a search takes to reach it, even on a loaded computer: with 600 ms, side by side
+    // with other pieces, the third search reached the API after the first had its answer.
+    const slow = spawn("node", [join(HERE, "..", "perf", "embedder.mjs"), "", "--delay", "2500"], { windowsHide: true });
     const slowPort = await new Promise((res) => slow.stdout.once("data", (d) => res(Number(String(d).trim()))));
     try {
       const p = stay(
