@@ -43,7 +43,11 @@ import { join } from "node:path";
 import { reloadReminder } from "./reload-reminder.mjs";
 import { brainSettings, correctionText, soundsLikeRule } from "./reminders.mjs";
 
-const BUDGET = 1500;
+// HVBRAIN_SUGGEST_BUDGET: the benches only (2026-12-20). What the hook suggests
+// is checked apart from how fast it does it: on a computer under load, the
+// same step took 15 ms once and 750 ms the next, and a check of what is
+// suggested failed for a budget run out. The person's hook keeps 1500.
+const BUDGET = Number(process.env.HVBRAIN_SUGGEST_BUDGET) > 0 ? Math.min(10_000, Number(process.env.HVBRAIN_SUGGEST_BUDGET)) : 1500;
 /** Milliseconds left of the budget (the start of Node itself is counted). */
 const left = () => Math.floor(BUDGET - process.uptime() * 1000);
 // The embeddings key, when it lives in the Hypervibe vault and not in the

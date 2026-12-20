@@ -171,7 +171,20 @@ try {
 
   // ---------------------------------------------------------------- C
   section("C. The suggestions of the hook (constat 3)");
-  const hook = (prompt, extraEnv = {}, input = {}) => run("node", [join(SCRIPTS, "hook-suggest.mjs")], { input: JSON.stringify({ prompt, session_id: `zone-${Math.random()}`, ...input }), env: { ...EMB, ...extraEnv } });
+  // WHAT IT SUGGESTS, APART FROM HOW FAST (2026-12-20). On a computer under load, one step of the hook took
+  // 15 ms once and 750 ms the next, and the checks of what is suggested failed for a budget run out (the hook
+  // then says nothing, as it should). They run with a wide budget; the checks of speed keep the real one, and
+  // take the best of three tries: one slow try under load says nothing of the hook.
+  const hook = (prompt, extraEnv = {}, input = {}) => run("node", [join(SCRIPTS, "hook-suggest.mjs")], { input: JSON.stringify({ prompt, session_id: `zone-${Math.random()}`, ...input }), env: { ...EMB, HVBRAIN_SUGGEST_BUDGET: "10000", ...extraEnv } });
+  /** The best of three tries of a step that must be quick: the first that holds, else the last. @param {() => any} tryOnce @param {(x: any) => boolean} holds */
+  const bestOfThree = (tryOnce, holds) => {
+    let x = null;
+    for (let i = 0; i < 3; i++) {
+      x = tryOnce();
+      if (holds(x)) return x;
+    }
+    return x;
+  };
   const lastUsage = () => JSON.parse(readFileSync(join(HB, "usage.jsonl"), "utf8").trim().split("\n").pop());
   let calls = embedCalls();
   r = hook("Qui est Marc Garnier ?");
@@ -188,7 +201,11 @@ try {
   s = said(r);
   const talks = (s.match(/\[conf-jardin-\d\]/g) ?? []).length;
   check("a long message gets the notes closest by meaning, and its lessons apart", r.ok && /^The second brain may have something/.test(s) && /Lessons that may apply:\n- Arroser le soir \[lecon-arrosage\]/.test(s), s || r.out);
-  check("within a second and a half, with the best closeness in the journal", lastUsage().tool === "(suggestion)" && lastUsage().ms <= 1500 && typeof lastUsage().best === "number", JSON.stringify(lastUsage()));
+  const quick = bestOfThree(
+    () => (hook(`Prépare une note sur le ${GARDEN} pour la maison`, { HVBRAIN_SUGGEST_BUDGET: "" }), lastUsage()),
+    (u) => u.tool === "(suggestion)" && u.ok === true && u.ms <= 1500 && typeof u.best === "number",
+  );
+  check("within a second and a half, with its real budget, and the best closeness in the journal", quick.tool === "(suggestion)" && quick.ok === true && quick.ms <= 1500 && typeof quick.best === "number", JSON.stringify(quick));
   check("a gate near the best closeness: what is far below it is left out", !/\[fond-\d+\]/.test(s), s);
   // (A message without "maison": the note "Le potager de la maison" is then found by meaning, not by its name.)
   const SPRING = `Prépare une note sur le ${GARDEN} pour le printemps`;
@@ -320,7 +337,8 @@ try {
     out = {};
   }
   check("after a summary, the session is told to read again the lessons of its subject", r.ok && out.hookSpecificOutput?.hookEventName === "SessionStart" && /goes on over a summary/.test(out.hookSpecificOutput?.additionalContext ?? "") && /nature: "lesson"/.test(out.hookSpecificOutput.additionalContext), r.out);
-  check("and the hook is quick", r.ms < 1500, `${r.ms} ms`);
+  const resumed = bestOfThree(() => resume({ hook_event_name: "SessionStart", source: "compact", session_id: "zone" }), (x) => x.ms < 1500);
+  check("and the hook is quick", resumed.ms < 1500, `${resumed.ms} ms`);
   check("nothing at an ordinary start, a resume or a clear", ["startup", "resume", "clear"].every((source) => resume({ source }).stdout.trim() === ""));
   check("nothing for a background reader of the brain", resume({ source: "compact" }, { HVBRAIN_WHO: "ai:documents" }).stdout.trim() === "");
   setBrainJson({ reminders: { resume: false } });
