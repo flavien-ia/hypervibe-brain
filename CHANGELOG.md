@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0 (2026-12-20)
+
+- **Your guards answer faster.** Each guard of your brain ran in its own program, and Claude starts every guard of a moment at once: on a busy computer, starting those programs one after another took long enough for a hook to run out of time, and Claude then let the action through unchecked. Your guards that watch the same tools at the same moment now run together in one program, each still checked against what you approved, and the strictest answer wins: a refusal over a question, a question over a plain yes. Five guards answer in the time of one.
+- **Placing your guards gathers them.** When your guards are placed in Claude's settings, the ones of a same group (same moment, same tools) are put on one line, with the longest time limit of theirs. Guards wired before are gathered the next time they are placed. Guards that watch different tools stay apart: give them the same tools in your brain's guards.json if you want them gathered.
+- **One mail for one cause.** When the plan's weekly limit, the network or the token stops several judges, you get one mail naming them all, instead of one per judge.
+- To update: `/brain:update-brain`, or upload the new zip.
+
 ## 0.24.0 (2026-12-18)
 
 - **A guard that waits for your approval no longer stops your commands.** Until now, a guard of your brain that had changed, that came with your brain and was never approved on this computer, or that was approved without your gesture, refused everything it watches while it waited, and most guards watch every command of the terminal: one guard waiting stopped every command, in every conversation. Now the version you approved keeps running in its place, from a copy kept on your computer, and the new one waits for your approval. A guard never approved on this computer does not run and blocks nothing. No version you did not approve ever runs: a copy is used only when it is, to the byte, what you approved.
