@@ -35,7 +35,14 @@ Un brain construit avant ce changement n'a rien à faire : son index est d'une v
 
 Un filtre sur un champ que le brain n'a pas répond par une erreur qui nomme les champs qu'il a, jamais par une liste vide.
 
-La copie en ligne du brain (le Worker) garde pour l'instant la chronologie d'avant : ces arguments sont ceux du serveur de l'ordinateur.
+La ligne de commande pose la même liste : `query.mjs timeline --by <champ> --where '<json>' --order asc --offset <n>`.
+
+La copie en ligne du brain y répond aussi, depuis le 20 décembre 2026. Les questions posées à sa base sont celles de l'ordinateur, écrites une seule fois (`listSql`, dans `scripts/fields.mjs`), et un test compare les deux réponses. Ce qui diffère :
+
+- Elle rend les fiches sans leur texte : `show` et la lecture de plusieurs fiches en un appel restent à l'ordinateur.
+- Elle ne garde pas les natures : `nature` y répond par une erreur qui le dit.
+- Les champs d'une fiche partent avec son texte, jamais sans lui. Ceux d'une fiche privée ne partent que si la personne a choisi de copier ses fiches privées, et un lecteur sans le droit aux fiches privées ne les lit jamais : pour lui, aucun filtre ni aucun ordre sur un champ ne fait passer une fiche privée, et l'état du brain ne décrit que les champs des autres fiches.
+- Une copie faite avant cette version reçoit la table des champs à la synchronisation suivante ; son serveur se remet à jour par `cloud.mjs deploy`, que la synchronisation réclame.
 
 ## Plusieurs fiches en un appel
 
@@ -64,7 +71,8 @@ Le serveur MCP, qui reste ouvert le temps d'une conversation, surveille maintena
 - Toutes les 30 secondes au plus, le coffre est relu en entier quand même, au cas où le système aurait manqué un changement (un disque réseau, un dossier synchronisé).
 - Si la surveillance échoue (trop de dossiers, un système qui la refuse), le serveur revient à la lecture d'avant. `HVBRAIN_WATCH=off` la coupe.
 - Un programme lancé pour une seule question (la ligne de commande) lit toujours le coffre lui-même.
-- Une question n'attend jamais qu'un autre programme ait fini de reconstruire l'index (les vecteurs d'une fiche qui vient de changer, par exemple) : elle répond avec l'index tel qu'il est, et sa réponse dit alors qu'une fiche écrite à l'instant peut manquer.
+- Une question n'attend jamais qu'un autre programme ait fini d'écrire l'index : elle répond avec l'index tel qu'il est, et sa réponse dit alors qu'une fiche écrite à l'instant peut manquer.
+- Ce cas ne dure plus que le temps d'écrire le texte. Un programme qui calcule des vecteurs tenait le verrou de construction pendant tout son travail, l'attente de l'API des embeddings comprise : une fiche écrite pendant ce temps manquait aux réponses. Depuis le 20 décembre 2026, il écrit le texte, relâche ce verrou, puis fait ce qui est long (l'API, les fichiers de vecteurs à réparer) sous un second verrou, celui des vecteurs, qui sert seulement à ce que deux programmes ne paient jamais les mêmes vecteurs. Un vecteur qui revient pour une fiche partie entre-temps n'est pas gardé, et une fiche modifiée entre-temps reste due.
 
 Quand rien n'a bougé, l'index n'est plus ouvert qu'en lecture. Il était ouvert en écriture à chaque appel, ses tables déclarées à nouveau, puis fermé et rouvert en lecture.
 
@@ -78,16 +86,18 @@ Le serveur prenait ses questions l'une après l'autre : trois recherches envoyé
 
 ## Ce que chaque conversation paie
 
-Les instructions du serveur et les descriptions de ses outils entrent dans le contexte de l'IA à chaque conversation. Les nouveaux arguments les ont fait passer de 2 100 à 2 300 tokens à 2 600 à 2 900, selon le brain d'essai. C'est le prix d'une question en un appel : la question « toutes les interventions d'un mois » coûtait à elle seule entre 3 900 et 8 300 tokens de réponses, elle en coûte environ 1 000. Les outils partagés avec la copie en ligne n'ont pas changé, et un test borne la taille de ceux de l'ordinateur.
+Les instructions du serveur et les descriptions de ses outils entrent dans le contexte de l'IA à chaque conversation. Les nouveaux arguments les ont fait passer de 2 100 à 2 300 tokens à 2 600 à 2 900, selon le brain d'essai. C'est le prix d'une question en un appel : la question « toutes les interventions d'un mois » coûtait à elle seule entre 3 900 et 8 300 tokens de réponses, elle en coûte environ 1 000. La copie en ligne, qui annonce maintenant la liste de toutes les fiches qui passent, paie environ 340 tokens de plus par connexion. Un test borne la taille des deux jeux d'outils.
 
 Les réglages de `brain.json` ne sont plus relus à chaque ligne d'une réponse : ils le sont quand le fichier change.
 
 ## Dans le code
 
-- `scripts/fields.mjs` : le genre d'une valeur, les lignes d'une fiche, le schéma par type, les filtres (`whereSql`).
-- `scripts/build.mjs` : la table `field` et ses index, le schéma écrit dans l'index (`meta.fields`), la surveillance du coffre (`vaultStamp`, `vaultMoved`, `looks`).
+- `scripts/fields.mjs` : le genre d'une valeur, les lignes d'une fiche, le schéma par type, les filtres (`whereSql`), les questions de la liste (`listSql`), partagées avec la copie en ligne.
+- `scripts/build.mjs` : la table `field` et ses index, le schéma écrit dans l'index (`meta.fields`), la surveillance du coffre (`vaultStamp`, `vaultMoved`, `looks`), les deux verrous (`buildLock`, `vectorsLock`), le texte écrit sous le premier (`pass`) et les vecteurs calculés sous le second (`vectorWork`).
 - `scripts/engine.mjs` : `freshDb` (l'index ouvert en lecture quand rien n'a bougé), `list` (toutes les fiches qui passent), `search` (`where`, `show`, `closeness`), `get` (`fields`).
 - `scripts/tool.mjs` : les outils (`brain_timeline`, `brain_get` avec `slugs`), la mise à jour à tour de rôle (`freshInTurn`), le préchauffage (`warmUp`).
+- `scripts/query.mjs` : la même liste en ligne de commande.
+- `templates/cloud/worker.js` (`list`) et `scripts/cloud.mjs` (la table `field` de la copie, les champs envoyés avec leur fiche) : la même liste en ligne.
 - `scripts/tools.mjs` : les descriptions (`LOCAL`, les arguments du serveur de l'ordinateur) et la consigne de routage des instructions.
 - `scripts/summary.mjs` : la ligne des champs du sommaire.
 - `scripts/embeddings.mjs`, `scripts/lib.mjs` : la clé demandée sans arrêter le serveur (`warmKey`, `hypervibeVaultLater`), les réglages lus une fois (`config`).

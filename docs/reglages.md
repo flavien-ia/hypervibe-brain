@@ -30,6 +30,7 @@ Le fichier appartient au brain ; le plugin le lit et n'en réécrit que ce qu'on
 | `natures` | Les natures qu'une fiche d'un type peut porter (`{ "note": ["decision", "feedback", "lesson"] }`) |
 | `exclude` | Les chemins du vault qui ne sont pas des fiches (une boîte de réception, un journal) |
 | `neverPromoted` | Les types, ou les dossiers, que la revue de la semaine ne valide jamais d'elle-même |
+| `activityDate` | Le champ des fiches qui date ce qui s'est passé (le jour d'une intervention, d'une publication), que les poids lisent pour savoir si l'activité autour d'une fiche est récente. Un nom, ou plusieurs : le premier qui porte une date l'emporte. Sans ce réglage : `event_date`, `date_evenement`, `date` |
 | `search.hidden`, `search.hiddenTools` | Les dossiers et les outils du catalogue tenus hors de la recherche par défaut (un annuaire de contacts) |
 | `suggest` | Les suggestions faites à chaque message (ci-dessous) |
 | `reminders` | Les deux rappels des leçons (ci-dessous) |

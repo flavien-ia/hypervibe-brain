@@ -153,10 +153,11 @@ Sur un brain de 1 000 fiches, un passage de chaque côté.
 - **Aucune vraie IA n'a été mesurée.** Les parcours sont écrits à la main, d'après ce qu'une IA a fait une fois. Une vraie IA peut faire moins bien (ne pas penser à `brain_timeline`) ou mieux. Mesurer cela demande des appels payants à un modèle, que le banc s'interdit.
 - **Le poste n'était pas isolé.** Les petits écarts (une à quelques millisecondes) sont dans le bruit ; seuls les écarts d'un ordre de grandeur sont sûrs. La ligne témoin des tableaux dit le bruit d'un passage.
 - **Le rappel de « une idée sans mot commun » (0,33 à 0,67) ne dit rien d'un vrai modèle d'embeddings.** Le faux service du banc fabrique ses vecteurs à partir des mots du texte : il sert à mesurer le temps, et la qualité de la recherche par le sens se juge avec un vrai modèle.
-- **Un programme lancé pour une seule question** relit toujours tout le coffre. La ligne de commande n'a donc pas gagné ce que le serveur a gagné.
+- **Un programme lancé pour une seule question** relit toujours tout le coffre. La ligne de commande n'a donc pas gagné ce que le serveur a gagné (elle a reçu la liste de toutes les fiches qui passent, pas la surveillance du coffre).
 - **Le démarrage du serveur** n'a pas changé (0,3 à 0,4 s, plus le regard sur le coffre que la première question payait déjà).
 - **Après une modification**, le serveur réécrit l'index avant de répondre : 0,2 à 0,3 s pour 1 000 fiches, 1 à 2 s pour 10 000, comme avant. Seules les fiches modifiées sont réécrites, mais tout le coffre est relu pour les trouver.
-- **La copie en ligne** (le Worker) n'a pas été mesurée. Elle garde ses outils d'avant, avec la proximité et la règle du titre en plus, pour répondre comme l'ordinateur.
+- **La copie en ligne** (le Worker) n'a pas été mesurée. Elle a reçu la proximité, la règle du titre et la liste de toutes les fiches qui passent, vérifiées par comparaison avec l'ordinateur sur une fausse base, jamais sur Cloudflare.
+- **Le verrou des vecteurs** (un programme qui calcule des vecteurs ne tient plus le verrou de construction pendant l'appel à l'API) est vérifié par un test avec une API lente, pas mesuré par le banc : il ne change pas la vitesse d'une réponse, il change ce qu'elle contient.
 - **macOS et Linux** : le code de la surveillance est le même (un `fs.watch` par dossier, sans option récursive), mais le banc n'a tourné que sous Windows.
 
 ## Dans le code

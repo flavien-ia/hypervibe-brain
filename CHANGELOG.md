@@ -8,7 +8,10 @@
 - **No more wait between two questions.** Before each answer, the brain read the date of every note to know whether its index was up to date: about a tenth of a second for a thousand notes, half a second for ten thousand. It now watches your notes' folder and reads it again only when something moved.
 - **The first question of a conversation no longer pays for the others.** The brain gets ready as the conversation opens. When the key of the search by meaning is in your vault, it is asked then, without holding the answer to anything else.
 - **Questions sent together are answered together.** Three searches your AI sends at once no longer wait for one another.
-- **What it costs.** Each conversation opens with about 600 tokens more than before, the description of the new arguments. One question that needed ten calls now needs one.
+- **A note you just wrote is found at once.** While the brain was computing the search by meaning of a note, it held its index: a note written during those seconds was missing from the answers until it had finished. It now lets the index go while it waits, and a note written meanwhile is found right away.
+- **Your online copy lists every note too.** An online agent can ask it for every note that passes a filter, by the day things happened, as on your computer. For this, the fields of your notes (a date, a number, a tag) now go to the copy with their text. Those of a private note stay on your computer unless you chose to copy your private notes, and a key without the right to private notes never reads them. The server of your copy must be brought up to date once: `/brain:add-cloud`.
+- **The field that dates your notes is yours to name.** The brain reads the day of a talk or of a publication to know whether the activity around a note is recent. It looked for three field names; `activityDate` in `brain.json` now names yours.
+- **What it costs.** Each conversation opens with about 600 tokens more than before, the description of the new arguments (about 340 for an agent on the online copy). One question that needed ten calls now needs one.
 - Nothing to do in your brain: its index is rewritten by itself, once, at the first question.
 
 ## 0.25.0 (2026-12-20)
