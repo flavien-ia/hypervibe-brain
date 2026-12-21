@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.0 (2026-12-21)
 
 - **Your AI gets a whole answer in one question.** Asked for "my talks of March 2025", it used to search, receive the ten closest notes, open them one by one, and still miss some. It can now list every note that passes a filter, with how many there are, by the day things happened and not only the day a note was written. It can filter on what your notes carry (a date, a number, a box ticked, a link to another note), whatever names you gave those fields: your brain tells it which fields each kind of note has. And it can read several notes in one call.
 - **It says when your brain holds nothing.** A search by meaning always returns the least distant notes, even when none answers. Each of them now says how close it is, so that your AI can tell you your brain has nothing on a subject.
@@ -13,6 +13,7 @@
 - **The field that dates your notes is yours to name.** The brain reads the day of a talk or of a publication to know whether the activity around a note is recent. It looked for three field names; `activityDate` in `brain.json` now names yours.
 - **What it costs.** Each conversation opens with about 600 tokens more than before, the description of the new arguments (about 340 for an agent on the online copy). One question that needed ten calls now needs one.
 - Nothing to do in your brain: its index is rewritten by itself, once, at the first question.
+- To update: `/brain:update-brain`, or upload the new zip.
 
 ## 0.25.0 (2026-12-20)
 
