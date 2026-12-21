@@ -40,6 +40,8 @@ export const meta = {
 const ITEM_NAME = /^[A-Za-z0-9_]+$/;
 const WRITE = { timeoutMs: 90000 };
 const SYNC = { timeoutMs: 45000 };
+/** The second try of a reading that failed on a good session: a loaded computer needs longer. */
+const READ_AGAIN = { timeoutMs: 45000 };
 /** How long a sync vouches for bw's local copy, in seconds: a skill that asks for several absent
  *  keys in a row pays one sync, not one for each. */
 const SYNC_FRESH_SECONDS = 60;
@@ -104,24 +106,51 @@ export function getSecret(itemName, field = "value") {
   }
 }
 
+/**
+ * bw's items for a name, asked a second time when the first try failed on a session that is good.
+ *
+ * On 21/12/2026 two evening sources of a second brain said their key absent on an open vault, and
+ * readings of the mail had failed the same way three times that week: bw had failed once (killed
+ * at its 20 seconds on a loaded computer, or stopped by another bw), the check of the session
+ * right after answered "open", and the reading was given up there. The check was asked again when
+ * it did not answer, the reading never was. Now it is, once, after a pause and with a longer wait.
+ *
+ * Every reading that needed it goes to the journal, with what bw said on its ERROR output alone:
+ * a list that was cut may have begun to write items, values included, on the other one.
+ */
+function listFor(itemName, token) {
+  const tries = [];
+  const ask = (options) => {
+    const at = Date.now();
+    const r = runBw(["list", "items", "--search", itemName], token, undefined, options);
+    tries.push({ code: r.status, ms: Date.now() - at, kind: r.status === 0 ? "read" : r.status === null ? "silence" : classifyBwFailure(r) === "network" ? "network" : "other", said: firstLine(r.stderr) });
+    return r;
+  };
+  const first = ask();
+  if (first.status === 0) return first;
+  // Distinguish "session no longer accepted by bw" (re-unlock, code 3) from other failures.
+  // A confirmatory `unlock --check` tells us whether the session is actually usable; the error
+  // wording isn't stable across bw versions, so we don't rely on regex alone.
+  // "Not usable" is only said when bw answered so: a check that did not answer (a computer just
+  // woken up) is a tool that does not answer, never a session to open again (checkToken).
+  const check = isAuthFailure(first) ? { refused: true, answered: true } : checkToken(token);
+  if (check.refused) throw fail(3, "Session no longer valid (run unlock).");
+  if (!check.answered) throw fail(1, `The vault's tool did not answer: '${itemName}' was not read. The vault is not closed: try again in a moment.`);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CHECK.pausesMs[0]);
+  const second = ask(READ_AGAIN);
+  note({ event: "read", verdict: second.status === 0 ? "read" : "failed", why: second.status === 0 ? "answered-after-a-retry" : "failed-twice", tries }, { standIn: cliIsStandIn() });
+  if (second.status === 0) return second;
+  if (isAuthFailure(second)) throw fail(3, "Session no longer valid (run unlock).");
+  throw fail(1, `The vault's tool failed twice: '${itemName}' was not read. The vault is not closed: try again in a moment.`);
+}
+
 /** One reading of bw's local copy, with getSecret's codes. */
 function readField(itemName, field, token) {
   // Resolve by EXACT name via list+filter. bw's fuzzy `get item <name>` returns a WRONG item
   // when the requested name is a substring/prefix of another item's name (e.g. asking for
   // OPENAI when only OPENAI_ADMIN exists) -> it silently hands back the wrong secret. We list
   // and match on name equality instead. (Same root cause as the old `deleteSecret` bug.)
-  const res = runBw(["list", "items", "--search", itemName], token);
-  if (res.status !== 0) {
-    // Distinguish "session no longer accepted by bw" (re-unlock, code 3) from other failures.
-    // A confirmatory `unlock --check` tells us whether the session is actually usable; the error
-    // wording isn't stable across bw versions, so we don't rely on regex alone.
-    // "Not usable" is only said when bw answered so: a check that did not answer (a computer just
-    // woken up) is a tool that does not answer, never a session to open again (checkToken).
-    const check = isAuthFailure(res) ? { refused: true, answered: true } : checkToken(token);
-    if (check.refused) throw fail(3, "Session no longer valid (run unlock).");
-    if (!check.answered) throw fail(1, `The vault's tool did not answer: '${itemName}' was not read. The vault is not closed: try again in a moment.`);
-    throw fail(1, `Could not query vault for '${itemName}'`);
-  }
+  const res = listFor(itemName, token);
   let candidates;
   try {
     candidates = JSON.parse(res.stdout || "[]");
