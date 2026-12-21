@@ -12,14 +12,16 @@
 //   node tests/zones/acces.mjs
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SCRIPTS = join(PLUGIN, "scripts");
-const BASE = join(tmpdir(), `hvb-acces-${process.pid}`);
+// (The real path: a Mac's temporary folder is reached through a link, and a brain behind a link is
+// declared under both its names. That case has its own section, played on every system.)
+const BASE = join(realpathSync.native(tmpdir()), `hvb-acces-${process.pid}`);
 const HOME = join(BASE, "home");
 const HB = join(HOME, ".hypervibe-brain");
 const PLATFORM = join(HOME, ".claude");
@@ -152,6 +154,32 @@ try {
   check("--brain neither", r.ok && !declared(SECOND) && declared(BRAIN), JSON.stringify(list()));
   r = node("access.mjs", ["open-everything"]);
   check("an unknown command is refused", r.status === 1 && /unknown command/.test(r.out), r.all);
+
+  console.log("\nA brain reached through a link is declared under both its names");
+  {
+    const REAL = join(BASE, "behind-a-link");
+    const LINK = join(BASE, "a-link");
+    const HOME2 = join(BASE, "home-link");
+    const file = join(HOME2, ".claude", "settings.json");
+    const at = { env: { HVBRAIN_HOME: HOME2 } };
+    const names = () => (readJ(file)?.permissions?.additionalDirectories ?? []).map(spelled);
+    const posed = () => (access("state", at).posed ?? []).map(spelled);
+    const both = [spelled(LINK), spelled(REAL)];
+    const are = (list, expected) => JSON.stringify(list) === JSON.stringify(expected);
+    brainAt(REAL);
+    symlinkSync(REAL, LINK, "junction");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(theirs(), null, 2)}\n`, "utf8");
+    r = node("adopt.mjs", ["--dir", LINK], at);
+    check("the link and the folder it leads to, once each, after the person's own", r.ok && are(names(), [spelled(OTHER), ...both]) && are(posed(), both), `${r.all} ${JSON.stringify(names())}`);
+    s = access("off", at);
+    check("`off` takes both away, and only them", s.ok && are(names(), [spelled(OTHER)]), JSON.stringify(names()));
+    writeFileSync(file, `${JSON.stringify({ ...theirs(), permissions: { ...theirs().permissions, additionalDirectories: [OTHER, fwd(LINK)] } }, null, 2)}\n`, "utf8");
+    s = access("on", at);
+    check("the person had declared the link: only the folder behind it is the plugin's", s.ok && are(names(), [spelled(OTHER), ...both]) && are(posed(), [spelled(REAL)]), `${s.all} ${JSON.stringify(names())}`);
+    s = access("off", at);
+    check("and `off` leaves the link where the person put it", s.ok && are(names(), [spelled(OTHER), spelled(LINK)]), JSON.stringify(names()));
+  }
 
   console.log("\nA brain that is replaced or moves is followed");
   r = node("adopt.mjs", ["--dir", SECOND, "--switch"]);

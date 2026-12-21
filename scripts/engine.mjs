@@ -40,8 +40,8 @@ import { HOME } from "./lib.mjs";
  * note moved (only the notes that changed are written again, build.mjs).
  * `vectors: false` brings the text alone up to date, the vectors owed are
  * computed by refreshVectors right after the answer, in a program of its own.
- * `resident`: the caller stays up and answers bursts of questions; the look
- * at the vault it took less than a second ago is not taken again.
+ * `resident`: the caller stays up and answers bursts of questions; `since`,
+ * when this one arrived: a look at the vault begun after that is not taken again.
  *
  * A BUILD THAT FAILS NEVER FAILS THE ANSWER (2026-11-21). A note moved while
  * the vault was being walked, an index held by another program beyond
@@ -50,7 +50,7 @@ import { HOME } from "./lib.mjs";
  * the answer comes from that index, with a `warning`, and `buildError` gives
  * the cause to the usage journal (tool.mjs, mcp.mjs).
  */
-export async function freshDb({ vectors = true, resident = false } = {}) {
+export async function freshDb({ vectors = true, resident = false, since = performance.now() } = {}) {
   const warningOf = (r, buildError) => {
     const n = r.errors?.length ?? 0;
     // ANOTHER PROGRAM IS BUILDING (2026-12-20). A question never waits for another program's
@@ -74,7 +74,7 @@ export async function freshDb({ vectors = true, resident = false } = {}) {
   let early = null;
   try {
     early = openDb({ readonly: true });
-    if (early && !isStale(early, { text: !vectors, maxAge: resident ? 1000 : 0, watched: resident })) {
+    if (early && !isStale(early, { text: !vectors, since: resident ? since : 0, watched: resident })) {
       const errors = leftOut(early);
       return { db: early, owed: vectorsOwed(early), warning: warningOf({ ok: !errors.length, errors }, null), buildError: null };
     }
@@ -89,7 +89,7 @@ export async function freshDb({ vectors = true, resident = false } = {}) {
   let r = { ok: true, owed: false, errors: [] };
   let buildError = null;
   try {
-    r = await buildIndex({ quiet: true, ifStale: true, vectors, maxAge: resident ? 1000 : 0, watched: resident });
+    r = await buildIndex({ quiet: true, ifStale: true, vectors, since: resident ? since : 0, watched: resident });
   } catch (e) {
     buildError = String(e?.message ?? e).slice(0, 300);
   }
