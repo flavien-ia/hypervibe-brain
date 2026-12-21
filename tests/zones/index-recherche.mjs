@@ -119,7 +119,8 @@ const until = (what, ms = 15_000) => {
     sleep(200);
   }
 };
-const noLock = () => until(() => !existsSync(`${DB}.build.lock`), 20_000);
+// (A build with vectors holds one of the two files from its first reading to its last write.)
+const noLock = (ms = 20_000) => until(() => !existsSync(`${DB}.build.lock`) && !existsSync(`${DB}.vectors.lock`), ms);
 
 const notePath = (slug, folder = "notes") => join(BRAIN, "vault", folder, `${slug}.md`);
 const writeNote = (slug, { title = slug, body = "x", type = "note", folder = "notes", domains = "[a]", status = "seed", visibility = "internal", extra = "", created = "2026-03-01" } = {}) => {
@@ -407,7 +408,8 @@ try {
     const { TOOLS, LOCAL_TOOLS } = await import(U("tools.mjs"));
     const local = LOCAL_TOOLS.find((x) => x.name === "brain_get").inputSchema.properties;
     const shared = TOOLS.find((x) => x.name === "brain_get").inputSchema.properties;
-    check("the tools' descriptions are shorter than before (5,327 characters), and only this computer's server offers the offset", JSON.stringify(TOOLS).length < 4800 && "offset" in local && !("offset" in shared), String(JSON.stringify(TOOLS).length));
+    // (5,327 characters before 2026-11-21, 4,695 after; the list of every note that passes, shared with the cloud copy since 2026-12-20, added a thousand.)
+    check("the tools' descriptions stay bounded (under 5,900 characters), and only this computer's server offers the offset", JSON.stringify(TOOLS).length < 5900 && "offset" in local && !("offset" in shared), String(JSON.stringify(TOOLS).length));
   }
 
   // ---------------------------------------------------------------- the contacts
@@ -449,6 +451,60 @@ try {
   const caughtUp = until(() => sql("SELECT hash FROM vec WHERE slug = 'les-abeilles'")[0].hash !== hashBefore && meta("vectors_owed") === "0");
   check("and its vector is computed right after, by a program of its own, without another question", caughtUp && embedCalls() > callsBefore, `owed ${meta("vectors_owed")}, calls ${embedCalls() - callsBefore}`);
   noLock();
+
+  // THE VECTORS ARE COMPUTED OUTSIDE THE BUILD'S LOCK (2026-12-20). A build with vectors held
+  // the build's lock while the API answered: a note written meanwhile was missing from the
+  // answers. Here the API takes twelve seconds for a build of one note.
+  {
+    const slow = spawn("node", [join(HERE, "..", "perf", "embedder.mjs"), "", "--delay", "12000"], { windowsHide: true });
+    const slowPort = await new Promise((res) => slow.stdout.once("data", (d) => res(Number(String(d).trim()))));
+    const SLOWLY = { EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${slowPort}/v1` };
+    const slowCalls = () => JSON.parse(run("node", ["-e", `fetch("http://127.0.0.1:${slowPort}/count").then((r) => r.text()).then((t) => console.log(t))`]).stdout.trim()).calls;
+    const VLOCK = `${DB}.vectors.lock`;
+    const apart = () => spawn("node", [join(SCRIPTS, "build.mjs"), "--quiet"], { cwd: BASE, env: { ...env, ...SLOWLY }, windowsHide: true, stdio: "ignore" });
+    const asking = () => until(() => existsSync(VLOCK) && !existsSync(`${DB}.build.lock`), 20_000);
+    try {
+      // A note that leaves while its vector is being computed.
+      writeNote("ephemere", { title: "Éphémère", body: "Une note qui ne reste pas : un mot rare, ornithoptère." });
+      let calls = slowCalls();
+      let long = apart();
+      check("a build with vectors lets the build's lock go while the API is asked, and holds the vectors' own", asking());
+      rmSync(notePath("ephemere"), { force: true });
+      b = build({ ifStale: true }, { env: SLOWLY });
+      check("another build with vectors started meanwhile writes the text and leaves the vectors to the first", b?.computing === true && b.text?.removed === 1 && existsSync(VLOCK), JSON.stringify(b)?.slice(0, 300));
+      check("the first was still waiting for the API", existsSync(VLOCK) && slowCalls() === calls + 1, `calls ${slowCalls() - calls}`);
+      noLock(40_000);
+      check("a vector that comes back for a note gone meanwhile is not kept", sql("SELECT COUNT(*) n FROM vec WHERE slug = 'ephemere'")[0].n === 0 && sql("SELECT COUNT(*) n FROM fiche WHERE slug = 'ephemere'")[0].n === 0);
+      check("and the API was asked once, by one program", slowCalls() === calls + 1, `calls ${slowCalls() - calls}`);
+      long.kill();
+
+      // A note written while the vectors of another are being computed.
+      writeNote("les-guepes", { title: "Les guêpes", body: "Les guêpes et le nectar, une note du brain." });
+      calls = slowCalls();
+      long = apart();
+      const waiting = asking();
+      writeNote("pendant-les-vecteurs", { title: "Pendant les vecteurs", body: "Un mot rare : pangolin." });
+      t = tool("brain_search", { query: "pangolin", words: true }, { env: SLOWLY });
+      check("a note written while the vectors are computed is found at once, and the answer has no warning", waiting && t.ok && Array.isArray(t.result) && t.result.some((x) => x.slug === "pendant-les-vecteurs"), JSON.stringify(t).slice(0, 300));
+      b = build({ ifStale: true }, { env: SLOWLY });
+      check("a program started for the vectors while another computes them leaves at once, the vault not read again", b?.skipped === true && b.computing === true && b.owed === true, JSON.stringify(b)?.slice(0, 300));
+      check("the first was still waiting for the API then", existsSync(VLOCK) && slowCalls() === calls + 1, `calls ${slowCalls() - calls}`);
+      noLock(40_000);
+      check("when it ends, its note has its vector, and the note written meanwhile is still owed its own", sql("SELECT COUNT(*) n FROM vec WHERE slug = 'les-guepes'")[0].n === 1 && sql("SELECT COUNT(*) n FROM vec WHERE slug = 'pendant-les-vecteurs'")[0].n === 0 && meta("vectors_owed") === "1", `owed ${meta("vectors_owed")}`);
+      long.kill();
+      b = build({}, { env: EMB });
+      check("the next build with vectors computes it, and nothing is owed any more", b?.vectors?.computed === 1 && meta("vectors_owed") === "0" && sql("SELECT COUNT(*) n FROM vec WHERE slug = 'pendant-les-vecteurs'")[0].n === 1, JSON.stringify(b?.vectors));
+
+      // An API that cannot be reached: the build says so and owes nothing (the evening retries).
+      writeNote("sans-api", { title: "Sans API", body: "Une note écrite quand l'API ne répond pas." });
+      b = build({}, { env: { EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${DEAD_PORT}/v1` } });
+      check("an API that cannot be reached is a warning, the text is indexed, and nothing is owed", b?.vectors?.missing === 1 && b.warnings.some((w) => /vectors not computed/.test(w.msg)) && meta("vectors_owed") === "0" && search("Sans API", ["--words"]).length === 1 && !existsSync(VLOCK), JSON.stringify(b)?.slice(0, 400));
+      b = build({}, { env: EMB });
+      check("and the build that follows computes what was missing", b?.vectors?.computed === 1 && b.vectors.missing === 0, JSON.stringify(b?.vectors));
+    } finally {
+      slow.kill();
+    }
+  }
 
   // A vector whose note is not in the index (an index of before, read between two writes).
   {
@@ -560,7 +616,7 @@ try {
   fake.kill();
   silent.close();
   // A build started apart may still hold the index for an instant.
-  until(() => !existsSync(`${DB}.build.lock`), 10_000);
+  noLock(10_000);
   if (!process.argv.includes("--keep")) {
     for (let tries = 0; tries < 10; tries++) {
       try {

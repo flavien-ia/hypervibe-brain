@@ -425,6 +425,8 @@ export const DEFAULT_TYPES = {
 // The maturity of an idea is the person's call: the weekly review never
 // promotes these types by itself.
 export const DEFAULT_NEVER_PROMOTED = { en: ["idea"], fr: ["idee"] };
+/** The fields a note's day is read from when brain.json names none (`activityDate`). */
+export const DEFAULT_ACTIVITY_DATE = ["event_date", "date_evenement", "date"];
 
 /** Never read, never indexed, never copied anywhere: the last resort. */
 const SKIPPED_DIRS = new Set(["danger-zone"]);
@@ -473,6 +475,10 @@ function readConfig(file) {
   cfg.format = VOCAB[cfg.format] ? cfg.format : cfg.lang === "fr" ? "fr" : "en";
   cfg.types = cfg.types && Object.keys(cfg.types).length ? cfg.types : DEFAULT_TYPES[cfg.format];
   cfg.neverPromoted ??= DEFAULT_NEVER_PROMOTED[cfg.format];
+  // THE FIELD THAT DATES A NOTE'S ACTIVITY (2026-12-20): the day of an intervention, of a
+  // publication, of an event, which the weights read (weights.mjs, freshness). Three names were
+  // written in the build; a brain whose notes say it otherwise now names its own field here.
+  cfg.activityDate = [cfg.activityDate ?? DEFAULT_ACTIVITY_DATE].flat().map(String).filter(Boolean);
   // Paths inside vault/ that are not notes (an inbox, a log...), as the brain declares them.
   cfg.exclude ??= [];
   return cfg;
