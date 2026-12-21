@@ -38,11 +38,11 @@ Makes your brain **readable from the cloud, read only**, by the online agents yo
 ## Tips
 
 {{callout:info|What is copied online}}
-The text of your notes, their links, your directory and the data of search by meaning. Two things only if you chose it: the text of private notes, and your skills. Never the files of a skill's folder, and never a skill in which Claude found what looks like a secret: add `cloud: false` to the head of a skill to keep it on your computer whatever happens. A personal brain stays within Cloudflare's free plan.
+The text of your notes, the fields they carry (a date, a number, a tag), their links, your directory and the data of search by meaning. Two things only if you chose it: the text of private notes with their fields, and your skills. Never the files of a skill's folder, and never a skill in which Claude found what looks like a secret: add `cloud: false` to the head of a skill to keep it on your computer whatever happens. A personal brain stays within Cloudflare's free plan.
 {{/callout}}
 
 {{callout:info|What a key sees without a right}}
-Without the right to private notes: their title, type and dates, never their text nor anything drawn from it. Without the right to addresses: the name of each contact, how much you exchange, the subjects of your exchanges and what is known of the person, with every email address masked; names and subjects are therefore visible. Without the right to skills: none, not even their names.
+Without the right to private notes: their title, type and dates, never their text, their fields nor anything drawn from them. Without the right to addresses: the name of each contact, how much you exchange, the subjects of your exchanges and what is known of the person, with every email address masked; names and subjects are therefore visible. Without the right to skills: none, not even their names.
 {{/callout}}
 
 {{callout:warning|The key is never displayed}}

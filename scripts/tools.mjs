@@ -17,18 +17,20 @@ export function instructionsFor(name, summary = "", { local = false } = {}) {
     `Query it WITHOUT BEING ASKED whenever an answer depends on what ${name} thinks, has already written or decided, or on who they know: before writing in their voice, summarising one of their positions, or talking about one of their projects. One search is enough, as it is: by default it looks by words and by meaning at once, which finds a name as well as an idea; meaning alone (meaning: true) misses names, keep it for an idea that shares no word with the notes. Before a task, search its lessons (nature: "lesson"). Ask for few results (5 to 10), open only the notes that matter with brain_get, and prefer the brain to a database when the question is about what the person thinks, decided or learned.`,
     "Read it by its rules: a `trusted` note (`fiable` in a French brain) can be quoted as it is; a `seed` (`graine`) was written by a machine and not validated yet, handle it with care and say so; follow the `source` before asserting anything important.",
     "Write to it ONLY through the /brain:capture skill (capture), never by writing a file by hand.",
-    // WHICH TOOL FOR WHICH QUESTION (2026-12-20, this computer's server): an assistant asked for
-    // "the talks of March" searched, got the closest notes, and missed one in five.
-    ...(local
-      ? [
-          'brain_search gives the notes CLOSEST to a question, never all of them: for "all the...", "which... in March", a count, use brain_timeline (every note that passes, with `total`; its `by` and `where` take the fields of the notes, such as the day an event took place). Read several notes in one call (brain_get with `slugs`, or `show: "text"`). Results all `found: ["meaning"]` with a low `closeness`: the brain may hold nothing on it.',
-        ]
-      : []),
+    // WHICH TOOL FOR WHICH QUESTION (2026-12-20): an assistant asked for "the talks of March"
+    // searched, got the closest notes, and missed one in five. Said by this computer's server
+    // and by the cloud copy, which lists every note that passes too; several notes read in one
+    // call is this computer's own.
+    'brain_search gives the notes CLOSEST to a question, never all of them: for "all the...", "which... in March", a count, use brain_timeline (every note that passes, with `total`; its `by` and `where` take the fields of the notes, such as the day an event took place).',
+    ...(local ? ['Read several notes in one call (brain_get with `slugs`, or `show: "text"`).'] : []),
+    'Results all `found: ["meaning"]` with a low `closeness`: the brain may hold nothing on it.',
     // The table of contents (summary.mjs): what the brain holds, so that the AI
     // sees when it has something to say. Empty in the cloud copy for now.
     ...(summary ? [`\n\nTHE BRAIN AT A GLANCE (titles, then [slug] for brain_get):\n${summary}`] : []),
   ].join(" ");
 }
+
+const WHERE = 'Filters on fields: {"<field>": value} or {"<field>": {"gte": a, "lt": b}} (gt, lte, ne, in, prefix, exists); a month (YYYY-MM) is the whole month. Also created, updated, status, title, and {"links": "<slug>"}: the notes that link to it';
 
 export const TOOLS = [
   {
@@ -67,8 +69,24 @@ export const TOOLS = [
   },
   {
     name: "brain_timeline",
-    description: "The notes in the order of time (most recent first), optionally between two dates (YYYY, YYYY-MM or YYYY-MM-DD) or of one type.",
-    inputSchema: { type: "object", properties: { since: { type: "string" }, until: { type: "string" }, type: { type: "string" }, limit: { type: "number" } } },
+    // EVERY NOTE THAT PASSES (2026-12-20), on this computer and in the cloud copy alike: the notes'
+    // own fields can be filtered and ordered by, and the answer says how many notes there are.
+    description:
+      'EVERY note that passes the filters, most recent first, by pages: `total` counts them, `next` starts the following page. For "all the...", "which... in March 2025", "how many": a search only gives the closest. `by`: the date the notes are ordered by and that since/until narrow, the day the note was written by default, or a field of the notes, such as the day an event took place (the summary and brain_stats list the fields of each type).',
+    inputSchema: {
+      type: "object",
+      properties: {
+        since: { type: "string", description: "YYYY, YYYY-MM or YYYY-MM-DD" },
+        until: { type: "string", description: "Included (a month is the whole month)" },
+        type: { type: "string" },
+        limit: { type: "number" },
+        by: { type: "string", description: 'A date or number field of the notes, "updated", or "created" (default)' },
+        order: { type: "string", description: '"asc": the oldest first' },
+        domain: { type: "string" },
+        where: { type: "object", description: WHERE },
+        offset: { type: "number", description: "`next` of the page before" },
+      },
+    },
   },
   {
     name: "brain_contact",
@@ -90,8 +108,8 @@ export const TOOLS = [
 // more than the brain (the protocol adds under a millisecond a call, each round trip of a model
 // seconds): the notes' own fields can be filtered and ordered by, every note that passes can be
 // listed, and a search or a list can bring the texts with it. `description` here replaces the
-// shared one; `required` too.
-const WHERE = 'Filters on fields: {"<field>": value} or {"<field>": {"gte": a, "lt": b}} (gt, lte, ne, in, prefix, exists); a month (YYYY-MM) is the whole month. Also created, updated, status, title, and {"links": "<slug>"}: the notes that link to it';
+// shared one; `required` too. The list itself (brain_timeline: by, where, total, next) is the
+// cloud copy's too: what stays this computer's own is the texts brought with it, and the natures.
 const LOCAL = {
   brain_search: {
     properties: {
@@ -110,18 +128,9 @@ const LOCAL = {
     },
   },
   brain_timeline: {
-    describe: () =>
-      'EVERY note that passes the filters, most recent first, by pages: `total` counts them, `next` starts the following page. For "all the...", "which... in March 2025", "how many": a search only gives the closest. `by`: the date the notes are ordered by and that since/until narrow, the day the note was written by default, or a field of the notes, such as the day an event took place (the summary and brain_stats list the fields of each type).',
     properties: {
-      since: { type: "string", description: "YYYY, YYYY-MM or YYYY-MM-DD" },
-      until: { type: "string", description: "Included (a month is the whole month)" },
-      by: { type: "string", description: 'A date or number field of the notes, "updated", or "created" (default)' },
-      order: { type: "string", description: '"asc": the oldest first' },
-      domain: { type: "string" },
       nature: { type: "string" },
-      where: { type: "object", description: WHERE },
       show: { type: "string", description: "As in brain_search" },
-      offset: { type: "number", description: "`next` of the page before" },
     },
   },
 };

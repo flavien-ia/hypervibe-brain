@@ -128,6 +128,19 @@ try {
   check("asked by the field that says when it happened: exactly the notes of that month, the latest first, each with its day", t.by === "ran_on" && t.total === 3 && JSON.stringify(t.notes.map((n) => [n.slug, n.at])) === '[["exp-c","2025-03-27"],["exp-b","2025-03-11"],["exp-a","2025-03-04"]]', JSON.stringify(t));
   t = tool("brain_timeline", { since: "2025-03", until: "2025-03", by: "ran_on" });
   check("a month given as YYYY-MM is the whole month, and no type is needed", t.total === 3, JSON.stringify(t));
+  {
+    // The command line asks the same list (it gave the thirty most recent notes by the day they were written).
+    const cli = (a) => node("query.mjs", ["timeline", ...a]);
+    let c = cli(["--type", "experiment", "--by", "ran_on", "--since", "2025-03", "--until", "2025-03", "--json"]);
+    let got = lastJson(c.stdout.replace(/\s+/g, " "));
+    check("the command line lists every note that passes too, by a field of the notes, with the total", c.ok && got?.by === "ran_on" && got.total === 3 && JSON.stringify(got.notes.map((n) => n.slug)) === '["exp-c","exp-b","exp-a"]', c.out.slice(0, 300));
+    c = cli(["--by", "ran_on", "--order", "asc", "--limit", "2", "--where", '{"passed": true}']);
+    check("in plain lines it says how many there are and where the next page starts, and takes filters on fields", c.ok && /2 of \d+ note\(s\), by ran_on \(the page that follows: --offset 2\)/.test(c.stdout) && /exp-d/.test(c.stdout) && !/exp-late/.test(c.stdout), c.out.slice(0, 400));
+    c = cli(["--by", "nowhere"]);
+    check("a field this brain does not have is said, with the fields it has", !c.ok && /no field "nowhere"/.test(c.out) && /ran_on/.test(c.out), c.out.slice(0, 300));
+    c = cli(["--where", "{not json"]);
+    check("a filter that is not JSON is said plainly", !c.ok && /--where takes JSON/.test(c.out), c.out.slice(0, 200));
+  }
   t = tool("brain_timeline", { by: "ran_on", order: "asc", limit: 2 });
   check("the oldest first when asked, a page at a time: the total stays, and the answer says where the next page starts", t.total === 6 && JSON.stringify(t.notes.map((n) => n.slug)) === '["exp-late","exp-d"]' && t.next === 2, JSON.stringify(t));
   t = tool("brain_timeline", { by: "ran_on", order: "asc", limit: 2, offset: 4 });
@@ -375,7 +388,30 @@ try {
   check("the table of contents names the fields each type carries, with the dates first", /experiment: ran_on \(date\)/.test(told?.summary ?? ""), told?.summary);
   check("the instructions say which tool for which question: the closest notes, every note that passes, several notes at once", /brain_timeline/.test(told?.instructions ?? "") && /every/i.test(told.instructions) && /slugs/.test(told.instructions), told?.instructions);
   check("the tools say the new arguments", Boolean(told?.timeline?.inputSchema?.properties?.by && told.timeline.inputSchema.properties.where && told.get?.inputSchema?.properties?.slugs && told.search?.inputSchema?.properties?.where && told.search.inputSchema.properties.show));
-  check("what every connection pays stays bounded: the tools of this computer under 6,600 characters, those shared with the cloud copy unchanged", told?.size < 6600 && told?.shared < 4800, `${told?.size} ${told?.shared}`);
+  check("what every connection pays stays bounded: the tools of this computer under 6,600 characters, those shared with the cloud copy (which lists every note that passes too) under 5,900", told?.size < 6600 && told?.shared < 5900, `${told?.size} ${told?.shared}`);
+
+  // ---------------------------------------------------------------- G
+  section("G. The field that dates the activity around a note is the brain's to name");
+  {
+    // A hub cited by four experiments that ran more than ten years ago. The build read the day
+    // of a note from three names written in its code: a brain that says it otherwise was not heard.
+    en("old-hub", { body: "A hub of old experiments." });
+    for (let i = 0; i < 4; i++) en(`old-exp-${i}`, { type: "experiment", folder: "experiments", title: `Old experiment ${i}`, extra: [`ran_on: 2014-05-0${i + 1}`], body: "See [[old-hub]]." });
+    const reach = () =>
+      mod(`const m = await import(${JSON.stringify(U("build.mjs"))}); await m.buildIndex({ quiet: true, full: true, vectors: false }); const db = m.openDb({ readonly: true });
+        console.log(JSON.stringify(db.prepare("SELECT connections c FROM weight WHERE slug = 'old-hub'").get() ?? null)); db.close();`).value?.c;
+    const cfgFile = join(BRAIN, "brain.json");
+    const cfgBefore = readFileSync(cfgFile, "utf8");
+    const named = mod(`const m = await import(${JSON.stringify(U("lib.mjs"))}); console.log(JSON.stringify(m.config().activityDate));`).value;
+    const whole = reach();
+    writeFileSync(cfgFile, `${JSON.stringify({ ...JSON.parse(cfgBefore), activityDate: "ran_on" }, null, 2)}\n`, "utf8");
+    const faded = reach();
+    const one = mod(`const m = await import(${JSON.stringify(U("lib.mjs"))}); console.log(JSON.stringify(m.config().activityDate));`).value;
+    writeFileSync(cfgFile, cfgBefore, "utf8");
+    check("a brain that names no field keeps the three names of before", JSON.stringify(named) === '["event_date","date_evenement","date"]', JSON.stringify(named));
+    check("brain.json names the field that dates a note (activityDate), one name or several", JSON.stringify(one) === '["ran_on"]', JSON.stringify(one));
+    check("and the weights then read it: a hub whose activity is ten years old reaches less far", whole > 0 && faded > 0 && faded < whole, `${whole} then ${faded}`);
+  }
 } catch (e) {
   check(`the checks ran to their end: ${e?.stack ?? e}`, false);
 } finally {

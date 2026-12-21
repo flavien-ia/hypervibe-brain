@@ -164,7 +164,8 @@ try {
     check("the instructions say to keep the default search, and that meaning alone misses names", /by default it looks by words and by meaning/.test(v?.i) && /meaning alone[^.]*misses names/.test(v?.i), v?.i);
     check("the parameter meaning says: never for a name", /never for a name/.test(v?.meaning ?? ""), v?.meaning);
     check("the parameter nature gives the real values, in both languages", /lesson, decision, feedback/.test(v?.nature ?? "") && /lecon/.test(v?.nature ?? ""), v?.nature);
-    check("the descriptions stay short", v?.size < 4800, String(v?.size));
+    // (4,695 characters until 2026-12-20; the list of every note that passes, which the cloud copy now offers too, added a thousand.)
+    check("the descriptions stay short", v?.size < 5900, String(v?.size));
   }
   t = tool("brain_search", { query: "Marc Garnier", limit: 3 }, { env: EMB });
   check("the search by default finds a person by their name first", t.ok && t.result?.[0]?.slug === "marc-garnier", JSON.stringify(t).slice(0, 300));

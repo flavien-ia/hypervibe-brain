@@ -67,6 +67,7 @@ import { join } from "node:path";
 import { HOME, PLUGIN_ROOT, ROOT, config, hypervibeVault, loadEnv, requireBrain, requireRunner, slugify } from "./lib.mjs";
 import { buildIndex, openDb } from "./build.mjs";
 import { readWeights } from "./weights.mjs";
+import { describeFields } from "./fields.mjs";
 import { readDirectory } from "./directory.mjs";
 import { guardRules, listSkills, skillBody, skillFiles } from "./skills-mcp.mjs";
 import { sayFindings, scanSecrets } from "./secret-scan.mjs";
@@ -208,6 +209,7 @@ function buildDir() {
   cpSync(join(PLUGIN_ROOT, "templates", "cloud", "worker.js"), join(build, "worker.js"));
   cpSync(join(PLUGIN_ROOT, "scripts", "pure.mjs"), join(build, "pure.mjs"));
   cpSync(join(PLUGIN_ROOT, "scripts", "tools.mjs"), join(build, "tools.mjs"));
+  cpSync(join(PLUGIN_ROOT, "scripts", "fields.mjs"), join(build, "fields.mjs"));
   cpSync(join(PLUGIN_ROOT, "scripts", "skills-text.mjs"), join(build, "skills-text.mjs"));
   writeFileSync(join(build, "package.json"), `${JSON.stringify({ type: "module", private: true })}\n`, "utf8");
   writeFileSync(join(build, "wrangler.toml"), [
@@ -232,7 +234,7 @@ function buildDir() {
   return build;
 }
 
-const WORKER_FILES = [["templates", "cloud", "worker.js"], ["scripts", "pure.mjs"], ["scripts", "tools.mjs"], ["scripts", "skills-text.mjs"]];
+const WORKER_FILES = [["templates", "cloud", "worker.js"], ["scripts", "pure.mjs"], ["scripts", "tools.mjs"], ["scripts", "fields.mjs"], ["scripts", "skills-text.mjs"]];
 /**
  * The print of the code the Worker is made of, as this version of the plugin
  * has it. Kept at each deployment (2026-11-27): the server is a COPY of that
@@ -253,6 +255,19 @@ const SKILL_TABLE = "CREATE TABLE IF NOT EXISTS skill (name TEXT PRIMARY KEY, ha
 // D1 refuses a statement over 100 KB: a skill longer than this is cut, and says so.
 const SKILL_MAX = 90_000;
 
+// THE FIELDS OF THE NOTES (2026-12-20): what a note carries beyond the format's own (the day of
+// an event, a number, a flag), one row a value as in the index (fields.mjs), so that the cloud
+// copy lists every note that passes a filter as the computer does. They leave with the text of
+// their note and never without it: a private note whose text stays here keeps its fields here.
+// `private` marks the rows of a private note: a reader without that right never reads them.
+// A table of its own, created at the first sync that meets a copy made before it.
+const FIELD_TABLES = [
+  "CREATE TABLE IF NOT EXISTS field (slug TEXT NOT NULL, key TEXT NOT NULL, kind TEXT, text TEXT, num REAL, many INTEGER, private INTEGER NOT NULL DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS field_slug ON field(slug)",
+  "CREATE INDEX IF NOT EXISTS field_key_text ON field(key, text)",
+  "CREATE INDEX IF NOT EXISTS field_key_num ON field(key, num)",
+];
+
 const SCHEMA = [
   ...["note", "private_note"].flatMap((t) => [
     `CREATE TABLE IF NOT EXISTS ${t} (slug TEXT PRIMARY KEY, hash TEXT NOT NULL, type TEXT, title TEXT, domains TEXT, status TEXT, visibility TEXT, created TEXT, updated TEXT, source TEXT, body TEXT)`,
@@ -265,6 +280,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS contact (address TEXT PRIMARY KEY, hash TEXT NOT NULL, data TEXT)",
   "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)",
   SKILL_TABLE,
+  ...FIELD_TABLES,
 ].map((s) => `${s};`).join("\n");
 
 // SQL literals: a quote doubled, and nothing that could end the statement.
@@ -388,13 +404,13 @@ if (command === "setup") {
     writeCloud({ paused: true });
     emptyWork();
     d1(`${SCHEMA}
-DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM private_note_more; DELETE FROM fts; DELETE FROM private_fts; DELETE FROM link; DELETE FROM contact; DELETE FROM skill; DELETE FROM meta;`);
+DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM private_note_more; DELETE FROM fts; DELETE FROM private_fts; DELETE FROM link; DELETE FROM contact; DELETE FROM skill; DELETE FROM field; DELETE FROM meta;`);
     const gone = [];
     for (const f of ["matrix.json", "matrix.f32"]) {
       const u = wrangler(["r2", "object", "delete", `${cloud.bucket}/${f}`, "--remote", "--jurisdiction", "eu"]);
       if (u.ok) gone.push(f);
     }
-    const left = d1("SELECT (SELECT COUNT(*) FROM note) + (SELECT COUNT(*) FROM private_note) + (SELECT COUNT(*) FROM contact) + (SELECT COUNT(*) FROM skill) + (SELECT COUNT(*) FROM link) n;", { read: true })[0]?.n;
+    const left = d1("SELECT (SELECT COUNT(*) FROM note) + (SELECT COUNT(*) FROM private_note) + (SELECT COUNT(*) FROM contact) + (SELECT COUNT(*) FROM skill) + (SELECT COUNT(*) FROM link) + (SELECT COUNT(*) FROM field) n;", { read: true })[0]?.n;
     out({ ok: left === 0, paused: true, rowsLeft: left, vectorsRemoved: gone });
   }
 } else if (command === "sync") {
@@ -422,18 +438,24 @@ DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM p
   // and further down none of the links they make, nor their vector.
   const closed = new Set();
   const local = new Map();
+  // The fields of each note, in the order they were written (a copy made before them gets its table first).
+  if (!ALL) stmts.push(...FIELD_TABLES.map((s) => `${s};`));
+  const fieldsBy = new Map();
+  for (const x of db.prepare("SELECT slug, key, kind, text, num, many FROM field ORDER BY rowid").all()) (fieldsBy.get(x.slug) ?? fieldsBy.set(x.slug, []).get(x.slug)).push([x.key, x.kind, x.text, x.num, x.many]);
   for (const f of db.prepare("SELECT * FROM fiche").all()) {
     const priv = f.visibility === "private";
     const shut = priv && !cloud.includePrivate;
     if (shut) closed.add(f.slug);
-    const rowData = { type: f.type, title: f.title, domains: f.domains, status: f.status, visibility: f.visibility, created: f.created, updated: f.updated, source: shut ? null : f.source, body: shut ? "" : f.body };
+    // (A note without a field keeps the print it had: only the notes that carry fields are sent again, once.)
+    const fields = shut ? [] : fieldsBy.get(f.slug) ?? [];
+    const rowData = { type: f.type, title: f.title, domains: f.domains, status: f.status, visibility: f.visibility, created: f.created, updated: f.updated, source: shut ? null : f.source, body: shut ? "" : f.body, ...(fields.length ? { fields } : {}) };
     local.set(f.slug, { table: priv ? "private_note" : "note", priv, hash: hashOf(rowData), ...rowData });
   }
   const remote = new Map((ALL ? [] : d1("SELECT slug, hash, 'note' t FROM note UNION ALL SELECT slug, hash, 'private_note' t FROM private_note;", { read: true })).map((x) => [x.slug, x]));
   for (const [slug, x] of remote) {
     const l = local.get(slug);
     if (!l || l.table !== x.t) {
-      stmts.push(`DELETE FROM ${x.t} WHERE slug = ${lit(slug)};`, `DELETE FROM ${x.t}_more WHERE slug = ${lit(slug)};`);
+      stmts.push(`DELETE FROM ${x.t} WHERE slug = ${lit(slug)};`, `DELETE FROM ${x.t}_more WHERE slug = ${lit(slug)};`, `DELETE FROM field WHERE slug = ${lit(slug)};`);
       ftsDrop.add(slug);
       if (!l) res.removed++;
     }
@@ -450,6 +472,8 @@ DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM p
       // As on the computer: a private note is found by its title, never by its text.
       `INSERT INTO fts (slug, title, body) VALUES (${lit(slug)}, ${lit(l.title)}, ${lit(l.priv ? "" : parts[0] ?? "")});`,
       ...(l.priv && cloud.includePrivate ? [`INSERT INTO private_fts (slug, title, body) VALUES (${lit(slug)}, ${lit(l.title)}, ${lit(parts[0] ?? "")});`] : []),
+      `DELETE FROM field WHERE slug = ${lit(slug)};`,
+      ...(l.fields ?? []).map(([key, kind, text, num, many]) => `INSERT INTO field (slug, key, kind, text, num, many, private) VALUES (${lit(slug)}, ${lit(key)}, ${lit(kind)}, ${lit(text)}, ${num === null || num === undefined ? "NULL" : Number(num)}, ${many ? 1 : 0}, ${l.priv ? 1 : 0});`),
     );
     ftsDrop.add(slug);
     res.notes++;
@@ -525,7 +549,11 @@ DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM p
     : [];
   // The weights (weights.mjs) go with the rest: the cloud ranks as the computer does.
   const weights = Object.fromEntries([...readWeights(db)].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-  const metaRows = { weights: JSON.stringify(weights), name: cfg.name ?? "", format: cfg.format, types: JSON.stringify(cfg.types), domains: JSON.stringify(cfg.domains), hidden: JSON.stringify(hidden), guard_rules: JSON.stringify(chosen.rules), generated: new Date().toISOString() };
+  // The fields each type carries (fields.mjs, describeFields), as brain_stats says them on the computer: those of
+  // the notes any reader may read, and those of every note whose text is in the copy (for a reader of private notes).
+  const fieldsPublic = describeFields(db, { only: "f.visibility != 'private'" });
+  const fieldsSent = cloud.includePrivate ? describeFields(db) : fieldsPublic;
+  const metaRows = { fields: JSON.stringify(fieldsPublic), fields_private: JSON.stringify(fieldsSent), weights: JSON.stringify(weights), name: cfg.name ?? "", format: cfg.format, types: JSON.stringify(cfg.types), domains: JSON.stringify(cfg.domains), hidden: JSON.stringify(hidden), guard_rules: JSON.stringify(chosen.rules), generated: new Date().toISOString() };
   stmts.push(...Object.entries(metaRows).map(([k, v]) => `INSERT OR REPLACE INTO meta (k, v) VALUES (${lit(k)}, ${lit(v)});`));
 
   // The vectors: one binary matrix and its list, sent only when they changed.
@@ -575,7 +603,7 @@ DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM p
     batches.push(`DELETE FROM fts WHERE slug IN (${list});`, `DELETE FROM private_fts WHERE slug IN (${list});`);
   }
   if (!ALL) stmts.unshift(...batches);
-  if (ALL) d1(`${SCHEMA}\nDELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM private_note_more; DELETE FROM fts; DELETE FROM private_fts; DELETE FROM link; DELETE FROM contact; DELETE FROM skill;`);
+  if (ALL) d1(`${SCHEMA}\nDELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM private_note_more; DELETE FROM fts; DELETE FROM private_fts; DELETE FROM link; DELETE FROM contact; DELETE FROM skill; DELETE FROM field;`);
   // Written in files of a few thousand statements: a large first copy goes in pieces.
   for (let i = 0; i < stmts.length; i += 2000) d1(stmts.slice(i, i + 2000).join("\n"));
   // THE DOOR FOLLOWS THE BRAIN (2026-11-27): the list of tokens is sent again

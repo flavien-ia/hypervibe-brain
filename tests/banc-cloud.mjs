@@ -405,12 +405,91 @@ try {
   check("parity, neighbours (links and by meaning)", same(wn, ln), `worker ${JSON.stringify(wn)}\n        local  ${JSON.stringify(ln)}`);
   const wt = await tool(trustedValue, "brain_timeline", { limit: 10 });
   const lt = local("brain_timeline", { limit: 10 });
-  // (2026-12-20: on this computer the timeline is a list, with how many notes there are; the cloud copy still gives the notes alone.)
-  check("parity, timeline", same(wt, lt.notes), `worker ${JSON.stringify(wt)} / local ${JSON.stringify(lt)}`);
+  // (2026-12-20: the timeline is a list, with how many notes there are, on this computer and in the cloud copy alike.)
+  check("parity, timeline", same(wt, lt) && wt.total >= wt.notes.length && wt.by === "created", `worker ${JSON.stringify(wt)} / local ${JSON.stringify(lt)}`);
   const ws = await tool(trustedValue, "brain_stats", {});
   const ls = local("brain_stats", {});
   const pick = (o) => ({ notes: o.notes, types: o.types, format: o.format, byType: o.byType, byStatus: o.byStatus, byVisibility: o.byVisibility, byDomain: o.byDomain, links: o.links, vectors: o.vectors });
   check("parity, stats", same(pick(ws), pick(ls)), `worker ${JSON.stringify(pick(ws))}\n        local  ${JSON.stringify(pick(ls))}`);
+
+  // EVERY NOTE THAT PASSES, BY THE FIELDS OF THE NOTES (2026-12-20): the cloud copy gave the most
+  // recent notes by the day they were written. It now holds the fields of the notes it holds the
+  // text of, and answers the list as the computer does.
+  {
+    const talk = (slug, title, extra, visibility = "internal") =>
+      writeFileSync(join(BRAIN, "vault", "notes", `${slug}.md`), `---\ntype: note\ntitle: "${title}"\ndomains: [work]\nstatus: seed\nvisibility: ${visibility}\ncreated: 2026-01-10\nupdated: 2026-01-10\nsource: "bench"\n${extra.join("\n")}\n---\n\nA talk given somewhere.\n`, "utf8");
+    talk("talk-a", "Talk A", ["held_on: 2025-03-04", "seats: 120", "open: true", "city: Lyon", "tags: [ai, work]"]);
+    talk("talk-b", "Talk B", ["held_on: 2025-03-11", "seats: 410", "open: false", "city: Paris"]);
+    talk("talk-c", "Talk C", ["held_on: 2025-04-02", "seats: 80", "city: Lyon"]);
+    talk("talk-private", "Talk kept private", ["held_on: 2025-03-20", "seats: 999", "city: Lyon"], "private");
+    const sent = run("cloud.mjs", ["sync"]);
+    const rowsOf = (slug) => d1.prepare("SELECT key, kind, text, num, many, private FROM field WHERE slug = ? ORDER BY rowid").all(slug);
+    check("the fields of a note go to the copy with it, one row a value, as the index keeps them", sent.ok && json(sent.out).notes === 4 && rowsOf("talk-a").length === 6 && rowsOf("talk-a").find((x) => x.key === "seats")?.num === 120 && rowsOf("talk-a").filter((x) => x.key === "tags").every((x) => x.many === 1), `${sent.out} ${JSON.stringify(rowsOf("talk-a"))}`);
+    check("those of a private note are marked as such", rowsOf("talk-private").length === 3 && rowsOf("talk-private").every((x) => x.private === 1) && rowsOf("talk-a").every((x) => x.private === 0), JSON.stringify(rowsOf("talk-private")));
+    check("a sync with nothing new sends no note again", json(run("cloud.mjs", ["sync"]).out).notes === 0);
+    const o = { w: await freshWorker("fields"), e: workerEnv(secrets().TOKENS) };
+    const cases = [
+      ["by the day things happened, a month", { by: "held_on", since: "2025-03", until: "2025-03" }],
+      ["filters on fields, the oldest first", { where: { city: "Lyon", seats: { gte: 100 } }, by: "held_on", order: "asc" }],
+      ["a page, and where the next one starts", { by: "held_on", limit: 2, offset: 1 }],
+      ["by a number", { by: "seats", where: { open: { exists: true } } }],
+      ["a list of values, a prefix, a flag", { where: { tags: "ai", city: { prefix: "Ly" }, open: true } }],
+      ["the format's own keys and the links", { where: { title: { prefix: "Talk" }, status: "seed" }, type: "note", domain: "work" }],
+      ["between two dates by the day notes were written, with the other dates that fall there", { since: "2026-01-01", until: "2026-01-31" }],
+      ["a field this brain does not have, to order by", { by: "nowhere" }],
+      ["a field this brain does not have, to filter on", { where: { nowhere: 1 } }],
+      ["a comparison that is not one", { where: { seats: { around: 3 } } }],
+    ];
+    for (const [what, args] of cases) {
+      const w = await tool(trustedValue, "brain_timeline", args, o);
+      const l = local("brain_timeline", args);
+      check(`parity, every note that passes: ${what}`, same(w, l), `worker ${JSON.stringify(w).slice(0, 400)}\n        local  ${JSON.stringify(l).slice(0, 400)}`);
+    }
+    const march = await tool(trustedValue, "brain_timeline", { by: "held_on", since: "2025-03", until: "2025-03" }, o);
+    check("and the answer is the right one: the three talks of March, the latest first, each with its day", march.total === 3 && JSON.stringify(march.notes.map((n) => [n.slug, n.at])) === '[["talk-private","2025-03-20"],["talk-b","2025-03-11"],["talk-a","2025-03-04"]]', JSON.stringify(march));
+    const also = await tool(trustedValue, "brain_timeline", { since: "2025-03", until: "2025-03" }, o);
+    check("asked by the day notes were written, it says which other date falls there, with the argument that asks for it", also.total === 0 && also.also?.some((a) => a.field === "held_on" && a.notes === 3 && a.ask === 'by: "held_on"'), JSON.stringify(also));
+    {
+      const { file: _f, ...l } = local("brain_get", { slug: "talk-a" });
+      const w = await tool(trustedValue, "brain_get", { slug: "talk-a" }, o);
+      check("parity, a note with its own fields", same(w, l) && w.fields?.seats === 120 && w.fields.open === true && JSON.stringify(w.fields.tags) === '["ai","work"]', `worker ${JSON.stringify(w).slice(0, 300)}\n        local  ${JSON.stringify(l).slice(0, 300)}`);
+    }
+    const ws2 = await tool(trustedValue, "brain_stats", {}, o);
+    check("parity, the fields each type carries (brain_stats)", same(ws2.fields, local("brain_stats", {}).fields) && ws2.fields?.note?.seats?.to === 999, JSON.stringify(ws2.fields));
+    check("the natures are not kept in the copy, and it says so", /does not keep the natures/.test((await tool(trustedValue, "brain_timeline", { nature: "decision" }, o)).error ?? ""));
+    // WITHOUT THE RIGHT TO PRIVATE NOTES: a private note has no field.
+    const r1 = await tool(readerValue, "brain_timeline", { by: "held_on", since: "2025-03", until: "2025-03" }, o);
+    const r2 = await tool(readerValue, "brain_timeline", { where: { city: "Lyon" } }, o);
+    const r3 = await tool(readerValue, "brain_timeline", { where: { seats: { gte: 900 } } }, o);
+    check("without the right, no order by a field lists a private note, and no filter on a field passes it", r1.total === 2 && !r1.notes.some((n) => n.slug === "talk-private") && JSON.stringify(r2.notes.map((n) => n.slug).sort()) === '["talk-a","talk-c"]' && r3.total === 0, `${JSON.stringify(r1)} ${JSON.stringify(r2)} ${JSON.stringify(r3)}`);
+    const rs = await tool(readerValue, "brain_stats", {}, o);
+    const rg = await tool(readerValue, "brain_get", { slug: "talk-private" }, o);
+    check("nor do the fields the brain is said to carry speak of it, nor the note itself show them", rs.fields?.note?.seats?.to === 410 && rs.fields.note.held_on.notes === 3 && rg.fields === undefined && rg.body.includes("never shown") && (await tool(trustedValue, "brain_get", { slug: "talk-private" }, o)).fields?.seats === 999, `${JSON.stringify(rs.fields)} ${JSON.stringify(rg)}`);
+    const tl = (await ask(readerValue, "tools/list", {}, 1, o)).body.result.tools.find((t) => t.name === "brain_timeline");
+    check("the copy says the arguments it takes, and not those that are the computer's own", Boolean(tl?.inputSchema?.properties?.by && tl.inputSchema.properties.where && tl.inputSchema.properties.offset) && !tl.inputSchema.properties.show && !tl.inputSchema.properties.nature && /EVERY note/.test(tl.description), JSON.stringify(tl));
+    // A copy made before the fields: its table is created by the sync that meets it.
+    d1.exec("DROP TABLE field");
+    writeFileSync(join(BRAIN, "vault", "notes", "talk-c.md"), readFileSync(join(BRAIN, "vault", "notes", "talk-c.md"), "utf8").replace("seats: 80", "seats: 85"), "utf8");
+    const old = await tool(trustedValue, "brain_get", { slug: "talk-a" }, o);
+    const met = run("cloud.mjs", ["sync"]);
+    check("a copy made before the fields still opens a note, and the sync that meets it creates their table", old.slug === "talk-a" && old.fields === undefined && met.ok && rowsOf("talk-c").find((x) => x.key === "seats")?.num === 85, `${JSON.stringify(old).slice(0, 200)} ${met.out}`);
+    const whole = run("cloud.mjs", ["sync", "--all"]);
+    check("sent whole again, every note has its fields back", whole.ok && rowsOf("talk-a").length === 6 && rowsOf("talk-private").length === 3, whole.out);
+    // WITHOUT --include-private: the fields of a private note stay on the computer with its text.
+    const bjf = join(BRAIN, "brain.json");
+    const chosen = readFileSync(bjf, "utf8");
+    const notChosen = JSON.parse(chosen);
+    notChosen.cloud.includePrivate = false;
+    writeFileSync(bjf, JSON.stringify(notChosen, null, 2), "utf8");
+    const kept = run("cloud.mjs", ["sync"]);
+    check("a private note the person did not choose to copy keeps its fields here, and the copy is told nothing of them", kept.ok && rowsOf("talk-private").length === 0 && rowsOf("talk-a").length === 6 && JSON.parse(d1.prepare("SELECT v FROM meta WHERE k = 'fields_private'").get().v).note.seats.to === 410, kept.out);
+    check("with the right itself, nothing of them can be asked", (await tool(trustedValue, "brain_timeline", { where: { seats: { gte: 900 } } }, { w: await freshWorker("fields-shut"), e: workerEnv(secrets().TOKENS) })).total === 0);
+    writeFileSync(bjf, chosen, "utf8");
+    // The notes of this block leave: the copy is as the pieces that follow expect it.
+    for (const s of ["talk-a", "talk-b", "talk-c", "talk-private"]) rmSync(join(BRAIN, "vault", "notes", `${s}.md`), { force: true });
+    const left = run("cloud.mjs", ["sync"]);
+    check("a note that leaves takes its fields with it", left.ok && json(left.out).removed === 4 && d1.prepare("SELECT COUNT(*) n FROM field").get().n === 0, left.out);
+  }
 
   // PARITY WITH A NOTE HIDDEN FROM SEARCH (search.hidden): out of the search
   // and of the neighbours, back with everything, on both sides.
@@ -577,11 +656,11 @@ try {
     const sizes = {
       search: (await tool(trustedValue, "brain_search", { query: "zebra", words: true, limit: 9999 }, o)).length,
       neighbors: (await tool(trustedValue, "brain_neighbors", { slug: "bulk-0", limit: 9999 }, o)).similar.length,
-      timeline: (await tool(trustedValue, "brain_timeline", { limit: 9999 }, o)).length,
+      timeline: (await tool(trustedValue, "brain_timeline", { limit: 9999 }, o)).notes.length,
       contact: (await tool(trustedValue, "brain_contact", { query: "zed", limit: 9999 }, o)).found.length,
     };
     check("every limit has its ceiling (search 50, neighbours 30, timeline 200, contacts 100)", JSON.stringify(sizes) === JSON.stringify({ search: 50, neighbors: 30, timeline: 200, contact: 100 }), JSON.stringify(sizes));
-    const odd = { timeline: (await tool(trustedValue, "brain_timeline", { limit: -5, type: "note" }, o)).length, contact: (await tool(trustedValue, "brain_contact", { query: "zed", limit: "many" }, o)).found.length };
+    const odd = { timeline: (await tool(trustedValue, "brain_timeline", { limit: -5, type: "note" }, o)).notes.length, contact: (await tool(trustedValue, "brain_contact", { query: "zed", limit: "many" }, o)).found.length };
     check("a limit that is not a number falls back on the default", odd.timeline === 30 && odd.contact === 15, JSON.stringify(odd));
   }
 

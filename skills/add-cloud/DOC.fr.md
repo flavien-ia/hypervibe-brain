@@ -38,11 +38,11 @@ Rend votre brain **lisible depuis le cloud, en lecture seule**, par les agents e
 ## Astuces
 
 {{callout:info|Ce qui est copié en ligne}}
-Le texte de vos fiches, leurs liens, votre annuaire et les données de la recherche par le sens. Deux choses seulement si vous l'avez choisi : le texte des fiches privées, et vos skills. Jamais les fichiers du dossier d'une skill, et jamais une skill où Claude a trouvé ce qui ressemble à un secret : ajoutez `cloud: false` en tête d'une skill pour la garder sur votre ordinateur quoi qu'il arrive. Un brain personnel reste dans l'offre gratuite de Cloudflare.
+Le texte de vos fiches, les champs qu'elles portent (une date, un nombre, une étiquette), leurs liens, votre annuaire et les données de la recherche par le sens. Deux choses seulement si vous l'avez choisi : le texte des fiches privées avec leurs champs, et vos skills. Jamais les fichiers du dossier d'une skill, et jamais une skill où Claude a trouvé ce qui ressemble à un secret : ajoutez `cloud: false` en tête d'une skill pour la garder sur votre ordinateur quoi qu'il arrive. Un brain personnel reste dans l'offre gratuite de Cloudflare.
 {{/callout}}
 
 {{callout:info|Ce que voit une clé sans un droit}}
-Sans le droit aux fiches privées : leur titre, leur type et leurs dates, jamais leur texte ni rien qui en soit tiré. Sans le droit aux adresses : le nom de chaque contact, le volume de vos échanges, les objets de vos mails et ce que l'on sait de la personne, toute adresse email masquée ; les noms et les objets sont donc visibles. Sans le droit aux skills : aucune, pas même leur nom.
+Sans le droit aux fiches privées : leur titre, leur type et leurs dates, jamais leur texte, leurs champs ni rien qui en soit tiré. Sans le droit aux adresses : le nom de chaque contact, le volume de vos échanges, les objets de vos mails et ce que l'on sait de la personne, toute adresse email masquée ; les noms et les objets sont donc visibles. Sans le droit aux skills : aucune, pas même leur nom.
 {{/callout}}
 
 {{callout:warning|La clé ne s'affiche jamais}}

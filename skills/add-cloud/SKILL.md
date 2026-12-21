@@ -12,20 +12,20 @@ description: Make your second brain reachable from the cloud, read only, by the 
 
 > Claude on this computer reads your brain directly. An agent that runs online (or a device without your brain) cannot. This module puts a **copy** of your brain on your own Cloudflare account, in Europe, and a small server in front of it that answers the same questions as here, **read only**.
 > Nobody enters without a key. You create one key per agent, and each key has three rights, closed by default: reading the content of your private notes, seeing email addresses, and reading your skills.
-> What it implies: a free Cloudflare account; your notes' text, their links, your directory and your search vectors are copied there every evening. Two things only go if you choose it: the text of your private notes, and your skills. It stays on the free plan for a personal brain.
+> What it implies: a free Cloudflare account; your notes' text, the fields they carry, their links, your directory and your search vectors are copied there every evening. Two things only go if you choose it: the text of your private notes, and your skills. It stays on the free plan for a personal brain.
 
 Ask whether they want it. It is set up on the computer that runs the brain.
 
 ## What goes, what does not (say it before Step 2, in these plain terms)
 
-- **Goes**: the text of the notes that are not private, their links, the contacts directory, the data of search by meaning.
-- **A private note**, unless the person chooses to copy private notes: only its title, its type, its domains and its dates. Not its text, not its source, not the links it makes, not its data of search by meaning (which is the text in another form).
+- **Goes**: the text of the notes that are not private, the fields they carry (a date, a number, a tag), their links, the contacts directory, the data of search by meaning.
+- **A private note**, unless the person chooses to copy private notes: only its title, its type, its domains and its dates. Not its text, not its source, not the fields it carries, not the links it makes, not its data of search by meaning (which is the text in another form).
 - **The skills** (the person's own know-how, on the executive floor) and the rules of their guards: **nothing, unless the person chooses it**. When they do, each skill is read first: one that seems to hold a key, a password or a server's account **is not sent**, and Claude says which skill and which line. A skill whose head says `cloud: false` never goes.
 - **Never**: the scripts and files of a skill's folder (only their names), the danger zone, the keys of the brain's `.env` (but the one key of search by meaning, given to the server as a secret).
 
 ## What a key sees without a right (say it when the person chooses the rights)
 
-- **Without the right to private notes**: a private note by its title, its type, its domains and its dates. Never its text, its source, the links it makes, nor the notes close to it by meaning.
+- **Without the right to private notes**: a private note by its title, its type, its domains and its dates. Never its text, its source, the fields it carries, the links it makes, nor the notes close to it by meaning.
 - **Without the right to addresses**: for each contact, their name, how many messages and since when, **the subjects of the exchanges** and what is known of them, with every email address in those texts replaced by `[address hidden]`. Never the address nor its domain, and the search does not look into them. The person must know that names and subjects are visible: an agent that should not know who they write to must not be given a key at all, or the directory must stay out (`/brain:contacts`). An address written in the text of a note is note text: it is read like the rest of the note.
 - **Without the right to skills**: no skill, not even their names.
 

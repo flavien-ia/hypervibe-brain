@@ -73,12 +73,15 @@ export function fieldRows(fm, voc) {
  * build into the index (meta `fields`). { <type>: { <field>: { kind, notes, from?, to?, values? } } }
  * The kind of a field is the one most of its values have.
  */
-export function describeFields(db) {
+export function describeFields(db, { only = "" } = {}) {
+  // `only`: a condition on the notes (alias `f`), for a description of some of them (the cloud
+  // copy is told the fields of the notes whose text it holds, cloud.mjs).
+  const cond = only ? ` AND ${only}` : "";
   const out = {};
   const rows = db
-    .prepare("SELECT f.type t, x.key k, x.kind kind, COUNT(DISTINCT x.slug) n, MIN(x.text) lo, MAX(x.text) hi, MIN(x.num) nlo, MAX(x.num) nhi, COUNT(DISTINCT x.text) dv FROM field x JOIN fiche f ON f.slug = x.slug GROUP BY f.type, x.key, x.kind ORDER BY f.type, x.key, n DESC")
+    .prepare(`SELECT f.type t, x.key k, x.kind kind, COUNT(DISTINCT x.slug) n, MIN(x.text) lo, MAX(x.text) hi, MIN(x.num) nlo, MAX(x.num) nhi, COUNT(DISTINCT x.text) dv FROM field x JOIN fiche f ON f.slug = x.slug WHERE 1${cond} GROUP BY f.type, x.key, x.kind ORDER BY f.type, x.key, n DESC`)
     .all();
-  const values = db.prepare("SELECT DISTINCT x.text v FROM field x JOIN fiche f ON f.slug = x.slug WHERE f.type = ? AND x.key = ? ORDER BY x.text LIMIT ?");
+  const values = db.prepare(`SELECT DISTINCT x.text v FROM field x JOIN fiche f ON f.slug = x.slug WHERE f.type = ? AND x.key = ?${cond} ORDER BY x.text LIMIT ?`);
   for (const r of rows) {
     const type = (out[r.t] ??= {});
     if (type[r.k]) {
@@ -119,8 +122,9 @@ export function schema(db) {
 }
 
 /** Every field's name this brain has (of one type when given), with the kind most of its notes give it. */
-export function knownFields(db, type) {
-  const s = schema(db);
+export const knownFields = (db, type) => knownIn(schema(db), type);
+/** The same, from the fields of each type as they were described (the cloud copy holds that description, not the index). */
+export function knownIn(s, type) {
   const out = new Map();
   for (const [t, fields] of Object.entries(s)) {
     if (type && t !== type) continue;
@@ -140,7 +144,11 @@ export function fieldsOf(db, slug) {
   } catch {
     return null; // an index of before the fields
   }
-  if (!rows.length) return null;
+  return fieldsFromRows(rows);
+}
+/** The rows of one note's fields (in the order they were written), as the note wrote them; null when there are none. */
+export function fieldsFromRows(rows) {
+  if (!rows?.length) return null;
   const out = {};
   for (const r of rows) {
     const v = r.kind === "number" ? r.num : r.kind === "flag" ? r.num === 1 : r.text;
@@ -186,15 +194,18 @@ const NUM_OP = { eq: "=", gt: ">", gte: ">=", lt: "<", lte: "<=" };
  * @param {object} db @param {unknown} where
  * @param {{ type?: string, builtin: Record<string, { col: string, back?: (v: string) => string }> }} o
  *   builtin: the format's own keys that can be filtered, by every name they have (created, cree...)
+ *   described: the fields of each type, when the caller holds their description and not the index
+ *   table: where the fields are read from (the cloud copy reads a part of the table, by the reader's rights)
  * @returns {{ conds: string[], params: unknown[] } | { error: string }}
  */
-export function whereSql(db, where, { type, builtin }) {
+export function whereSql(db, where, { type, builtin, described, table = "field" }) {
   const conds = [];
   const params = [];
   if (where === undefined || where === null) return { conds, params };
   if (typeof where !== "object" || Array.isArray(where)) return { error: 'where is an object: { "<field>": value } or { "<field>": { "gte": ..., "lt": ... } }' };
-  const known = knownFields(db);
-  const ofType = type ? knownFields(db, type) : known;
+  const s = described ?? schema(db);
+  const known = knownIn(s);
+  const ofType = type ? knownIn(s, type) : known;
   for (const [key, raw] of Object.entries(where)) {
     const own = builtin[key];
     if (!own && !known.has(key)) {
@@ -235,11 +246,11 @@ export function whereSql(db, where, { type, builtin }) {
       // A field of the notes: the notes that have a value passing the test.
       const kind = known.get(key).kind;
       const has = (test, p) => {
-        conds.push(`f.slug IN (SELECT slug FROM field WHERE key = ? AND ${test})`);
+        conds.push(`f.slug IN (SELECT slug FROM ${table} WHERE key = ? AND ${test})`);
         params.push(key, ...p);
       };
       const hasNot = (test, p) => {
-        conds.push(`f.slug NOT IN (SELECT slug FROM field WHERE key = ?${test ? ` AND ${test}` : ""})`);
+        conds.push(`f.slug NOT IN (SELECT slug FROM ${table} WHERE key = ?${test ? ` AND ${test}` : ""})`);
         params.push(key, ...p);
       };
       const one = (o, x) => {
@@ -266,6 +277,82 @@ export function whereSql(db, where, { type, builtin }) {
     }
   }
   return { conds, params };
+}
+
+/** The format's own keys a filter may name, by every name they have (created, and cree in a French brain). */
+export function ownKeys(voc) {
+  const back = (map) => (v) => Object.entries(map ?? {}).find(([, w]) => String(w).toLowerCase() === String(v).toLowerCase())?.[0] ?? v;
+  const b = { created: { col: "f.created" }, updated: { col: "f.updated" }, status: { col: "f.status", back: back(voc?.status) }, visibility: { col: "f.visibility", back: back(voc?.visibility) }, title: { col: "f.title" } };
+  for (const k of Object.keys(b)) if (voc?.keys?.[k]) b[voc.keys[k]] ??= b[k];
+  // The notes that link to a note: { links: "<slug>" }.
+  b.links = { sub: "SELECT src FROM link WHERE dst" };
+  return b;
+}
+
+// EVERY NOTE THAT PASSES, IN ORDER: THE QUESTIONS TO ASK (2026-12-20). The list is asked of the
+// index on the computer (engine.mjs, list) and of the cloud copy's database (worker.js): the two
+// must answer alike, so the questions are written once, here, and each one asks them its own way.
+//   by: the field the notes are ordered by, and that `since` and `until`
+//       narrow: "created" (the day the note was written) by default,
+//       "updated", or any field of the notes (the day an event took place).
+//       Asked by a field, only the notes that carry it are given.
+// Asked between two dates by the day notes were written, it also says which
+// other dates of the notes fall in that range (`also`): the question "what
+// happened in March" is rarely about the day a note was written.
+/**
+ * @param {{ where?: unknown, by?: string, order?: string, since?: string, until?: string }} asked
+ * @param {object} o
+ *   described: the fields of each type; type: the type asked, if any; builtin: ownKeys(voc)
+ *   notes: where the notes are read from, named `f` ("fiche f"); fields: where their fields are
+ *   conds, params: the caller's own conditions on `f` (a type, a domain, what is kept out)
+ *   cols: what is brought back of each note
+ * @returns {{ error: string } | { by: string, total: { sql: string, params: unknown[] }, page: { sql: string, params: unknown[] }, also: { field: string, sql: string, params: unknown[] }[] }}
+ *   `page` takes two more parameters: how many notes, and from which one.
+ */
+export function listSql({ where, by, order, since, until }, { described, type, builtin, notes, fields = "field", conds = [], params = [], cols }) {
+  const w = whereSql(null, where, { type, builtin, described, table: fields });
+  if (w.error) return { error: w.error };
+  const allParams = [...params, ...w.params];
+  const cond = [...conds, ...w.conds].map((x) => ` AND ${x}`).join("");
+  // What the notes are ordered by: one of the format's own dates, or a field.
+  const byName = String(by ?? "created");
+  const ownDate = builtin[byName] && /created|updated/.test(builtin[byName].col ?? "") ? builtin[byName].col : null;
+  const known = knownIn(described);
+  if (!ownDate && !known.has(byName)) {
+    const names = [...knownIn(described, type).keys()];
+    return { error: `this brain has no field "${byName}" to order by${type ? ` (the fields of its ${type} notes: ${names.join(", ") || "none"})` : ` (its fields: ${names.join(", ") || "none"})`}; also: created, updated` };
+  }
+  const numeric = !ownDate && known.get(byName).kind === "number";
+  const lo = since ? String(since) : null;
+  const hi = until ? `${until}~` : null; // "2026-09" is before every day of September, "2026-09~" after them
+  const range = [lo, hi].filter((x) => x !== null);
+  let from = notes;
+  const fromParams = [];
+  let at = ownDate;
+  if (!ownDate) {
+    // The notes that carry the field, each at its first value; the range is taken on the field's own index.
+    const within = numeric ? "" : `${lo ? " AND text >= ?" : ""}${hi ? " AND text <= ?" : ""}`;
+    from = `(SELECT slug, MIN(${numeric ? "num" : "text"}) at FROM ${fields} WHERE key = ?${within} GROUP BY slug) w JOIN ${notes} ON f.slug = w.slug`;
+    fromParams.push(byName, ...(numeric ? [] : range));
+    at = "w.at";
+  }
+  const dateCond = ownDate ? `${lo ? ` AND ${at} >= ?` : ""}${hi ? ` AND ${at} <= ?` : ""}` : "";
+  const all = [...fromParams, ...allParams, ...(ownDate ? range : [])];
+  const dir = String(order ?? "desc").toLowerCase() === "asc" ? "ASC" : "DESC";
+  const also = [];
+  // Asked between two dates by the day notes were written: the other dates of the notes that fall there.
+  if (ownDate && by === undefined && range.length) {
+    for (const [key, f] of knownIn(described, type)) {
+      if (f.kind !== "date") continue;
+      also.push({ field: key, sql: `SELECT COUNT(DISTINCT x.slug) n FROM ${fields} x JOIN ${notes} ON f.slug = x.slug WHERE x.key = ?${lo ? " AND x.text >= ?" : ""}${hi ? " AND x.text <= ?" : ""}${cond}`, params: [key, ...range, ...allParams] });
+    }
+  }
+  return {
+    by: byName,
+    total: { sql: `SELECT COUNT(*) n FROM ${from} WHERE 1${cond}${dateCond}`, params: all },
+    page: { sql: `SELECT ${cols}${ownDate ? "" : ", w.at at"} FROM ${from} WHERE 1${cond}${dateCond} ORDER BY ${at} ${dir}, f.slug LIMIT ? OFFSET ?`, params: all },
+    also,
+  };
 }
 
 /** In a few words, for the brain's table of contents: "experiment: ran_on (date), score (number), passed (flag), protocol". Dates first. */

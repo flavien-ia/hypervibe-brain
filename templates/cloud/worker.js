@@ -14,8 +14,9 @@
 // WHAT A TOKEN WITHOUT A RIGHT STILL SEES (2026-11-27), said to the person in
 // the skill that sets this up:
 //   - without `private`: a private note by its title, its type, its domains
-//     and its dates; never its text, its source, the links it makes, nor its
-//     neighbours by meaning;
+//     and its dates; never its text, its source, the links it makes, its
+//     neighbours by meaning, nor the fields it carries (a list filtered or
+//     ordered by a field never passes it);
 //   - without `addresses`: a contact by its name, the counts and dates of the
 //     exchanges, their subjects and what is known of the contact, every email
 //     address in them masked; never the address nor the domain, and the
@@ -30,6 +31,7 @@
 // THE SAME ANSWERS AS THE COMPUTER. The calculations (the full-text query,
 // the excerpts, the proximity by meaning, the directory search) and the tools'
 // descriptions are the very files the computer runs (pure.mjs, tools.mjs),
+// and so are the questions of the list of every note that passes (fields.mjs),
 // copied next to this one at deployment. No dependency: the MCP protocol is
 // spoken by hand, as on the computer.
 //
@@ -40,6 +42,7 @@
 
 import { LINKS_LIMIT, VOCAB, cutBody, fold, ftsAny, ftsQuery, fuse, matchContacts, nearest, normOf, pickLeads, snippet, weighted } from "./pure.mjs";
 import { TOOLS as ALL_TOOLS, instructionsFor } from "./tools.mjs";
+import { fieldsFromRows, listSql, ownKeys } from "./fields.mjs";
 import { SKILL_TOOL, findSkill, promptItem, renderSkill, skillList, skillsSentence } from "./skills-text.mjs";
 
 // brain_fetch reads the data a note routes to WHERE IT LIVES (a database, an
@@ -83,7 +86,9 @@ async function meta(env) {
   const rows = (await env.DB.prepare("SELECT k, v FROM meta").all()).results ?? [];
   const m = Object.fromEntries(rows.map((r) => [r.k, r.v]));
   const voc = VOCAB[m.format] ?? VOCAB.en;
-  return { name: m.name ?? null, format: m.format ?? "en", voc, types: JSON.parse(m.types ?? "{}"), domains: JSON.parse(m.domains ?? "[]"), hidden: new Set(JSON.parse(m.hidden ?? "[]")), weights: new Map(Object.entries(JSON.parse(m.weights ?? "{}"))), generated: m.generated ?? null, guardRules: m.guard_rules ?? "[]" };
+  return { name: m.name ?? null, format: m.format ?? "en", voc, types: JSON.parse(m.types ?? "{}"), domains: JSON.parse(m.domains ?? "[]"), hidden: new Set(JSON.parse(m.hidden ?? "[]")), weights: new Map(Object.entries(JSON.parse(m.weights ?? "{}"))), generated: m.generated ?? null, guardRules: m.guard_rules ?? "[]",
+    // The fields the notes of each type carry: those of the notes every reader may read, and those of all the notes this copy holds.
+    fields: JSON.parse(m.fields ?? "{}"), fieldsAll: JSON.parse(m.fields_private ?? m.fields ?? "{}") };
 }
 
 const say = (voc, kind, v) => voc[kind]?.[v] ?? v;
@@ -309,9 +314,19 @@ async function get(env, rights, slug, voc, { full = true } = {}) {
   const shut = priv && !rights.private;
   const outLinks = shut ? [] : (await env.DB.prepare("SELECT dst FROM link WHERE src = ?").bind(slug).all()).results.map((l) => l.dst);
   const inn = (await env.DB.prepare(`SELECT n.slug, n.title, n.type FROM link l JOIN (${rights.private ? ALL : "SELECT slug, title, type, updated FROM note"}) n ON n.slug = l.src WHERE l.dst = ? ORDER BY n.updated DESC`).bind(slug).all()).results ?? [];
+  // What the note carries beyond the format's own (the day of an event, a number, a flag...), as on the computer.
+  let own = null;
+  if (!shut) {
+    try {
+      own = fieldsFromRows((await env.DB.prepare("SELECT key, kind, text, num, many FROM field WHERE slug = ? ORDER BY rowid").bind(slug).all()).results ?? []);
+    } catch {
+      own = null; // a copy made before the fields were sent
+    }
+  }
   return {
     slug: f.slug, type: f.type, title: f.title, domains: f.domains, status: say(voc, "status", f.status), visibility: say(voc, "visibility", f.visibility),
     created: f.created, updated: f.updated, source: shut ? undefined : f.source,
+    ...(own ? { fields: own } : {}),
     // As on the computer (engine.mjs): cut by default, everything with full.
     ...(await (async () => {
       const max = full ? Infinity : LINKS_LIMIT;
@@ -355,17 +370,48 @@ async function neighbors(env, rights, a, voc, hiddenAll = new Set()) {
   return { slug: a.slug, title: f.title, links: f.links, backlinks: f.backlinks, similar, ...(Object.keys(omitted).length ? { omitted } : {}) };
 }
 
-async function timeline(env, a, voc) {
-  const limit = clamp(a.limit, 30, LIMITS.timeline);
-  const type = a.type ? String(a.type) : "";
-  // The type is asked of the database (2026-11-27): it used to read up to
-  // 100,000 rows to keep a few.
-  const rows = (await env.DB.prepare(`SELECT slug, title, type, created, status FROM (${ALL}) WHERE created >= ? AND created <= ? AND (? = '' OR type = ?) ORDER BY created DESC, slug LIMIT ?`)
-    .bind(a.since ? String(a.since) : "0000", a.until ? `${a.until}~` : "9999", type, type, limit).all()).results ?? [];
-  return rows.map((r) => ({ ...r, status: say(voc, "status", r.status) }));
+// EVERY NOTE THAT PASSES, IN ORDER (2026-12-20), as on the computer (engine.mjs, list): the
+// questions are the very same (fields.mjs, listSql), asked of this database. It used to give
+// the most recent notes by the day they were written, and could not say "these are all of
+// them". What differs from the computer: the notes come without their text (brain_get reads
+// one), and the natures are not kept here.
+// A reader without the right to private notes never reads a field of one: such a note has no
+// field for them, so no filter on a field passes it and no order by a field lists it.
+const fieldsFor = (rights) => (rights.private ? "field" : "(SELECT slug, key, kind, text, num, many FROM field WHERE private = 0)");
+async function list(env, rights, a, m) {
+  if (a.nature) return { error: "the cloud copy does not keep the natures of the notes: ask without `nature`" };
+  const conds = [];
+  const params = [];
+  if (a.type) conds.push("f.type = ?"), params.push(String(a.type));
+  if (a.domain) conds.push("EXISTS (SELECT 1 FROM json_each(f.domains) j WHERE j.value = ?)"), params.push(String(a.domain));
+  if (!a.everything) {
+    // The notes the brain keeps out of search unless asked (search.hidden), and the archived ones, as on the computer.
+    conds.push("f.slug NOT IN (SELECT value FROM json_each((SELECT v FROM meta WHERE k = 'hidden')))", "f.status != ?");
+    params.push("archived");
+  }
+  const q = listSql(
+    { where: a.where, by: a.by, order: a.order, since: a.since, until: a.until },
+    { described: rights.private ? m.fieldsAll : m.fields, type: a.type ? String(a.type) : undefined, builtin: ownKeys(m.voc), notes: `(${ALL}) f`, fields: fieldsFor(rights), conds, params, cols: "f.slug, f.title, f.type, f.created, f.status" },
+  );
+  if (q.error) return { error: q.error };
+  const count = async (x) => (await env.DB.prepare(x.sql).bind(...x.params).first())?.n ?? 0;
+  const total = await count(q.total);
+  const n = clamp(a.limit, 30, LIMITS.timeline);
+  const skip = Math.max(0, Math.floor(Number(a.offset) || 0));
+  const rows = (await env.DB.prepare(q.page.sql).bind(...q.page.params, n, skip).all()).results ?? [];
+  const out = { by: q.by, total, notes: rows.map((r) => ({ ...r, status: say(m.voc, "status", r.status) })) };
+  if (skip + rows.length < total) out.next = skip + rows.length;
+  const also = [];
+  // (Eight other dates at most: each one is a question to the database.)
+  for (const x of q.also.slice(0, 8)) {
+    const c = await count(x);
+    if (c) also.push({ field: x.field, notes: c, ask: `by: "${x.field}"` });
+  }
+  if (also.length) out.also = also.sort((x, y) => y.notes - x.notes).slice(0, 5);
+  return out;
 }
 
-async function stats(env, m) {
+async function stats(env, m, rights) {
   const count = async (col) => {
     const rows = (await env.DB.prepare(`SELECT ${col} k, COUNT(*) n FROM (${ALL}) GROUP BY ${col}`).all()).results ?? [];
     return Object.fromEntries(rows.map((r) => [r.k, r.n]));
@@ -384,6 +430,8 @@ async function stats(env, m) {
     byDomain: domains,
     links: (await env.DB.prepare("SELECT COUNT(*) n FROM link").first()).n,
     vectors: (await vectors(env)).rows.length,
+    // The fields the notes of each type carry: what brain_timeline orders by and filters on (by, where).
+    fields: rights?.private ? m.fieldsAll : m.fields,
     searchByMeaning: Boolean(embeddingsOf(env)),
     lastBuild: m.generated,
     cloud: true,
@@ -453,8 +501,8 @@ async function call(env, rights, name, a, budget) {
   }
   if (name === "brain_get") return (await get(env, rights, a.slug, m.voc, { full: Boolean(a.full) })) ?? { error: `no note named "${a.slug}": search for it with brain_search` };
   if (name === "brain_neighbors") return (await neighbors(env, rights, a, m.voc, m.hidden)) ?? { error: `no note named "${a.slug}"` };
-  if (name === "brain_timeline") return timeline(env, a, m.voc);
-  if (name === "brain_stats") return stats(env, m);
+  if (name === "brain_timeline") return list(env, rights, a, m);
+  if (name === "brain_stats") return stats(env, m, rights);
   if (name === "brain_contact") return contact(env, rights, a);
   if (name === SKILL_TOOL.name) {
     if (!rights.skills) throw new Error(NO_SKILLS);

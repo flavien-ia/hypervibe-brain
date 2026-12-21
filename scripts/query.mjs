@@ -7,13 +7,17 @@
 //   query.mjs search ... --everything         also the folders hidden from search (search.hidden in brain.json)
 //   query.mjs get <slug>                      one note, its links and backlinks
 //   query.mjs neighbors <slug>                what surrounds a note
-//   query.mjs timeline [--since 2026-09] [--until 2026-10]   in the order of time
+//   query.mjs timeline [--since 2026-09] [--until 2026-10]   EVERY note that passes, in the order of time, by pages
+//       --by <field>        the date or the number the notes are ordered by, and that --since and --until narrow
+//                           (the day they were written by default; a field of the notes: the day an event took place)
+//       --where '<json>'    filters on the fields of the notes: '{"city": "Lyon", "score": {"gte": 100}}'
+//       --order asc         the oldest first; --offset N: the page that starts there; --show fields|text
 //   query.mjs stats                           the state of the brain
 //   query.mjs fetch <address>                 the data at an address (scheme://path), read where it lives
 //   options: --json, --limit N, --type T, --domain D, --nature N
 //   (--local, of before, is accepted and changes nothing: every note is read, a private one too)
 
-import { filterProblem, freshDb, get, neighbors, search, stats, timeline } from "./engine.mjs";
+import { filterProblem, freshDb, get, list, neighbors, search, stats } from "./engine.mjs";
 import { fetchAddress } from "./fetch.mjs";
 import { requireBrain } from "./lib.mjs";
 
@@ -22,7 +26,7 @@ requireBrain();
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
-const valued = new Set(["--limit", "--type", "--domain", "--nature", "--since", "--until", "--brain"]);
+const valued = new Set(["--limit", "--type", "--domain", "--nature", "--since", "--until", "--brain", "--by", "--where", "--order", "--offset", "--show"]);
 const positional = args.filter((a, i) => !a.startsWith("--") && !valued.has(args[i - 1]));
 const [command, ...rest] = positional;
 const text = rest.join(" ");
@@ -57,9 +61,24 @@ try {
     if (!r) throw new Error(`no note named "${text}"`);
     json(r);
   } else if (command === "timeline") {
-    const r = timeline(db, { since: opt("--since"), until: opt("--until"), limit, type: opt("--type") });
+    // THE SAME LIST AS brain_timeline (2026-12-20): the command line gave the thirty most recent
+    // notes by the day they were written, and could not say "these are all of them".
+    let where;
+    try {
+      where = opt("--where") ? JSON.parse(opt("--where")) : undefined;
+    } catch {
+      throw new Error(`--where takes JSON: '{"<field>": value}' (read: ${opt("--where")})`);
+    }
+    const problem = filterProblem(db, { type: opt("--type"), domain: opt("--domain"), nature: opt("--nature") });
+    if (problem) throw new Error(problem.error);
+    const r = list(db, { type: opt("--type"), domain: opt("--domain"), nature: opt("--nature"), where, by: opt("--by"), order: opt("--order"), since: opt("--since"), until: opt("--until"), limit, offset: opt("--offset"), show: opt("--show"), everything: flag("--everything") });
+    if (r.error) throw new Error(r.error);
     if (flag("--json")) json(r);
-    else for (const x of r) console.log(`  ${x.created}  ${x.slug}  [${x.type}, ${x.status}]  ${x.title}`);
+    else {
+      for (const x of r.notes) console.log(`  ${x.at ?? x.created}  ${x.slug}  [${x.type}, ${x.status}]  ${x.title}`);
+      console.log(`\n  ${r.notes.length} of ${r.total} note(s), by ${r.by}${r.next !== undefined ? ` (the page that follows: --offset ${r.next})` : ""}`);
+      for (const a of r.also ?? []) console.log(`  ${a.notes} note(s) have their ${a.field} in these dates: --by ${a.field}`);
+    }
   } else if (command === "stats") json(stats(db));
   else if (command === "fetch") json(await fetchAddress(text));
   else {

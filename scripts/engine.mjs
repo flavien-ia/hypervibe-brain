@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { buildIndex, isStale, leftOut, openDb, vectorsOwed } from "./build.mjs";
 import { BRAIN, ROOT, config, listFiches, loadEnv, parseFiche, readJsonFile, sha256, vocab, writeFileAtomic } from "./lib.mjs";
-import { fieldsOf, knownFields, schema, whereSql } from "./fields.mjs";
+import { fieldsOf, listSql, ownKeys, schema, whereSql } from "./fields.mjs";
 
 // The index keeps the canonical words (seed, private...); what the engine
 // returns speaks the brain's own (graine, prive in a French brain).
@@ -117,9 +117,12 @@ export function currentDb() {
  * only after the notes were read and written again and 2,300 vector files
  * opened (about three seconds, measured), and the server answered nothing else
  * meanwhile. Now a build with vectors is started apart (build.mjs --if-stale),
- * one at a time and fifteen seconds apart at least; it holds the build's lock,
- * so questions asked meanwhile read the index as it is. Search by meaning
- * catches up on the new notes when it ends, usually within seconds.
+ * one at a time and fifteen seconds apart at least. It holds the build's lock
+ * only while it writes the text (2026-12-20: it used to hold it while the API
+ * answered, and a note written meanwhile was missing from the answers); the
+ * vectors have a lock of their own, so that two programs never pay for the
+ * same ones. Search by meaning catches up on the new notes when it ends,
+ * usually within seconds.
  */
 export const background = { running: false, last: null };
 let refreshedAt = 0;
@@ -460,7 +463,7 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   if (nature) where.push("EXISTS (SELECT 1 FROM facet x WHERE x.slug = f.slug AND x.nature = ?)"), params.push(String(nature));
   // The fields of the notes (fields.mjs): part of the question too.
   if (hasFieldFilters) {
-    const w = whereSql(db, fieldFilters, { type, builtin: builtinKeys(voc) });
+    const w = whereSql(db, fieldFilters, { type, builtin: ownKeys(voc) });
     if (w.error) throw new Error(w.error);
     where.push(...w.conds), params.push(...w.params);
   }
@@ -898,21 +901,11 @@ function shownOf(db, r, show, perNote) {
   };
 }
 
-/** The format's own keys a filter may name, by every name they have (created, and cree in a French brain). */
-function builtinKeys(voc) {
-  const back = (map) => (v) => Object.entries(map ?? {}).find(([, w]) => String(w).toLowerCase() === String(v).toLowerCase())?.[0] ?? v;
-  const b = { created: { col: "f.created" }, updated: { col: "f.updated" }, status: { col: "f.status", back: back(voc?.status) }, visibility: { col: "f.visibility", back: back(voc?.visibility) }, title: { col: "f.title" } };
-  for (const k of Object.keys(b)) if (voc?.keys?.[k]) b[voc.keys[k]] ??= b[k];
-  // The notes that link to a note: { links: "<slug>" }.
-  b.links = { sub: "SELECT src FROM link WHERE dst" };
-  return b;
-}
-
 /** A filter on a field this brain does not have, said with the fields it has (never an empty list). Null when all is known. */
 export function whereProblem(db, { where, type } = {}) {
   if (where === undefined || where === null) return null;
   const t = type ? resolveFilters(db, { type }).type : undefined;
-  const w = whereSql(db, where, { type: t, builtin: builtinKeys(words()) });
+  const w = whereSql(db, where, { type: t, builtin: ownKeys(words()) });
   return w.error ? { error: w.error } : null;
 }
 
@@ -920,74 +913,34 @@ export function whereProblem(db, { where, type } = {}) {
 // notes and stops at ten: it cannot say "these are all of them". This gives
 // every note that passes the filters (a type, a domain, a nature, the fields),
 // ordered by a date or a number, a page at a time, with how many there are.
-//   by: the field the notes are ordered by, and that `since` and `until`
-//       narrow: "created" (the day the note was written) by default,
-//       "updated", or any field of the notes (the day an event took place).
-//       Asked by a field, only the notes that carry it are given.
-// Asked between two dates by the day notes were written, it also says which
-// other dates of the notes fall in that range (`also`): the question "what
-// happened in March" is rarely about the day a note was written.
+// What `by`, `since`, `until` and `also` mean: fields.mjs, listSql.
 export function list(db, { type, domain, nature, where: fieldFilters, by, order, since, until, limit = 30, offset = 0, show, budget, everything = false } = {}) {
   const voc = words();
   ({ type, domain, nature } = { type, domain, nature, ...resolveFilters(db, { type, domain, nature }) });
-  const builtin = builtinKeys(voc);
-  const where = [];
+  const conds = [];
   const params = [];
-  if (type) where.push("f.type = ?"), params.push(String(type));
-  if (domain) where.push("EXISTS (SELECT 1 FROM json_each(f.domains) j WHERE j.value = ?)"), params.push(String(domain));
-  if (nature) where.push("EXISTS (SELECT 1 FROM facet x WHERE x.slug = f.slug AND x.nature = ?)"), params.push(String(nature));
-  const w = whereSql(db, fieldFilters, { type, builtin });
-  if (w.error) return { error: w.error };
-  where.push(...w.conds), params.push(...w.params);
-  for (const p of everything ? [] : hiddenPrefixes()) where.push("substr(f.rel, 1, ?) != ?"), params.push(`vault/${p}`.length, `vault/${p}`);
-  if (!everything) where.push("f.status != ?"), params.push("archived");
-  const cond = where.map((x) => ` AND ${x}`).join("");
-
-  // What the notes are ordered by: one of the format's own dates, or a field.
-  const byName = String(by ?? "created");
-  const ownDate = builtin[byName] && /created|updated/.test(builtin[byName].col) ? builtin[byName].col : null;
-  const fields = knownFields(db);
-  if (!ownDate && !fields.has(byName)) {
-    const names = [...knownFields(db, type).keys()];
-    return { error: `this brain has no field "${byName}" to order by${type ? ` (the fields of its ${type} notes: ${names.join(", ") || "none"})` : ` (its fields: ${names.join(", ") || "none"})`}; also: created, updated` };
-  }
-  const numeric = !ownDate && fields.get(byName).kind === "number";
-  const lo = since ? String(since) : null;
-  const hi = until ? `${until}~` : null; // "2026-09" is before every day of September, "2026-09~" after them
-  let from = "fiche f";
-  const fromParams = [];
-  let at = ownDate;
-  if (!ownDate) {
-    // The notes that carry the field, each at its first value; the range is taken on the field's own index.
-    const range = numeric ? "" : `${lo ? " AND text >= ?" : ""}${hi ? " AND text <= ?" : ""}`;
-    from = `(SELECT slug, MIN(${numeric ? "num" : "text"}) at FROM field WHERE key = ?${range} GROUP BY slug) w JOIN fiche f ON f.slug = w.slug`;
-    fromParams.push(byName, ...(numeric ? [] : [lo, hi].filter((x) => x !== null)));
-    at = "w.at";
-  }
-  const dateCond = ownDate ? `${lo ? ` AND ${at} >= ?` : ""}${hi ? ` AND ${at} <= ?` : ""}` : "";
-  const dateParams = ownDate ? [lo, hi].filter((x) => x !== null) : [];
-  const all = [...fromParams, ...params, ...dateParams];
-  const total = db.prepare(`SELECT COUNT(*) n FROM ${from} WHERE 1${cond}${dateCond}`).get(...all).n;
+  if (type) conds.push("f.type = ?"), params.push(String(type));
+  if (domain) conds.push("EXISTS (SELECT 1 FROM json_each(f.domains) j WHERE j.value = ?)"), params.push(String(domain));
+  if (nature) conds.push("EXISTS (SELECT 1 FROM facet x WHERE x.slug = f.slug AND x.nature = ?)"), params.push(String(nature));
+  for (const p of everything ? [] : hiddenPrefixes()) conds.push("substr(f.rel, 1, ?) != ?"), params.push(`vault/${p}`.length, `vault/${p}`);
+  if (!everything) conds.push("f.status != ?"), params.push("archived");
+  // The questions themselves are written once, for this index and for the cloud copy (fields.mjs, listSql).
+  const q = listSql({ where: fieldFilters, by, order, since, until }, { described: schema(db), type, builtin: ownKeys(voc), notes: "fiche f", conds, params, cols: `f.slug, f.title, f.type, f.created, f.status${show === "text" ? ", f.body, f.source" : ""}` });
+  if (q.error) return { error: q.error };
+  const total = db.prepare(q.total.sql).get(...q.total.params).n;
   const n = bounded(limit, 30, TIMELINE_MAX);
   const skip = Math.max(0, Math.floor(Number(offset) || 0));
-  const dir = String(order ?? "desc").toLowerCase() === "asc" ? "ASC" : "DESC";
-  const rows = db
-    .prepare(`SELECT f.slug, f.title, f.type, f.created, f.status${ownDate ? "" : ", w.at at"}${show === "text" ? ", f.body, f.source" : ""} FROM ${from} WHERE 1${cond}${dateCond} ORDER BY ${at} ${dir}, f.slug LIMIT ? OFFSET ?`)
-    .all(...all, n, skip);
+  const rows = db.prepare(q.page.sql).all(...q.page.params, n, skip);
   const perNote = bodyShare(show, budget, rows.length);
   const notes = rows.map(({ body, source, ...r }) => ({ ...r, status: say("status", r.status, voc), ...shownOf(db, { slug: r.slug, body, source }, show, perNote) }));
-  const out = { by: byName, total, notes };
+  const out = { by: q.by, total, notes };
   if (skip + notes.length < total) out.next = skip + notes.length;
-  // Asked between two dates by the day notes were written: the other dates of the notes that fall there.
-  if (ownDate && by === undefined && (lo || hi)) {
-    const also = [];
-    for (const [key, f] of knownFields(db, type)) {
-      if (f.kind !== "date") continue;
-      const c = db.prepare(`SELECT COUNT(DISTINCT x.slug) n FROM field x JOIN fiche f ON f.slug = x.slug WHERE x.key = ?${lo ? " AND x.text >= ?" : ""}${hi ? " AND x.text <= ?" : ""}${cond}`).get(key, ...[lo, hi].filter((x) => x !== null), ...params).n;
-      if (c) also.push({ field: key, notes: c, ask: `by: "${key}"` });
-    }
-    if (also.length) out.also = also.sort((a, b) => b.notes - a.notes).slice(0, 5);
+  const also = [];
+  for (const a of q.also) {
+    const c = db.prepare(a.sql).get(...a.params).n;
+    if (c) also.push({ field: a.field, notes: c, ask: `by: "${a.field}"` });
   }
+  if (also.length) out.also = also.sort((a, b) => b.notes - a.notes).slice(0, 5);
   return out;
 }
 
