@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **The brain can be uninstalled.** `/brain:uninstall-brain` shows what goes and what stays, then opens a window where you confirm. It takes away what the plugin laid on this computer (its rules, its background programs, its lock on Claude's memory). Your notes, your brain's folder and your vault stay. Start again later, and the brain finds its place.
+- **It works on more computers.** On Windows, an account whose name has an accent no longer stops the evening save, the live view and the vault's installation from starting. Claude is found when it was installed by npm, and on a Mac or Linux when it is in the folder Anthropic's own installer uses.
+- **A hook of the brain never fails a conversation.** When one of its small programs cannot start, Claude goes on without an error.
+- **The vault can wait.** You can keep it for later in the start. The start comes back to it at the end, and your brain asks for it when something needs a key. No password window opens when nothing needs one.
+- **A key is never used without your yes.** An OpenAI key left on the computer for another project no longer turns on the search by meaning: you turn it on, or you give the brain its own key.
+- **An online copy that no longer leaves is said.** When GitHub refuses the evening save, you are told. Your notes are still saved on your computer.
+- **The daily limit of the background readers holds.** "Refresh" passes it for one reading only, and asks first when a large catch-up waits.
+- **Your text is kept as you wrote it.** A dollar sign in a captured note, an apostrophe in a list, an accent in the name of a field no longer damage or hide anything.
+- **The online copy keeps your contacts' mails apart.** A key without the right to read addresses no longer sees them as the source of a note, and archived notes stay out of its searches.
+- **After an update by zip, the background programs follow.** They used to keep running the previous version.
+
 ## 0.26.0 (2026-12-21)
 
 - **Your AI gets a whole answer in one question.** Asked for "my talks of March 2025", it used to search, receive the ten closest notes, open them one by one, and still miss some. It can now list every note that passes a filter, with how many there are, by the day things happened and not only the day a note was written. It can filter on what your notes carry (a date, a number, a box ticked, a link to another note), whatever names you gave those fields: your brain tells it which fields each kind of note has. And it can read several notes in one call.

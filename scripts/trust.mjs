@@ -1474,19 +1474,27 @@ async function guide() {
  * Says whether a window opened; the line to paste by hand is given either way.
  */
 function openWindow(dry) {
-  const script = join(PLUGIN_ROOT, "scripts", "trust.mjs");
-  const base = { ok: true, opened: false, byHand: handLine() };
+  return { ok: true, opened: dry ? false : openTerminal(join(PLUGIN_ROOT, "scripts", "trust.mjs"), ["guide", "--brain", ROOT]).opened, byHand: handLine() };
+}
+
+/**
+ * Opens a terminal window of the person's on one program of the plugin.
+ * @param {string} script @param {string[]} args
+ * @returns {{ opened: boolean }}
+ */
+export function openTerminal(script, args) {
+  const base = { opened: false };
   // The bench, a run without a screen: never a window.
-  if (dry || process.env.HVBRAIN_NO_WINDOW || process.env.HVBRAIN_HOME) return base;
+  if (process.env.HVBRAIN_NO_WINDOW || process.env.HVBRAIN_HOME) return base;
   const WINDOWS = process.platform === "win32";
   try {
     if (WINDOWS) {
       const q = (s) => `'"${String(s).replace(/"/g, '\\"').replace(/'/g, "''")}"'`;
-      const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", `Start-Process -FilePath ${q(process.execPath)} -ArgumentList @(${[script, "guide", "--brain", ROOT].map(q).join(",")})`], { windowsHide: true, timeout: 30_000 });
+      const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", `Start-Process -FilePath ${q(process.execPath)} -ArgumentList @(${[script, ...args].map(q).join(",")})`], { windowsHide: true, timeout: 30_000 });
       return { ...base, opened: r.status === 0 };
     }
     const sh = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
-    const line = `${sh(process.execPath)} ${sh(script)} guide --brain ${sh(ROOT)}`;
+    const line = [process.execPath, script, ...args].map(sh).join(" ");
     if (process.platform === "darwin") {
       const r = spawnSync("osascript", ["-e", `tell application "Terminal"\n  activate\n  do script ${JSON.stringify(line)}\nend tell`], { encoding: "utf8", timeout: 30_000 });
       return { ...base, opened: r.status === 0 };

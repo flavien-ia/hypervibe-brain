@@ -302,4 +302,3 @@ Depuis le 23 novembre 2026, le serveur MCP du brain sert les skills de l'étage 
 - Une commande du plugin (une skill) pour adopter et reposer sans passer par le terminal.
 - La pause d'un garde-fou par la personne, dans une fenêtre de terminal à elle, comme une approbation (voir « Ce qui n'a pas d'interrupteur »).
 - Les deux étages ensemble, dans une vue isométrique à deux niveaux.
-- La copie du brain dans le nuage (le Worker) ne sert pas encore les skills.

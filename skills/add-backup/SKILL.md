@@ -19,7 +19,7 @@ Check first what already exists: `node "${CLAUDE_SKILL_DIR}/../../scripts/compon
 
 ## The online copy (GitHub)
 
-1. **The account and the connection**: `gh auth status`. Not installed: Windows `winget install GitHub.cli`; Mac, the person installs it from https://cli.github.com (or `brew install gh` in their Terminal if they use Homebrew); Linux, the distribution's package (`sudo apt install gh`, `sudo dnf install gh`, or the instructions of https://cli.github.com when the distribution has none), typed by the person like every `sudo` command. Not connected: `gh auth login --web --git-protocol https`, which prints a one-time code and opens the browser; give them the code, they sign in (creating a free account if needed), then check `gh auth status` again.
+1. **The account and the connection**: `gh auth status`. Not installed: Windows `winget install GitHub.cli`; Mac, the person installs it from https://cli.github.com (or `brew install gh` in their Terminal if they use Homebrew); Linux, the distribution's package (`sudo apt install gh`, `sudo dnf install gh`, or the instructions of https://cli.github.com when the distribution has none), typed by the person like every `sudo` command. Not connected: `gh auth login --web --git-protocol https`, which prints a one-time code and opens the browser; give them the code, they sign in (creating a free account if needed), then check `gh auth status` again. **Then `gh auth setup-git`**, in every case: it is what lets git send the copy by itself, in the evening, without a password window.
 2. **The private repository, with their explicit agreement** (it creates something on their GitHub account):
 
 ```bash

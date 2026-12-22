@@ -55,8 +55,12 @@ For each item worth a note:
 2. **Write with the capture script**, as `seed` (you wrote it, the person did not validate it word for word), with a `--source` pointing to the original (file path, web address):
 
 ```bash
-printf '%s' "<the body>" | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<title>" --type <type> --domains <domain> [--links <slugs>] --source "<the original>" --no-commit
+cat <<'NOTE' | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<title>" --type <type> --domains <domain> [--links <slugs>] --source "<the original>" --no-commit
+<the body>
+NOTE
 ```
+
+   The text goes between the two `NOTE` lines as it is, with its `$`, its quotes and its backticks: between quotes, the shell would replace them.
 
 3. Every twenty to fifty notes, save (`node "${CLAUDE_SKILL_DIR}/../../scripts/save.mjs" --now`), and tell the person where things stand in one line, from the ledger: "40 of 120 in, 6 set aside, 74 left".
 

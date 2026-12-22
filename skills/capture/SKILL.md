@@ -42,7 +42,9 @@ With `brain_search` as it is: its default mixes words and meaning, and finds a n
 ## 4. Write
 
 ```bash
-printf '%s' "<the body>" | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<short, telling title>" --type <type> --domains <domain> --links <slug-a>,<slug-b> --source "<where it comes from>"
+cat <<'NOTE' | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<short, telling title>" --type <type> --domains <domain> --links <slug-a>,<slug-b> --source "<where it comes from>"
+<the body>
+NOTE
 ```
 
 The script refuses a name already taken, an unknown domain, a link to a note that does not exist. It commits the note (and pushes it if the person allowed it). You commit nothing yourself.

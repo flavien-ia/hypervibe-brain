@@ -1,6 +1,6 @@
 # Node on this computer
 
-Every script and every guard of the Harness Creator and of a harness runs on Node (version 18 or later). Without it the scripts fail, and the guards do not run at all: a guard that cannot start lets the action through. So Node is installed as soon as it is found missing, **without asking the person**: say in one sentence what is happening, in their language ("Node, a small program this needs to work, is missing on your computer: I am installing it, it takes a minute or two"), then do it. The same file serves the Creator and every harness it builds: it is copied into the harness as it is.
+Every script and every guard of the brain runs on Node (version 22.16 or later: its search engine comes with it). Without it the scripts fail, and the guards do not run at all: a guard that cannot start lets the action through. So Node is installed as soon as it is found missing, **without asking the person**: say in one sentence what is happening, in their language ("Node, a small program this needs to work, is missing on your computer: I am installing it, it takes a minute or two"), then do it.
 
 ## 1. Check
 
@@ -8,7 +8,7 @@ Every script and every guard of the Harness Creator and of a harness runs on Nod
 node --version
 ```
 
-`v18` or later: nothing to do, go back to the skill. Not found, or older: step 2.
+`v22.16` or later: nothing to do, go back to the skill. Not found, or older: step 2.
 
 ## 2. Install
 
@@ -63,9 +63,9 @@ Then:
 2. **Say it plainly**, in one or two sentences and in the person's language: Node could not be installed because this computer does not allow it; it is not their mistake, and it is their IT team that can do it.
 3. **Give them the message to send**, ready to copy, in their language. For example, in French:
 
-   > Bonjour, pour utiliser un outil interne avec Claude, j'ai besoin de Node.js sur mon poste (version LTS, 18 ou plus récente). Pouvez-vous l'installer ? Source officielle : https://nodejs.org (sous Windows, le paquet winget « OpenJS.NodeJS.LTS »). Si le téléchargement est filtré, il faut autoriser nodejs.org. Merci.
+   > Bonjour, pour utiliser un outil interne avec Claude, j'ai besoin de Node.js sur mon poste (version LTS, 22.16 ou plus récente). Pouvez-vous l'installer ? Source officielle : https://nodejs.org (sous Windows, le paquet winget « OpenJS.NodeJS.LTS »). Si le téléchargement est filtré, il faut autoriser nodejs.org. Merci.
 
-4. **Say what works meanwhile, and what does not**: they can keep talking with Claude; the skills that run a script will not work, and the guards do not run, so nothing that writes in a tool of the company should be done from this computer until Node is there.
+4. **Say what works meanwhile, and what does not**: they can keep talking with Claude; the skills that run a script will not work, and the guards do not run, so the brain waits until Node is there.
 5. When they come back and say it is installed: check again (step 3), after a restart of Claude.
 
 ## 3. Check again
@@ -74,4 +74,4 @@ Then:
 node --version
 ```
 
-`v18` or later: say in one sentence that it is installed, and resume the skill where it stopped. Still nothing after an installation that reported a success: the restart described under Windows applies to any system.
+`v22.16` or later: say in one sentence that it is installed, and resume the skill where it stopped. Still nothing after an installation that reported a success: the restart described under Windows applies to any system.

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/vault-here.mjs\" sweep",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/vault-here.mjs\" sweep; exit 0",
             "timeout": 10
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-resume.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-resume.mjs\"; exit 0",
             "timeout": 10
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-locks.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-locks.mjs\"; exit 0",
             "timeout": 20
           }
         ]
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-skill.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-skill.mjs\"; exit 0",
             "timeout": 15
           }
         ]
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-tasks.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-tasks.mjs\"; exit 0",
             "timeout": 10
           }
         ]
@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-journal.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-journal.mjs\"; exit 0",
             "timeout": 10
           }
         ]
@@ -72,12 +72,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-suggest.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-suggest.mjs\"; exit 0",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-skill.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-skill.mjs\"; exit 0",
             "timeout": 15
           }
         ]

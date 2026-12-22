@@ -48,7 +48,7 @@ function findHypervibe() {
       if (existsSync(manifest)) {
         try {
           const m = JSON.parse(readFileSync(manifest, "utf8"));
-          if (m.name === "hypervibe" || m.name?.startsWith("hypervibe-team")) found.push({ name: m.name, version: m.version, path: p.replace(/\\/g, "/") });
+          if (/^hypervibe(?:-code|-team.*|-enterprise.*)?$/.test(String(m.name ?? ""))) found.push({ name: m.name, version: m.version, path: p.replace(/\\/g, "/") });
         } catch {
           // unreadable manifest
         }
@@ -59,7 +59,8 @@ function findHypervibe() {
   return found;
 }
 
-const LOCAL_PATH = /^(?:file:\/\/)?(?:[A-Za-z]:[\\/]|\/|~[\\/])/;
+// What an app online should not say of a note's origin: a path of this computer, or somebody's address (a note of the directory).
+const LOCAL_PATH = /^(?:(?:file:\/\/)?(?:[A-Za-z]:[\\/]|\/|~[\\/])|contact:|mailto:)/i;
 
 /** The graph of the brain. `forApp`: nothing a web server should hold. */
 function graph({ forApp = false } = {}) {
@@ -100,7 +101,8 @@ if (command === "detect") {
   }
   const data = graph();
   const html = readFileSync(join(PLUGIN_ROOT, "templates", "viz", "brain.html"), "utf8")
-    .replace("/*HVBRAIN_DATA*/null", JSON.stringify(data).replace(/</g, "\\u003c"));
+    // (Given by a function: in a plain text, "$'" or "$&" written in a note would be an order to `replace`, and emptied the map.)
+    .replace("/*HVBRAIN_DATA*/null", () => JSON.stringify(data).replace(/</g, "\\u003c"));
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html, "utf8");
   // The viewer is rebuilt from the notes: it stays out of git.

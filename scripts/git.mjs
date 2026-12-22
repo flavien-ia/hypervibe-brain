@@ -27,7 +27,8 @@ export function git(args, { timeout = 60_000, raw = false, literal = false } = {
     timeout,
     windowsHide: true,
     maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...(literal ? { GIT_LITERAL_PATHSPECS: "1" } : {}) },
+    // (Its messages in English: they are read here, to tell a network that is away from a refusal.)
+    env: { ...process.env, LANGUAGE: "en", GIT_TERMINAL_PROMPT: "0", ...(literal ? { GIT_LITERAL_PATHSPECS: "1" } : {}) },
   });
   return raw ? out : out.trim();
 }
@@ -84,6 +85,19 @@ export function commitPaths(paths, message) {
   }
 }
 
+const REFUSED = /returned error: 40[134]|authentication failed|could not read (?:username|password)|permission (?:to .* )?denied|repository .*not found|repository not found|invalid username or/i;
+const OFFLINE = /could not resolve host|unable to access|failed to connect|timed out|network is unreachable|could not read from remote|early EOF|hung up/i;
+/**
+ * What an online copy that did not answer means (2026-12-22): "refused" when
+ * the account or the address is not accepted (it will not cure itself: the
+ * person must sign in again), "offline" when the network is away (the next
+ * time will do), "other" else. A refusal was taken for an absent network: git
+ * says "unable to access" for both.
+ * @param {string} err what git said
+ * @returns {"refused" | "offline" | "other"}
+ */
+export const remoteProblem = (err) => (REFUSED.test(String(err)) ? "refused" : OFFLINE.test(String(err)) ? "offline" : "other");
+
 /**
  * Pushes when the person agreed to it (autoPush in brain.json) and a
  * remote exists. A failure is reported, never fatal: the commit is safe
@@ -98,5 +112,8 @@ export function pushIfAgreed() {
   }
   if (!agreed || !hasRemote()) return { pushed: false, reason: agreed ? "no remote" : "automatic push not enabled" };
   const p = tryGit(["push", "--quiet"], { timeout: 120_000 });
-  return p.ok ? { pushed: true } : { pushed: false, reason: p.err.split("\n")[0].slice(0, 200) };
+  if (p.ok) return { pushed: true };
+  // (The line that says why, not git's hints nor its first remark.)
+  const lines = p.err.split("\n").map((l) => l.trim()).filter((l) => l && !/^(hint|warning):/.test(l));
+  return { pushed: false, failed: remoteProblem(p.err), reason: (lines.find((l) => /^(fatal|error|remote):/i.test(l)) ?? lines[0] ?? "").slice(0, 200) };
 }

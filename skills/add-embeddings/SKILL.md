@@ -26,9 +26,11 @@ Another OpenAI-compatible service works too: add `EMBEDDINGS_BASE_URL=<its addre
 ## Step 3 - First computation, and proof
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/../../scripts/build.mjs"
 node "${CLAUDE_SKILL_DIR}/../../scripts/components.mjs" set meaning on
+node "${CLAUDE_SKILL_DIR}/../../scripts/build.mjs"
 ```
+
+(The first line records their yes. Without it, or without a key in the brain's own `.env`, no text ever leaves, even when an OpenAI key lies elsewhere on the computer. `set meaning off` turns it off.)
 
 The `vectors` line says how many were computed. Then show it: `brain_search` with `meaning: true` and words that appear in none of their notes, and let them see the right note come up.
 

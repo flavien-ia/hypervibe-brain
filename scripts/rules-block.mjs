@@ -125,6 +125,8 @@ const skillsLines = (/** @type {string} */ l) => {
 };
 
 export function writeRulesBlock({ lang, file = hostPath("instructions") ?? join(HOME, ".claude", "CLAUDE.md"), dry = false } = {}) {
+  // (The person uninstalled: nothing is put back until they come back, uninstall.mjs.)
+  if (userConfig().left) return { ok: true, file, changed: false, left: true };
   const l = lang ?? (userConfig().brain ? brainLang(userConfig().brain) : osLang());
   const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), ...skillsLines(l), approvalRule(l), ...keysLines(l), CLOSE].join("\n");
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";
@@ -156,6 +158,33 @@ export function writeRulesBlock({ lang, file = hostPath("instructions") ?? join(
   // Written beside, then renamed: the person's global instructions are never half a file.
   if (!dry) writeFileAtomic(file, next.replace(/\n/g, nl));
   return { ok: true, file, changed: true, dry: dry || undefined };
+}
+
+const instructionsFile = () => hostPath("instructions") ?? join(HOME, ".claude", "CLAUDE.md");
+/** Whether the block is in the person's global instructions. */
+export function rulesBlockThere(file = instructionsFile()) {
+  try {
+    return readFileSync(file, "utf8").includes(OPEN);
+  } catch {
+    return false;
+  }
+}
+/**
+ * Takes the block away, and nothing else (uninstall.mjs, 2026-12-22). A block
+ * whose closing mark is gone is left as it is and said: what follows may be
+ * the person's.
+ */
+export function removeRulesBlock(file = instructionsFile()) {
+  if (!rulesBlockThere(file)) return { ok: true, file, changed: false };
+  const before = readFileSync(file, "utf8");
+  const i = before.indexOf(OPEN);
+  const j = before.indexOf(CLOSE, i);
+  if (j < 0) return { ok: false, file, changed: false, error: `the brain's block in ${file.replaceAll("\\", "/")} has no closing mark: take it away by hand, from ${OPEN} to the end of the brain's rules` };
+  const nl = before.includes("\r\n") ? "\r\n" : "\n";
+  const head = before.slice(0, i).trimEnd();
+  const tail = before.slice(j + CLOSE.length).trim();
+  writeFileAtomic(file, [head, tail].filter(Boolean).join(nl + nl) + (head || tail ? nl : ""));
+  return { ok: true, file, changed: true };
 }
 
 const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/rules-block.mjs");

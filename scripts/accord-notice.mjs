@@ -1,7 +1,8 @@
 // accord-notice.mjs - The computer says that something waits for the person's accord.
 //
-// WHY (2026-12-12). What waits for an accord does not run, and a guard that
-// changed has what it guards refused. The person only learned it with the live
+// WHY (2026-12-12). What waits for an accord does not run (a guard that
+// changed: the version approved before runs meanwhile, hook-guards.mjs, and
+// nothing is refused for it). The person only learned it with the live
 // view open (its banner reads what waits when the page opens, when it comes
 // forward, then every minute while it shows): view closed, they found out when
 // a command of their AI was refused. The hub, which beats every minute with or
@@ -45,7 +46,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closeWindow, openWindow } from "./accord-window.mjs";
-import { HOME, PLUGIN_ROOT, config, hasBrain, isFrench, setUserConfig, userConfig } from "./lib.mjs";
+import { HOME, PLUGIN_ROOT, config, hasBrain, isFrench, setUserConfig, userConfig, writeHiddenStarter } from "./lib.mjs";
 import { notify } from "./notify.mjs";
 
 const DIR = join(HOME, ".hypervibe-brain");
@@ -109,7 +110,7 @@ const WORDS = {
     title: "Ton brain attend ton accord",
     reminder: "Rappel : ",
     one: {
-      guard: (n) => `Le garde-fou ${n} attend ton accord : d’ici là, ce qu’il garde est refusé.`,
+      guard: (n) => `Le garde-fou ${n} attend ton accord : d’ici là, sa nouvelle version ne tourne pas.`,
       skill: (n) => `La skill ${n} attend ton accord.`,
       scripts: () => "Les programmes de ton brain ont changé et attendent ton accord.",
       source: (n) => `La source ${n} attend ton accord : d’ici là, elle ne tourne pas.`,
@@ -128,7 +129,7 @@ const WORDS = {
     title: "Your brain waits for your accord",
     reminder: "Reminder: ",
     one: {
-      guard: (n) => `The guard ${n} waits for your accord: until then, what it guards is refused.`,
+      guard: (n) => `The guard ${n} waits for your accord: until then, its new version does not run.`,
       skill: (n) => `The skill ${n} waits for your accord.`,
       scripts: () => "The programs of your brain changed and wait for your accord.",
       source: (n) => `The source ${n} waits for your accord: until then, it does not run.`,
@@ -211,7 +212,7 @@ function opener() {
   try {
     mkdirSync(DIR, { recursive: true });
     const quoted = (s) => `""${String(s).replaceAll('"', "")}""`;
-    writeFileSync(OPENER, `' Written by Hypervibe Brain (scripts/accord-notice.mjs): opens the page where the person gives their accord.\r\nCreateObject("WScript.Shell").Run "${quoted(process.execPath)} ${quoted(join(PLUGIN_ROOT, "scripts", "live.mjs"))} accord", 0, False\r\n`, "utf8");
+    writeHiddenStarter(OPENER, `' Written by Hypervibe Brain (scripts/accord-notice.mjs): opens the page where the person gives their accord.\r\nCreateObject("WScript.Shell").Run "${quoted(process.execPath)} ${quoted(join(PLUGIN_ROOT, "scripts", "live.mjs"))} accord", 0, False\r\n`);
     return OPENER;
   } catch {
     return undefined;

@@ -585,11 +585,13 @@ export interface OpenResponse {
   ok: boolean;
 }
 
-/** POST /api/now?id=: the sources of a tool run at the hub's next beat. */
+/** POST /api/now?id=&all=: the sources of a tool run at the hub's next beat; `all=1`, a judge held before a big catch-up included. */
 export interface NowResponse {
   ok: boolean;
   /** The sources that were asked to run. */
   sources: string[];
+  /** The judges that wait for the person before a big catch-up: not asked, unless `all=1` came with the request. */
+  waits?: { source: string; items: number; estimate: number }[];
 }
 
 /**

@@ -4,10 +4,22 @@
 // OpenAI-compatible endpoint will do (EMBEDDINGS_BASE_URL), the default being
 // OpenAI itself. The key lives in the brain's own .env, never in a note.
 //
+// ONLY WHEN THE PERSON TURNED IT ON (2026-12-22). To turn a note into numbers
+// is to send its text to that service, the private notes included. A key found
+// on the computer for something else (OPENAI_API_KEY in the environment, the
+// item OPENAI of a vault) used to be enough: whoever had one saw their whole
+// brain leave at the first index, without a question. A key is now used only
+// for a brain whose person said yes, which is one of two things:
+//   - the key is in the brain's own .env: they put it there for this;
+//   - brain.json says so (components.meaning, `components.mjs set meaning on`,
+//     by /brain:add-embeddings): the key may then come from the environment or
+//     from the vault.
+// `set meaning off` turns it off, whatever keys are around.
+//
 // Cost, for scale: a few thousand notes cost a few cents once; afterwards
 // only the notes whose text changed are sent again.
 
-import { hypervibeVault, hypervibeVaultLater } from "./lib.mjs";
+import { brainEnv, config, hypervibeVault, hypervibeVaultLater } from "./lib.mjs";
 
 const BATCH = 64;
 
@@ -22,8 +34,33 @@ const BATCH = 64;
 let fromVault;
 let vaultAskedAt = 0;
 const VAULT_RETRY_MS = 10 * 60_000;
+/** The key the person put in the brain's own .env for this, or "". */
+function ownKey() {
+  try {
+    const held = brainEnv();
+    return held.EMBEDDINGS_API_KEY || held.OPENAI_API_KEY || "";
+  } catch {
+    return "";
+  }
+}
+/**
+ * Whether this brain's texts may be sent to the service that turns them into
+ * numbers: the person's own yes (see the top of this file). HVBRAIN_MEANING=on
+ * is the test bench's.
+ */
+export function meaningAgreed() {
+  let set;
+  try {
+    set = config().components?.meaning;
+  } catch {
+    set = undefined; // no brain, or one that cannot be read: nothing was agreed
+  }
+  if (set === false) return false;
+  return set === true || process.env.HVBRAIN_MEANING === "on" || Boolean(ownKey());
+}
 const key = () => {
-  const env = process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY;
+  if (!meaningAgreed()) return "";
+  const env = process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY || ownKey();
   if (env) return env;
   if (fromVault) return fromVault;
   if (vaultAskedAt && Date.now() - vaultAskedAt < VAULT_RETRY_MS) return "";
@@ -41,7 +78,7 @@ export const embeddingsAvailable = () => Boolean(key());
 // in the brain's .env, and a vault that gave none is left alone for ten minutes, as before.
 let warming = null;
 export function warmKey() {
-  if (process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY || fromVault || vaultAskedAt) return Promise.resolve();
+  if (!meaningAgreed() || process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY || ownKey() || fromVault || vaultAskedAt) return Promise.resolve();
   vaultAskedAt = Date.now();
   warming = hypervibeVaultLater("OPENAI", "api_key")
     .then((v) => {

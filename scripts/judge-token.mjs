@@ -45,6 +45,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { claudeProgram } from "./claude-program.mjs";
 import { host } from "./hosts.mjs";
 import { HOME, PLUGIN_ROOT, hypervibeVault, hypervibeVaultScripts, userConfig } from "./lib.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
@@ -233,13 +234,12 @@ export function forgetToken() {
  * than the token, and the check would prove nothing.
  */
 function liveCheck(token) {
-  const claude = process.env.HVBRAIN_CLAUDE || "claude";
-  const viaNode = /\.[cm]?js$/i.test(claude);
+  const claude = claudeProgram();
   const room = join(DIR, "judge", "room");
   mkdirSync(room, { recursive: true });
   const { ANTHROPIC_API_KEY: _key, ANTHROPIC_AUTH_TOKEN: _auth, ...env } = process.env;
-  const r = spawnSync(viaNode ? process.execPath : claude, [
-    ...(viaNode ? [claude] : []),
+  const r = spawnSync(claude.program, [
+    ...claude.before,
     "-p", "--model", "haiku", "--max-turns", "1", "--output-format", "json",
     "--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config", "--tools", "",
     "--system-prompt", "Answer with the single word: ok",
@@ -410,7 +410,9 @@ async function guide() {
   console.log("");
   // In this terminal, with its keyboard and its screen: the token is printed
   // by Claude's own program, for the person's eyes only.
-  const r = spawnSync("claude", ["setup-token"], { stdio: "inherit", shell: WINDOWS });
+  // (Found by its place, not its name: a terminal just opened may not know the folder of a fresh installation.)
+  const claude = claudeProgram();
+  const r = claude.found ? spawnSync(claude.program, [...claude.before, "setup-token"], { stdio: "inherit" }) : spawnSync("claude", ["setup-token"], { stdio: "inherit", shell: WINDOWS });
   if (r.error || r.status !== 0) say(W.noClaude);
   say(W.step2);
   const done = await askAndSet(W);

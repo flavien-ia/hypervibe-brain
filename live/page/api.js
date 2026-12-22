@@ -189,8 +189,8 @@ export const getWeek = (day) => get("/api/week", { day });
 export const getChange = (note, at) => get("/api/change", { note, at });
 /** Takes back one write of the machine. @param {string} id the id of the write's event @returns {Promise<UndoResponse>} */
 export const undoWrite = (id) => post("/api/undo", { id });
-/** The sources of a tool run at the hub's next beat. @param {string} id @returns {Promise<NowResponse>} */
-export const runNow = (id) => post("/api/now", { id });
+/** The sources of a tool run at the hub's next beat. @param {string} id @param {boolean} [all] a judge held before a big catch-up included @returns {Promise<NowResponse>} */
+export const runNow = (id, all = false) => post("/api/now", { id, ...(all ? { all: "1" } : {}) });
 /** Shows a tool's folder in the file manager. @param {string} id @param {number | string} index @returns {Promise<OpenResponse>} */
 export const openFolder = (id, index) => post("/api/open", { id, index });
 /** Checks a broken connection again, or removes it. @param {string} key @param {HealthAction} action @returns {Promise<HealthResponse>} */

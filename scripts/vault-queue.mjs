@@ -58,6 +58,23 @@ export function vaultState() {
 }
 
 /**
+ * Is an account of the vault connected on this computer? Without one there is
+ * nothing to open: the password window would ask for a password that does not
+ * exist, at every hour (2026-12-22; the evening save already asked).
+ */
+export function vaultSignedIn() {
+  if (process.env.HVBRAIN_HUB_VAULT) return true; // the test bench
+  const dir = vaultDir();
+  if (!dir) return false;
+  const r = spawnSync(process.execPath, [join(dir, "vault.mjs"), "account"], { encoding: "utf8", windowsHide: true, timeout: 60_000 });
+  try {
+    return JSON.parse(String(r.stdout ?? "")).signedIn === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The queue as it is on the disk: {} when there is none, null when the file is
  * there and cannot be read (it is then never written over).
  * @returns {Record<string, { at: string, needs?: string[], why?: string }> | null}

@@ -115,8 +115,12 @@ An empty brain is useless and gives no desire. Have the person fill theirs **thr
 From the answers, draw **one note per subject**, and **show the list of titles with their type and domain** before writing. The person corrects, then write each note:
 
 ```bash
-printf '%s' "<the body>" | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<title>" --type <type> --domains <domain> [--links <slug>,<slug>] --status trusted --source "conversation of <date>"
+cat <<'NOTE' | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<title>" --type <type> --domains <domain> [--links <slug>,<slug>] --status trusted --source "conversation of <date>"
+<the body>
+NOTE
 ```
+
+The text goes between the two `NOTE` lines as it is, with its `$`, its quotes and its backticks: between quotes, the shell would replace them.
 
 `--status trusted` here because the person has just validated the content. Link notes together (`--links`, or `[[slug]]` in the body): a brain without links is just a folder. Write first the notes the others will point to (a link to a note that does not exist yet is refused).
 

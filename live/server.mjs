@@ -2883,6 +2883,8 @@ const server = createServer(async (req, res) => {
       const own = [...bySource].filter(([, ids]) => ids.includes(id)).map(([n]) => n);
       /** @type {string[]} */
       const asked = [];
+      /** @type {{ source: string, items: number, estimate: number }[]} */
+      const waits = [];
       for (const n of own) {
         /** @type {Record<string, any>} */
         let d = {};
@@ -2890,6 +2892,14 @@ const server = createServer(async (req, res) => {
         if (!d || typeof d !== "object" || d.enabled === false) continue;
         // (Written whole: the hub reads these flags, and must never find one half written.)
         if (d.live) {
+          // A judge that waits before a big catch-up (judge.mjs, "hold"): "now"
+          // means "read them all". The page says how many and about what it
+          // costs, and asks; the click alone never decided it.
+          const hold = readJsonOnce(join(HUB, "judge", `${n}.hold`), null);
+          if (hold && query.get("all") !== "1") {
+            waits.push({ source: n, items: Number(hold.items) || 0, estimate: Number(hold.estimate) || 0 });
+            continue;
+          }
           writeFileAtomic(join(HUB, "judge", `${n}.now`), new Date().toISOString());
         } else if (d.kind === "script" || d.kind === "step") {
           const at = new Date().toISOString();
@@ -2898,7 +2908,7 @@ const server = createServer(async (req, res) => {
         asked.push(n);
       }
       /** @type {import("./contract.d.ts").NowResponse} */
-      const body = { ok: asked.length > 0, sources: asked };
+      const body = { ok: asked.length > 0, sources: asked, ...(waits.length ? { waits } : {}) };
       return sendJson(res, body);
     }
     if (p === "/api/written") return sendJson(res, writtenSince(query.get("since") ?? ""), { noStore: true });

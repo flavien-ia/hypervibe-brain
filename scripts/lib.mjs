@@ -251,6 +251,16 @@ export function writeFileAtomic(file, text) {
     }
   }
 }
+/**
+ * Writes a .vbs (Windows: what starts a program with no window). In UTF-16
+ * with its mark: wscript reads a file without one in the system's code page,
+ * and under an account whose name has an accent ("Hélène") it then
+ * looks for a folder that does not exist, starts nothing and answers that all
+ * went well (2026-12-22: the evening save and the background program never
+ * ran for those people, while their state said "on").
+ * @param {string} file @param {string} text
+ */
+export const writeHiddenStarter = (file, text) => writeFileSync(file, `${String.fromCharCode(0xfeff)}${text}`, "utf16le");
 /** @param {string} file @param {unknown} value */
 export const writeJsonAtomic = (file, value) => writeFileAtomic(file, `${JSON.stringify(value, null, 2)}\n`);
 /**
@@ -456,7 +466,9 @@ export function config() {
   return cfg;
 }
 function readConfig(file) {
-  const cfg = JSON.parse(readFileSync(file, "utf8"));
+  // (Without the mark some editors put at the head of a file, which JSON refuses.)
+  const text = readFileSync(file, "utf8");
+  const cfg = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   cfg.embeddings ??= {};
   cfg.embeddings.model ??= "text-embedding-3-small";
   cfg.embeddings.dims ??= 512;
@@ -593,15 +605,23 @@ export function requireRunner(cfg = config()) {
   process.exit(4);
 }
 
+/** What the brain's own .env holds, as { NAME: value }; {} without one. */
+export function brainEnv() {
+  const p = join(ROOT, ".env");
+  /** @type {Record<string, string>} */
+  const held = {};
+  if (!existsSync(p)) return held;
+  // (The mark some editors put at the head of a file is not part of the first name.)
+  const text = readFileSync(p, "utf8");
+  for (const line of (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).split(/\r?\n/)) {
+    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m) held[m[1]] ||= m[2].replace(/^(["'])(.*)\1$/, "$2");
+  }
+  return held;
+}
 /** Reads the brain's own .env into process.env (without overriding). */
 export function loadEnv() {
-  const p = join(ROOT, ".env");
-  if (!existsSync(p)) return;
-  for (const line of readFileSync(p, "utf8").split(/\r?\n/)) {
-    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
-    if (!m || process.env[m[1]]) continue;
-    process.env[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
-  }
+  for (const [name, value] of Object.entries(brainEnv())) if (!process.env[name]) process.env[name] = value;
 }
 
 export const today = () => {
@@ -681,7 +701,8 @@ function splitList(inner) {
     if (quote) {
       cur += ch;
       if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
+    } else if ((ch === '"' || ch === "'") && !cur.trim()) {
+      // (Only at the head of an item: the apostrophe of "l'atelier" opens nothing, and glued the rest of the list to it.)
       quote = ch;
       cur += ch;
     } else if (ch === ",") {
@@ -712,9 +733,10 @@ export function parseFrontmatter(text) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!line.trim() || line.trim().startsWith("#")) continue;
-    const m = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+    // (A property a person names in Obsidian may hold an accent or a space: it is kept as it is, and the note is not refused for it.)
+    const m = /^([\p{L}_][\p{L}\p{N}_ '’-]*?)\s*:(?:\s+(.*)|\s*)$/u.exec(line) ?? /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
     if (!m) throw new Error(`frontmatter line not understood: "${line.trim()}"`);
-    if (m[2].trim() === "") {
+    if ((m[2] ?? "").trim() === "") {
       const list = [];
       while (i + 1 < lines.length && /^\s*-\s+/.test(lines[i + 1])) list.push(unquote(lines[++i].replace(/^\s*-\s+/, "")));
       fm[m[1]] = list.length ? list : "";
@@ -1113,7 +1135,7 @@ export function writableByOthers(folder) {
 // (~/.hypervibe-brain/cache/, never in the brain: it is derived, and every
 // computer has its own dates). One note written: one file read.
 // HVBRAIN_NOTES_CACHE=off reads everything again, as before.
-const PARSE_VERSION = 1;
+const PARSE_VERSION = 2;
 const notesCacheFile = () => join(HOME, ".hypervibe-brain", "cache", `notes-${sha256(toPosix(ROOT)).slice(0, 12)}.json`);
 
 export function readVault() {

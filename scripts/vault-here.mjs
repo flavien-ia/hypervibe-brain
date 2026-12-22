@@ -13,6 +13,11 @@
 //                                         session. Only when no harness is installed: a harness's
 //                                         own hook does it otherwise. Says a line when it did;
 //                                         always exits 0, never holds a session back.
+//   node scripts/vault-here.mjs needed    {"needed": true|false, "by": ["<what takes a key there>"]}: for the
+//                                         evening save, which opens the vault's window only when something
+//                                         of this brain takes a key in the vault (2026-12-22: whoever had the
+//                                         vault for another harness was asked for its password every evening,
+//                                         for a brain that needs no key). In doubt, needed.
 
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -41,5 +46,37 @@ if (verb === "sweep") {
   process.exit(0);
 }
 
-console.error("Usage: vault-here.mjs where | sweep");
+if (verb === "needed") {
+  /** @type {string[]} */
+  const by = [];
+  try {
+    const { ROOT, config, loadEnv, isRunner } = await import("./lib.mjs");
+    const { tokenOutsideVault } = await import("./judge-token.mjs");
+    const { meaningAgreed } = await import("./embeddings.mjs");
+    const { existsSync, readFileSync, readdirSync } = await import("node:fs");
+    const cfg = config();
+    loadEnv();
+    const dir = join(ROOT, "sources");
+    if (isRunner(cfg)) for (const n of existsSync(dir) ? readdirSync(dir) : []) {
+      let d;
+      try {
+        d = JSON.parse(readFileSync(join(dir, n, "source.json"), "utf8"));
+      } catch {
+        continue; // not a source
+      }
+      if (!d || d.enabled === false || d.paused === true) continue;
+      if ([].concat(d.needs ?? []).some((k) => k !== "CLAUDE_CODE" || !tokenOutsideVault())) by.push(n);
+    }
+    if (cfg.cloud?.database && cfg.cloud.paused !== true) by.push("the cloud copy");
+    if (cfg.letter?.channel === "brevo" && !process.env.BREVO_API_KEY) by.push("the alert email");
+    if (cfg.letter?.channel === "resend" && !process.env.RESEND_API_KEY) by.push("the alert email");
+    if (meaningAgreed() && !process.env.EMBEDDINGS_API_KEY && !process.env.OPENAI_API_KEY) by.push("search by meaning");
+  } catch (e) {
+    by.push(`(${String(e?.message ?? e).slice(0, 120)})`);
+  }
+  process.stdout.write(`${JSON.stringify({ needed: by.length > 0, by })}\n`);
+  process.exit(0);
+}
+
+console.error("Usage: vault-here.mjs where | needed | sweep");
 process.exit(1);

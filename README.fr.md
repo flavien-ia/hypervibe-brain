@@ -49,6 +49,7 @@ Puis, dans une nouvelle session : **`/brain:start-brain`**. Elle guide tout le d
 | `/brain:review` | La revue de la semaine : les nouveautés, ce que les sources ont apporté, les promotions, les orphelines, des liens proposés. |
 | `/brain:status` | Où en est le brain, ce qui a besoin de vous en premier (une alerte, une lecture en arrière-plan en panne), et la prochaine étape utile. |
 | `/brain:update-brain` | Met le plugin à jour avec la dernière version publiée, et la sauvegarde du soir avec lui. |
+| `/brain:uninstall-brain` | Retire proprement le plugin de cet ordinateur : ses tâches, sa vue en direct, ses règles. Votre brain et ses copies ne sont jamais touchés. |
 | `/brain:executive` | Ce que votre IA sait faire : vos propres skills et les garde-fous (hooks) qui les encadrent, rangés dans le brain à côté de ce qu'il sait, pour qu'un autre ordinateur ou une autre IA les retrouve. Claude Code appelle toujours chaque skill par sa `/commande` ; un garde-fou est verrouillé contre les écritures de l'IA. |
 
 **Les modules**, proposés à la fin de `/brain:create`, ou ajoutés quand vous voulez :

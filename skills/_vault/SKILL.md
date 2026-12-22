@@ -11,7 +11,7 @@ user-invocable: false
 - Plain, non-technical language. You run every command; the person never types one. Never name a script; describe what you do.
 - Show progress as a short checklist.
 
-The keys the person's AI uses (the services their skills call, the keys of their brain's sources) live in an encrypted vault on this computer, never in a file in clear nor in the conversation. The brain carries the vault: the same one as the Hypervibe harnesses, which share it when they are installed. Its default is Bitwarden, free; 1Password is supported too. **The vault is a prerequisite**: /brain:start-brain sets it up in its first part, and it cannot be declined.
+The keys the person's AI uses (the services their skills call, the keys of their brain's sources) live in an encrypted vault on this computer, never in a file in clear nor in the conversation. The brain carries the vault: the same one as the Hypervibe harnesses, which share it when they are installed. Its default is Bitwarden, free; 1Password is supported too. /brain:start-brain sets it up in its first part. **It can be kept for later, not declined**: a brain without any key works, and the start comes back to it at its end. If the person would rather wait: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark vault later`, and hand back to the skill that called you.
 
 Which copy of the vault answers on this computer (the brain's, or a Hypervibe harness's when one is newer) is asked first, and every command below uses it:
 

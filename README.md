@@ -50,6 +50,7 @@ Then, in a new session: **`/brain:start-brain`**. It guides the whole start and 
 | `/brain:executive` | What your AI knows how to do: your own skills and the guards (hooks) that frame them, kept in the brain next to what it knows, so that another computer or another AI finds them. Claude Code still calls each skill by its `/name`; a guard is locked against the AI's writes. |
 | `/brain:status` | Where the brain stands, what needs you first (an alert, a background reading that is down), and the next useful step. |
 | `/brain:update-brain` | Brings the plugin to its latest published version, and the evening save with it. |
+| `/brain:uninstall-brain` | Removes the plugin cleanly from this computer: its tasks, its live view, its rules. Your brain and its copies are never touched. |
 
 **The modules**, proposed at the end of `/brain:create`, or added whenever you want:
 

@@ -57,6 +57,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { claudeProgram } from "./claude-program.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, config, domainLabel, isFrench, readJsonFile, userConfig, writeFileAtomic } from "./lib.mjs";
 import { approval, sourcePending as pendingApproval, watchedApproved } from "./trust.mjs";
 import { TOOLS } from "./tools.mjs";
@@ -606,10 +607,11 @@ export function catchUp(name, answer, n) {
  * gathering. `first` says the refusal was just written in the journal (the
  * catch-up once per hold, the cap once per judge and per local day), so the
  * hub's log says it once too. `asked` is the person's own "now": it counts as
- * "read them all" and passes the cap, as it runs a paused judge.
+ * "read them all" and passes the cap, as it runs a paused judge; `again` says
+ * that this "now" already had its pass: the cap then holds for the rest.
  * @returns {{ ok: true } | { ok: false, why: "catch-up" | "capped", first: boolean, [k: string]: unknown }}
  */
-export function mayRun(name, { asked = false } = {}) {
+export function mayRun(name, { asked = false, again = false } = {}) {
   const s = liveSources().find((x) => x.name === name);
   if (!s) return { ok: true };
   const set = judgeSettings(s.def);
@@ -619,7 +621,7 @@ export function mayRun(name, { asked = false } = {}) {
     if (askedOne(name)) return { ok: true };
     const wasHeld = Boolean(held(name));
     if (wasHeld || (set.catchUp > 0 && size > agreed(name, size) + set.catchUp)) answered(name, "now", size, 0, wasHeld);
-    return { ok: true };
+    if (!again) return { ok: true };
   }
   const hold = catchUpState(name, set, size);
   if (hold) return { ok: false, why: "catch-up", first: hold.fresh === true, items: hold.items, estimate: hold.estimate };
@@ -1183,14 +1185,13 @@ export function run(name, { sleptSince } = {}) {
   // THE MODEL (2026-11-09): the source's choice ("model": sonnet, haiku,
   // opus, set in the live view's settings), JUDGE_DEFAULTS' otherwise. Always
   // passed (2026-11-10): the judge never depends on Claude's own default.
-  // HVBRAIN_CLAUDE (the test bench) puts another program in Claude's place; a
-  // Node script is run by this Node, since no shell stands between.
-  const claude = process.env.HVBRAIN_CLAUDE || "claude";
-  const viaNode = /\.[cm]?js$/i.test(claude);
+  // Where Claude is, and how it is started without a shell: claude-program.mjs
+  // (HVBRAIN_CLAUDE, the test bench's, puts another program in its place).
+  const claude = claudeProgram();
   const r = elsewhere
     ? runJudgeOn({ id: host().id, name, home: HOME, systemFile, judgeFile: writeJudgeFile(name, rules), prompt, cwd: room(), timeoutMs: set.timeoutMin * 60_000, env: { ...judgeEnvironment(), HVBRAIN_DIR: ROOT, HVBRAIN_WHO: `ai:${name}` } })
-    : spawnSync(viaNode ? process.execPath : claude, [
-    ...(viaNode ? [claude] : []),
+    : spawnSync(claude.program, [
+    ...claude.before,
     "-p", "--model", set.model, "--max-turns", String(set.maxTurns),
     // The answer with what it cost (the tokens of the run), not the text alone.
     "--output-format", "json",

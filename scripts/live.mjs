@@ -59,7 +59,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
-import { HOME, PLUGIN_ROOT, ROOT, hasBrain, setUserConfig, userConfig } from "./lib.mjs";
+import { HOME, PLUGIN_ROOT, ROOT, hasBrain, setUserConfig, userConfig, writeHiddenStarter } from "./lib.mjs";
 import { readFolder } from "./plugin-folder.mjs";
 import { notePage } from "./accord-notice.mjs";
 
@@ -225,8 +225,7 @@ function install() {
   mkdirSync(DIR, { recursive: true });
   writeFileSync(LAUNCHER, LAUNCHER_CODE, "utf8");
   mkdirSync(dirname(STARTUP), { recursive: true });
-  // (A .vbs is written in UTF-16 with its mark: wscript reads a file without one in the system's code page, and a home folder with an accent in its name would not be found.)
-  if (OS === "windows") writeFileSync(STARTUP, `${String.fromCharCode(0xfeff)}${startupFile()}`, "utf16le");
+  if (OS === "windows") writeHiddenStarter(STARTUP, startupFile());
   else writeFileSync(STARTUP, startupFile(), "utf8");
   if (OS === "mac") mkdirSync(join(DIR, "logs"), { recursive: true });
   // The launcher starts the view from where the settings say the plugin is,

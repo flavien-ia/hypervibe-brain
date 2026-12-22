@@ -290,6 +290,12 @@ else {
     // What was committed no longer needs remembering.
     if (Object.keys(written).length) setWritten(Object.fromEntries(Object.entries(written).filter(([rel]) => !paths.includes(rel))));
     const p = process.argv.includes("--no-push") || userConfig().sync === true ? { pushed: false, reason: "the synchronisation sends it" } : pushIfAgreed();
-    console.log(`saved: ${paths.length} file(s)${waiting.length ? `, ${waiting.length} still being edited` : ""}; ${p.pushed ? "pushed" : p.reason}`);
+    console.log(`saved: ${paths.length} file(s)${waiting.length ? `, ${waiting.length} still being edited` : ""}; ${p.pushed ? "pushed" : p.failed ? `NOT sent to the online copy: ${p.reason}` : p.reason}`);
+    // A COPY THAT NO LONGER LEAVES IS SAID (2026-12-22). The refusal was one
+    // line of a log, the save ended well, and the person believed in an online
+    // copy that had stopped weeks before. The notes are saved on this computer:
+    // it is the online copy that needs them, so the evening says it (its alert
+    // reads this exit code). A network away for an evening is not a problem.
+    if (p.failed && p.failed !== "offline") process.exitCode = 1;
   }
 }

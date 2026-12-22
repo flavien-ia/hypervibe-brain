@@ -46,7 +46,7 @@ const port = await new Promise((res) => fake.stdout.once("data", (d) => res(Numb
 const env = {
   ...process.env, HVBRAIN_HOME: HOME, HVBRAIN_DIR: "", GIT_CONFIG_GLOBAL: GITCONFIG, GIT_CONFIG_NOSYSTEM: "1",
   HVBRAIN_WRANGLER: join(HERE, "faux-wrangler.mjs"), FAKE_CF_DIR: FAKE, HVBRAIN_NO_CLIPBOARD: "1",
-  EMBEDDINGS_API_KEY: "k", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1`, OPENAI_API_KEY: "",
+  HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "k", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1`, OPENAI_API_KEY: "",
 };
 const run = (script, a = [], input = "", more = {}) => {
   const r = spawnSync("node", [join(SCRIPTS, script), ...a], { env: { ...env, ...more }, input, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });

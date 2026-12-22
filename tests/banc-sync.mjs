@@ -65,7 +65,7 @@ const committedJournal = (dir, name) => git(dir, "show", `HEAD:journal/${name}-$
 
 const fake = spawn("node", [join(HERE, "faux-embeddings.mjs")], { windowsHide: true });
 const port = await new Promise((res) => fake.stdout.once("data", (d) => res(Number(String(d).trim()))));
-const EMB = { EMBEDDINGS_API_KEY: "k", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1` };
+const EMB = { HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "k", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1` };
 
 try {
   console.log(`\nBanc des deux postes, dans ${BASE}\n`);

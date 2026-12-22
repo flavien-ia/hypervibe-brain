@@ -133,12 +133,12 @@ const setBrainJson = (patch) => writeFileSync(join(BRAIN, "brain.json"), `${JSON
 
 const fake = spawn("node", [join(HERE, "..", "faux-embeddings.mjs")], { windowsHide: true });
 const port = await new Promise((res) => fake.stdout.once("data", (d) => res(Number(String(d).trim()))));
-const EMB = { EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1` };
+const EMB = { HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1` };
 const embedCalls = () => Number(run("node", ["-e", `fetch("http://127.0.0.1:${port}/count").then((r) => r.text()).then((t) => console.log(t))`]).stdout.trim());
 // An embeddings API that takes the question and never answers.
 const silent = createServer(() => {});
 await new Promise((res) => silent.listen(0, "127.0.0.1", res));
-const SLOW = { EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${silent.address().port}/v1` };
+const SLOW = { HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${silent.address().port}/v1` };
 
 try {
   console.log(`\nZone index-recherche, in ${BASE}\n`);
@@ -460,7 +460,7 @@ try {
   {
     const slow = spawn("node", [join(HERE, "..", "perf", "embedder.mjs"), "", "--delay", "12000"], { windowsHide: true });
     const slowPort = await new Promise((res) => slow.stdout.once("data", (d) => res(Number(String(d).trim()))));
-    const SLOWLY = { EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${slowPort}/v1` };
+    const SLOWLY = { HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${slowPort}/v1` };
     const slowCalls = () => JSON.parse(run("node", ["-e", `fetch("http://127.0.0.1:${slowPort}/count").then((r) => r.text()).then((t) => console.log(t))`]).stdout.trim()).calls;
     const VLOCK = `${DB}.vectors.lock`;
     const apart = () => spawn("node", [join(SCRIPTS, "build.mjs"), "--quiet"], { cwd: BASE, env: { ...env, ...SLOWLY }, windowsHide: true, stdio: "ignore" });
@@ -499,7 +499,7 @@ try {
 
       // An API that cannot be reached: the build says so and owes nothing (the evening retries).
       writeNote("sans-api", { title: "Sans API", body: "Une note écrite quand l'API ne répond pas." });
-      b = build({}, { env: { EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${DEAD_PORT}/v1` } });
+      b = build({}, { env: { HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${DEAD_PORT}/v1` } });
       check("an API that cannot be reached is a warning, the text is indexed, and nothing is owed", b?.vectors?.missing === 1 && b.warnings.some((w) => /vectors not computed/.test(w.msg)) && meta("vectors_owed") === "0" && search("Sans API", ["--words"]).length === 1 && !existsSync(VLOCK), JSON.stringify(b)?.slice(0, 400));
       b = build({}, { env: EMB });
       check("and the build that follows computes what was missing", b?.vectors?.computed === 1 && b.vectors.missing === 0, JSON.stringify(b?.vectors));

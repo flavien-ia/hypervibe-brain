@@ -32,7 +32,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { HOME, PLUGIN_ROOT, ROOT, computerName, config, isRunner, requireBrain, userConfig } from "./lib.mjs";
-import { tryGit } from "./git.mjs";
+import { remoteProblem, tryGit } from "./git.mjs";
 
 requireBrain();
 const args = process.argv.slice(2);
@@ -55,7 +55,8 @@ const writeState = (s) => {
   writeFileSync(STATE, `${JSON.stringify(s, null, 2)}\n`, "utf8");
 };
 const firstLine = (s) => String(s ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !/^hint:/.test(l))[0]?.slice(0, 200) ?? "";
-const OFFLINE = /could not resolve host|unable to access|failed to connect|timed out|network is unreachable|could not read from remote|early EOF|hung up/i;
+/** The network is away: the next pass will do. (An account refused is not: git.mjs, remoteProblem.) */
+const OFFLINE = { test: (err) => remoteProblem(err) === "offline" };
 const gitDir = () => resolve(ROOT, tryGit(["rev-parse", "--git-dir"]).out);
 
 /** What changed here, or null when git could not say it (2026-11-21: an empty list was then taken for "nothing changed here", and the overlap check passed). */

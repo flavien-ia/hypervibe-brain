@@ -36,7 +36,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { HOME, LEGACY_NAME, PLUGIN_ROOT, setUserConfig, userConfig } from "./lib.mjs";
+import { HOME, LEGACY_NAME, PLUGIN_ROOT, setUserConfig, userConfig, writeHiddenStarter } from "./lib.mjs";
 import { brainLang, osLang, t } from "./i18n.mjs";
 import { notify } from "./notify.mjs";
 
@@ -80,8 +80,9 @@ function stableNode() {
 }
 const NODE = stableNode();
 // The PATH given to the evening save on macOS and Linux: the folder of this
-// node, Homebrew (Apple Silicon and Intel), then the system.
-const UNIX_PATH = [...new Set([dirname(NODE), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(":");
+// node, the one the installer of Claude Code puts it in, Homebrew (Apple
+// Silicon and Intel), then the system.
+const UNIX_PATH = [...new Set([dirname(NODE), join(HOME, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(":");
 const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -93,10 +94,38 @@ if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
 const sh = (cmd, a, input) => {
   if (DRY) return { status: 0, out: `[dry-run] ${cmd} ${a.join(" ")}` };
   const r = spawnSync(cmd, a, { encoding: "utf8", windowsHide: true, input, timeout: 60_000 });
-  return { status: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() };
+  // (A program that is not on this computer, crontab or systemctl on some Linux, says nothing: its name is the answer.)
+  const missing = r.error ? `${cmd}: ${r.error.code === "ENOENT" ? "not found on this computer" : r.error.message}` : "";
+  return { status: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}${missing}`.trim() };
 };
 const ps = (script) => sh("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]);
+// A refusal of Windows (a policy of the computer, a scheduler turned off) ends
+// the script with an error: PowerShell went on to its last line, 'ok', and the
+// save was said armed when no task existed.
+const STOP_AT_FIRST = "$ErrorActionPreference = 'Stop'";
 const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+// WHERE THE PLUGIN IS TODAY, for the two launchers (the evening save, the
+// hub), which stand alone and carry this text. The settings' place first;
+// when it is gone (Claude Desktop puts an uploaded plugin in a new folder at
+// each upload), the newest copy under ~/.claude/plugins. (`HOME` and `cfg` are
+// the launcher's own.)
+const FIND_PLUGIN = `function findPlugin() {
+  if (cfg.pluginRoot && existsSync(join(cfg.pluginRoot, "scripts", "save.mjs"))) return cfg.pluginRoot;
+  // The newest copy of the plugin under ~/.claude/plugins.
+  const found = [];
+  const walk = (dir, depth) => {
+    if (depth > 6 || !existsSync(dir)) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (!e.isDirectory() || e.name === "node_modules" || e.name.startsWith(".git")) continue;
+      const p = join(dir, e.name);
+      if (existsSync(join(p, "scripts", "save.mjs")) && existsSync(join(p, "skills", "create"))) found.push(p);
+      else walk(p, depth + 1);
+    }
+  };
+  walk(join(HOME, ".claude", "plugins"), 0);
+  return found.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+}`;
 
 const LAUNCHER_CODE = `// Written by Hypervibe Brain (scripts/routines.mjs). The evening save of the brain:
 // rebuild the index, then commit what is at rest and push if agreed.
@@ -277,22 +306,7 @@ if (beatRunning()) {
   log(beatRunning() ? "the hub's beat is still going after 40 minutes: the save goes on" : "the hub's beat has ended");
 }
 
-function findPlugin() {
-  if (cfg.pluginRoot && existsSync(join(cfg.pluginRoot, "scripts", "save.mjs"))) return cfg.pluginRoot;
-  // The newest copy of the plugin under ~/.claude/plugins.
-  const found = [];
-  const walk = (dir, depth) => {
-    if (depth > 6 || !existsSync(dir)) return;
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if (!e.isDirectory() || e.name === "node_modules" || e.name.startsWith(".git")) continue;
-      const p = join(dir, e.name);
-      if (existsSync(join(p, "scripts", "save.mjs")) && existsSync(join(p, "skills", "create"))) found.push(p);
-      else walk(p, depth + 1);
-    }
-  };
-  walk(join(HOME, ".claude", "plugins"), 0);
-  return found.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
-}
+${FIND_PLUGIN}
 
 const root = findPlugin();
 if (!root) {
@@ -375,9 +389,18 @@ const vaultState = () => String(spawnSync(process.execPath, [join(vaultScript, "
 // What the save saw of the vault, said in its log whatever the branch: an
 // evening that skipped the question without a word (2026-11-06) could not be
 // explained afterwards.
-const vaultAtStart = runner && vaultScript ? vaultState() : null;
-log("Hypervibe vault: " + (!runner ? "not this computer's job" : !vaultScript ? "none found" : vaultAtStart + " (" + vaultScript + ")"));
-if (runner && vaultScript && vaultAtStart !== "unlocked") {
+// (Nothing of this brain takes a key there: the vault is left alone, vault-here.mjs needed.)
+const vaultNeeded = (() => {
+  if (!runner || !vaultScript) return false;
+  try {
+    return JSON.parse(spawnSync(process.execPath, [join(root, "scripts", "vault-here.mjs"), "needed", "--brain", cfg.brain], { encoding: "utf8", windowsHide: true, timeout: 60000, env: { ...process.env, HVBRAIN_HOME: HOME } }).stdout).needed !== false;
+  } catch {
+    return true; // a plugin of before, or no answer: asked for, as it was
+  }
+})();
+const vaultAtStart = vaultNeeded ? vaultState() : null;
+log("Hypervibe vault: " + (!runner ? "not this computer's job" : !vaultScript ? "none found" : !vaultNeeded ? "nothing of this brain takes a key in it, left alone" : vaultAtStart + " (" + vaultScript + ")"));
+if (vaultNeeded && vaultAtStart !== "unlocked") {
   let signedIn = false;
   try {
     signedIn = JSON.parse(spawnSync(process.execPath, [join(vaultScript, "vault.mjs"), "account"], { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout).signedIn === true;
@@ -461,7 +484,7 @@ function writeLauncher() {
   if (OS === "windows") {
     // wscript runs node without a console window: a scheduled task in a
     // visible console would flash on the screen every evening.
-    writeFileSync(VBS, `CreateObject("WScript.Shell").Run """${process.execPath}"" ""${LAUNCHER}""", 0, False\r\n`, "utf8");
+    writeHiddenStarter(VBS, `CreateObject("WScript.Shell").Run """${process.execPath}"" ""${LAUNCHER}""", 0, False\r\n`);
   }
   setUserConfig({ pluginRoot: fwd(PLUGIN_ROOT) });
 }
@@ -483,6 +506,7 @@ function arm() {
   let r;
   if (OS === "windows") {
     r = ps([
+      STOP_AT_FIRST,
       `$a = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ${psq(`"${VBS}"`)}`,
       `$t = New-ScheduledTaskTrigger -Daily -At ${psq(time)}`,
       // THE CATCH-UP. StartWhenAvailable should run an evening missed while
@@ -619,10 +643,14 @@ const HUB_UNIT = join(HOME, ".config", "systemd", "user", HUB_UNIT_NAME);
 const HUB_LAUNCHER_CODE = `// Written by Hypervibe Brain (scripts/routines.mjs). Starts the live hub of the
 // brain, with the plugin found at run time.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-const cfg = JSON.parse(readFileSync(join(${JSON.stringify(fwd(HOME))}, ".hypervibe-brain", "config.json"), "utf8"));
-const r = spawnSync(process.execPath, [join(cfg.pluginRoot, "scripts", "hub.mjs")], { stdio: "ignore", windowsHide: true, env: { ...process.env, HVBRAIN_HOME: ${JSON.stringify(fwd(HOME))} } });
+const HOME = ${JSON.stringify(fwd(HOME))};
+const cfg = JSON.parse(readFileSync(join(HOME, ".hypervibe-brain", "config.json"), "utf8"));
+${FIND_PLUGIN}
+const root = findPlugin();
+if (!root) process.exit(1);
+const r = spawnSync(process.execPath, [join(root, "scripts", "hub.mjs")], { stdio: "ignore", windowsHide: true, env: { ...process.env, HVBRAIN_HOME: ${JSON.stringify(fwd(HOME))} } });
 process.exit(r.status ?? 0);
 `;
 
@@ -655,8 +683,9 @@ function hubOn() {
   }
   let r;
   if (OS === "windows") {
-    if (!DRY) writeFileSync(HUB_VBS, `CreateObject("WScript.Shell").Run """${process.execPath}"" ""${HUB_LAUNCHER}""", 0, False\r\n`, "utf8");
+    if (!DRY) writeHiddenStarter(HUB_VBS, `CreateObject("WScript.Shell").Run """${process.execPath}"" ""${HUB_LAUNCHER}""", 0, False\r\n`);
     r = ps([
+      STOP_AT_FIRST,
       `$a = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ${psq(`"${HUB_VBS}"`)}`,
       "$t = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME",
       // No time limit: it stays up for the session. What refuses a twin is

@@ -45,7 +45,7 @@ const fake = spawn("node", [join(HERE, "..", "faux-embeddings.mjs")], { windowsH
 const port = await new Promise((res) => fake.stdout.once("data", (d) => res(Number(String(d).trim()))));
 const env = {
   ...process.env, HVBRAIN_HOME: HOME, HVBRAIN_DIR: BRAIN, OPENAI_API_KEY: "", HVBRAIN_NO_WINDOW: "1", HVBRAIN_RULES_BLOCK: "off", HVBRAIN_ACCESS: "off",
-  HVBRAIN_VAULT: "off", HVBRAIN_WHO: "", CLAUDE_CODE_OAUTH_TOKEN: "", BRAIN_LIVE_PORT: "1", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1`,
+  HVBRAIN_VAULT: "off", HVBRAIN_WHO: "", CLAUDE_CODE_OAUTH_TOKEN: "", BRAIN_LIVE_PORT: "1", HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1`,
 };
 const run = (cmd, a, o = {}) => {
   const r = spawnSync(cmd, a, { cwd: BASE, env: { ...env, ...o.env }, input: o.input ?? "", encoding: "utf8", windowsHide: true, timeout: 120_000 });

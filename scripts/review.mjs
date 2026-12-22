@@ -284,15 +284,18 @@ if (Array.isArray(sources.watch) && sources.watch.length) {
 }
 
 const promoted = [];
-if (APPLY && !errors.length && !parseErrors.length) {
+// (A note in error is not promoted; it no longer holds back the others, week after week, 2026-12-22.)
+const faulty = new Set(errors.map((e) => e.rel));
+if (APPLY) {
   for (const f of promotable) {
+    if (faulty.has(f.rel)) continue;
     const abs = join(ROOT, f.rel);
     const raw = readFileSync(abs, "utf8");
     const nl = raw.includes("\r\n") ? "\r\n" : "\n";
     // In the brain's own words: `statut: graine` in a French brain.
     const v = vocab(cfg);
     const next = raw
-      .replace(new RegExp(`^${v.keys.status}:\\s*${v.status.seed}\\s*$`, "m"), `${v.keys.status}: ${v.status.trusted}`)
+      .replace(new RegExp(`^${v.keys.status}:[ \\t]*(["']?)${v.status.seed}\\1[ \\t]*$`, "m"), `${v.keys.status}: ${v.status.trusted}`)
       .replace(new RegExp(`^${v.keys.updated}:\\s*\\S+\\s*$`, "m"), `${v.keys.updated}: ${today()}`);
     if (next !== raw) {
       writeFileSync(abs, next.replace(/\r?\n/g, nl), "utf8");

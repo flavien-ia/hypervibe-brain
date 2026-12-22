@@ -141,7 +141,7 @@ const localDay = () => {
 
 const fake = spawn("node", [join(HERE, "faux-embeddings.mjs")], { windowsHide: true });
 const port = await new Promise((res) => fake.stdout.once("data", (d) => res(Number(String(d).trim()))));
-const EMB = { EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1` };
+const EMB = { HVBRAIN_MEANING: "on", EMBEDDINGS_API_KEY: "test-key", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1` };
 const embedCalls = async () => Number(await (await fetch(`http://127.0.0.1:${port}/count`)).text());
 // The fake mail service closes an idle connection: one reset is not a failure
 // of the plugin (seen 2026-11-16, a whole run lost on ECONNRESET). Asked on a

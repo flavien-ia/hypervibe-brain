@@ -156,6 +156,8 @@ export function grantAccess({ asked = false } = {}) {
   // The platform's folder is never created: a computer where it is missing does not run this platform.
   if (!existsSync(dirname(file))) return { ok: true, applies: false, why: `${fwd(dirname(file))} is not there` };
   if (tooWide(brain)) return { ok: true, applies: false, why: `${fwd(brain)} holds the person's own folder: it is not declared as a folder of work` };
+  // (The person uninstalled: nothing is laid again until they come back, uninstall.mjs.)
+  if (userConfig().left && !asked) return { ok: true, applies: true, changed: false, left: true };
   const before = mark();
   if (before.off === true && !asked) return { ok: true, applies: true, changed: false, off: true };
   if (!asked && before.brain && same(before.brain, brain)) return { ok: true, applies: true, changed: false };

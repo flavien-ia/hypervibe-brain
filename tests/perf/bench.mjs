@@ -64,7 +64,7 @@ function envOf(base, { vectors, port }) {
     HVBRAIN_HOME: join(base, "home"), HVBRAIN_DIR: join(base, "brain"), ...(opt("scripts") ? { PERF_SCRIPTS: SCRIPTS } : {}),
     HVBRAIN_VAULT: "off", HVBRAIN_WHO: "", HVBRAIN_RULES_BLOCK: "off", HVBRAIN_ACCESS: "off", HVBRAIN_NO_WINDOW: "1", HVBRAIN_NO_OPEN: "1", HVBRAIN_CLAUDE: "no-claude-for-the-bench",
     BRAIN_LIVE_PORT: "1", OPENAI_API_KEY: "", CLAUDE_CODE_OAUTH_TOKEN: "",
-    EMBEDDINGS_API_KEY: vectors ? "bench" : "", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1`,
+    HVBRAIN_MEANING: vectors ? "on" : "", EMBEDDINGS_API_KEY: vectors ? "bench" : "", EMBEDDINGS_BASE_URL: `http://127.0.0.1:${port}/v1`,
   };
 }
 const lastJson = (text) => {

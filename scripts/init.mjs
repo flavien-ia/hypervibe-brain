@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { DEFAULT_TYPES, HOME, PLUGIN_ROOT, setUserConfig, today as localToday, userConfig, writableByOthers } from "./lib.mjs";
+import { DEFAULT_TYPES, HOME, PLUGIN_ROOT, computerName, setUserConfig, today as localToday, userConfig, writableByOthers } from "./lib.mjs";
 import { LANGS, osLang, t } from "./i18n.mjs";
 const args = process.argv.slice(2);
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
@@ -151,7 +151,9 @@ writeFileSync(join(dir, "brain.json"), `${JSON.stringify({
 }, null, 2)}\n`, "utf8");
 // A new brain is under the approvals from its first day (trust.mjs): nothing
 // in it is approved by itself, since nothing ran here before.
-setUserConfig((c) => ({ brain: dir.replace(/\\/g, "/"), trustSince: { ...(c.trustSince ?? {}), [dir.replace(/\\/g, "/")]: new Date().toISOString() } }));
+// (The computer's name is kept as it is today: a Mac changes its own with the network, and the brain took it for another computer.)
+const here = computerName();
+setUserConfig((c) => ({ computer: c.computer ?? here, brain: dir.replace(/\\/g, "/"), trustSince: { ...(c.trustSince ?? {}), [dir.replace(/\\/g, "/")]: new Date().toISOString() } }));
 
 const result = { ok: true, dir: dir.replace(/\\/g, "/"), lang, format, domains, types, git: false, commit: false, identity: null };
 // A folder other accounts of the computer may write in (2026-11-27): said at

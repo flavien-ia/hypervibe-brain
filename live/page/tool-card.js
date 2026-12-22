@@ -214,7 +214,13 @@ export function setUpToolCard() {
     button.classList.add("spinning");
     say(t("launched"));
     try {
-      const answer = await runNow(button.dataset.tool ?? "");
+      let answer = await runNow(button.dataset.tool ?? "");
+      // A big catch-up waits for the person: the number and its cost, then their yes.
+      if (answer.waits?.length) {
+        const items = answer.waits.reduce((n, w) => n + w.items, 0);
+        const millions = Math.max(1, Math.round(answer.waits.reduce((n, w) => n + w.estimate, 0) / 1e6));
+        if (await confirmDialog({ title: t("bigCatchUpTitle", items), text: t("bigCatchUpText", items, millions), yes: t("bigCatchUpYes"), no: t("cancel") })) answer = await runNow(button.dataset.tool ?? "", true);
+      }
       say(answer.ok ? t("leavesSoon") : t("nothingToRun"));
     } catch {
       say(t("failed"));

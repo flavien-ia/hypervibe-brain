@@ -512,6 +512,7 @@ const GESTURES = [
   [new RegExp(String.raw`\bexecutive\.mjs["']?${BRAIN_OPTION}\s+trust\b`, "i"), "approving a guard or a skill (executive.mjs trust)"],
   [new RegExp(String.raw`\bsources\.mjs["']?${BRAIN_OPTION}\s+trust\b`, "i"), "approving a source (sources.mjs trust)"],
   [new RegExp(String.raw`\btrust\.mjs["']?${BRAIN_OPTION}\s+(approve|guide|chat)\b`, "i"), "approving what runs on this computer (trust.mjs approve, guide, chat)"],
+  [new RegExp(String.raw`\buninstall\.mjs["']?${BRAIN_OPTION}\s+go\b`, "i"), "uninstalling the brain's plugin (uninstall.mjs go; `uninstall.mjs window` opens a terminal of theirs)"],
 ];
 /**
  * APPROVING IN THE CONVERSATION (2026-11-29, trust.mjs): `node <this plugin>/scripts/trust.mjs chat`,

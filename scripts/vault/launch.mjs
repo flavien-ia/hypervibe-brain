@@ -104,7 +104,7 @@ async function openWindow() {
     );
     return res.status || 0;
   }
-  // macOS / Linux - UNTESTED (validate on a real machine before shipping to non-Windows users).
+  // macOS: used by real people since the beta of Hypervibe Code 3.5.0 (December 2026). Linux: not walked on a real machine.
   // Open a terminal running the node command, then `touch` a sentinel so we can block here.
   const sentinel = join(tmpdir(), `hv-vault-${cmd}-${process.pid}.done`);
   try { if (existsSync(sentinel)) rmSync(sentinel); } catch {}

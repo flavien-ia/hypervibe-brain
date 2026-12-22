@@ -44,6 +44,11 @@ if (BRAIN && process.env.HVBRAIN_ACCESS !== "off") {
   import("./access.mjs").then((m) => m.grantAccess()).catch(() => {});
 }
 
+// The evening save and the background program start the plugin from the folder
+// the settings name: they follow it when the platform reads it from another
+// one (plugin-follow.mjs: an uploaded plugin changes folder at each upload).
+if (BRAIN) import("./plugin-follow.mjs").then((m) => m.followPlugin()).catch(() => {});
+
 // The computer's own journals keep ninety days (lib.mjs, purgeLocalJournals):
 // looked at once a day at most, a few seconds after the start, never in the way.
 setTimeout(() => import("./lib.mjs").then((m) => m.purgeLocalJournals()).catch(() => {}), 5000).unref();

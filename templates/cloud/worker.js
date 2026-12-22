@@ -159,11 +159,13 @@ async function search(env, rights, a0, m0, budget = { embeddings: EMBED_MAX }) {
   // A question, not a document: cut before it is searched or sent anywhere.
   const a = { ...a0, query: String(a0.query ?? "").slice(0, QUERY_MAX) };
   const limit = clamp(a.limit, 10, LIMITS.search);
+  // (Said rather than ignored: an answer that mixes everything would pass for the lessons asked for.)
+  if (a.nature) throw new Error("the cloud copy does not keep the natures of the notes: ask without `nature`");
   const meaningHere = Boolean(embeddingsOf(env));
   // The notes the brain keeps out of search unless asked (search.hidden), as on the computer.
   const hidden = a.everything ? new Set() : m0.hidden;
   const wide = hidden.size ? 10 : 3;
-  const filter = (r) => (!a.type || r.type === a.type) && (!a.domain || r.domains.includes(a.domain)) && !hidden.has(r.slug);
+  const filter = (r) => (!a.type || r.type === a.type) && (!a.domain || r.domains.includes(a.domain)) && !hidden.has(r.slug) && (a.everything || r.status !== "archived");
   // As on the computer (engine.mjs): both by default, words or meaning when asked.
   let mode = a.words ? "words" : a.meaning ? "meaning" : meaningHere ? "both" : "words";
   if (mode === "meaning" && !meaningHere) throw new Error("search by meaning is not available in this cloud copy");
@@ -325,7 +327,9 @@ async function get(env, rights, slug, voc, { full = true } = {}) {
   }
   return {
     slug: f.slug, type: f.type, title: f.title, domains: f.domains, status: say(voc, "status", f.status), visibility: say(voc, "visibility", f.visibility),
-    created: f.created, updated: f.updated, source: shut ? undefined : f.source,
+    created: f.created, updated: f.updated,
+    // (The note of somebody of the directory names them by their address: given only with the right to addresses.)
+    source: shut ? undefined : rights.addresses !== true && /^(?:contact|mailto):/i.test(String(f.source ?? "")) ? "contact" : f.source,
     ...(own ? { fields: own } : {}),
     // As on the computer (engine.mjs): cut by default, everything with full.
     ...(await (async () => {

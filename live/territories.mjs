@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { claudeProgram } from "../scripts/claude-program.mjs";
 import { builtAt, vectors, vocabulary } from "./brain.mjs";
 import { writeFileAtomic } from "./journal.mjs";
 
@@ -428,16 +429,14 @@ export const claudeAsker = (token) => (ask) =>
     } catch {
       key = null;
     }
-    const claude = process.env.HVBRAIN_CLAUDE || "claude";
-    // (The bench puts a Node script in Claude's place: run by this Node.)
-    const viaNode = /\.[cm]?js$/i.test(claude);
+    const claude = claudeProgram();
     let cwd;
     try {
       cwd = emptyRoom();
     } catch {
       return void resolve(null);
     }
-    const p = spawn(viaNode ? process.execPath : claude, [...(viaNode ? [claude] : []), ...sealedArgs()], {
+    const p = spawn(claude.program, [...claude.before, ...sealedArgs()], {
       windowsHide: true,
       cwd,
       env: { ...askerEnvironment(), HVBRAIN_WHO: "ai:territories", ...(key ? { CLAUDE_CODE_OAUTH_TOKEN: key } : {}) },

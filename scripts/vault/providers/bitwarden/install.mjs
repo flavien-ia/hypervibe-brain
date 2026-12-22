@@ -90,17 +90,22 @@ async function installWindows() {
   // A name of its own for this run, like the script beside it: two installs never share a file.
   const zip = join(tmpdir(), `_bw_cli_${process.pid}.zip`);
   const ps1 = join(tmpdir(), `_bw_install_${process.pid}.ps1`);
+  // A path may hold an apostrophe (the account "O'Brien"): doubled, as PowerShell asks inside quotes.
+  const lit = (p) => String(p).replace(/'/g, "''");
   const script = `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$bin = '${BIN_DIR}'
-$zip = '${zip}'
+$bin = '${lit(BIN_DIR)}'
+$zip = '${lit(zip)}'
 Invoke-WebRequest -Uri '${url}' -OutFile $zip
 Expand-Archive -Path $zip -DestinationPath $bin -Force
 Remove-Item $zip -Force
 $u = [Environment]::GetEnvironmentVariable('Path','User')
 if ($u -notlike "*$bin*") { [Environment]::SetEnvironmentVariable('Path', "$u;$bin", 'User') }
 `;
-  writeFileSync(ps1, script, "utf8");
+  // With the mark of UTF-8 at its head: without it, Windows PowerShell reads the file in the
+  // computer's old encoding, and an account whose name has an accent ("Hélène") gave a folder
+  // that does not exist (22/12/2026).
+  writeFileSync(ps1, `\ufeff${script}`, "utf8");
   try {
     execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${ps1}"`, {
       stdio: ["ignore", "pipe", "pipe"], windowsHide: true,

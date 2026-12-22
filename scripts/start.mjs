@@ -107,9 +107,13 @@ export const PARTS = [
 // start go on, and comes back once nothing else is left to do.
 // (The executive floor, 2026-11-23: "done" when the person brought in what
 // they wanted and leaves the rest where it is.)
-const STEP_MARKS = { sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"], instructions: ["later", "declined"], belongings: ["done", "later", "declined"], keys: ["later", "declined"] };
-// THE VAULT HAS NO MARK (2026-11-29, decision of the author): it is a prerequisite of the whole
-// Hypervibe ecosystem, set up in the first part. It cannot be declined nor kept for later.
+const STEP_MARKS = { vault: ["later"], sources: ["done", "declined"], live: ["declined"], token: ["later", "declined"], cap: ["done"], alert: ["done", "declined"], routines: ["later", "declined"], view: ["done", "declined"], executive: ["done", "later", "declined"], instructions: ["later", "declined"], belongings: ["done", "later", "declined"], keys: ["later", "declined"] };
+// THE VAULT COMES IN THE END (2026-11-29, then 2026-12-22, decisions of the author). It is part of
+// the whole Hypervibe ecosystem, set up in the first part, and cannot be declined. But a brain
+// without any key works, and an account to create was the first thing asked of someone who had
+// not seen their brain yet: it can be kept for later. The start then goes on, and comes back to
+// it by itself once nothing else is left to do. (Its mark is kept in this computer's settings,
+// beside what the vault answered: it may be said before there is a brain.)
 const BLOCK_MARKS = ["done", "later", "never"];
 // What leaves a part done: nothing in it is left to do now.
 const SETTLED = ["done", "declined", "na", "never"];
@@ -206,7 +210,8 @@ function executiveFacts() {
  * answers (a harness's, or the brain's). Asked to the vault once: the answer is kept in this
  * computer's settings, and the vault is not asked again at every reading of the state. "na" when
  * no copy of the vault is found at all (a test on a throwaway home: never on a real computer,
- * where the plugin's own copy is always there).
+ * where the plugin's own copy is always there). "later" when the person kept it for later: an
+ * account connected meanwhile, by another harness or for a key, makes it done all the same.
  */
 function vaultFact() {
   if (userConfig().vault?.signedIn) return { state: "done" };
@@ -220,7 +225,7 @@ function vaultFact() {
     signedIn = false;
   }
   if (signedIn) setUserConfig({ vault: { signedIn: true, at: new Date().toISOString() } });
-  return { state: signedIn ? "done" : "todo" };
+  return { state: signedIn ? "done" : userConfig().vault?.later ? "later" : "todo" };
 }
 
 /**
@@ -767,7 +772,9 @@ if (isMain) {
   // (Settings that are there and cannot be read stop a write with their reason, lib.mjs: said as one line of JSON, not as a stack.)
   process.on("uncaughtException", (e) => fail(String(e?.message ?? e)));
   if (a[0] === "state" || a[0] === undefined) {
-    const s = startState();
+    // (A person who had uninstalled the plugin and starts again: what its server lays by itself comes back, uninstall.mjs.)
+    const back = userConfig().left ? (await import("./uninstall.mjs")).comeBack() : null;
+    const s = { ...startState(), ...(back ? { cameBack: back } : {}) };
     out(s);
     if (!s.ok) process.exitCode = 1;
   }
@@ -778,7 +785,12 @@ if (isMain) {
   }
   else if (a[0] === "page") out(writePage({ doing: opt("--doing"), open: a.includes("--open") }));
   else if (a[0] === "pause") out(pause(opt("--note") ?? ""));
-  else if (!hasBrain()) fail(userConfigProblem() ? `the settings of this computer cannot be read (${userConfigProblem()}): repair ~/.hypervibe-brain/config.json by hand, the brain it names is untouched` : "no brain set up on this computer yet: the start begins with /brain:start-brain");
+  else if (a[0] === "mark" && a[1] === "vault" && ["later", "todo"].includes(a[2])) {
+    // (Before the brain as after it: the mark is the computer's, not a brain's.)
+    if (!userConfig().vault?.signedIn) setUserConfig({ vault: a[2] === "later" ? { later: new Date().toISOString() } : {} });
+    const now = startState();
+    out({ ok: true, marked: "vault", state: a[2], part: now.part, next: now.next });
+  } else if (!hasBrain()) fail(userConfigProblem() ? `the settings of this computer cannot be read (${userConfigProblem()}): repair ~/.hypervibe-brain/config.json by hand, the brain it names is untouched` : "no brain set up on this computer yet: the start begins with /brain:start-brain");
   else if (a[0] === "mark") {
     const [, id, state] = a;
     const step = STEPS.includes(id);

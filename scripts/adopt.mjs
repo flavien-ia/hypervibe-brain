@@ -11,7 +11,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { HOME, setUserConfig, userConfig } from "./lib.mjs";
+import { HOME, computerName, setUserConfig, userConfig } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const out = (o) => console.log(JSON.stringify(o));
@@ -37,7 +37,9 @@ const cfg = JSON.parse(readFileSync(join(dir, "brain.json"), "utf8"));
 // computer was already running (the same folder, named again) keeps what was
 // approved by the rule of before.
 const known = current && resolve(current) === resolve(dir);
-setUserConfig((c) => ({ brain: dir, ...(known || Object.keys(c.trustSince ?? {}).some((k) => resolve(k) === resolve(dir)) ? {} : { trustSince: { ...(c.trustSince ?? {}), [dir]: new Date().toISOString() } }) }));
+// (The computer's name is kept as it is today: a Mac changes its own with the network, and the brain took it for another computer.)
+const here = computerName();
+setUserConfig((c) => ({ computer: c.computer ?? here, brain: dir, ...(known || Object.keys(c.trustSince ?? {}).some((k) => resolve(k) === resolve(dir)) ? {} : { trustSince: { ...(c.trustSince ?? {}), [dir]: new Date().toISOString() } }) }));
 // The brain's folder is declared to the AI platform as a folder the AI works
 // in (access.mjs); the folder of a brain this one replaces is taken away.
 let access = null;

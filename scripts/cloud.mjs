@@ -64,6 +64,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { meaningAgreed } from "./embeddings.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, config, hypervibeVault, loadEnv, requireBrain, requireRunner, slugify } from "./lib.mjs";
 import { buildIndex, openDb } from "./build.mjs";
 import { readWeights } from "./weights.mjs";
@@ -375,6 +376,15 @@ if (command === "setup") {
     tokens: readTokens().map(({ hash, ...x }) => x),
     lastSync: cloud.lastSync ?? null,
   });
+} else if (command === "private") {
+  // THE TEXT OF THE PRIVATE NOTES, the person's choice, which can be taken
+  // back (2026-12-22: `setup --include-private` could only say yes). Off, the
+  // next sync removes from the copy the texts, the sources, the fields and the
+  // vectors it held (each private note's print changes).
+  if (!cloud.database) fail("no cloud copy yet: cloud.mjs setup first");
+  if (sub === "on" || sub === "off") Object.assign(cloud, writeCloud({ includePrivate: sub === "on" }));
+  else if (sub) fail("private on | off (or nothing, to see what is chosen)");
+  out({ ok: true, includePrivate: cloud.includePrivate === true, ...(sub ? { next: "cloud.mjs sync" } : {}) });
 } else if (command === "skills") {
   // THE PERSON'S CHOICE (2026-11-27), closed by default. Without on or off:
   // what is chosen, and what a sync would send, hold back or keep here.
@@ -675,7 +685,7 @@ DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM p
 } else if (command === "verify") {
   await verify();
 } else {
-  console.log("usage: cloud.mjs setup | skills | sync | empty | resume | deploy | state | token | verify (see the top of scripts/cloud.mjs)");
+  console.log("usage: cloud.mjs setup | private | skills | sync | empty | resume | deploy | state | token | verify (see the top of scripts/cloud.mjs)");
   process.exitCode = 2;
 }
 
@@ -691,6 +701,8 @@ DELETE FROM note; DELETE FROM note_more; DELETE FROM private_note; DELETE FROM p
  */
 function embeddingsForCloud() {
   loadEnv();
+  // (Not a key found on the computer for something else: embeddings.mjs, meaningAgreed.)
+  if (!meaningAgreed()) return { key: null };
   const own = process.env.EMBEDDINGS_API_KEY || "";
   const openai = process.env.OPENAI_API_KEY || "";
   const base = String(process.env.EMBEDDINGS_BASE_URL || "").trim().replace(/\/+$/, "");

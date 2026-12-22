@@ -76,7 +76,7 @@ import { watchAccord } from "./accord-notice.mjs";
 import { duePiles, liveSources, mayRun, nowAsked, nowFile, run as judge, waiting as pileSize } from "./judge.mjs";
 import { tokenOutsideVault } from "./judge-token.mjs";
 import { judgeErrorClass } from "./judge-errors.mjs";
-import { dequeue, enqueue, readQueue, vaultDir, vaultState } from "./vault-queue.mjs";
+import { dequeue, enqueue, readQueue, vaultDir, vaultSignedIn, vaultState } from "./vault-queue.mjs";
 
 export { vaultState };
 
@@ -246,6 +246,12 @@ function askVault() {
   const dir = vaultDir();
   if (process.env.HVBRAIN_HUB_VAULT || !dir) return false;
   if (window || Date.now() - refusedAt < ASK_AGAIN_MS) return false;
+  // (No account of the vault on this computer: there is no password to ask for. Looked at again in an hour.)
+  if (!vaultSignedIn()) {
+    refusedAt = Date.now();
+    log("a key is waited for, and no account of the vault is connected on this computer: no window (/brain:_vault sets it up)");
+    return false;
+  }
   // The vault's launcher opens one window at a time: if a session already
   // opened one, this call waits for it instead of opening a second.
   // The window says who asks for it (the vault's module, 1.2.5): a window that opens while no
@@ -666,7 +672,9 @@ function work({ sleptSince } = {}) {
   // items the person has not agreed to) or at its cap for the day
   // ("dailyTokens") is not run, and its pile keeps gathering. A pass in
   // progress is never interrupted, so the cap can be passed by one pass. The
-  // person's own "now" passes both, as it runs a paused judge. Before the
+  // person's own "now" passes both, as it runs a paused judge, but for ONE
+  // pass where the cap is concerned (2026-12-22: it emptied the whole pile, a
+  // click on "Refresh" could use a day's plan several times over). Before the
   // vault: a judge that will not run must not open its window.
   const gated = [];
   let piles = yielded ? [] : ready();
@@ -676,7 +684,7 @@ function work({ sleptSince } = {}) {
         yielded = true;
         break;
       }
-      const gate = mayRun(name, { asked: asked.has(name) });
+      const gate = mayRun(name, { asked: asked.has(name), again: judged.has(name) });
       if (!gate.ok) {
         stopped.add(name);
         gated.push({ name, why: gate.why });
