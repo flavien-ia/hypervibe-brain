@@ -107,12 +107,19 @@ export function tokenShape(token) {
   return { shape: /^sk-ant-oat\d+-[A-Za-z0-9_-]+$/.test(s) ? "oauth" : "unusual" };
 }
 
-/** The Hypervibe vault of this computer: its script and whether it is open; null without one. */
+/**
+ * The Hypervibe vault of this computer: its script, whether it is open, and
+ * whether its tool answered; null without one. On a busy computer the vault's
+ * module may take a minute and a half to say that its tool does not answer
+ * ("unresponsive", 1.3.0): cut before, it was taken for a closed vault, and
+ * the person asked to open one that may be open.
+ */
 function vault() {
   const script = hypervibeVaultScripts()[0];
   if (!script) return null;
-  const r = spawnSync(process.execPath, [script, "status"], { encoding: "utf8", windowsHide: true, timeout: 60_000 });
-  return { script, open: String(r.stdout ?? "").trim() === "unlocked" };
+  const r = spawnSync(process.execPath, [script, "status"], { encoding: "utf8", windowsHide: true, timeout: 120_000 });
+  const said = String(r.stdout ?? "").trim();
+  return { script, open: said === "unlocked", silent: said === "unresponsive" || /** @type {any} */ (r.error)?.code === "ETIMEDOUT" };
 }
 
 /** Where a token is found, without its value. */
@@ -129,7 +136,7 @@ export function tokenState() {
   return {
     ok: true,
     found,
-    places: { env, vault: !v ? "none" : !v.open ? "locked" : inVault ? "has" : "empty", file: Boolean(file) },
+    places: { env, vault: !v ? "none" : v.silent ? "unresponsive" : !v.open ? "locked" : inVault ? "has" : "empty", file: Boolean(file) },
     ...(file ? { fileSince: file.at } : {}),
     ...(found ? { shape: tokenShape(used).shape } : {}),
   };
@@ -209,6 +216,7 @@ export function keepOutside() {
   if (fileRecord()) return { ok: true, from: "file", to: "file" };
   const v = vault();
   if (!v) return { ok: false, why: "no-vault", error: "no Hypervibe vault on this computer, and no token in the plugin's file: the person gives one with `node scripts/judge-token.mjs set`, in their own terminal" };
+  if (v.silent) return { ok: false, why: "vault-unresponsive", error: "the Hypervibe vault did not answer in time (a busy computer): it is not known to be closed, run this again in a few minutes" };
   if (!v.open) return { ok: false, why: "vault-locked", error: "the Hypervibe vault is locked: have it opened once, then run this again" };
   const token = String(hypervibeVault(...ITEM) ?? "").trim();
   if (!token) return { ok: false, why: "not-in-vault", error: `the Hypervibe vault holds no token for the judges (item ${ITEM[0]}, field ${ITEM[1]}): the person gives one with \`node scripts/judge-token.mjs set\`, in their own terminal` };

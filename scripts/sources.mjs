@@ -701,7 +701,7 @@ if (command === "list") {
   const { tokenState } = await import("./judge-token.mjs");
   const places = tokenState();
   const token = Boolean(places.found);
-  if (!token) remains.push(`the judge needs a lasting token for Claude, and none is found on this computer${places.places.vault === "locked" ? " (its Hypervibe vault is locked: it may be in there)" : ""}: the person creates it with \`claude setup-token\` and gives it to \`judge-token.mjs set\` in their own terminal (\`judge-token.mjs window\` opens one for them), never in the conversation; until then the judge fails, says so, and its pile waits`);
+  if (!token) remains.push(`the judge needs a lasting token for Claude, and none is found on this computer${places.places.vault === "locked" ? " (its Hypervibe vault is locked: it may be in there)" : places.places.vault === "unresponsive" ? " (its Hypervibe vault did not answer: it may be in there, look again in a few minutes)" : ""}: the person creates it with \`claude setup-token\` and gives it to \`judge-token.mjs set\` in their own terminal (\`judge-token.mjs window\` opens one for them), never in the conversation; until then the judge fails, says so, and its pile waits`);
   if (folders && !folders.length) remains.push("no folder is watched yet (components.mjs watch add <folder>): the judge has nothing to read until one is");
   if (!isRunner(cfg)) remains.push(`this computer is not the one that runs this brain's sources (${cfg.runner}): on that one, approve the step (sources.mjs trust ${watch})`);
   out({ ok: true, installed: pair, lang, trusted: watch, hub, token, ...(from ? { from } : {}), ...(folders ? { folders } : {}), remains });

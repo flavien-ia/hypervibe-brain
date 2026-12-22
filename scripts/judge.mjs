@@ -1162,7 +1162,9 @@ export function run(name, { sleptSince } = {}) {
     // without its token, and the run was counted as failed for "no token": the
     // person was told to create a key they already had. The judge waits for
     // the vault, as any source that needs a key does: no failure, no alert.
-    if (tokenState().places.vault === "locked") {
+    // The same when the vault's tool does not answer (2026-12-22).
+    const at = tokenState().places.vault;
+    if (at === "locked" || at === "unresponsive") {
       // The person's "now" is not spent by a run that did not happen: put
       // back, it is read once the vault is open (2026-11-21).
       if (askedNow !== null) {
@@ -1172,7 +1174,7 @@ export function run(name, { sleptSince } = {}) {
           // the judge then runs by its own rules, as without a "now"
         }
       }
-      return { name, ok: false, judged: 0, vaultLocked: true, error: "the vault that holds Claude's token is locked: the judge waits for it to be opened" };
+      return { name, ok: false, judged: 0, vaultLocked: true, ...(at === "unresponsive" ? { unresponsive: true } : {}), error: at === "unresponsive" ? "the vault that holds Claude's token does not answer for now: the judge waits" : "the vault that holds Claude's token is locked: the judge waits for it to be opened" };
     }
     return failed(
       name,

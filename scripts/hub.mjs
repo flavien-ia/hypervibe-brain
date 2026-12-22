@@ -714,11 +714,11 @@ function work({ sleptSince } = {}) {
       // The vault locked itself since this beat asked: the judge waits with
       // the sources that need a key, and the vault's window is asked for.
       if (j.vaultLocked) {
-        vault = "locked";
-        vaultSeen = { state: "locked", at: Date.now() };
+        vault = j.unresponsive ? "unresponsive" : "locked";
+        vaultSeen = { state: vault, at: Date.now() };
         if (!waiting.includes(name)) waiting.push(name);
         stopped.add(name);
-        log(`${name}: waits for the vault, which locked itself`);
+        log(`${name}: waits for the vault, ${j.unresponsive ? "which does not answer for now" : "which locked itself"}`);
         continue;
       }
       log(`${name}: ${j.ok ? `judged ${j.judged}` : `error ${String(j.error ?? "").slice(0, 200)}`}${j.report ? `, ${j.report}` : ""}`);

@@ -294,7 +294,7 @@ try {
       "export function putItem() { throw new Error(\"nothing is written in this vault\"); }",
       'if (String(process.argv[1] ?? "").replaceAll("\\\\", "/").endsWith("/scripts/vault/vault.mjs")) {',
       "  const [cmd, item, field] = process.argv.slice(2);",
-      '  if (cmd === "status") console.log(locked() ? "locked" : "unlocked");',
+      '  if (cmd === "status") console.log(existsSync(join(DIR, "silent")) ? "unresponsive" : locked() ? "locked" : "unlocked");',
       '  else if (cmd === "get") { if (locked()) process.exit(2); const v = read()[item]?.[field]; if (!v) process.exit(4); console.log(v); }',
       "  else process.exit(1);",
       "}",
@@ -322,6 +322,12 @@ try {
     lockVault(true);
     r = tok(["keep-outside"], { env: withVault });
     check("keep-outside with the vault locked says why, and copies nothing", !r.ok && json(r.out).why === "vault-locked" && !existsSync(tokenFile), r.out);
+    // (Its tool does not answer: the vault is not said to be closed.)
+    writeFileSync(join(vaultDir, "silent"), "", "utf8");
+    r = tok(["state"], { env: withVault });
+    const kept = tok(["keep-outside"], { env: withVault });
+    check("a vault whose tool does not answer is not called locked, and nothing is copied", json(r.out).places.vault === "unresponsive" && json(r.out).found === null && !kept.ok && json(kept.out).why === "vault-unresponsive" && !existsSync(tokenFile), r.out + kept.out);
+    rmSync(join(vaultDir, "silent"), { force: true });
     r = tok(["keep-outside"]);
     check("and without any vault, says that too", !r.ok && json(r.out).why === "no-vault", r.out);
     lockVault(false);

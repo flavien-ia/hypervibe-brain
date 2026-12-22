@@ -28,6 +28,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/judge-token.mjs" keep-outside
 ```
 
   The token is copied from the vault into the plugin's file; nothing is printed but where it went (`ok: true`, `from: "vault"`, `to: "file"`). `ok: false` says why: `vault-locked` (have the vault opened once, then run it again), `not-in-vault` or `no-vault` (there is none to copy: go on below and create one). Look at the state again: `places.file` must be true. The copy left in the vault is theirs to keep or to remove there.
+- **`places.vault` is `unresponsive`** and nothing else is found: their vault's tool did not answer in time, which says nothing of whether it is open. Ask for no password: look again in a few minutes.
 - **`places.vault` is `locked`** and nothing else is found: they have a Hypervibe vault, it is closed, and the token may well be in it. Have it opened once (with Hypervibe, its unlock window), look again, and if it is there, recopy it outside as above: from then on the vault can close without stopping anything. Do not create a second token for nothing.
 - **Nothing is found**: go on below.
 

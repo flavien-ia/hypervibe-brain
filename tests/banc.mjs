@@ -1969,16 +1969,16 @@ try {
       check("the journal says it once per judge and per day, with what was spent and the cap; the pile keeps gathering", passes().length === 3 && ran(h, "juge").length === 0 && pile("juge").length === 3 && capped.length === 1 && capped[0].spent === 300000 && capped[0].cap === 250000 && (hubLog().match(/juge: at its cap for today/g) ?? []).length === 1, `${JSON.stringify(h)} ${JSON.stringify(capped)}`);
       writeFileSync(join(hb, "judge", "juge.now"), new Date().toISOString(), "utf8");
       h = beat(spending);
-      check("the person's own \"now\" still runs a capped judge, once", sizes() === "2,2,2,2,1" && pile("juge").length === 0 && !h.gated, `${JSON.stringify(h)} ${sizes()}`);
+      check("the person's own \"now\" still runs a capped judge, for one reading: the cap holds for the rest of the pile (2026-12-22)", sizes() === "2,2,2,2" && pile("juge").length === 1 && same(h.gated, gatedBy("capped")), `${JSON.stringify(h)} ${sizes()}`);
       toJudge("juge", ["c:10"]);
       h = beat(spending);
-      check("and it stands still again at the next beat, without a second signal", passes().length === 5 && pile("juge").length === 1 && same(h.gated, gatedBy("capped")) && signals("capped").length === 1, JSON.stringify(h));
+      check("and it stands still again at the next beat, without a second signal", passes().length === 4 && pile("juge").length === 2 && same(h.gated, gatedBy("capped")) && signals("capped").length === 1, JSON.stringify(h));
       // The next day, without waiting for it: in the journal, the judge's runs
       // and its signal are now a day old.
       writeFileSync(join(hb, "events.jsonl"), `${events().map((e) => JSON.stringify(e.who === "source:juge" && (e.act === "run" || e.what === "capped") ? { ...e, at: new Date(Date.parse(e.at) - 86400_000).toISOString() } : e)).join("\n")}\n`, "utf8");
       h = beat(spending);
       now = judgeState();
-      check("the next local day it runs again by itself: only the runs of the day count", passes().length === 6 && pile("juge").length === 0 && !h.gated && now.spentToday === 100000 && !now.capped, `${JSON.stringify(h)} ${JSON.stringify(now)}`);
+      check("the next local day it runs again by itself: only the runs of the day count", passes().length === 5 && pile("juge").length === 0 && !h.gated && now.spentToday === 100000 && !now.capped, `${JSON.stringify(h)} ${JSON.stringify(now)}`);
 
       // THE CATCH-UP. More than "catchUp" items at once: the judge waits for the person.
       node("sources.mjs", ["set", "juge", "dailyTokens", "0"]);
