@@ -773,7 +773,7 @@ if (isMain) {
   process.on("uncaughtException", (e) => fail(String(e?.message ?? e)));
   if (a[0] === "state" || a[0] === undefined) {
     // (A person who had uninstalled the plugin and starts again: what its server lays by itself comes back, uninstall.mjs.)
-    const back = userConfig().left ? (await import("./uninstall.mjs")).comeBack() : null;
+    const back = userConfig().left || existsSync(join(HOME, ".hypervibe-brain", "given-back.json")) ? (await import("./uninstall.mjs")).comeBack() : null;
     const s = { ...startState(), ...(back ? { cameBack: back } : {}) };
     out(s);
     if (!s.ok) process.exitCode = 1;

@@ -42,8 +42,17 @@
 // of accounts. A refusal of either reading stands. The bench goes on as
 // before: nothing it does touches the person's own folders, so the second
 // reading has nothing to refuse it.
+//
+// NO BRAIN, NO LOCK (2026-12-22, the person's decision). Before a brain exists
+// on this computer there is nothing here to guard, and the plugin just
+// installed refused ordinary commands of a person who had not started yet.
+// Told from the settings alone, before anything else is loaded: a plugin
+// without a brain costs one short start of Node. Settings that are there and
+// cannot be read are not "no brain": the locks stand.
 import { spawnSync } from "node:child_process";
-import { userInfo } from "node:os";
+import { readFileSync } from "node:fs";
+import { homedir, userInfo } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The variables that say where the locks look, and which platform they guard. */
@@ -65,6 +74,26 @@ if (AS_THE_COMPUTER) {
   }
 }
 
+/** Whether this reading has no brain to guard. */
+function noBrainHere() {
+  if (process.env.HVBRAIN_DIR) return false;
+  let raw = "";
+  try {
+    raw = readFileSync(join(process.env.HVBRAIN_HOME || homedir(), ".hypervibe-brain", "config.json"), "utf8");
+  } catch (e) {
+    return /** @type {any} */ (e)?.code === "ENOENT";
+  }
+  try {
+    const o = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
+    return Boolean(o) && typeof o === "object" && !Array.isArray(o) && !o.brain && o.memory?.lock !== true;
+  } catch {
+    return false;
+  }
+}
+// (With a variable that says where to look, the computer's own reading is still to be made: below.)
+const nothingToGuard = noBrainHere();
+if (!moved && nothingToGuard) process.exit(0);
+
 let out = "";
 /** @type {any} */
 let asked = null;
@@ -73,13 +102,14 @@ try {
   const { memoryRefusal } = await import("./hook-memory.mjs");
   const { instructionsRefusal } = await import("./hook-instructions.mjs");
   const { wiringRefusal } = await import("./hook-wiring.mjs");
-  const { chatApproval, deny, gestureRefusal, keyRefusal, readInput, readSettings, readsOnly, settingsRefusal } = await import("./lock-paths.mjs");
+  const { askPerson, chatApproval, deny, gestureRefusal, keyRefusal, readInput, readSettings, readsOnly, settingsRefusal } = await import("./lock-paths.mjs");
   try {
     const settings = readSettings();
     const brain = lockedBrain(settings);
     const input = readInput();
     asked = input;
     if (!input) out = deny("Refused: the brain plugin's lock could not read what this tool is about to do, so it let nothing through (it guards the person's memory folders, the guards of their brain and the plugin's settings). Try again; if it goes on, tell the person.");
+    else if (nothingToGuard) out = ""; // (the computer's own reading decides, below)
     // APPROVING IN THE CONVERSATION (2026-11-29): the one gesture of the person
     // the AI may start, because the lock answers it with the platform's own
     // confirmation, which only the person answers (trust.mjs, chatAsk).
@@ -92,8 +122,20 @@ try {
     } else {
       // (A tool that only reads meets the lock of the keys alone: reading stays free everywhere else.
       // Since 2026-12-14 every tool of another server comes here: lock-paths.mjs, readsOnly, says which only read.)
-      const reason = readsOnly(input) ? keyRefusal(input) :gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain, settings) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
-      if (reason) out = deny(reason);
+      const reason = readsOnly(input) ? keyRefusal(input) : gestureRefusal(input) ?? keyRefusal(input) ?? settingsRefusal(input) ?? memoryRefusal(input, settings) ?? executiveRefusal(input, brain, settings) ?? wiringRefusal(input) ?? instructionsRefusal(input, settings);
+      if (typeof reason === "string") out = deny(reason);
+      else if (reason) {
+        const { hostId } = await import("./hosts.mjs");
+        const { brainLang, osLang } = await import("./i18n.mjs");
+        const speaks = () => {
+          try {
+            return settings.brain ? brainLang(String(settings.brain)) : osLang();
+          } catch {
+            return osLang();
+          }
+        };
+        out = askPerson(input, reason, { french: speaks() === "fr", host: hostId() });
+      }
     }
   } catch (e) {
     out = deny(`Refused: the brain plugin's lock failed while it looked at this action (${String(e?.message ?? e).slice(0, 160)}), so it let nothing through. Try again; if it goes on, tell the person.`);

@@ -33,6 +33,8 @@ const STRINGS = {
     askedByProgram: "Asked by: a program started from the folder {dir}",
 
     vaultLocked: "Vault locked or session expired. Unlock it first.",
+    // The vault's tool did not answer in time: the vault is not closed, unlocking again would not help.
+    vaultUnresponsive: "The vault is not closed: its tool did not answer in time (the computer may be too busy). Try again in a moment; there is no need to unlock it again.",
     // The vault's server did not answer (offline.mjs): nothing is asked, no try is counted.
     offline: "No internet connection: the vault needs one to open. Connect again, then start over.",
     offlineSave: "No internet connection: the vault needs one to save a key. Connect again, then start over.",
@@ -44,7 +46,8 @@ const STRINGS = {
     badFieldType: "Unknown field type: {type}",
     storingItem: "\nStoring '{name}' in folder '{folder}'{service}\n",
     serviceSuffix: " (service: {service})",
-    hiddenPrompt: "{name} (hidden): ",
+    // A hidden entry says how it ends: with nothing readable on screen, nothing else tells that Enter is awaited.
+    hiddenPrompt: "{name} (hidden: paste or type the value, one star shows per character, then press Enter): ",
     plainPrompt: "{name}: ",
     optionalPrompt: "{name} (optional, press Enter to skip): ",
     emptyValue: "No value entered for '{name}'.",
@@ -70,7 +73,7 @@ const STRINGS = {
     badStageFile: "A file of its own must be named .env.<name>, in the project: {file}",
     // A password the person CHOOSES (type "password"): typed twice, hidden, never shown.
     passwordRules: "You choose this password yourself: at least {min} characters. You type it twice, hidden both times: the second time catches a typo.\nKeep it in your password manager: it is written nowhere else, and Claude never sees it.",
-    passwordAgain: "Once more, to be sure (hidden): ",
+    passwordAgain: "Once more, to be sure (hidden, then press Enter): ",
     passwordTooShort: "Too short: at least {min} characters. Try again.\n",
     passwordMismatch: "The two entries are not the same. Try again.\n",
     passwordGiveUp: "Three tries without two matching entries: nothing was changed. Go back to Claude and ask for this window again.",
@@ -96,6 +99,7 @@ const STRINGS = {
     pressEnter: "\nAppuie sur Entree pour fermer...",
 
     vaultLocked: "Coffre verrouille ou session expiree. Deverrouille-le d'abord.",
+    vaultUnresponsive: "Le coffre n'est pas ferme : son outil n'a pas repondu a temps (l'ordinateur est peut-etre trop charge). Reessaie dans un moment, inutile de le rouvrir.",
     offline: "Pas de connexion internet : il en faut une pour ouvrir le coffre. Reconnecte-toi, puis relance.",
     offlineSave: "Pas de connexion internet : il en faut une pour enregistrer une cle dans le coffre. Reconnecte-toi, puis relance.",
     itemName: "Nom de l'element (ex : MON_SERVICE) : ",
@@ -106,7 +110,7 @@ const STRINGS = {
     badFieldType: "Type de champ inconnu : {type}",
     storingItem: "\nEnregistrement de '{name}' dans le dossier '{folder}'{service}\n",
     serviceSuffix: " (service : {service})",
-    hiddenPrompt: "{name} (masque) : ",
+    hiddenPrompt: "{name} (masque : colle ou tape la valeur, une etoile s'affiche par caractere, puis appuie sur Entree) : ",
     plainPrompt: "{name} : ",
     optionalPrompt: "{name} (facultatif, touche Entree pour passer) : ",
     emptyValue: "Aucune valeur saisie pour '{name}'.",
@@ -131,7 +135,7 @@ const STRINGS = {
     collectSavedFile: "\nC'est fait. Ces valeurs sont gardees a part dans {file}, dans le projet (ni dans le .env, ni en ligne pour l'instant) : {names}.",
     badStageFile: "Un fichier a part doit s'appeler .env.<nom>, dans le projet : {file}",
     passwordRules: "Ce mot de passe, c'est toi qui le choisis : au moins {min} caracteres. Tu le tapes deux fois, masque les deux fois : la seconde rattrape une faute de frappe.\nRange-le dans ton gestionnaire de mots de passe : il n'est ecrit nulle part ailleurs, et Claude ne le voit jamais.",
-    passwordAgain: "Encore une fois, pour etre sur (masque) : ",
+    passwordAgain: "Encore une fois, pour etre sur (masque, puis appuie sur Entree) : ",
     passwordTooShort: "Trop court : au moins {min} caracteres. Recommence.\n",
     passwordMismatch: "Les deux saisies ne sont pas les memes. Recommence.\n",
     passwordGiveUp: "Trois essais sans deux saisies identiques : rien n'a ete change. Reviens dans Claude et redemande cette fenetre.",

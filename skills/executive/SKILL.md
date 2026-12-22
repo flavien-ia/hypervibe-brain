@@ -61,11 +61,13 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" switch harness <plugin@ma
 Say when it takes effect: **at their next session of Claude Code**, or at once in this one if they type `/reload-plugins`. The plugin stays installed.
 
 - **A harness that protects** (the answer is refused with `confirm: true` and lists `protects`): it runs hooks before an action, so switching it off takes a protection away. Do not go on by yourself. Ask them one clear question that names what will no longer be checked (what each hook says it does, in their words), for instance "Switching X off also stops the check it makes before each command you let me run. Switch it off anyway?". Only on a clear yes, run the same command with `--confirmed`. Anything else than a yes: leave it on.
-- **The brain's own plugin** (`own: true`) is never switched off from here: it carries the locks that keep you out of their guards and their memory. Say so; if they really want to stop it, they do it themselves in Claude Code (`/plugin`).
+- **The brain's own plugin** (`own: true`) is never switched off from here: it carries the locks of their keys, their approvals and their memory. Say so; if they really want to stop it, they do it in Claude Code (`/plugin`), or `/brain:uninstall-brain` takes it away cleanly.
 
 **One skill of a plugin** cannot be switched off alone: Claude Code offers no setting for it, and nothing here pretends to. The command refuses and names its harness. Say it plainly, and offer the whole harness if that is what they want.
 
-**A guard is never switched off by you**, and no command does it: a guard frames what you do. If they want one paused or removed, they do it by hand (its file in the brain's executive floor, or its line in Claude Code's settings). Never edit Claude Code's settings to unwire one, even when asked to "just disable it for a minute": say why, and give them the place.
+**A guard is never switched off behind their back.** No command does it: a guard frames what you do. If they ask for one to be paused or removed, say in one sentence what it will no longer stop, then do it: its line taken out of Claude Code's own settings, with the Edit tool. The platform asks them before it happens, and only they answer. Never propose it yourself to get past a refusal.
+
+**They can ask you to write or change a guard.** Write it in the brain (`executive/guards/<name>.mjs`, and how it is wired in `executive/guards.json`), try it on a few harmless cases, then have them approve it (see "What waits for their approval"): until they do, it does not run, and the version they approved goes on running.
 
 Never edit `executive/switches.json` by hand: the command writes it, and does what goes with it.
 
@@ -89,7 +91,7 @@ Run it alone on its line, nothing chained to it: the platform shows them what wa
 
 **A skill made since comes in by itself.** Once the floor exists, a skill you (or they) make in Claude Code's skills folder is moved into their brain at the next save and linked back, as soon as it has rested five minutes: nothing to do, and nothing to ask. So make a new skill where Claude Code looks for it, as usual. What the save leaves alone, and what this part is still for: a folder without a `SKILL.md` (a folder other skills use: `--shared`, a judgement), a skill whose name the brain holds already (the save says so: choose with them which one stays), and the hooks.
 
-Offer to bring in the skills and the hooks that are left, the person choosing (all of them, some, none). Say what it changes: the skill moves into their brain (a copy is kept first), Claude Code finds it as before, and from now on an improvement of the skill is an improvement in their brain. For a guard: it moves too, the settings run it from the brain, and **their AI can no longer change it**; they change it by hand, and approve it again after each change (see "What waits for their approval"). That is the point of a guard. Bringing one in from this computer is its approval here.
+Offer to bring in the skills and the hooks that are left, the person choosing (all of them, some, none). Say what it changes: the skill moves into their brain (a copy is kept first), Claude Code finds it as before, and from now on an improvement of the skill is an improvement in their brain. For a guard: it moves too, the settings run it from the brain, and **no change of it runs before they approve it** (see "What waits for their approval"): you may improve it when they ask, never change what it does without them. That is the point of a guard. Bringing one in from this computer is its approval here.
 
 For each skill agreed:
 
@@ -107,7 +109,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" adopt-guard <file> [--wit
 
 **Check that a guard answers the same before and after**: before moving it, run it on two or three harmless cases (a command it lets through, one it refuses), the same cases after, from the brain. Never a case that sends, buys or opens a window. A different answer: say it, and give the guard back from its copy (the result names the copy).
 
-A file the settings run but that is not a guard (a sound at the end of an answer): it can come in the same way, if the person wants; it will be locked too.
+A file the settings run but that is not a guard (a sound at the end of an answer): it can come in the same way, if the person wants; a change of it waits for their approval too.
 
 **Their scripts** (`candidates` carries `scripts`): the programs their skills and routines call. Brought in whole, in one go:
 

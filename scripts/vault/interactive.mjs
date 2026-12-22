@@ -161,7 +161,9 @@ function frontAndTitle() {
 
 /** `add`: the values are typed here, the vault module writes them. */
 async function doAdd(vault, io) {
-  if (vault.sessionStatus() !== "unlocked") throw new Error(t("vaultLocked"));
+  const state = vault.sessionStatus();
+  if (state === "unresponsive") throw new Error(t("vaultUnresponsive"));
+  if (state !== "unlocked") throw new Error(t("vaultLocked"));
   // A vault whose tool writes through its server says, before anything is typed, when that server
   // does not answer (an error marked offline: exit code 8, scripts/vault/offline.mjs).
   if (typeof vault.checkOnline === "function") await vault.checkOnline(io);

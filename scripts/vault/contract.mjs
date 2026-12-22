@@ -78,11 +78,17 @@ export const DEFAULT_FIELD = "value";
 export const DEFAULT_FOLDER = "Global";
 
 /**
- * @typedef {"unlocked"|"locked"|"expired"} SessionStatus
- *   unlocked: a read would succeed right now.
- *   locked:   the person has to unlock (or sign in) first.
- *   expired:  a session existed and is no longer accepted. A provider whose
- *             sessions do not expire on a timer never answers this.
+ * @typedef {"unlocked"|"locked"|"expired"|"unresponsive"} SessionStatus
+ *   unlocked:     a read would succeed right now.
+ *   locked:       the person has to unlock (or sign in) first.
+ *   expired:      a session existed and is no longer accepted. A provider whose
+ *                 sessions do not expire on a timer never answers this.
+ *   unresponsive: the provider's tool did not answer in time (a computer too busy, a network
+ *                 not there yet): the session was NOT refused, the vault is not known to be
+ *                 closed. A caller never asks the person to open it again for this: it says
+ *                 the vault is not closed, that the computer may be too busy, and to try again
+ *                 in a moment (module 1.3.0, 22/12/2026). A provider that cannot tell never
+ *                 answers it.
  *
  * @typedef {{name: string, value: string, type: "secret"|"text"}} Field
  *   secret: hidden in the provider's interface. text: an identifier, shown.

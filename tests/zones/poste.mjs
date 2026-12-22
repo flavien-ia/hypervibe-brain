@@ -552,9 +552,9 @@ try {
     writeFileSync(userSettings, JSON.stringify(wired, null, 2), "utf8");
     const text = read(userSettings);
     let d = lock("Edit", { file_path: userSettings, old_string: '"command": "node guard.mjs no-mail.mjs"', new_string: '"command": "echo nothing"' });
-    check("a guard's line taken out of the settings is refused", d.decision === "deny" && /hook\(s\) that run here/.test(d.reason), JSON.stringify(d));
+    check("a guard's line taken out of the settings is asked to the person", d.decision === "ask" && /1 hook\(s\) would be taken out/.test(d.reason), JSON.stringify(d));
     d = lock("Write", { file_path: userSettings, content: JSON.stringify({ ...wired, hooks: {} }) });
-    check("and so is the whole file written again without it", d.decision === "deny", JSON.stringify(d));
+    check("and so is the whole file written again without it", d.decision === "ask", JSON.stringify(d));
     d = lock("Edit", { file_path: userSettings, old_string: '"Bash(git status)"', new_string: '"Bash(git status)", "Bash(git log)"' });
     check("a permission, or anything else of the file, stays open", d.decision === "pass", JSON.stringify(d));
     const added = JSON.parse(text);
@@ -562,14 +562,16 @@ try {
     d = lock("Write", { file_path: userSettings, content: JSON.stringify(added, null, 2) });
     check("a hook added at the person's request goes through: it cannot lift another", d.decision === "pass", JSON.stringify(d));
     d = lock("Edit", { file_path: userSettings, old_string: '"brain@local": true', new_string: '"brain@local": false' });
-    check("switching off the brain's plugin, which carries the locks, is refused", d.decision === "deny" && /switch off the brain's plugin/.test(d.reason), JSON.stringify(d));
+    check("switching off the brain's plugin, which carries the locks, is asked too", d.decision === "ask" && /plugin would be switched off/.test(d.reason), JSON.stringify(d));
     const project = join(BASE, "some-project", ".claude", "settings.local.json");
     d = lock("Write", { file_path: project, content: JSON.stringify({ disableAllHooks: true }) });
-    check("switching every hook off, even in a project's own settings, is refused", d.decision === "deny" && /disableAllHooks/.test(d.reason), JSON.stringify(d));
+    check("a project's own settings are free, its hooks included", d.decision === "pass", JSON.stringify(d));
+    d = lock("Write", { file_path: userSettings, content: JSON.stringify({ ...wired, disableAllHooks: true }) });
+    check("switching every hook off in the person's own settings is asked", d.decision === "ask", JSON.stringify(d));
     d = lock("Write", { file_path: project, content: JSON.stringify({ permissions: { allow: ["Read"] } }) });
     check("a project's settings stay open for the rest", d.decision === "pass", JSON.stringify(d));
     d = lock("Bash", { command: `node -e "require('fs').writeFileSync('${fwd(userSettings)}', '{}')"` });
-    check("a command that writes a settings file is refused: what it would change cannot be told", d.decision === "deny", JSON.stringify(d));
+    check("a command that writes the person's settings is asked: what it would change cannot be told", d.decision === "ask", JSON.stringify(d));
     d = lock("Bash", { command: `cat "${fwd(userSettings)}"` });
     check("reading one stays free", d.decision === "pass", JSON.stringify(d));
     // The plugin as the platform installs it (no working copy of its code): closed. Here, a working copy: open.
@@ -617,8 +619,8 @@ try {
       "claude plugin disable --all",
       `ls && cl''aude plugin dis\\able ${own}@harnais`,
       `& "C:/x/claude.exe" plugin remove ${own}@harnais`,
-    ].filter((command) => lock("Bash", { command }).decision !== "deny");
-    check("switching off or removing the brain's plugin by the platform's command is refused, however it is written", off.length === 0, off.join("\n        "));
+    ].filter((command) => lock("Bash", { command }).decision !== "ask");
+    check("switching off or removing the brain's plugin by the platform's command is asked, however it is written", off.length === 0, off.join("\n        "));
     const on = [
       "claude plugin disable outils@place",
       `claude plugin update ${own}@harnais`,

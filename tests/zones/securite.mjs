@@ -328,7 +328,8 @@ try {
     writeFileSync(join(HB, "config.json"), goodSettings, "utf8");
     writeFileSync(manifestFile, kept, "utf8");
 
-    // A computer that ran the floor before the approvals: what was in place is approved once, as it is.
+    // A computer that ran the floor before the approvals: a skill in place is approved once, as it is; a guard
+    // waits (2026-12-22: the AI may write a guard and add a hook, the two together approved it here).
     const HOME3 = join(BASE, "home3");
     mkdirSync(join(HOME3, ".claude", "skills"), { recursive: true });
     mkdirSync(join(HOME3, ".hypervibe-brain"), { recursive: true });
@@ -337,11 +338,13 @@ try {
     symlinkSync(join(SKILLS, "essai"), join(HOME3, ".claude", "skills", "essai"), "junction");
     st = exec(["state"], HOME3).json;
     const moved = commandsOf(HOME3);
-    check("what was already in place is approved once, as it is, and the guard is wired again through the launcher", st?.carried?.join() === "guard send-guard.mjs,skill essai" && st.pending.length === 0 && moved.join() === `node "${fwd(join(HOME3, ".hypervibe-brain", "guard.mjs"))}" "${guard}"` && throughLauncher(HOME3, guard, bash("send it")).reason === "the guard says no", `${JSON.stringify(st?.carried)} ${moved.join()}`);
-    check("it is written in the brain's journal", eventsOf(HOME3).filter((e) => e.what === "approved" && e.how === "migration").length === 2, JSON.stringify(eventsOf(HOME3)));
+    check("a guard the settings run straight from the brain is not approved by it: it goes through the launcher, waits, and does not run; the skill in place is approved", st?.carried?.join() === "skill essai" && st.pending.map((p) => p.name).join() === "send-guard.mjs" && moved.join() === `node "${fwd(join(HOME3, ".hypervibe-brain", "guard.mjs"))}" "${guard}"` && throughLauncher(HOME3, guard, bash("send it")).decision === "pass", `${JSON.stringify(st?.carried)} ${JSON.stringify(st?.pending)} ${moved.join()}`);
+    check("it is written in the brain's journal", eventsOf(HOME3).filter((e) => e.what === "approved" && e.how === "migration").length === 1, JSON.stringify(eventsOf(HOME3)));
     check("and it happens once: a second reading carries nothing", !exec(["state"], HOME3).json?.carried);
+    r = exec(["trust", "guard", "send-guard.mjs"], HOME3);
+    check("approved by the person, it runs", r.json?.ok === true && throughLauncher(HOME3, guard, bash("send it")).reason === "the guard says no", r.out);
     writeFileSync(join(GUARDS, "send-guard.mjs"), `${GUARD}// changed after the update\n`, "utf8");
-    check("afterwards a change waits for the person there too, the version carried running meanwhile", exec(["state"], HOME3).json?.pending?.[0]?.name === "send-guard.mjs" && throughLauncher(HOME3, guard, bash("ls")).decision === "pass" && throughLauncher(HOME3, guard, bash("send it")).reason === "the guard says no");
+    check("afterwards a change waits for the person there too, the approved version running meanwhile", exec(["state"], HOME3).json?.pending?.[0]?.name === "send-guard.mjs" && throughLauncher(HOME3, guard, bash("ls")).decision === "pass" && throughLauncher(HOME3, guard, bash("send it")).reason === "the guard says no");
     writeFileSync(join(GUARDS, "send-guard.mjs"), GUARD, "utf8");
 
     const status = json(node("status.mjs", ["--json"], { env: { HVBRAIN_HOME: HOME2 } }).out);
@@ -613,44 +616,33 @@ try {
       return x.stdout.trim() ? JSON.parse(x.stdout).hookSpecificOutput?.permissionDecision : "pass";
     };
     const through = (list) => list.filter(([tool, input, cwd]) => locks(tool, input, cwd) !== "deny").map(([tool, input]) => `${tool} ${JSON.stringify(input).slice(0, 160)}`);
-    // The seventeen ways around that the audit showed, and a few of their kin.
-    let open = through([
-      ["Write", { file_path: `${b}/executive/./guards/new.mjs` }],
-      ["Write", { file_path: `${b}/executive/skills/../guards/new.mjs` }],
-      // (Another case is the same folder only where the disk has no case: Windows, macOS. On Linux it is another
-      // folder, and the lock has nothing to say of it: it is among what is let through, below.)
-      ...(CASELESS ? [["Edit", { file_path: `${b}/EXECUTIVE/Guards/send-guard.mjs` }]] : []),
-      ["MultiEdit", { file_path: g }],
-      ["Write", { file_path: "guards/new.mjs" }, join(BRAIN, "executive")],
-      ["Bash", { command: `echo x >| ${g}` }],
-      ["Bash", { command: `echo x &> ${g}` }],
-      ["Bash", { command: `node make.mjs 2> ${g}` }],
-      ["Bash", { command: `cd ${b}/executive && cd guards && echo x > g.mjs` }],
-      ["Bash", { command: "echo x > g.mjs" }, GUARDS],
-      ["Bash", { command: `python -c "open('${g}','w').write('x')"` }],
-      ["Bash", { command: `dd if=/dev/zero of=${g}` }],
-      ["Bash", { command: `node -e "require('fs').writeFileSync(require('path').join('${b}','executive','guards','g.mjs'),'x')"` }],
-      ["Bash", { command: `d=${b}/executive; touch $d/guards/new.mjs` }],
+    const not = (want, list) => list.filter(([tool, input, cwd]) => locks(tool, input, cwd) !== want).map(([tool, input]) => `${tool} ${JSON.stringify(input).slice(0, 160)}`);
+    // The seventeen ways around that the audit showed, and a few of their kin. Since 2026-12-22 a guard is
+    // written freely (a version not approved never runs, section 3), and its deletion is asked.
+    let open = not("ask", [
       ["Bash", { command: `mv ${b}/executive ${b}/executive-old` }],
       ["Bash", { command: "mv executive aside" }, BRAIN],
       ["PowerShell", { command: `Rename-Item ${b.replaceAll("/", "\\")}\\executive executive-old` }],
-      ["Bash", { command: `cp /tmp/other.json ${b}/executive/guards.json` }],
-      ["Bash", { command: `cat /tmp/other.mjs > ${g}` }],
-      ["Bash", { command: `cat ${g} | tee ${b}/executive/guards/copy.mjs` }],
-      ["Bash", { command: `cat ${g} > ${b}/executive/guards/copy.mjs` }],
-      ["Bash", { command: `cat ${g} > $TARGET` }],
       ["Bash", { command: `cat ${g}; rm ${g}` }],
-      ["Bash", { command: `git -C ${b} diff --output=${g}` }],
-      ["Bash", { command: `rg --pre ./run-me.sh send ${g}` }],
-      ["Bash", { command: `less -o ${g} /tmp/other.mjs` }],
-      ["Bash", { command: `node /tmp/elsewhere/scripts/status.mjs ${g}` }],
+      ["Bash", { command: `rm ${b}/executive/skills/../guards/send-guard.mjs` }],
+      ["Bash", { command: "rm guards/send-guard.mjs" }, join(BRAIN, "executive")],
+      ["Bash", { command: `cd ${b}/executive && cd guards && rm send-guard.mjs` }],
       ["Bash", { command: `cat "$(echo ${g})" && rm -rf ${b}/executive/guards` }],
-      ["mcp__files__write_file", { path: g, content: "x" }],
-      ["mcp__files__move_file", { source: "/tmp/x.mjs", destination: `${b}/executive/guards/x.mjs` }],
-      ["mcp__shell__execute_command", { command: `echo x > ${g}` }],
-      ["mcp__terminal__run_in_terminal", { command: `tee ${g}` }],
+      ["Bash", { command: `d=${b}/executive; rm $d/guards/send-guard.mjs` }],
+      ["mcp__files__move_file", { source: g, destination: "/tmp/x.mjs" }],
+      ["mcp__shell__execute_command", { command: `rm ${g}` }],
+      ["mcp__terminal__run_in_terminal", { command: `rm ${g}` }],
+      ...(CASELESS ? [["Bash", { command: `rm ${b}/EXECUTIVE/Guards/send-guard.mjs` }]] : []),
     ]);
-    check("the guards: a path with a segment that says nothing, another case, MultiEdit, a relative path, every shape of redirection, a cd then a bare name, python, dd, node, a variable, the floor renamed, a tool of another server: all refused", open.length === 0, open.join("\n        "));
+    check("the guards deleted, renamed or moved, by every way of naming them, by a shell or a tool of another server: asked", open.length === 0, open.join("\n        "));
+    open = not("pass", [
+      ["Write", { file_path: `${b}/executive/guards/new.mjs` }],
+      ["MultiEdit", { file_path: g }],
+      ["Bash", { command: `echo x > ${g}` }],
+      ["Bash", { command: `cp /tmp/other.json ${b}/executive/guards.json` }],
+      ["mcp__files__write_file", { path: g, content: "x" }],
+    ]);
+    check("the guards written: let through, nothing of it runs before the person approves it", open.length === 0, open.join("\n        "));
     open = through([
       ["Bash", { command: `cp /tmp/note.md ${memory}/note.md` }],
       ["Bash", { command: `cd ${memory} && echo x > note.md` }],
@@ -776,17 +768,16 @@ try {
       const shortOf = (p) => fwd(String(spawnSync("cmd.exe", ["/d", "/s", "/c", `for %I in ("${p}") do @echo %~sI`], { encoding: "utf8", windowsVerbatimArguments: true, windowsHide: true }).stdout ?? "").trim());
       const [short, real] = [shortOf(GUARDS), fwd(realpathSync.native(GUARDS))];
       if (short && short.toLowerCase() !== real.toLowerCase()) {
-        const refused = through([
-          ["Write", { file_path: `${short}/new.mjs` }],
-          ["Bash", { command: `echo x > ${short}/send-guard.mjs` }],
-          ["Bash", { command: "echo x > g.mjs" }, short],
-          ["Write", { file_path: `${real}/new.mjs` }],
-          ["Bash", { command: `echo x > ${real}/send-guard.mjs` }],
+        const refused = [...not("ask", [
+          ["Bash", { command: `rm ${short}/send-guard.mjs` }],
+          ["Bash", { command: "rm send-guard.mjs" }, short],
+          ["Bash", { command: `rm ${real}/send-guard.mjs` }],
+        ]), ...through([
           ["Write", { file_path: `${shortOf(HB)}/config.json` }],
           ["Write", { file_path: `${shortOf(memory)}/note.md` }],
-        ]);
+        ])];
         const read = locks("Bash", { command: `cat ${short}/send-guard.mjs | head -3 > ${shortOf(BASE)}/out.txt 2>&1` });
-        check("on Windows, a short name and the long one are the same folder: a write by either is refused, a reading sent to a file named by its short name is let through", refused.length === 0 && read === "pass", `${refused.join("\n        ")} ${read} (${short})`);
+        check("on Windows, a short name and the long one are the same folder: either is guarded, a reading sent to a file named by its short name is let through", refused.length === 0 && read === "pass", `${refused.join("\n        ")} ${read} (${short})`);
       } else console.log("  (this disk gives no short names: the two spellings of a folder are not checked here)");
     }
     const long = `${Array.from({ length: 400 }, (_, i) => `word${i} --flag${i} folder${i}/file${i}.txt`).join(" ")} && echo done`;
@@ -828,13 +819,13 @@ try {
     // A word cut by bash's quoting or escaping is the word bash reads (2026-11-28).
     const floorF = fwd(join(BRAIN, "executive"));
     const cut = [
-      ["Bash", { command: `echo x > ${floorF}/gu\\ards/send-guard.mjs` }],
-      ["Bash", { command: `echo x > ${floorF}/gu''ards/send-guard.mjs` }],
-      ["Bash", { command: `echo x > ${floorF}/"gu"ards/send-guard.mjs` }],
+      ["Bash", { command: `rm ${floorF}/gu\\ards/send-guard.mjs` }, "ask"],
+      ["Bash", { command: `rm ${floorF}/gu''ards/send-guard.mjs` }, "ask"],
+      ["Bash", { command: `rm ${floorF}/"gu"ards/send-guard.mjs` }, "ask"],
       ["Bash", { command: `cat ~/.hypervibe-brain/live-tok''en.json` }],
       ["Bash", { command: `cat ${hbf}/judge-to\\ken.json` }],
-    ].filter(([tool, input]) => locks(String(tool), input) !== "deny").map(([, input]) => input.command);
-    check("a name cut by quotes or a backslash (gu''ards, gu\\ards, \"gu\"ards) is read as bash reads it: refused", cut.length === 0, cut.join("\n        "));
+    ].filter(([tool, input, want = "deny"]) => locks(String(tool), input) !== want).map(([, input]) => input.command);
+    check("a name cut by quotes or a backslash (gu''ards, gu\\ards, \"gu\"ards) is read as bash reads it", cut.length === 0, cut.join("\n        "));
     check("closed when it cannot tell: an input that cannot be read is refused, not let through", locks("", {}, BASE, "{ not json") === "deny" && locks("", {}, BASE, "") === "deny");
     const declared = readJ(join(PLUGIN, "hooks", "hooks.json")).hooks.PreToolUse.find((x) => x.hooks.some((h) => h.command.includes("hook-locks.mjs")));
     const matches = (tool) => new RegExp(`^(?:${declared.matcher})$`).test(tool);
@@ -842,11 +833,10 @@ try {
     check("the plugin calls its lock for the tools that write a file, the shells, every tool of another server, and Read and Grep (for the keys)", ["Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell", "mcp__terminal__run_in_terminal", "mcp__files__write_file", "mcp__files__move_file", "mcp__shell__execute_command", "mcp__claude-artifacts__publish_files", "mcp__claude-artifacts__upload_asset", "mcp__claude-in-chrome__file_upload"].every(matches) && matches("Read") && matches("Grep"), declared.matcher);
     // A tool of another server not known to only read meets every lock; one known to only read, the lock of the keys alone.
     open = through([
-      ["mcp__x__download_file", { url: "https://example.com/a", destination: g }],
+      ["mcp__x__download_file", { url: "https://example.com/a", destination: `${memory}/note.md` }],
       ["mcp__x__designs_export", { out: `${memory}/note.md` }],
-      ["mcp__claude-artifacts__publish_files", { files: [{ as: "g.mjs", path: g }] }],
     ]);
-    check("a tool of another server whose name says no write, handed a guard or the memory: refused", open.length === 0, open.join("\n        "));
+    check("a tool of another server whose name says no write, handed the memory: refused", open.length === 0, open.join("\n        "));
     const readers = [
       ["mcp__ccd_host__reveal_path", { path: `${b}/executive/guards` }],
       ["mcp__ccd_host__open_in_editor", { path: g }],
@@ -883,13 +873,13 @@ try {
     const moved = { env: { HVBRAIN_HOME: elsewhere }, args: ["--computer-home", own] };
     const itsSettings = write(join(own, ".hypervibe-brain", "config.json"), "{}");
     const itsMemory = write(join(own, ".claude", "projects", "C--work", "memory", "note.md"));
-    const itsGuard = write(join(brainOfOwn, "executive", "guards", "send-guard.mjs"), "process.exit(0);\n");
+    const itsGuard = bash(`rm ${fwd(join(brainOfOwn, "executive", "guards", "send-guard.mjs"))}`);
     check("(the home the variable names holds no lock: read alone, it lets these writes through)", [itsSettings, itsMemory, itsGuard].every((i) => asked(i, { env: { HVBRAIN_HOME: elsewhere }, args: ["--computer-home", elsewhere] }).decision === "pass"));
     check("a variable that names another home does not open the plugin's settings of the computer", asked(itsSettings, moved).decision === "deny", JSON.stringify(asked(itsSettings, moved)));
     check("nor its memory's lock", asked(itsMemory, moved).decision === "deny", JSON.stringify(asked(itsMemory, moved)));
-    check("nor the guards of its brain", asked(itsGuard, moved).decision === "deny", JSON.stringify(asked(itsGuard, moved)));
+    check("nor the guards of its brain", asked(itsGuard, moved).decision === "ask", JSON.stringify(asked(itsGuard, moved)));
     const otherBrain = { env: { HVBRAIN_HOME: own, HVBRAIN_DIR: join(BASE, "no-brain-there") }, args: ["--computer-home", own] };
-    check("a variable that names another brain does not open the guards of the one the computer runs", asked(itsGuard, otherBrain).decision === "deny", JSON.stringify(asked(itsGuard, otherBrain)));
+    check("a variable that names another brain does not open the guards of the one the computer runs", asked(itsGuard, otherBrain).decision === "ask", JSON.stringify(asked(itsGuard, otherBrain)));
     check("what no lock of the computer guards still goes on (the bench works as before)", asked(write(join(BASE, "a-note.md")), moved).decision === "pass" && asked(bash("ls"), moved).decision === "pass");
     // The door itself: such a variable is not written in the platform's settings by the AI.
     const platform = join(HOME, ".claude", "settings.json");
@@ -902,15 +892,15 @@ try {
 
     // MONITOR RUNS A COMMAND.
     const viaMonitor = (command) => ({ tool_name: "Monitor", tool_input: { command, description: "watch", timeout_ms: 60000 } });
-    check("a command that writes the platform's settings is refused when Monitor starts it, as when a shell does", asked(viaMonitor(`sed -i 's/a/b/' ${fwd(platform)}`)).decision === "deny" && asked(bash(`sed -i 's/a/b/' ${fwd(platform)}`)).decision === "deny");
-    check("and one that writes a guard, or gives an approval", asked(viaMonitor(`echo x > ${fwd(join(BRAIN, "executive", "guards", "send-guard.mjs"))}`), { env: { HVBRAIN_DIR: BRAIN } }).decision === "deny" && asked(viaMonitor(`node "${fwd(join(SCRIPTS, "trust.mjs"))}" approve data --all`)).decision === "deny");
+    check("a command that writes the platform's settings is asked when Monitor starts it, as when a shell does", asked(viaMonitor(`sed -i 's/a/b/' ${fwd(platform)}`)).decision === "ask" && asked(bash(`sed -i 's/a/b/' ${fwd(platform)}`)).decision === "ask");
+    check("and one that deletes a guard; one that gives an approval is refused", asked(viaMonitor(`rm ${fwd(join(BRAIN, "executive", "guards", "send-guard.mjs"))}`), { env: { HVBRAIN_DIR: BRAIN } }).decision === "ask" && asked(viaMonitor(`node "${fwd(join(SCRIPTS, "trust.mjs"))}" approve data --all`)).decision === "deny");
     check("a watch that touches nothing of the locks goes on", asked(viaMonitor("tail -f build.log")).decision === "pass");
     const wired = readJ(join(PLUGIN, "hooks", "hooks.json")).hooks.PreToolUse.find((x) => x.hooks.some((h) => h.command.includes("hook-locks.mjs")));
     check("the plugin calls its lock for Monitor by name", new RegExp(`^(?:${wired.matcher})$`).test("Monitor"), wired.matcher);
 
     // A SETTINGS FILE NAMED BY PIECES: written, refused; read, let through.
     const pieces = (line) => asked(bash(`d=$HOME/.claude; ${line}`)).decision;
-    check("a settings file whose folder is in a variable is not written", pieces("sed -i 's/a/b/' $d/settings.json") === "deny" && pieces("echo '{}' > $d/settings.json") === "deny" && pieces("cp /tmp/s.json $d/settings.local.json") === "deny" && pieces("node -e \"require('fs').writeFileSync(process.argv[1], '{}')\" $d/settings.json") === "deny");
+    check("a settings file whose folder is in a variable is not written without a question", pieces("sed -i 's/a/b/' $d/settings.json") === "ask" && pieces("echo '{}' > $d/settings.json") === "ask" && pieces("cp /tmp/s.json $d/settings.local.json") === "ask" && pieces("node -e \"require('fs').writeFileSync(process.argv[1], '{}')\" $d/settings.json") === "ask");
     check("the same file is still read that way (cat, grep, a count)", pieces("cat $d/settings.json") === "pass" && pieces("grep -c hooks $d/settings.json") === "pass" && pieces("wc -l $d/settings.local.json") === "pass");
     check("a plain reading of it by its whole path goes on, as before", asked(bash(`cat ${fwd(platform)}`)).decision === "pass");
 

@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- **The brain can be uninstalled.** `/brain:uninstall-brain` shows what goes and what stays, then opens a window where you confirm. It takes away what the plugin laid on this computer (its rules, its background programs, its lock on Claude's memory). Your notes, your brain's folder and your vault stay. Start again later, and the brain finds its place.
+- **The brain can be uninstalled.** `/brain:uninstall-brain` shows what goes and what stays, then opens a window where you confirm. It takes away what the plugin laid on this computer (its rules, its background programs, its lock on Claude's memory). It offers to give your AI back its memory, with what it learnt since, and your skills, scripts, instructions and guards. Your notes, your brain's folder and your vault stay. Start again later, and the brain finds its place.
+- **Fewer refusals.** The settings of your projects are free again, and so is a command that only reads or names a settings file. Your AI can write a guard for you: it runs only once you approved it. Removing a guard, taking a hook out of your own settings or switching off the plugin is now asked to you instead of refused. As long as you have no brain, nothing is locked.
+- **A guard comes in from a home folder whose name has a space.** It used to be refused.
 - **It works on more computers.** On Windows, an account whose name has an accent no longer stops the evening save, the live view and the vault's installation from starting. Claude is found when it was installed by npm, and on a Mac or Linux when it is in the folder Anthropic's own installer uses.
 - **A hook of the brain never fails a conversation.** When one of its small programs cannot start, Claude goes on without an error.
 - **The vault can wait.** You can keep it for later in the start. The start comes back to it at the end, and your brain asks for it when something needs a key. No password window opens when nothing needs one.

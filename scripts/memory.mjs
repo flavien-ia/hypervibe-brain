@@ -396,8 +396,13 @@ function archives() {
   return out;
 }
 
+/** The files put aside in the archives, each with its project and its folder (give-back.mjs). */
+export const archivedFiles = () => archives().flatMap((a) => a.files.map((rel) => ({ project: a.project, folder: a.folder, rel })));
+/** The plugin's pages that stand in the memory folders, by project. @returns {Record<string, string>} */
+export const pages = () => Object.fromEntries(projectNames().map((p) => [p, join(PROJECTS(), p, "memory", "MEMORY.md")]).filter(([, page]) => isPointer(page)).map(([p, page]) => [p, readFileSync(page, "utf8")]));
+
 /**
- * EVERYTHING BACK WHERE IT WAS. From the archives (each file returns to its
+ * EVERYTHING BACK WHERE IT WAS. `moved` names what came back from the archives. From the archives (each file returns to its
  * memory folder, the plugin's page leaves), or from the backups when the
  * archives are gone. A file of that name already there is never written over:
  * it is named, and left. The lock is lifted. The notes written meanwhile stay
@@ -406,6 +411,8 @@ function archives() {
 export function restore({ fromBackup = false } = {}) {
   let back = 0;
   const kept = [];
+  /** @type {{ project: string, folder: string, rel: string }[]} */
+  const moved = [];
   if (fromBackup) {
     // EVERY BACKUP, NOT THE LAST ONE (2026-11-21). A backup holds what was in
     // the memory folders that day: after a first pass (157 files) and a second
@@ -427,7 +434,8 @@ export function restore({ fromBackup = false } = {}) {
       back++;
     }
   } else {
-    for (const a of archives()) {
+    // (The latest archive first: of a file put aside twice, the last version comes back, the older one stays beside.)
+    for (const a of archives().reverse()) {
       const dir = join(PROJECTS(), a.project, "memory");
       const page = join(dir, "MEMORY.md");
       if (isPointer(page)) unlinkSync(page);
@@ -439,6 +447,7 @@ export function restore({ fromBackup = false } = {}) {
         }
         mkdirSync(dirname(to), { recursive: true });
         moveFile(join(a.folder, rel), to);
+        moved.push({ project: a.project, folder: a.folder, rel });
         back++;
       }
       try {
@@ -453,7 +462,7 @@ export function restore({ fromBackup = false } = {}) {
   rmSync(PLAN(), { force: true });
   // A lock that could not be wholly lifted is said, not answered "ok" (2026-11-21).
   const lifted = lock(false);
-  return { ok: lifted.ok !== false, restored: back, ...(kept.length ? { leftInPlace: kept } : {}), lock: lifted.lock ?? userConfig().memory?.lock === true, ...(lifted.ok === false ? { error: lifted.error } : {}) };
+  return { ok: lifted.ok !== false, restored: back, moved, ...(kept.length ? { leftInPlace: kept } : {}), lock: lifted.lock ?? userConfig().memory?.lock === true, ...(lifted.ok === false ? { error: lifted.error } : {}) };
 }
 /** A folder and the folders under it, the deepest last. */
 function walkDirs(dir) {

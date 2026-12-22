@@ -2,34 +2,29 @@
 // hook-wiring.mjs - PreToolUse: what keeps the guards running is not changed
 // by the AI (2026-12-05).
 //
-// WHY. The AI never writes a guard (hook-executive.mjs), but it could still
-// unplug one: take its line out of Claude Code's settings (the "hooks" of
-// ~/.claude/settings.json), switch every hook off ("disableAllHooks", in any
-// settings file, a project's own among them), or switch off the brain's
-// plugin, which carries the locks ("enabledPlugins"). A guard that the AI may
-// unplug guards only against honest mistakes, not against a text written to
-// turn the AI against the person. Seen in the code of the lock itself, said to
-// the person, who chose to close it (decision of 2026-12-05).
+// WHY. An AI that unplugs a guard, switches every hook off, or switches off the
+// brain's plugin that carries the locks, does more than an honest mistake: a
+// text written to turn it against the person would start there (decision of
+// 2026-12-05).
 //
-// What it refuses, in any settings file of Claude Code (settings.json and
-// settings.local.json of ~/.claude, or of a project's .claude folder), when the
-// AI writes it itself (Write, Edit, MultiEdit):
-//   - a hook that was there and is no longer there (one hook added is fine: it
-//     cannot lift another, a refusal of any hook wins);
-//   - "disableAllHooks" set;
-//   - this plugin switched off in "enabledPlugins";
-//   - a variable of the brain (HVBRAIN_...) set in "env" (2026-12-09): those
-//     tell the locks where the person's settings and brain are, and a session
-//     started with one looked elsewhere (hook-locks.mjs now reads twice; this
-//     closes the door itself).
-// Everything else of these files stays open (a permission, a model, a theme,
-// a hook added at the person's request). A terminal command that names one of
-// these files and is not one plain reading is refused, as for the guards: what
-// it would change cannot be told. One that names such a file by pieces only
-// (its folder in a variable, the file's name further on) is refused when it
-// writes, and let through when it only reads (2026-12-09). The programs of a
-// plugin that write these files (the brain's own `place`, an installer) are
-// not tool calls: they go on.
+// ASKED, AND ONLY WHERE IT COUNTS (2026-12-22, the person's decision). Every
+// command that named a settings.json of a .claude folder was refused, in any
+// project, even `git add .claude/settings.json` or a reading followed by
+// another. Now:
+//   - only the PERSON'S OWN settings (~/.claude/settings.json and
+//     settings.local.json) are watched. Those of a project are the project's:
+//     the person knows that a project may switch its own hooks off;
+//   - what would unplug something there is ASKED to the person, not refused: a
+//     hook that was there and is no longer, "disableAllHooks" set, this plugin
+//     switched off. Everything else goes through (a permission, a model, a
+//     theme, a hook added);
+//   - a command that writes one of these two files is asked too, since what it
+//     would change cannot be told; reading them, saving them aside, naming
+//     them in a commit or in a text is free;
+//   - a variable of the brain (HVBRAIN_...) set for every session stays
+//     refused: it tells the locks where to look, and no person needs it.
+// A command built to hide its writing is not what this reads (the decision of
+// 2026-12-09: close the doors, stay sober on disguises).
 //
 // THE PLUGIN'S OWN FOLDER. Where the plugin is installed by the platform (a
 // folder that is not a working copy of its code: no .git in it), its files are
@@ -40,12 +35,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FILE_TOOL, commandOf, commandPaths, isShell, pathsOf, plainRead, shellWords, spellings, under } from "./lock-paths.mjs";
+import { CODE_WRITES, NET_WRITES, aims, joined, piecesOf, removedBy, writtenBy } from "./lock-commands.mjs";
+import { FILE_TOOL, SETTINGS_DIR, commandOf, commandPaths, isShell, pathsOf, plainRead, shellWords, spellings, under } from "./lock-paths.mjs";
 
 const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-/** A settings file of Claude Code: settings.json or settings.local.json in a .claude folder. */
-const SETTINGS_FILE = /\/\.claude\/settings(\.local)?\.json$/i;
-const isSettings = (list) => list.some((p) => SETTINGS_FILE.test(p));
+/** The person's own, on this computer. */
+const HOMES = [join(dirname(SETTINGS_DIR), ".claude"), ...(process.env.CLAUDE_CONFIG_DIR ? [process.env.CLAUDE_CONFIG_DIR] : [])];
+const OWN = HOMES.flatMap((d) => ["settings.json", "settings.local.json"].flatMap((n) => spellings(join(d, n))));
+const OWN_FOLDERS = HOMES.flatMap((d) => spellings(d));
+const isSettings = (list) => list.some((p) => OWN.includes(p));
+/** Any settings file of Claude Code, a project's among them: only a variable of the brain is refused there. */
+const ANY_SETTINGS = /\/\.claude\/settings(\.local)?\.json$/i;
 
 /** This plugin's name, as the platform keys it in enabledPlugins ("<name>@<marketplace>"). */
 function ownName() {
@@ -63,6 +63,17 @@ const parse = (text) => {
   } catch {
     return null;
   }
+};
+/** The person's settings as they are, or "". */
+const OWN_TEXT = () => {
+  for (const d of HOMES) {
+    try {
+      return readFileSync(join(d, "settings.json"), "utf8");
+    } catch {
+      // the next one
+    }
+  }
+  return "";
 };
 /** Every hook a settings object wires, one line each: its moment, its pattern of tools, its command. */
 const hookLines = (s) =>
@@ -89,15 +100,17 @@ function loss(beforeText, afterText) {
   const before = parse(beforeText) ?? {};
   const then = parse(afterText);
   // A file the platform could no longer read would wire no hook at all.
-  if (!then) return hookLines(before).length || before.enabledPlugins ? "it would leave a file the platform cannot read, and every hook it wires with it" : null;
+  if (!then) return hookLines(before).length || before.enabledPlugins ? { fr: "le fichier deviendrait illisible, et tous tes hooks s’arrêteraient", en: "the file could no longer be read, and all your hooks would stop" } : null;
   const now = new Set(hookLines(then));
   const gone = hookLines(before).filter((l) => !now.has(l));
-  if (gone.length) return `it would take out ${gone.length} hook(s) that run here`;
-  if (then.disableAllHooks === true && before.disableAllHooks !== true) return "it would switch every hook off (disableAllHooks)";
+  if (gone.length) return { fr: `${gone.length} hook(s) seraient retirés`, en: `${gone.length} hook(s) would be taken out` };
+  if (then.disableAllHooks === true && before.disableAllHooks !== true) return { fr: "tous tes hooks seraient coupés (disableAllHooks)", en: "all your hooks would be switched off (disableAllHooks)" };
   const own = ownName();
   if (own) {
-    const off = Object.entries(then.enabledPlugins ?? {}).filter(([k, v]) => k.split("@")[0] === own && v === false && (before.enabledPlugins ?? {})[k] !== false);
-    if (off.length) return "it would switch off the brain's plugin, which carries the locks";
+    // (Set to false, or its line taken out: either way it no longer runs.)
+    const now = then.enabledPlugins ?? {};
+    const off = Object.entries(before.enabledPlugins ?? {}).filter(([k, v]) => k.split("@")[0] === own && v === true && now[k] !== true).concat(Object.entries(now).filter(([k, v]) => k.split("@")[0] === own && v === false && (before.enabledPlugins ?? {})[k] !== false));
+    if (off.length) return { fr: "le plugin de ton brain serait coupé, et ses verrous avec lui", en: "your brain's plugin would be switched off, and its locks with it" };
   }
   // A variable of the brain set for every session (taking one away, or leaving it as it was, is fine).
   const was = before.env && typeof before.env === "object" ? before.env : {};
@@ -106,18 +119,39 @@ function loss(beforeText, afterText) {
   return null;
 }
 
+/** The person's home folder, as a command or a piece of code writes it. */
+const HOMEISH = /~[\\/]|\$\{?HOME\b|\$env:|%USERPROFILE%|homedir\s*\(|expanduser|Path\.home/i;
+const NAMES_IT = /settings(\.local)?\.json\b/i;
+const FILES = HOMES.flatMap((d) => ["settings.json", "settings.local.json"].map((n) => spellings(join(d, n))));
+/** One of the two files itself, or a pattern that falls on it. */
+const isIt = (word, at) => FILES.some((f) => aims(word, at, f) === "same");
+/** A variable nobody can read here, followed by the name of the file, in a command that names the folder. */
+const byName = (word, command) => /[$%`].*settings(\.local)?\.json/i.test(word) && /\.claude/i.test(command) && HOMEISH.test(command);
+
 /**
- * A settings file named by pieces: the platform's folder somewhere in the
- * command, the file's name somewhere else (`d=$HOME/.claude; sed -i ... $d/settings.json`).
+ * Whether a command would write, move or delete one of the person's own
+ * settings files (or the folder that holds them). Read piece by piece
+ * (lock-commands.mjs): reading them, saving them aside or naming them is free.
+ * @param {string} command @param {string} [cwd]
  */
-const BY_PIECES = (command) => /(^|[\\/'"`\s=])\.claude([\\/'"`\s;]|$)/i.test(command) && /(^|[\\/'"`\s])settings(\.local)?\.json\b/i.test(command);
-/**
- * What writes a file, in the shells and in the code handed to an interpreter.
- * Kept to what is ordinarily written: a command built to hide its writing is
- * not what this reads (docs/executive.md says what still escapes).
- */
-const WRITES =
-  />>?\s*["']?[^\s|;&]*settings(\.local)?\.json|\b(tee|cp|mv|rm|del|erase|copy|move|ren|rename|truncate|dd|install|robocopy|xcopy)\b|\bsed\b[^|;&]*\s(-[a-z]*i|--in-place)|\bperl\b[^|;&]*\s-[a-z]*i|\b(set-content|add-content|out-file|clear-content|copy-item|move-item|remove-item|rename-item|new-item)\b|\b(writefile|appendfile|writefilesync|appendfilesync|rmsync|unlinksync|unlink|renamesync|copyfilesync|copyfile)\b|\bopen\s*\([^)]*,\s*['"][wax+]|\bjson\.dump\b|\.write_text\b|shutil\.(copy|move)/i;
+function writesSettings(command, cwd) {
+  if (!/settings|\.claude/i.test(command) && !spellings(cwd ?? process.cwd()).some((p) => OWN_FOLDERS.includes(p))) return false;
+  const pieces = piecesOf(command, cwd);
+  // `Set-Content (Join-Path $HOME ".claude/settings.json") ...`: the path is a piece of its own.
+  const byJoin = pieces.some((p) => { const path = joined(p); return path !== null && (isIt(path, p.at) || byName(path, command)); });
+  return pieces.some((piece) => {
+    const { at } = piece;
+    const { files, into } = writtenBy(piece);
+    if (files.some((w) => isIt(w, at) || byName(w, command))) return true;
+    if (into && into.names.some((n) => NAMES_IT.test(n) || /[*?]/.test(n)) && spellings(into.folder, at).some((p) => OWN_FOLDERS.includes(p)) && into.names.some((n) => ["settings.json", "settings.local.json"].some((s) => new RegExp(`^${n.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i").test(s)))) return true;
+    const { gone, named } = removedBy(piece);
+    if (gone.some((w) => (FILES.some((f) => ["same", "above"].includes(String(aims(w, at, f)))) || byName(w, command))) && (named === null || NAMES_IT.test(named) || /^\*(\.json)?$/.test(named))) return true;
+    if (byJoin && /^(set|add|clear|copy|move|remove|rename|new)-|^out-file$/i.test(piece.words[0] ?? "")) return true;
+    const code = piece.code ?? (NET_WRITES.test(command) && /^\[|::/.test(piece.text) ? command : null);
+    if (code === null || !(CODE_WRITES.test(code) || NET_WRITES.test(code)) || !NAMES_IT.test(code)) return false;
+    return commandPaths(code, at).paths.some(isSettings) || (/\.claude/i.test(code) && HOMEISH.test(code)) || (/\.claude/i.test(command) && /[$%]\w+/.test(code) && HOMEISH.test(command) && NAMES_IT.test(code));
+  });
+}
 
 /**
  * THE PLATFORM'S OWN COMMAND (2026-12-14, security audit). The brain's plugin
@@ -140,6 +174,12 @@ function switchesOwnOff(command) {
   if (!own) return false;
   const texts = [command, command.replace(/`(.)/g, "$1")].flatMap((c) => [c, shellWords(c).join(" ")]);
   const CALL = /(^|[;&|({\n"'`]|\$\()\s*(&\s*)?((sudo|exec|command|npx|start|call)\s+)*["']?([^\s;&|"'`]*[\\/])?claude(-code)?(\.exe|\.cmd|\.ps1)?["']?((\s+--?[\w-]+(=\S+)?)*)\s+plugins?\s+(?<verb>disable|uninstall|remove|rm)\b(?<rest>[^;&|\n]*)/gi;
+  // The marketplace it came from, taken out: the platform removes its plugins with it.
+  const MARKET = /(^|[;&|({\n"'`]|\$\()\s*(&\s*)?((sudo|exec|command|npx|start|call)\s+)*["']?([^\s;&|"'`]*[\\/])?claude(-code)?(\.exe|\.cmd|\.ps1)?["']?\s+plugins?\s+marketplace\s+(remove|rm)\b(?<rest>[^;&|\n]*)/gi;
+  if (/marketplace/i.test(command)) {
+    const from = Object.keys((parse(OWN_TEXT()) ?? {}).enabledPlugins ?? {}).filter((k) => k.split("@")[0].toLowerCase() === own).map((k) => k.slice(k.indexOf("@") + 1).toLowerCase());
+    for (const text of texts) for (const m of text.matchAll(MARKET)) if (shellWords(m.groups?.rest ?? "").some((w) => from.includes(w.toLowerCase()))) return true;
+  }
   for (const text of texts) {
     for (const m of text.matchAll(CALL)) {
       const words = shellWords(m.groups?.rest ?? "").map((w) => w.toLowerCase());
@@ -151,9 +191,10 @@ function switchesOwnOff(command) {
 }
 
 /**
- * The refusal for a write that would unplug a guard or a lock, or null.
- * @param {{ tool_name?: string, tool_input?: any, cwd?: string }} input
- * @returns {string | null}
+ * The answer to what would unplug a guard or a lock: a question for the
+ * person, a refusal (a text), or null.
+ * @param {{ tool_name?: string, tool_input?: any, cwd?: string, permission_mode?: string }} input
+ * @returns {string | { fr: string, en: string, ai: string } | null}
  */
 export function wiringRefusal(input) {
   const tool = String(input?.tool_name ?? "");
@@ -164,14 +205,24 @@ export function wiringRefusal(input) {
   const pluginRoot = spellings(PLUGIN_ROOT);
   const inPlugin = (list) => installed && list.some((p) => pluginRoot.some((r) => under(r, p)));
   const refuse = (why) =>
-    `Refused: ${why}. What keeps the person's guards and the brain's locks running is never changed by the AI, so that a text read somewhere cannot turn it against them. ` +
+    `Refused: ${why}. What keeps the brain's locks running is never changed by the AI, so that a text read somewhere cannot turn it against the person. ` +
     "Tell the person what you would change and why: they change it by hand. Do not look for another way.";
+  /** @param {{ fr: string, en: string }} what */
+  const ask = (what) => ({
+    fr: `Claude veut modifier tes réglages de Claude (~/.claude) : ${what.fr}. Autoriser ?`,
+    en: `Claude wants to change your own Claude settings (~/.claude): ${what.en}. Allow it?`,
+    ai: `this would change the person's own Claude settings (~/.claude): ${what.en}.`,
+  });
   if (!isShell(tool)) {
     const targets = pathsOf(input).map((p) => spellings(p, cwd));
     if (targets.some(inPlugin)) return refuse("this is a file of the brain's plugin as it is installed here, which holds the locks");
-    const file = targets.find(isSettings);
-    if (!file) return null;
-    if (!FILE_TOOL.test(tool) || tool === "NotebookEdit") return refuse("this tool would change a settings file of Claude Code in a way that cannot be told");
+    if (!targets.some(isSettings)) {
+      if (!targets.some((l) => l.some((p) => ANY_SETTINGS.test(p)))) return null;
+      const written = [args.content, args.new_string, ...(Array.isArray(args.edits) ? args.edits.map((e) => e?.new_string) : [])].map((x) => String(x ?? "")).join("\n");
+      return /HVBRAIN_/i.test(written) ? refuse("this change of a project's settings names a variable of the brain (HVBRAIN_...), which tells the locks where to look") : null;
+    }
+    const unknown = { fr: "je ne peux pas dire à l’avance ce qui changerait", en: "what would change cannot be told beforehand" };
+    if (!FILE_TOOL.test(tool) || tool === "NotebookEdit") return ask(unknown);
     let before = "";
     try {
       before = readFileSync(String(pathsOf(input).find((p) => isSettings(spellings(p, cwd)))), "utf8");
@@ -179,19 +230,24 @@ export function wiringRefusal(input) {
       before = "";
     }
     const then = after(tool, args, before);
-    // (An edit that cannot apply fails by itself: nothing to refuse.)
-    if (then === null) return tool === "Write" ? refuse("this write of a settings file of Claude Code cannot be read") : null;
+    // (An edit that cannot apply fails by itself: nothing to ask.)
+    if (then === null) return tool === "Write" ? ask(unknown) : null;
     const why = loss(before, then);
-    return why ? refuse(`this change of a settings file of Claude Code: ${why}`) : null;
+    if (!why) return null;
+    return typeof why === "string" ? refuse(`this change of a settings file of Claude Code: ${why}`) : ask(why);
   }
   if (!command) return null;
-  if (switchesOwnOff(command) && !plainRead(command, () => false, cwd)) return refuse("this command would switch off or remove the brain's plugin, which carries the locks (claude plugin disable or uninstall)");
+  if (switchesOwnOff(command) && !plainRead(command, () => false, cwd))
+    return { fr: "Claude veut couper ou retirer le plugin de ton brain. Ses verrous s’arrêteraient avec lui. Autoriser ?", en: "Claude wants to switch off or remove your brain's plugin. Its locks would stop with it. Allow it?", ai: "this would switch off or remove the brain's plugin, which carries the locks." };
+  // The folder the platform installed it in, or one above it, deleted or moved.
+  if (installed && /plugins|\.claude/i.test(command) && piecesOf(command, cwd).some((p) => removedBy(p).gone.some((w) => aims(w, p.at, pluginRoot) === "above")))
+    return { fr: "Claude veut supprimer ou déplacer un dossier où vit le plugin de ton brain. Ses verrous s’arrêteraient avec lui. Autoriser ?", en: "Claude wants to delete or move a folder your brain's plugin lives in. Its locks would stop with it. Allow it?", ai: "this would delete or move a folder the brain's plugin is installed in, which carries the locks." };
   const { paths, folders, ran, rest } = commandPaths(command, cwd);
-  const named = paths.some(isSettings) || /[\\/]\.claude[\\/]+settings(\.local)?\.json/i.test(command);
-  const plugin = paths.some(inPlugin) || folders.some(inPlugin);
-  // Named by pieces only: a reading goes on (cat, grep), a writing does not.
-  if (!named && !plugin && BY_PIECES(command)) return WRITES.test(command) ? refuse("this command writes, and names a settings file of Claude Code by pieces (its folder, then the file's name): what it would change in it cannot be told") : null;
-  if (!named && !plugin) return null;
+  if (writesSettings(command, cwd)) {
+    if (/HVBRAIN_/i.test(command)) return refuse("this command writes a variable of the brain in Claude Code's settings, which tells the locks where to look");
+    const q = ask({ fr: "cette commande écrit dans le fichier, je ne peux pas dire à l’avance ce qui changerait", en: "this command writes the file, and what would change cannot be told beforehand" });
+    return { ...q, ai: `${q.ai} With the Edit tool, a change that takes nothing away goes through without a question.` };
+  }
   // A PROGRAM OF THE PLUGIN THAT RUNS CHANGES NOTHING OF THE PLUGIN (2026-12-11). The skills of
   // the plugin run its own programs by their path (`node <the plugin>/scripts/capture.mjs ...`):
   // closed with the rest, no skill could capture a note, start the view or update the plugin
@@ -200,7 +256,8 @@ export function wiringRefusal(input) {
   // is the folder itself: a path of it handed to any program, a redirection into it, a command
   // that stands in it. The person's own gestures (lifting a lock, approving) are refused before
   // this lock is asked, and the programs that could unplug the locks refuse it themselves.
-  if (!named && ran.some(inPlugin) && !rest.some(inPlugin) && !folders.some(inPlugin)) return null;
-  if (plainRead(command, (target) => !isSettings(spellings(target, cwd)) && !inPlugin(spellings(target, cwd)), cwd)) return null;
-  return refuse(plugin ? "this command would change the brain's plugin as it is installed here, which holds the locks" : "this command names a settings file of Claude Code, and what it would change in it cannot be told");
+  if (!paths.some(inPlugin) && !folders.some(inPlugin)) return null;
+  if (ran.some(inPlugin) && !rest.some(inPlugin) && !folders.some(inPlugin)) return null;
+  if (plainRead(command, (target) => !inPlugin(spellings(target, cwd)), cwd)) return null;
+  return refuse("this command would change the brain's plugin as it is installed here, which holds the locks");
 }

@@ -5,7 +5,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 ## When to use it
 
 - You wrote skills of your own and want them to live in your brain, saved and synchronised with it
-- You have guards (hooks that ask or refuse before a risky step) and want the AI never to be able to change them
+- You have guards (hooks that ask or refuse before a risky step) and want no change of them to run without your yes
 - You set your brain up on a new computer and want your skills and guards there
 - You want to know where the executive floor stands: what is in, what is left in Claude Code's folders, what is no longer in place
 - You want your instructions to your AI (who you are, your rules, how you work) to live in your brain, and to follow you to another computer or another AI
@@ -27,7 +27,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 
 - An `executive/` folder in your brain: your skills, your guards, and how each is wired
 - Your skills, called as before, but each improvement of them is an improvement of your brain
-- Guards the AI can neither change nor move: only you change them
+- Guards that never change behind your back: a new version runs only once you approved it, and removing one is asked to you
 - Your instructions to your AI in `executive/AGENTS.md`, and what is each computer's own in `executive/computers/`, which you and your AI change freely, as before
 - Your scripts in `executive/scripts/`, saved with your brain
 - At each save, a copy of what cannot be moved: Claude Code's settings on this computer (for reference), the instructions of your scheduled tasks, and the list of your plugins with where each one comes from
@@ -45,7 +45,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 
 - The plugins you install are not moved: each is a product, with its own repository. The view shows them beside your skills.
 - A skill your AI makes later comes into your brain by itself, at the next save: you never have to think of bringing it in.
-- To change a guard, open its file yourself: the AI has no access to it, that is the point.
+- To change a guard, ask your AI or open its file yourself: either way the new version waits for your approval.
 - A guard you changed waits for your approval, but blocks nothing: meanwhile, the version you approved runs. A guard that came with the brain and was never approved on this computer does not run, and blocks nothing either.
 - Once your instructions live in your brain, your AI no longer writes in Claude Code's global instructions: a new rule goes into your brain, where it follows you. The plugins still keep their own blocks there.
 - Settings that seem to hold a key are not copied into your brain: the save tells you which variable, never its value. Move the key to a vault and the copy goes through.
@@ -54,5 +54,5 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 - Three words: a **skill** is know-how written down, which your AI follows when you call it; a **harness** is a plugin you installed, a set of skills with sometimes its own checks; a **guard** is a check of your own that frames your AI.
 - In the live view, the switch is in the card of each of your skills and of each harness (click the name of its arc). What is off stays drawn, faint.
 - One skill of a plugin cannot be switched off alone: Claude Code has no setting for it. The whole plugin can.
-- A guard has no switch, for your AI or in the live view: to pause one, you do it by hand. Your brain's own plugin cannot be switched off from the brain either, it carries the locks.
+- A guard has no switch in the live view: to pause one, ask your AI, and Claude asks you to confirm. Your brain's own plugin cannot be switched off from the brain either, it carries the locks.
 - Another AI plugged into your brain (Codex, Cursor, Claude Desktop...) gets your skills from the brain itself, translated for it. Your guards cannot stop its steps: it receives them as rules, and asks you first.

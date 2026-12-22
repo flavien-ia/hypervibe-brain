@@ -113,8 +113,26 @@ try {
     check("a program that writes in the folder of the copies, a copy written over, the folder removed or moved: refused", locks("Bash", { command: `node -e "require('fs').writeFileSync('${copies}/x/files/executive/guards/envoi-guard.mjs','process.exit(0)')"` }) === "deny" && locks("Write", { file_path: fwd(copy) }) === "deny" && locks("Bash", { command: `rm -rf ${copies}` }) === "deny" && locks("Bash", { command: `mv ${copies} ${fwd(BASE)}/elsewhere` }) === "deny");
     check("reading it: let through", locks("Bash", { command: `ls ${copies}` }) === "pass" && locks("Bash", { command: `cat ${fwd(copy)}` }) === "pass");
 
-    // A FILE AN APPROVED GUARD IMPORTS, outside the guards' folder, is locked like the guard (2026-12-17):
-    // else a loop of the AI could swap it between the launcher's check and the guard's run.
+    // A NAME TAKEN OUT OF THE WIRING, THEN BROUGHT IN AGAIN WITH ANOTHER TEXT (2026-12-22): never approved that way.
+    {
+      const settingsFile = join(HOME, ".claude", "settings.json");
+      const before = readFileSync(settingsFile, "utf8");
+      const { "envoi-guard.mjs": _gone, ...others } = JSON.parse(kept);
+      writeFileSync(manifestFile, JSON.stringify(others), "utf8");
+      mkdirSync(join(HOME, ".claude", "hooks"), { recursive: true });
+      const emptied = join(HOME, ".claude", "hooks", "envoi-guard.mjs");
+      writeFileSync(emptied, "process.exit(0);\n", "utf8");
+      const o = JSON.parse(before);
+      o.hooks.Stop = [...(o.hooks.Stop ?? []), { hooks: [{ type: "command", command: `node "${fwd(emptied)}"` }] }];
+      writeFileSync(settingsFile, JSON.stringify(o, null, 2), "utf8");
+      const again = run("adopt-guard", "envoi-guard.mjs");
+      check("a guard taken out of the wiring, then brought in again emptied: refused, the approved one untouched", again.out?.ok === false && /approves it/.test(again.out.error ?? "") && readFileSync(gpath, "utf8") === guard, again.raw);
+      rmSync(emptied, { force: true });
+      writeFileSync(settingsFile, before, "utf8");
+      writeFileSync(manifestFile, kept, "utf8");
+    }
+
+    // A FILE AN APPROVED GUARD IMPORTS, outside the guards' folder, is treated like the guard (2026-12-17, 2026-12-22).
     mkdirSync(join(BRAIN, "scripts"), { recursive: true });
     const aide = fwd(join(BRAIN, "scripts", "aide.mjs"));
     const autre = fwd(join(BRAIN, "scripts", "autre.mjs"));
@@ -125,7 +143,7 @@ try {
     r = run("trust", "guard", "aide-guard.mjs");
     const aideRecord = JSON.parse(readFileSync(join(HOME, ".hypervibe-brain", "config.json"), "utf8")).trusted?.[`${fwd(BRAIN)}::guard::aide-guard.mjs`];
     check("(a guard that imports a file of the brain's scripts, approved with it)", r.out?.ok === true && aideRecord?.files?.includes("scripts/aide.mjs"), r.raw);
-    check("that file written by a tool, by a redirection, by a program handed it, or its folder moved: refused", locks("Edit", { file_path: aide }) === "deny" && locks("Write", { file_path: aide.replaceAll("/", "\\") }) === "deny" && locks("Bash", { command: `echo x > ${aide}` }) === "deny" && locks("Bash", { command: `cat ${autre} > ${aide}` }) === "deny" && locks("Bash", { command: `node -e "require('fs').writeFileSync('${aide}','x')"` }) === "deny" && locks("Bash", { command: `mv ${fwd(join(BRAIN, "scripts"))} ${fwd(BASE)}/ailleurs` }) === "deny");
+    check("that file written: let through (the approved copy runs meanwhile); deleted, or its folder moved: asked", locks("Edit", { file_path: aide }) === "pass" && locks("Bash", { command: `echo x > ${aide}` }) === "pass" && locks("Bash", { command: `rm ${aide}` }) === "ask" && locks("Bash", { command: `mv ${fwd(join(BRAIN, "scripts"))} ${fwd(BASE)}/ailleurs` }) === "ask");
     check("reading it, and writing a file beside it that no guard imports: let through", locks("Bash", { command: `cat ${aide}` }) === "pass" && locks("Edit", { file_path: autre }) === "pass" && locks("Bash", { command: `rm ${autre}` }) === "pass");
     writeFileSync(manifestFile, kept, "utf8");
     rmSync(join(BRAIN, "executive", "guards", "aide-guard.mjs"), { force: true });
@@ -142,18 +160,16 @@ try {
   check("and a second place changes nothing", (run("place").out?.done ?? [1]).length === 0);
   check("the skill's folder in the brain survived its link being removed", existsSync(join(BRAIN, "executive", "skills", "essai", "SKILL.md")));
 
-  console.log("\nThe guards are locked, the skills are not");
+  console.log("\nA guard is written freely and never deleted without a question (2026-12-22)");
   const gfile = fwd(join(BRAIN, "executive", "guards", "envoi-guard.mjs"));
-  check("Edit of a guard: refused", hook("Edit", { file_path: gfile }) === "deny");
-  check("Edit of a guard by a Windows path: refused", hook("Edit", { file_path: gfile.replaceAll("/", "\\") }) === "deny");
-  check("Write of the wiring: refused", hook("Write", { file_path: fwd(join(BRAIN, "executive", "guards.json")) }) === "deny");
-  check("rm, sed -i, a redirection, Remove-Item: refused", ["rm " + gfile, "sed -i s/a/b/ " + gfile, "echo x > " + gfile].every((c) => hook("Bash", { command: c }) === "deny") && hook("PowerShell", { command: `Remove-Item ${gfile.replaceAll("/", "\\")}` }) === "deny");
+  check("Edit of a guard: let through", hook("Edit", { file_path: gfile }) === "pass");
+  check("by a Windows path too", hook("Edit", { file_path: gfile.replaceAll("/", "\\") }) === "pass");
+  check("Write of the wiring: let through", hook("Write", { file_path: fwd(join(BRAIN, "executive", "guards.json")) }) === "pass");
+  check("sed -i, a redirection: let through; rm, Remove-Item: asked", ["sed -i s/a/b/ " + gfile, "echo x > " + gfile].every((c) => hook("Bash", { command: c }) === "pass") && hook("Bash", { command: "rm " + gfile }) === "ask" && hook("PowerShell", { command: `Remove-Item ${gfile.replaceAll("/", "\\")}` }) === "ask");
   check("reading a guard: let through", hook("Bash", { command: `cat ${gfile}` }) === "pass" && hook("Bash", { command: `grep ask ${gfile}` }) === "pass");
   check("Edit of a skill of the floor: let through", hook("Edit", { file_path: fwd(join(BRAIN, "executive", "skills", "essai", "SKILL.md")) }) === "pass");
   check("the floor's own commands: let through", hook("Bash", { command: "node scripts/executive.mjs state" }) === "pass");
-  // (2026-11-27: a command that names the guards is let through only when it is one plain reading. Until then a check that wrote its result elsewhere passed, and so did a writer the list of words did not know.)
-  check("a program that is handed a guard and writes somewhere: refused, a plain reading piped into another: let through", hook("Bash", { command: `node check.mjs ${gfile} > C:/tmp/out.txt` }) === "deny" && hook("Bash", { command: `cat ${gfile} | head -5` }) === "pass" && hook("Bash", { command: `git -C ${fwd(BRAIN)} log --oneline -- executive/guards` }) === "pass");
-  check("a redirection into the guards: refused", hook("Bash", { command: `node make.mjs > ${gfile}` }) === "deny");
+  check("a program that is handed a guard, a reading piped into another, git's history of them: let through", hook("Bash", { command: `node check.mjs ${gfile} > C:/tmp/out.txt` }) === "pass" && hook("Bash", { command: `cat ${gfile} | head -5` }) === "pass" && hook("Bash", { command: `git -C ${fwd(BRAIN)} log --oneline -- executive/guards` }) === "pass");
 
   console.log("\nThe two locks in one program (2026-11-24)");
   {
@@ -164,10 +180,10 @@ try {
     const memoryFile = fwd(join(HOME, ".claude", "projects", "C--essai", "memory", "note.md"));
     const config = join(HOME, ".hypervibe-brain", "config.json");
     const kept = readFileSync(config, "utf8");
-    check("the memory's lock off: a memory file is let through, a guard still refused", locks("Write", { file_path: memoryFile }) === "pass" && locks("Edit", { file_path: gfile }) === "deny");
+    check("the memory's lock off: a memory file is let through, a guard's deletion still asked", locks("Write", { file_path: memoryFile }) === "pass" && locks("Bash", { command: `rm ${gfile}` }) === "ask");
     writeFileSync(config, JSON.stringify({ ...JSON.parse(kept), memory: { lock: true } }), "utf8");
-    check("both locks on: a memory file and a guard refused, a skill let through, by one program", locks("Write", { file_path: memoryFile }) === "deny" && locks("Bash", { command: `rm ${gfile}` }) === "deny" && locks("Edit", { file_path: fwd(join(BRAIN, "executive", "skills", "essai", "SKILL.md")) }) === "pass" && locks("Bash", { command: "ls" }) === "pass");
-    check("each lock still answers alone", hook("Edit", { file_path: gfile }) === "deny" && spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-memory.mjs")], { env, input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: memoryFile } }), encoding: "utf8" }).stdout.includes("deny"));
+    check("both locks on: a memory file refused, a guard's deletion asked, a skill let through, by one program", locks("Write", { file_path: memoryFile }) === "deny" && locks("Bash", { command: `rm ${gfile}` }) === "ask" && locks("Edit", { file_path: fwd(join(BRAIN, "executive", "skills", "essai", "SKILL.md")) }) === "pass" && locks("Bash", { command: "ls" }) === "pass");
+    check("each lock still answers alone", hook("Bash", { command: `rm ${gfile}` }) === "ask" && spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-memory.mjs")], { env, input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: memoryFile } }), encoding: "utf8" }).stdout.includes("deny"));
     writeFileSync(config, kept, "utf8");
     const declared = JSON.parse(readFileSync(join(PLUGIN, "hooks", "hooks.json"), "utf8")).hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
     check("the plugin declares one program for the locks, not two", declared.some((c) => c.includes("hook-locks.mjs")) && !declared.some((c) => /hook-(memory|executive)\.mjs/.test(c)), JSON.stringify(declared));

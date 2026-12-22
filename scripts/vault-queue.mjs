@@ -48,13 +48,19 @@ export function vaultDir() {
   return found;
 }
 
-/** "unlocked", "locked", or null when there is no vault on this computer. */
+/**
+ * "unlocked", "locked", "unresponsive", or null when there is no vault on this
+ * computer. "unresponsive" (the vault's module, 1.3.0): its tool did not answer
+ * in time, on a busy computer. What needs a key waits, as for a locked vault,
+ * but no window opens: a vault nobody closed is not asked to be opened again.
+ */
 export function vaultState() {
   if (process.env.HVBRAIN_HUB_VAULT) return process.env.HVBRAIN_HUB_VAULT; // the test bench
   const dir = vaultDir();
   if (!dir) return null;
-  const r = spawnSync(process.execPath, [join(dir, "vault.mjs"), "status"], { encoding: "utf8", windowsHide: true, timeout: 60_000 });
-  return String(r.stdout ?? "").trim() === "unlocked" ? "unlocked" : "locked";
+  const r = spawnSync(process.execPath, [join(dir, "vault.mjs"), "status"], { encoding: "utf8", windowsHide: true, timeout: 120_000 });
+  const said = String(r.stdout ?? "").trim();
+  return said === "unlocked" ? "unlocked" : said === "unresponsive" || /** @type {any} */ (r.error)?.code === "ETIMEDOUT" ? "unresponsive" : "locked";
 }
 
 /**

@@ -57,6 +57,24 @@ export function readSettings() {
 /** The answer of a PreToolUse hook that refuses. @param {string} reason */
 export const deny = (reason) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } });
 
+/** The modes of a session in which a confirmation is shown to nobody. */
+export const NO_CONFIRMATION = new Set(["bypassPermissions", "dontAsk"]);
+/**
+ * ASKED RATHER THAN REFUSED (2026-12-22, the person's decision: the locks were
+ * too strict for one person on their own computer). What the person may well
+ * want, and must only not happen behind their back, is asked with the
+ * platform's own confirmation, which only they answer. Where none can be shown
+ * (a session that skips them, another platform), it is refused, and why is
+ * said to the AI.
+ * @param {any} input @param {{ fr: string, en: string, ai: string }} q what the person reads, and what the AI is told where nobody can be asked
+ * @param {{ french: boolean, host: string }} where
+ */
+export function askPerson(input, q, { french, host }) {
+  const mode = String(input?.permission_mode ?? "");
+  if (host !== "claude" || NO_CONFIRMATION.has(mode)) return deny(`Refused here: ${q.ai} It is asked to the person where a confirmation can be shown, and this session shows none${mode ? ` (${mode})` : ""}. Tell them what you would change and why: they do it by hand, or go on in a session that asks for confirmations.`);
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: french ? q.fr : q.en } });
+}
+
 /** What Claude Code hands the hook, or null when it cannot be read. */
 export function readInput() {
   try {
@@ -66,6 +84,19 @@ export function readInput() {
     return null;
   }
 }
+
+// A HOOK THAT IS STOPPED LETS THE ACTION THROUGH (2026-12-22). The platform stops
+// it after twenty seconds: a command long enough to take more was no longer
+// looked at by any lock. The reading watches its own time, and past it answers
+// itself: hook-locks.mjs turns the error into a refusal.
+const STARTED = Date.now();
+const TIME = 8_000;
+/** Throws when the reading of this action has taken too long. */
+export function onTime() {
+  if (Date.now() - STARTED > (Number(process.env.HVBRAIN_LOCK_MS) || TIME) && ON_ITS_OWN) throw new Error("this command is too long to be read in time: cut it into shorter ones, or write the long text with the Write tool");
+}
+/** (Only where the lock runs as the hook: a program that imports it, a test, lives longer than one action.) */
+const ON_ITS_OWN = /hook-[a-z]+\.mjs$/i.test(process.argv[1] ?? "");
 
 // ------------------------------------------------------------------ paths
 
@@ -99,7 +130,19 @@ export function spelled(p, cwd) {
  * @param {string} p @param {string} [cwd]
  */
 export function onDisk(p, cwd) {
-  let at = resolve(cwd || process.cwd(), plain(p));
+  const asked = resolve(cwd || process.cwd(), plain(p));
+  const known = disk.get(asked);
+  if (known !== undefined) return known;
+  onTime();
+  const found = readDisk(asked, p, cwd);
+  if (disk.size < 5_000) disk.set(asked, found);
+  return found;
+}
+/** @type {Map<string, string>} what the disk answered during this reading */
+const disk = new Map();
+/** @param {string} asked @param {string} p @param {string} [cwd] */
+function readDisk(asked, p, cwd) {
+  let at = asked;
   const rest = [];
   for (let i = 0; i < 64; i++) {
     try {
@@ -142,14 +185,51 @@ export const under = (dir, p) => p === dir || p.startsWith(`${dir}/`);
 /** The tools that write a file, by their own name. */
 export const FILE_TOOL = /^(Write|Edit|MultiEdit|NotebookEdit)$/;
 /** What renames, moves or removes a folder, in the shells and in the code handed to an interpreter. */
-export const MOVES = /\b(mv|move|ren|rename|rm|rmdir|rd|del|erase|robocopy|xcopy|move-item|rename-item|remove-item|renamesync|rmsync|rmdirsync|unlink|rmtree)\b|os\.rename|shutil\.move|fs\.rename|fs\.rm/i;
+export const MOVES = /\b(mv|move|ren|rename|rm|rmdir|rd|del|erase|robocopy|xcopy|move-item|rename-item|remove-item|renamesync|rmsync|rmdirsync|unlinksync|unlink|rmtree)\b|os\.rename|shutil\.move|fs\.rename|fs\.rm/i;
 /** The command a tool is about to run, when it is one that runs commands (a shell, or a tool of another server that takes one). */
 export function commandOf(input) {
   const tool = String(input?.tool_name ?? "");
   if (!isShell(tool) && FILE_TOOL.test(tool)) return undefined;
   const args = input?.tool_input ?? {};
-  return ["command", "cmd", "script"].map((k) => args?.[k]).find((v) => typeof v === "string" && v);
+  const command = ["command", "cmd", "script"].map((k) => args?.[k]).find((v) => typeof v === "string" && v);
+  return command === undefined ? undefined : withoutTexts(command);
 }
+/** What reads the text it is handed as a program. */
+const RUNS_TEXT = /\b(bash|sh|zsh|dash|ksh|fish|cmd|pwsh|powershell|python[\d.]*|py|node|deno|bun|perl|ruby|php|osascript|psql|sqlite3|eval|source|xargs|ssh|iex|invoke-expression)\b/i;
+/**
+ * A command without the texts it only writes down (2026-12-22): the lines of a
+ * heredoc handed to `cat`, `tee` or `git commit` are a text, not a command. A
+ * document that explained a guard or a settings file was read as a command that
+ * touched them, and a long one took more time than the hook has. A text a shell
+ * works out itself (`$(...)` in it, its end word unquoted), or handed to
+ * anything that runs it, is kept.
+ * @param {string} command
+ */
+export function withoutTexts(command) {
+  const c = String(command);
+  if (!c.includes("<<")) return c;
+  if (lean?.of === c) return lean.is;
+  const lines = c.split("\n");
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    out.push(line);
+    const ends = [...line.matchAll(/(?<!<)<<(?!<)-?[ \t]*(["']?)([\w.-]+)\1/g)];
+    if (!ends.length) continue;
+    const text = /^\s*(\S+\s+&&\s+)?(cat|tee|git|gh)\b/i.test(line) && !RUNS_TEXT.test(line);
+    for (const m of ends) {
+      const from = i + 1;
+      while (i + 1 < lines.length && lines[i + 1].trim() !== m[2]) i++;
+      const body = lines.slice(from, i + 1);
+      if (!text || (!m[1] && /`|\$\(/.test(body.join("\n")))) out.push(...body);
+      if (i + 1 < lines.length) out.push(lines[++i]);
+    }
+  }
+  lean = { of: c, is: out.join("\n") };
+  return lean.is;
+}
+/** @type {{ of: string, is: string } | null} */
+let lean = null;
 /**
  * The tools that run a command: the shells, the terminal of the desktop app,
  * and Monitor, which runs one in the background (2026-12-09: it was read as a
@@ -315,6 +395,7 @@ export function commandPaths(command, cwd) {
     return [...new Set([spelled(p, from), `${realOf(from)}${name}`])];
   };
   for (const piece of String(command).split(/&&|\|\||[;\n|&]|\$\(|[`(){}]/)) {
+    onTime();
     // (Bash's reading of the words beside, when it differs: a quote glued to a
     // word, a backslash that escapes. Only ever more candidates, so more refusals.)
     const words = wordsOf(piece);
@@ -367,13 +448,13 @@ let readCommand = null;
 
 // THE READINGS A LOCK LETS NEAR IT: one command that only shows something,
 // alone or piped into other commands that only show something.
-// (No pager: `less` and `more` can write a file of their own. No `sort`, for its -o.)
-const READERS = /^(cat|type|gc|get-content|head|tail|wc|grep|egrep|fgrep|rg|findstr|select-string|sls|ls|ll|dir|gci|get-childitem|gi|get-item|stat|file|sha256sum|sha1sum|md5sum|get-filehash|test-path|realpath|readlink|basename|dirname|tree|diff|cmp|select-object|measure-object|format-list|format-table|out-string|jq)$/i;
+// (No pager: `less` and `more` can write a file of their own.)
+const READERS = /^(cat|type|gc|get-content|head|tail|wc|grep|egrep|fgrep|rg|findstr|select-string|sls|ls|ll|dir|gci|get-childitem|gi|get-item|stat|file|sha256sum|sha1sum|md5sum|get-filehash|test-path|realpath|readlink|basename|dirname|tree|diff|cmp|select-object|measure-object|format-list|format-table|out-string|jq|sort|sort-object|cut|tr|nl|find|du|uniq)$/i;
 const GIT_READS = /^git(\s+(-C\s+("[^"]*"|'[^']*'|\S+)|--no-pager|-c\s+core\.quotepath=\w+))*\s+(diff|log|show|status|blame|ls-files|ls-tree|cat-file|rev-parse|grep)(\s|$)/i;
 // AN OPTION THAT MAKES A READER WRITE OR RUN SOMETHING takes it out of the
 // readings: git's --output (a file), --ext-diff and -O/--open-files-in-pager
 // (a program), ripgrep's --pre (a program), tree's -o and file's -C (a file).
-const NOT_A_READING = { git: /^(--output($|=)|--ext-diff$|--open-files-in-pager($|=)|-O)/, rg: /^--(pre|pre-glob|hostname-bin)($|=)/, tree: /^-o/, file: /^(-C|--compile)/ };
+const NOT_A_READING = { git: /^(--output($|=)|--ext-diff$|--open-files-in-pager($|=)|-O)/, rg: /^--(pre|pre-glob|hostname-bin)($|=)/, tree: /^-o/, file: /^(-C|--compile)/, sort: /^(-[a-zA-Z]*[oT]|--output|--temporary|--compress)/, find: /^-(delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/ };
 // The plugin's own commands that only read (the state of the floor, of the
 // memory, of the approvals, of the brain): THIS plugin's files, by their real
 // place (a file of the same name anywhere else is any program).
@@ -409,7 +490,11 @@ function lex(command) {
   const c = String(command);
   for (let i = 0; i < c.length; i++) {
     const ch = c[i];
-    if (ch === '"' || ch === "'") {
+    if (ch === "\\" && /["']/.test(c[i + 1] ?? "")) {
+      // (An escaped quote is a character of the word: it opens nothing.)
+      word += c[++i];
+      started = true;
+    } else if (ch === '"' || ch === "'") {
       const close = (() => {
         for (let j = i + 1; j < c.length; j++) {
           if (c[j] === "\\" && ch === '"') j++;
@@ -443,6 +528,81 @@ function lex(command) {
   return out;
 }
 
+/** A command without its comments: an apostrophe in one opened a quote that hid the lines after it. @param {string} c */
+function withoutComments(c) {
+  if (!c.includes("#")) return c;
+  let out = "";
+  let quote = "";
+  for (let i = 0; i < c.length; i++) {
+    const ch = c[i];
+    if (quote) {
+      if (ch === "\\" && quote === '"') out += c[i++];
+      else if (ch === quote) quote = "";
+    } else if (ch === "\\" && /["']/.test(c[i + 1] ?? "")) out += c[i++]; // (an escaped quote opens nothing)
+    else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "#" && (i === 0 || /[\s;&|(]/.test(c[i - 1]))) {
+      while (i < c.length && c[i] !== "\n") i++;
+      if (i >= c.length) break;
+    }
+    out += c[i] ?? "";
+  }
+  return out;
+}
+
+/**
+ * A command cut where a shell chains (&&, ||, ;, a new line), what is between
+ * quotes left whole: each piece as it was written.
+ * @param {string} command @returns {string[]}
+ */
+export function segments(command) {
+  const out = [];
+  const c = withoutComments(String(command));
+  let from = 0;
+  let quote = "";
+  for (let i = 0; i < c.length; i++) {
+    const ch = c[i];
+    if (quote) {
+      if (ch === "\\" && quote === '"') i++;
+      else if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === "\\" && /["']/.test(c[i + 1] ?? "")) i++;
+    else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "\n" || ch === ";" || ((ch === "&" || ch === "|") && c[i + 1] === ch)) {
+      out.push(c.slice(from, i));
+      if (ch === "&" || ch === "|") i++;
+      from = i + 1;
+    }
+  }
+  out.push(c.slice(from));
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+/** Says something, or goes somewhere: harmless between two readings. */
+const HARMLESS = /^(echo|printf|true|false|pwd|cd|date|test|\[|write-output|write-host)$/i;
+/** A commit writes nothing among the files: the words of its message are a text. */
+const GIT_NOTES = /^git(\s+-C\s+("[^"]*"|'[^']*'|\S+))?\s+(add|commit|tag)(\s|$)/i;
+
+/**
+ * Whether a command only reads: one plain reading (below), or several chained
+ * (2026-12-22: `cat a || echo none`, `cat a && ls` were refused near a lock,
+ * though each of them only shows something). Once the command has moved to
+ * another folder, a redirection to a file cannot be told: not a reading.
+ * @param {string} command @param {(target: string) => boolean} [safeTarget] @param {string} [cwd]
+ */
+export function plainRead(command, safeTarget = () => false, cwd = undefined) {
+  const c = withoutComments(String(command)).trim();
+  if (oneRead(c, safeTarget, cwd)) return true;
+  if (/`|\$\(|[<>]\(|<</.test(c)) return false;
+  const pieces = segments(c);
+  if (pieces.length < 2) return false;
+  let moved = false;
+  for (const piece of pieces) {
+    if (!oneRead(piece, moved ? () => false : safeTarget, cwd, HARMLESS)) return false;
+    if (CD.test(piece.split(/\s/)[0])) moved = true;
+  }
+  return true;
+}
+
 /**
  * Whether a command is one plain reading: no chaining, no substitution, every
  * stage of its pipe a command that only shows, and no redirection but one
@@ -451,8 +611,9 @@ function lex(command) {
  * @param {string} command
  * @param {(target: string) => boolean} [safeTarget]
  * @param {string} [cwd] the folder the command stands in
+ * @param {RegExp | null} [also] the commands counted as harmless beside the readers
  */
-export function plainRead(command, safeTarget = () => false, cwd = undefined) {
+function oneRead(command, safeTarget = () => false, cwd = undefined, also = null) {
   const c = String(command).trim();
   if (!c || /[\r\n`]|\$\(|[<>]\(/.test(c)) return false;
   /** @type {string[][]} the words of each stage of the pipe */
@@ -495,9 +656,14 @@ export function plainRead(command, safeTarget = () => false, cwd = undefined) {
     const first = words[0].replace(/^"|"$/g, "").toLowerCase();
     const never = NOT_A_READING[first];
     if (never && words.slice(1).some((w) => never.test(w))) return false;
-    if (first === "git") return GIT_READS.test(words.join(" "));
+    if (first === "git") return GIT_READS.test(words.join(" ")) || GIT_NOTES.test(words.join(" "));
+    // (`uniq a b` writes its second file.)
+    if (first === "uniq") return words.slice(1).filter((w) => !/^-/.test(w)).length < 2;
+    // Two programs that may write, in the one form that only shows: `sed -n '1,20p' file`, `python -m json.tool file`.
+    if (first === "sed") return words[1] === "-n" && /^"?[\d,$ ]+p"?$/.test(words[2] ?? "") && !words.slice(3).some((w) => /^-/.test(w));
+    if (/^python3?$/.test(first)) return words[1] === "-m" && words[2] === "json.tool" && words.slice(3).filter((w) => !/^-/.test(w)).length < 2;
     if (first === "node") return pluginRead(words, cwd);
-    return READERS.test(first);
+    return READERS.test(first) || Boolean(also?.test(first));
   });
 }
 
@@ -566,7 +732,11 @@ export function gestureRefusal(input) {
 // and the readers need them with nobody there to open it, and an AI reads an
 // open vault as it reads a file.
 const KEY_FILE = /^(live-token\.json|judge-token\.json|token-[\w.-]+\.txt)$/i;
-const KEY_NAME = /(live-token\.json|judge-token\.json|token-[\w.-]+\.txt)/i;
+const KEY_NAME = /(live-token\.json|judge-token\.json)/i;
+// (2026-12-22: a `token-<name>.txt` is a key in the plugin's folder only. Its name alone refused
+// a person's `token-list.txt`, or `design-token-colors.txt`, in any project of theirs.)
+const AGENT_KEY = /(^|[\\/\s"'={,])token-[\w.-]+\.txt/i;
+const OWN_FOLDER = /\.hyp/i;
 /** The tools that only read, which the lock of the keys alone looks at. */
 export const READ_TOOL = /^(Read|Grep|Glob)$/;
 /**
@@ -592,7 +762,8 @@ export function keyRefusal(input) {
   }
   const command = commandOf(input);
   if (!aimed && command) {
-    if (KEY_NAME.test(command) || KEY_NAME.test(shellWords(command).join(" "))) aimed = true;
+    const texts = [command, shellWords(command).join(" ")];
+    if (texts.some((t) => KEY_NAME.test(t) || (AGENT_KEY.test(t) && OWN_FOLDER.test(t)))) aimed = true;
     else {
       const { paths, folders } = commandPaths(command, cwd);
       const there = paths.some((list) => list.some(isKey));

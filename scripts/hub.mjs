@@ -233,9 +233,11 @@ const followers = (name, defs) => defs.filter((s) => s.def.paused !== true && (s
 // run twenty minutes later failed on a vault closed since).
 const VAULT_OPEN_MS = 60_000;
 let vaultSeen = { state: null, at: 0 };
+/** What needs a key waits: the vault is closed, or its tool did not answer. @param {string | null} state */
+const mustWait = (state) => state === "locked" || state === "unresponsive";
 function vaultNow() {
   const age = Date.now() - vaultSeen.at;
-  if (vaultSeen.state === "locked" && age < VAULT_AGAIN_MS) return "locked";
+  if (mustWait(vaultSeen.state) && age < VAULT_AGAIN_MS) return vaultSeen.state;
   if (vaultSeen.state === "unlocked" && age < VAULT_OPEN_MS) return "unlocked";
   vaultSeen = { state: vaultState(), at: Date.now() };
   return vaultSeen.state;
@@ -245,6 +247,8 @@ let refusedAt = 0;
 function askVault() {
   const dir = vaultDir();
   if (process.env.HVBRAIN_HUB_VAULT || !dir) return false;
+  // (Its tool did not answer, on a busy computer: the vault is not known to be closed, nothing is asked of the person.)
+  if (vaultSeen.state === "unresponsive") return false;
   if (window || Date.now() - refusedAt < ASK_AGAIN_MS) return false;
   // (No account of the vault on this computer: there is no password to ask for. Looked at again in an hour.)
   if (!vaultSignedIn()) {
@@ -307,8 +311,8 @@ function runSource(n, why = "", timeoutMin = 5) {
   // The vault locked itself since this beat asked: sources.mjs did not run the
   // source and put it in the queue itself.
   if (res?.waiting === "vault") {
-    log(`${n}: waits for the vault, which locked itself`);
-    return { name: n, ok: false, wrote: false, waiting: true };
+    log(`${n}: waits for the vault, ${res.unresponsive ? "which does not answer for now" : "which locked itself"}`);
+    return { name: n, ok: false, wrote: false, waiting: res.unresponsive ? "unresponsive" : "locked" };
   }
   const wrote = res ? (res.created ?? 0) + (res.updated ?? 0) + (res.zones ?? 0) + (res.entries ?? 0) + (res.contacts ?? 0) > 0 : false;
   log(`${n}: ${res ? (res.ok ? "ok" : `error ${String(res.error ?? "").slice(0, 200)}`) : `no answer ${r.err.slice(0, 200)}`}${wrote ? ", wrote" : ""}`);
@@ -610,7 +614,7 @@ function work({ sleptSince } = {}) {
     const needs = [].concat(byName.get(name).def.needs ?? []);
     if (needs.length) {
       vault = vaultNow();
-      if (vault === "locked") {
+      if (mustWait(vault)) {
         // A "now" keeps its reason in the queue: it is what lets a paused source through.
         if (!queue[name]) queue[name] = enqueue(name, needs, flagWhy(name) === "now" ? { why: "now" } : {});
         waiting.push(name);
@@ -625,8 +629,8 @@ function work({ sleptSince } = {}) {
     const r = runSource(name, why, byName.get(name).def.timeoutMin);
     // sources.mjs found the vault locked after all, and queued the source itself.
     if (r.waiting) {
-      vault = "locked";
-      vaultSeen = { state: "locked", at: Date.now() };
+      vault = r.waiting;
+      vaultSeen = { state: r.waiting, at: Date.now() };
       waiting.push(name);
       continue;
     }
@@ -700,7 +704,7 @@ function work({ sleptSince } = {}) {
       const needs = [].concat(liveSources().find((x) => x.name === name)?.def.needs ?? []).filter((n) => n !== "CLAUDE_CODE" || !tokenOutsideVault());
       if (needs.length) {
         vault = vaultNow();
-        if (vault === "locked") {
+        if (mustWait(vault)) {
           if (!waiting.includes(name)) waiting.push(name);
           stopped.add(name);
           continue;

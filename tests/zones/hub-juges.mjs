@@ -131,6 +131,12 @@ const toPile = (n, refs) => {
 const setState = (n, s) => writeFileSync(join(SRC(n), "state.json"), JSON.stringify(s), "utf8");
 const ago = (hours) => new Date(Date.now() - hours * 3600_000).toISOString();
 
+/** The piece of the launchers that looks for the plugin, taken from routines.mjs as it is. @param {string} text */
+const findPluginOf = (text) => {
+  const at = text.indexOf("const FIND_PLUGIN = `") + "const FIND_PLUGIN = `".length;
+  return new Function(`return \`${text.slice(at, text.indexOf("`;", at))}\`;`)();
+};
+
 let r;
 try {
   r = node("init.mjs", ["--dir", BRAIN, "--name", "T", "--domains", "work,writing", "--lang", "en", "--switch", "--no-git"]);
@@ -144,7 +150,7 @@ try {
     const text = read(join(SCRIPTS, "routines.mjs"));
     const from = text.indexOf("const LAUNCHER_CODE = `") + "const LAUNCHER_CODE = `".length;
     const body = text.slice(from, text.indexOf("\n`;", from) + 1);
-    const code = new Function("fwd", "HOME", "notify", `return \`${body}\`;`)(fwd, HOME, notify);
+    const code = new Function("fwd", "HOME", "notify", "FIND_PLUGIN", `return \`${body}\`;`)(fwd, HOME, notify, findPluginOf(text));
     const launcher = join(HB, "nightly.mjs");
     writeFileSync(launcher, code, "utf8");
     r = run(process.execPath, ["--check", launcher]);
@@ -229,6 +235,10 @@ try {
     check("the status says which sources wait for the vault", r.ok && JSON.stringify(json(r.out).waitingForVault) === JSON.stringify(["cle"]), r.out.slice(-600));
     let h = hub({ HVBRAIN_HUB_VAULT: "locked" });
     check("the hub keeps it waiting while the vault stays closed", (h.waiting ?? []).includes("cle") && !ran(h, "cle").length && readJ(QUEUE, {}).cle?.at === q.cle.at, JSON.stringify(h));
+    h = hub({ HVBRAIN_HUB_VAULT: "unresponsive" });
+    check("nor does it run while the vault's tool does not answer: that is a wait too", (h.waiting ?? []).includes("cle") && !ran(h, "cle").length, JSON.stringify(h));
+    r = node("sources.mjs", ["run", "cle"], { env: { HVBRAIN_HUB_VAULT: "unresponsive" } });
+    check("a source run by name says that the vault does not answer, and stays in the queue", json(r.out).runs[0]?.waiting === "vault" && json(r.out).runs[0].unresponsive === true && Boolean(readJ(QUEUE, {}).cle), r.out);
     h = hub({ HVBRAIN_HUB_VAULT: "unlocked" });
     check("the vault open, the hub runs the source of the evening's rhythm at once, and the queue empties", ran(h, "cle").some((x) => x.ok) && !readJ(QUEUE, {}).cle && Boolean(state("cle").lastSuccess), JSON.stringify(h));
 
@@ -475,7 +485,7 @@ try {
     const text = read(join(SCRIPTS, "routines.mjs"));
     const from = text.indexOf("const LAUNCHER_CODE = `") + "const LAUNCHER_CODE = `".length;
     const launcher = join(HB, "nightly.mjs");
-    writeFileSync(launcher, new Function("fwd", "HOME", "notify", `return \`${text.slice(from, text.indexOf("\n`;", from) + 1)}\`;`)(fwd, HOME, notify), "utf8");
+    writeFileSync(launcher, new Function("fwd", "HOME", "notify", "FIND_PLUGIN", `return \`${text.slice(from, text.indexOf("\n`;", from) + 1)}\`;`)(fwd, HOME, notify, findPluginOf(text)), "utf8");
     const evening = () => run(process.execPath, [launcher, "--force"], { timeout: 60_000 });
     const a = evening();
     const b = evening();
@@ -828,7 +838,7 @@ try {
     check("a file changed and put back within the minute is never said, and is forgotten", n.putBack === true, noticed.out);
     check("while the accord page is open the notices keep quiet, and what still waits is said afterwards", n.pageQuiet === true && n.pageThen === "guard:a", noticed.out);
     check("what still waits is recalled a day later, once, and not the minute after", JSON.stringify(n.reminder) === "[true,true,true]", noticed.out);
-    check("the words are the person's: what waits, what it costs meanwhile, what to do, in their language", /^Le garde-fou envoi-guard attend ton accord/.test(n.frGuard?.text ?? "") && /ce qu’il garde est refusé/.test(n.frGuard.text) && /Clique ici pour voir et autoriser\.$/.test(n.frGuard.text) && n.frGuard.title === "Ton brain attend ton accord" && /^Rappel : 3 éléments attendent ton accord/.test(n.frSeveral?.text ?? "") && /Ouvre ton brain pour voir et autoriser\.$/.test(n.frSeveral.text) && /^The judge reader second line waits for your accord/.test(n.enJudge?.text ?? ""), JSON.stringify([n.frGuard, n.frSeveral, n.enJudge]));
+    check("the words are the person's: what waits, what it costs meanwhile, what to do, in their language", /^Le garde-fou envoi-guard attend ton accord/.test(n.frGuard?.text ?? "") && /sa nouvelle version ne tourne pas/.test(n.frGuard.text) && /Clique ici pour voir et autoriser\.$/.test(n.frGuard.text) && n.frGuard.title === "Ton brain attend ton accord" && /^Rappel : 3 éléments attendent ton accord/.test(n.frSeveral?.text ?? "") && /Ouvre ton brain pour voir et autoriser\.$/.test(n.frSeveral.text) && /^The judge reader second line waits for your accord/.test(n.enJudge?.text ?? ""), JSON.stringify([n.frGuard, n.frSeveral, n.enJudge]));
     check("a notice is short, on one line, and carries no long dash", [n.frGuard, n.frSeveral, n.enJudge].every((w) => w && w.text.length < 200 && ![10, 0x2013, 0x2014].some((c) => (w.title + w.text).includes(String.fromCodePoint(c)))), JSON.stringify([n.frGuard, n.frSeveral, n.enJudge]));
     check("the look reads, decides, keeps what it said, then shows: one notice in four looks, with what a click opens", n.looks === "false,false,true,false" && n.shown?.length === 2 && n.shown[0].open === "C:/somewhere/open.vbs" && /envoi-guard/.test(n.shown[0].text) && Number.isFinite(n.keptOnDisk?.things?.["guard:envoi-guard.mjs"]?.said), noticed.out);
     check("the look keeps quiet while the accord page is noted open, then says what arrived meanwhile", n.quietLooks === "false,false" && JSON.stringify(n.afterPage) === '["skill:essai"]' && /La skill essai attend ton accord/.test(n.shown?.[1]?.text ?? ""), noticed.out);

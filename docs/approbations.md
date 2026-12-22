@@ -116,7 +116,7 @@ Le programme vit à côté des réglages et non dans le plugin : une mise à jou
 
 Sur un ordinateur qui faisait déjà tourner le brain, ce qui tournait est approuvé une fois, tel quel, à la première exécution, et c'est écrit dans le journal du brain (`approved`, `how: migration`) :
 
-- un garde-fou que les réglages lançaient directement depuis le brain, et une skill déjà reliée ;
+- une skill déjà reliée. Un garde-fou que les réglages lançaient directement depuis le brain ne l'est plus depuis le 22 décembre 2026 : l'IA peut écrire un garde-fou et ajouter un hook, et les deux ensemble l'auraient fait approuver sans que personne l'ait lu. Il est rebranché par le lanceur, et attend ;
 - un programme approuvé selon l'ancienne règle (son `run.mjs` seul), s'il est encore tel qu'approuvé ;
 - un juge qui a déjà tourné sur cet ordinateur (son prompt système y est gardé) ;
 - le registre des données et les dossiers suivis, tels qu'ils sont.

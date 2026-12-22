@@ -7,7 +7,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -236,6 +236,12 @@ function takeOver(lock, seen) {
  */
 export function writeFileAtomic(file, text) {
   mkdirSync(dirname(file), { recursive: true });
+  // (A link, as people who keep their settings in a folder of dotfiles have: what it leads to is written, the link stays.)
+  try {
+    if (lstatSync(file).isSymbolicLink()) file = realpathSync(file);
+  } catch {
+    // not there yet, or a link that leads nowhere
+  }
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, text, "utf8");
   for (let tries = 0; ; tries++) {

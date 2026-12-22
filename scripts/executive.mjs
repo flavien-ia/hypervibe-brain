@@ -142,16 +142,16 @@ const HOST_NAME = String(HOST.name);
 /** How this platform comes to see a change in its folder of skills. */
 const SEES = HOST.id === "claude" ? "in the session under way (it watches its skills folder; /reload-skills or the next session otherwise)" : "at its next session";
 /** Whether the person's guards are wired in a settings file of this platform (Claude Code), which this program writes. */
-const WIRED_IN_SETTINGS = HOST.guards?.wiring === "settings";
+export const WIRED_IN_SETTINGS = HOST.guards?.wiring === "settings";
 /** One line of a guard's wiring, as it is recorded and compared. */
 const wiringLine = (h) => JSON.stringify([h.event, h.matcher ?? null, h.timeout ?? null]);
 /** What the plugin's own hook is told to run for a guard: its file and its wiring, as approved here. */
 const carriedRecord = (file, g) => ({ path: fwd(join(GUARDS, file)), hooks: g.hooks.map((h) => ({ event: h.event, ...(h.matcher !== undefined ? { matcher: h.matcher } : {}), ...(h.timeout ? { timeout: h.timeout } : {}) })) });
 const PLATFORM = join(HOME, ".claude");
-const PLATFORM_SKILLS = hostPath("skills") ?? join(PLATFORM, "skills");
-const PLATFORM_SCRIPTS = hostPath("scripts") ?? hostPath("scripts", "claude") ?? join(PLATFORM, "scripts");
-const PLATFORM_HOOKS = join(PLATFORM, "hooks");
-const SETTINGS = join(PLATFORM, "settings.json");
+export const PLATFORM_SKILLS = hostPath("skills") ?? join(PLATFORM, "skills");
+export const PLATFORM_SCRIPTS = hostPath("scripts") ?? hostPath("scripts", "claude") ?? join(PLATFORM, "scripts");
+export const PLATFORM_HOOKS = join(PLATFORM, "hooks");
+export const SETTINGS = join(PLATFORM, "settings.json");
 const INSTALLED = join(PLATFORM, "plugins", "installed_plugins.json");
 const fwd = (p) => String(p).replaceAll("\\", "/");
 const CASELESS = process.platform === "win32" || process.platform === "darwin";
@@ -190,7 +190,7 @@ export function skillHead(dir) {
 /** Where a path of the platform's skills leads: "linked" to the brain, "missing", or "other" (a folder of its own, or a link elsewhere). */
 const placement = (name) => placementOf(join(PLATFORM_SKILLS, name), join(SKILLS, name));
 /** The same for any link of the platform to a folder of the floor. */
-function placementOf(at, target) {
+export function placementOf(at, target) {
   let st;
   try {
     st = lstatSync(at);
@@ -207,7 +207,7 @@ function placementOf(at, target) {
 }
 
 /** The wiring of the guards. One that cannot be read is never written over (a guard would be lost). */
-function readManifest() {
+export function readManifest() {
   const r = readJsonFile(MANIFEST, {});
   if (r.unreadable) throw new Error(`${fwd(MANIFEST)} cannot be read (${r.error}): nothing done, put it right by hand`);
   return r.value ?? {};
@@ -220,7 +220,7 @@ const readSettings = () => {
 /** The program beside the settings that runs a guard once it has checked its fingerprint: a copy of the plugin's hook-guard.mjs. */
 const LAUNCHER = join(HOME, ".hypervibe-brain", "guard.mjs");
 /** The command that runs a guard of the floor: through the launcher (forward slashes, quoted: a folder may hold a space). */
-const guardCommand = (file) => `node "${fwd(LAUNCHER)}" "${fwd(join(GUARDS, file))}"`;
+export const guardCommand = (file) => `node "${fwd(LAUNCHER)}" "${fwd(join(GUARDS, file))}"`;
 /** Whether a command of the settings runs this file (whatever its slashes or quotes). */
 const runs = (command, path) => fwd(String(command)).replaceAll('"', "").toLowerCase().includes(fwd(path).toLowerCase());
 const squeezed = (command) => fwd(String(command)).replaceAll('"', "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -423,6 +423,9 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
  * guards are wired again through the launcher, and it is written in the
  * brain's journal. It happens once: afterwards no guard is wired the old way,
  * so a guard or a skill that arrives later waits for the person.
+ * A GUARD IS NO LONGER APPROVED THIS WAY (2026-12-22). The AI may write a guard
+ * and add a hook to the settings: the two together had it approved here, with
+ * nobody having read it. It is wired through the launcher, and waits.
  * @returns {string[]} what was approved this time
  */
 function migrate() {
@@ -439,7 +442,6 @@ function migrate() {
   const list = [];
   const commands = Object.values(settings.hooks ?? {}).flatMap((groups) => (Array.isArray(groups) ? groups : []).flatMap((g) => (g?.hooks ?? []).map((h) => String(h?.command ?? ""))));
   const old = Object.entries(manifest).filter(([file, g]) => !wiringProblem(file, g) && existsSync(join(GUARDS, file)) && commands.some((c) => straight(c, file)));
-  for (const [file, g] of old) if (!keptApproval("guard", file)) list.push(["guard", file, guardPrint(file, g)]);
   if (existsSync(SKILLS)) {
     for (const d of readdirSync(SKILLS, { withFileTypes: true })) if (d.isDirectory() && placement(d.name) === "linked" && !keptApproval("skill", d.name)) list.push(["skill", d.name, skillPrint(d.name)]);
   }
@@ -688,13 +690,17 @@ const asker = () => process.env.HVBRAIN_WHO || "ai";
  */
 function unlink(name) {
   if (placement(name) !== "linked") return false;
-  const at = join(PLATFORM_SKILLS, name);
+  unlinkAt(join(PLATFORM_SKILLS, name));
+  return placement(name) === "missing";
+}
+/** Takes a link away, never what it leads to. @param {string} at */
+export function unlinkAt(at) {
+  if (!lstatSync(at).isSymbolicLink()) throw new Error(`${fwd(at)} is no link: left as it is`);
   try {
     unlinkSync(at);
   } catch {
     rmdirSync(at);
   }
-  return placement(name) === "missing";
 }
 
 const TRUST_WINDOW = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`;
@@ -906,7 +912,7 @@ const secretsSummary = (found) => ({ count: found.length, lines: found.slice(0, 
 const saySecrets = (found) => found.slice(0, 8).map((f) => `${f.file} line ${f.line}: ${f.kind}`).join("; ") + (found.length > 8 ? `; and ${found.length - 8} more` : "");
 
 /** A copy of what is about to move, in ~/.hypervibe-brain/backups/executive/<when>/. */
-function backup(what, from) {
+export function backup(what, from) {
   const dir = join(HOME, ".hypervibe-brain", "backups", "executive", new Date().toISOString().replace(/[:.]/g, "-"), what);
   mkdirSync(join(dir, ".."), { recursive: true });
   cpSync(from, dir, { recursive: true });
@@ -924,7 +930,7 @@ function move(from, to) {
 }
 
 /** The link the platform reads, to the skill in the brain. */
-function link(name) {
+export function link(name) {
   mkdirSync(PLATFORM_SKILLS, { recursive: true });
   // (A whole path: off Windows the "junction" is a symbolic link, and one
   // written from where the command stood would be read from the link's folder.)
@@ -979,7 +985,7 @@ export function scriptsState() {
 }
 
 /** The link the platform reads, to the scripts in the brain. */
-function linkScripts() {
+export function linkScripts() {
   mkdirSync(dirname(PLATFORM_SCRIPTS), { recursive: true });
   symlinkSync(resolve(SCRIPTS), PLATFORM_SCRIPTS, "junction");
 }
@@ -1073,6 +1079,8 @@ export function adoptNewSkills({ restMs = 5 * 60_000 } = {}) {
   const adopted = [];
   const left = [];
   if (!hasBrain() || !existsSync(FLOOR) || !existsSync(PLATFORM_SKILLS)) return { ok: true, adopted, left };
+  // (The plugin is being uninstalled: a skill just given back to the AI is not taken in again, give-back.mjs.)
+  if (userConfig().left) return { ok: true, adopted, left };
   for (const d of readdirSync(PLATFORM_SKILLS, { withFileTypes: true })) {
     const name = d.name;
     const at = join(PLATFORM_SKILLS, name);
@@ -1103,6 +1111,10 @@ export function adoptGuard(file, companions = []) {
   const from = join(PLATFORM_HOOKS, file);
   const manifest = readManifest();
   if (manifest[file] && existsSync(join(GUARDS, file))) return { ok: true, already: true, guard: file };
+  // (2026-12-22) Bringing one in approves it. The AI may write the floor's files since that day: a
+  // name taken out of guards.json, then brought in again with another text, would have been approved
+  // with nobody asked. A name the floor holds, or that was approved here, goes by the person's approval.
+  if (existsSync(join(GUARDS, file)) || keptApproval("guard", file)) return { ok: false, error: `a guard named ${file} is already in the brain, or was approved on this computer: a new version is written in ${fwd(GUARDS)}, and the person approves it (trust.mjs window)` };
   if (!existsSync(from)) return { ok: false, error: `no guard ${file} in ${fwd(PLATFORM_HOOKS)}` };
   const settings = readSettings();
   /** @type {{ event: string, matcher?: string, timeout?: number }[]} */
@@ -1113,7 +1125,7 @@ export function adoptGuard(file, companions = []) {
         if (!runs(h.command, from)) continue;
         // Only "node <file>": anything else around it (an argument, another
         // program) would be lost in the move, so nothing moves.
-        if (!/^\s*node\s+"?[^"\s]+"?\s*$/.test(String(h.command))) return { ok: false, error: `the settings run ${file} with something more than "node <file>" (${h.command}): nothing moved` };
+        if (!/^\s*node\s+("[^"]+"|[^"\s]+)\s*$/.test(String(h.command))) return { ok: false, error: `the settings run ${file} with something more than "node <file>" (${h.command}): nothing moved` };
         hooks.push({ event, ...(group.matcher !== undefined ? { matcher: group.matcher } : {}), ...(h.timeout ? { timeout: h.timeout } : {}) });
       }
     }

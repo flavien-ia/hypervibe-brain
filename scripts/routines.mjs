@@ -385,7 +385,7 @@ const vaultScript = (() => {
   if (process.env.HVBRAIN_VAULT !== "off") walk(join(HOME, ".claude", "plugins"), 0);
   return found.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
 })();
-const vaultState = () => String(spawnSync(process.execPath, [join(vaultScript, "vault.mjs"), "status"], { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout ?? "").trim();
+const vaultState = () => String(spawnSync(process.execPath, [join(vaultScript, "vault.mjs"), "status"], { encoding: "utf8", windowsHide: true, timeout: 120000 }).stdout ?? "").trim() || "unresponsive";
 // What the save saw of the vault, said in its log whatever the branch: an
 // evening that skipped the question without a word (2026-11-06) could not be
 // explained afterwards.
@@ -400,7 +400,8 @@ const vaultNeeded = (() => {
 })();
 const vaultAtStart = vaultNeeded ? vaultState() : null;
 log("Hypervibe vault: " + (!runner ? "not this computer's job" : !vaultScript ? "none found" : !vaultNeeded ? "nothing of this brain takes a key in it, left alone" : vaultAtStart + " (" + vaultScript + ")"));
-if (vaultNeeded && vaultAtStart !== "unlocked") {
+// (Its tool did not answer in time: the vault is not known to be closed, no window. What needs a key asks again on its own.)
+if (vaultNeeded && vaultAtStart !== "unlocked" && vaultAtStart !== "unresponsive") {
   let signedIn = false;
   try {
     signedIn = JSON.parse(spawnSync(process.execPath, [join(vaultScript, "vault.mjs"), "account"], { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout).signedIn === true;

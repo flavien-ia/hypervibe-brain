@@ -18,7 +18,7 @@
 //   node vault.mjs delete <ITEM>        -> removes an item (the vault decides what is kept: a trash, an archive)
 //   node vault.mjs list                 -> [{ name, folder, service, fields: [{ name, secret }], updated }]:
 //                                          the inventory, names only, never a value
-//   node vault.mjs status               -> prints "unlocked" | "locked" | "expired"
+//   node vault.mjs status               -> prints "unlocked" | "locked" | "expired" | "unresponsive"
 //   node vault.mjs status --json        -> {"status","provider","displayName"}, to name the vault to the person
 //   node vault.mjs account              -> {"signedIn": true|false, "account": ...}: is an account connected on this machine?
 //   node vault.mjs install              -> makes sure the vault's CLI is there: OK | INSTALLED ... | ERROR: <reason>
@@ -88,7 +88,9 @@ export function putItem(name, fields, opts = {}) {
   return vault().putItem(name, fields, opts);
 }
 
-/** "unlocked" | "locked" | "expired": the ONLY authoritative "can I read now?" signal. */
+/** "unlocked" | "locked" | "expired" | "unresponsive": the ONLY authoritative "can I read now?"
+ *  signal. "unresponsive": the tool did not answer, the vault is not known to be closed: never a
+ *  reason to ask the person to open it again (contract.mjs, SessionStatus). */
 export function sessionStatus() {
   return vault().sessionStatus();
 }

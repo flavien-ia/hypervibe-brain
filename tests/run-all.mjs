@@ -60,7 +60,9 @@ const SUITES = [
   ["zone: the keys and the vault at the start", join(ROOT, "tests", "zones", "cles.mjs")],
   ["zone: the executive floor", join(ROOT, "tests", "zones", "executif.mjs")],
   ["zone: what one computer holds (scripts, its file, settings, tasks, plugins)", join(ROOT, "tests", "zones", "poste.mjs")],
+  ["zone: what the locks let through, ask and refuse", join(ROOT, "tests", "zones", "verrous.mjs")],
   ["zone: the first steps (a new person, an accented home, the uninstall)", join(ROOT, "tests", "zones", "premiers-pas.mjs")],
+  ["zone: what the uninstall gives back to the AI, and takes back", join(ROOT, "tests", "zones", "restitution.mjs")],
   ["zone: the MCP server and the skills", join(ROOT, "tests", "zones", "mcp-skills.mjs")],
 ];
 

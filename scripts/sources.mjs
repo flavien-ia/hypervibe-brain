@@ -611,9 +611,9 @@ if (command === "list") {
     const needs = [].concat(d.needs ?? []).map(String).filter(Boolean);
     if (needs.length && ["script", "step"].includes(d.kind)) {
       vault ??= seenOpen ? "unlocked" : (vaultState() ?? "none");
-      if (vault === "locked") {
+      if (vault === "locked" || vault === "unresponsive") {
         enqueue(n, needs);
-        runs.push({ name: n, waiting: "vault" });
+        runs.push({ name: n, waiting: "vault", ...(vault === "unresponsive" ? { unresponsive: true } : {}) });
         continue;
       }
     }

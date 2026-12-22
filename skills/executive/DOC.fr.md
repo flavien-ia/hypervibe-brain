@@ -5,7 +5,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 ## Quand l'utiliser
 
 - Vous avez écrit des skills à vous et voulez qu'elles vivent dans votre brain, sauvegardées et synchronisées avec lui
-- Vous avez des garde-fous (des hooks qui demandent ou refusent avant un geste risqué) et voulez que l'IA ne puisse plus les modifier
+- Vous avez des garde-fous (des hooks qui demandent ou refusent avant un geste risqué) et voulez qu'aucun changement n'y tourne sans votre oui
 - Vous installez votre brain sur un nouvel ordinateur et voulez y retrouver vos skills et vos garde-fous
 - Vous voulez savoir où en est l'étage exécutif : ce qui est rangé, ce qui reste dans les dossiers de Claude Code, ce qui n'est plus en place
 - Vous voulez que vos consignes à votre IA (qui vous êtes, vos règles, votre façon de travailler) vivent dans votre brain, et vous suivent sur un autre ordinateur ou une autre IA
@@ -27,7 +27,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 
 - Un dossier `executive/` dans votre brain : vos skills, vos garde-fous, et la façon dont chacun est branché
 - Vos skills, appelées comme avant, mais dont chaque amélioration est une amélioration de votre brain
-- Des garde-fous que l'IA ne peut ni modifier ni déplacer : vous seul les changez
+- Des garde-fous qui ne changent jamais dans votre dos : une nouvelle version ne tourne qu'une fois approuvée par vous, et en supprimer un vous est demandé
 - Vos consignes à votre IA dans `executive/AGENTS.md`, et ce qui est propre à chaque ordinateur dans `executive/computers/`, que vous et votre IA modifiez librement, comme avant
 - Vos scripts dans `executive/scripts/`, sauvegardés avec votre brain
 - À chaque sauvegarde, une copie de ce qui ne peut pas être déplacé : les réglages de Claude Code sur cet ordinateur (pour référence), les consignes de vos tâches planifiées, et la liste de vos plugins avec l'endroit d'où vient chacun
@@ -45,7 +45,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 
 - Les plugins que vous installez ne sont pas déplacés : chacun est un produit, avec son propre dépôt. La vue les montre à côté de vos skills.
 - Une skill que votre IA crée plus tard entre toute seule dans votre brain, à la sauvegarde suivante : vous n'avez jamais à penser à la ranger.
-- Pour changer un garde-fou, ouvrez son fichier vous-même : l'IA n'y a pas accès, c'est le principe.
+- Pour changer un garde-fou, demandez-le à votre IA ou ouvrez son fichier vous-même : dans les deux cas, la nouvelle version attend votre accord.
 - Un garde-fou que vous avez modifié attend votre accord, mais ne bloque rien : en attendant, c'est la version que vous aviez autorisée qui tourne. Un garde-fou arrivé avec le brain et jamais autorisé sur cet ordinateur ne tourne pas, et ne bloque rien non plus.
 - Une fois vos consignes dans votre brain, votre IA n'écrit plus dans les instructions générales de Claude Code : une nouvelle règle va dans votre brain, où elle vous suit. Les plugins y tiennent toujours leurs propres blocs.
 - Des réglages qui semblent contenir une clé ne sont pas copiés dans votre brain : la sauvegarde vous dit quelle variable, jamais sa valeur. Rangez la clé dans un coffre et la copie se fait.
@@ -54,5 +54,5 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 - Trois mots : une **skill** est un savoir-faire écrit, que votre IA suit quand vous l'appelez ; un **harnais** est un plugin que vous avez installé, un lot de skills avec parfois ses propres vérifications ; un **garde-fou** est une vérification à vous, qui encadre votre IA.
 - Dans la vue en direct, l'interrupteur est dans la fiche de chacune de vos skills et de chaque harnais (cliquez sur le nom de son arc). Ce qui est éteint reste dessiné, estompé.
 - Une seule skill d'un plugin ne s'éteint pas à part : Claude Code n'a pas de réglage pour cela. Le plugin entier, oui.
-- Un garde-fou n'a pas d'interrupteur, ni pour votre IA ni dans la vue en direct : pour en mettre un en pause, vous le faites à la main. Le plugin de votre brain ne s'éteint pas non plus depuis le brain, il porte les verrous.
+- Un garde-fou n'a pas d'interrupteur dans la vue en direct : pour en mettre un en pause, demandez-le à votre IA, et Claude vous fait confirmer. Le plugin de votre brain ne s'éteint pas non plus depuis le brain, il porte les verrous.
 - Une autre IA branchée sur votre brain (Codex, Cursor, Claude Desktop...) reçoit vos skills du brain lui-même, traduites pour elle. Vos garde-fous ne peuvent pas arrêter ses gestes : elle les reçoit comme des règles, et vous demande avant.

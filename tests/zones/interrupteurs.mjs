@@ -254,12 +254,12 @@ try {
   check("and place wires the guard again", run(["place"]).out?.done?.some((d) => d.startsWith("guard envoi-guard.mjs")) && guardWired());
   check("a guard named as a skill or as a harness is not one", run(["switch", "skill", "envoi-guard.mjs", "off"]).out?.ok === false && run(["switch", "harness", "envoi-guard.mjs", "off"]).out?.ok === false && guardWired());
   {
-    // The lock still keeps the AI out of the guard itself and its wiring.
+    // A guard written changes nothing before the person approves it; taken away, it is asked.
     const lock = (tool, input) => {
       const l = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME], { env: base, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: "utf8" });
       return l.stdout.trim() ? JSON.parse(l.stdout).hookSpecificOutput?.permissionDecision : "pass";
     };
-    check("the AI still cannot write the guard nor its wiring", lock("Edit", { file_path: fwd(join(BRAIN, "executive", "guards", "envoi-guard.mjs")) }) === "deny" && lock("Write", { file_path: fwd(join(BRAIN, "executive", "guards.json")) }) === "deny");
+    check("the AI writes the guard freely, and is asked before it deletes it", lock("Edit", { file_path: fwd(join(BRAIN, "executive", "guards", "envoi-guard.mjs")) }) === "pass" && lock("Bash", { command: `rm "${fwd(join(BRAIN, "executive", "guards", "envoi-guard.mjs"))}"` }) === "ask");
     check("the switches of the skills and the harnesses are the AI's to ask for", lock("Bash", { command: `node "${fwd(join(PLUGIN, "scripts", "executive.mjs"))}" switch skill essai off` }) === "pass");
     // WHY THE LIVE VIEW HAS NO BUTTON THAT PAUSES A GUARD (docs/executive.md).
     // Such a button would be worth what the view's token is worth against the

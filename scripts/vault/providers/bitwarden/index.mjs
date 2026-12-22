@@ -324,7 +324,7 @@ export function putItem(name, fields, { service, folder = "Global" } = {}) {
   return existing ? "updated" : "created";
 }
 
-/** Returns "unlocked" | "locked" | "expired". Probes bw with the stored token so it reflects
+/** Returns "unlocked" | "locked" | "expired" | "unresponsive". Probes bw with the stored token so it reflects
  *  whether the vault is ACTUALLY usable, not just the file timestamp (a token can be revoked /
  *  rejected before its TTL_HOURS are over). We use `unlock --check`, which validates the token against the
  *  unlocked session and returns non-zero ("Vault is locked.") when it is NOT genuinely usable.
@@ -343,14 +343,20 @@ export function sessionStatus() {
     return e.code === 3 ? "expired" : "locked";
   }
   // Token present but rejected by bw -> expired/revoked rather than "never logged in". A check
-  // that did not answer twice is still said "expired" (the contract has no third word), and the
-  // journal says it was no answer.
-  return checkToken(token).open ? "unlocked" : "expired";
+  // that never got an answer (bw silent until its timeout, or its server out of reach) is no
+  // session refused: "unresponsive", which no caller may read as a vault to open again
+  // (22/12/2026: on a computer at 93 % of its processor, bw took 20 to 45 s to answer, and a
+  // deletion was refused three times on a vault said "expired" while it was open).
+  const check = checkToken(token);
+  return check.open ? "unlocked" : check.answered ? "expired" : "unresponsive";
 }
 
 /** A check of the session: how long one try waits for bw, the pauses between tries, and how long
- *  the whole check may take (a caller waits a minute at most for the vault's state). */
-let CHECK = { timeoutMs: 20000, pausesMs: [2000, 5000, 10000], budgetMs: 50000 };
+ *  the whole check may take. One try waits as long as a read that is asked again (READ_AGAIN):
+ *  on a busy computer bw answered in 20 to 45 s, and a try cut at 20 s was a silence while the
+ *  session was good (22/12/2026). Two silences are still the last, so a caller waits about a
+ *  minute and a half at most for the vault's state, and is told "unresponsive", never "expired". */
+let CHECK = { timeoutMs: 45000, pausesMs: [2000, 5000, 10000], budgetMs: 100000 };
 /** Recettes only: shorter waits, so that a tool that does not answer is played in a second. */
 export function useCheckForRecette(settings) {
   CHECK = { ...CHECK, ...settings };

@@ -1,40 +1,27 @@
 #!/usr/bin/env node
 // hook-executive.mjs - PreToolUse: the guards of the brain's executive floor
-// (executive/guards/ and executive/guards.json, executive.mjs) are never
-// written by the AI. The person changes them by hand.
+// (executive/guards/ and executive/guards.json, executive.mjs) are not
+// deleted, renamed or moved behind the person's back: it is asked to them.
 //
-// WHY (2026-11-22). A guard frames what the AI does: an AI that may rewrite
-// it is not framed. The skills of the floor stay open to the AI (that is how
-// they get better); the guards do not. Refused, not asked: a confirmation the
-// AI words itself is the very thing a guard is there to avoid.
-//
-// What it covers (2026-11-27, lock-paths.mjs): every tool that names the file
-// it writes, the path worked out before it is compared (a segment that says
-// nothing, a link, another case no longer get through); a terminal command
-// that names the guards' folder or their wiring and is not one plain reading
-// (cat, grep, ls, git diff... with nothing chained and no redirection); and a
-// command that renames, moves or removes the floor's own folder, which would
-// take the guards with it. What it does not: the platform's settings that
-// wire a guard (~/.claude/settings.json), which other tools must be able to
-// change; a name no text of the command holds (built by a program the command
-// starts). Said in docs/executive.md.
-// A FILE A GUARD IMPORTS (2026-12-17). A guard approved here runs with every
-// file of the brain it imports or starts (its approval lists them, trust.mjs
-// closure), some of them outside the guards' folder (a helper of scripts/).
-// Left open, such a file could be swapped by a loop the AI starts, between the
-// launcher's check of the fingerprint and the guard's run: the AI's own way
-// around a guard. Each of them is locked like a guard, for as long as a guard
-// of the floor's wiring is approved with it on this computer; a folder above
-// one is not renamed, moved or removed.
+// WHY (2026-11-22, then 2026-12-22). A guard frames what the AI does: an AI
+// that may rewrite it is not framed. Until 2026-12-22 every write to it was
+// refused, and a person had to write their guards by hand. Since 2026-12-17
+// a version they did not approve never runs, and the one they approved runs
+// in its place from a copy closed to the AI (hook-guard.mjs): writing one is
+// free, and changes nothing until they say yes (trust.mjs). The files a guard
+// imports, some of them outside the guards' folder (a helper of scripts/),
+// are part of what they approve, and are treated the same.
 // It imports nothing of the plugin but the shared reading of paths, to start
 // fast; with no floor, it costs one small file read.
 //
 // The plugin runs it with the memory's lock in a single program,
 // hook-locks.mjs (2026-11-24, see hook-memory.mjs); it still runs alone.
 
-import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
-import { MOVES, commandOf, commandPaths, deny, isShell, pathsOf, plainRead, readInput, readSettings, spellings, under } from "./lock-paths.mjs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { basename, join } from "node:path";
+import { hostId } from "./hosts.mjs";
+import { NET_WRITES, aims, piecesOf, removedBy } from "./lock-commands.mjs";
+import { FILE_TOOL, MOVES, askPerson, commandOf, commandPaths, isShell, pathsOf, readInput, readSettings, spellings, under } from "./lock-paths.mjs";
 
 /** The brain whose guards are locked, or "" (none, or no floor in it). @param {any} settings */
 export function lockedBrain(settings) {
@@ -48,9 +35,23 @@ export function lockedBrain(settings) {
 // the word in a sentence, "your skills and guards" in a label of the view,
 // refused commands that wrote no guard, a reading piped to another program
 // among them).
-const NAMED = (command) => /executive/i.test(command) && /(^|[\\/'"`])guards([\\/'"`.]|$)/im.test(command);
-// A path written from the brain's folder, whatever the folder the tool stands in.
-const RELATIVE = /(^|\/)executive\/(\.\/)*guards(\/|\.json$)/i;
+const GUARDS_NAME = /(^|[\\/'"`])guards([\\/'"`.]|$)/im;
+const NAMED = (command) => /executive/i.test(command) && GUARDS_NAME.test(command);
+
+/** A command that may take a file away: the others are not read further. */
+const TAKES_AWAY = /\b(mv|move|ren|rename|rni|mi|rm|ri|rmdir|rd|del|erase|unlink|shred|trash|trash-put|robocopy|move-item|rename-item|remove-item|rmtree|clean|checkout|restore)\b|-delete\b|unlink|rename|(rm|rmdir)sync|os\.remove|::\s*(delete|move)/i;
+const NET_MOVES = /::\s*(delete|move|replace)|os\.(remove|replace)/i;
+const inFolder = (dir) => {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+/** Whether a pattern of `find -name` may fall on a name. */
+const fits = (pattern, name) => new RegExp(`^${pattern.replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i").test(name);
+/** Whether a word names one of these files, a folder that holds one, or a file under them. A variable nobody can read here, followed by the guards' folder, names them too. */
+const lost = (word, at, files, command) => files.some((f) => aims(word, at, f) !== null) || (/[$%`]/.test(word) && GUARDS_NAME.test(word) && /executive/i.test(command));
 
 const CASELESS = process.platform === "win32" || process.platform === "darwin";
 /**
@@ -80,57 +81,68 @@ export function importedByGuards(settings, brain) {
 }
 
 /**
- * The refusal for a write into the guards of the executive floor, or null.
- * @param {{ tool_name?: string, tool_input?: any, cwd?: string }} input what Claude Code hands the hook
- * @param {string} brain the brain whose guards are locked (lockedBrain)
- * @returns {string | null}
+ * What is asked to the person before a guard of the executive floor is renamed,
+ * moved or deleted, or null.
+ *
+ * WRITING A GUARD IS FREE SINCE 2026-12-22 (the person's decision). A person
+ * who asks their AI for a guard had to write it by hand, and most cannot. What
+ * holds is elsewhere: a version the person did not approve on this computer
+ * NEVER runs, the one they approved runs in its place from its copy
+ * (hook-guard.mjs), and those copies and the approvals stay closed to the AI
+ * (lock-paths.mjs, settingsRefusal). So a guard rewritten changes nothing until
+ * the person has read it and said yes. The same for a file a guard imports.
+ * @param {{ tool_name?: string, tool_input?: any, cwd?: string, permission_mode?: string }} input what Claude Code hands the hook
+ * @param {string} brain the brain whose guards are watched (lockedBrain)
+ * @returns {{ fr: string, en: string, ai: string } | null}
  */
 export function executiveRefusal(input, brain, settings = readSettings()) {
   if (!brain) return null;
   const tool = String(input?.tool_name ?? "");
-  const args = input?.tool_input ?? {};
   const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
   const floor = spellings(join(brain, "executive"));
   const guards = spellings(join(brain, "executive", "guards"));
   const wiring = spellings(join(brain, "executive", "guards.json"));
-  /** @param {string[]} list the spellings of one path */
   const imported = importedByGuards(settings, brain).map((f) => spellings(f));
-  const isImported = (list) => list.some((p) => imported.some((s) => s.includes(p)));
-  // (A folder above a file a guard imports: renamed, moved or removed, the file would go with it.)
-  const holdsImported = (list) => list.some((p) => imported.some((s) => s.some((f) => f !== p && under(p, f))));
-  const inGuards = (list) => list.some((p) => wiring.includes(p) || guards.some((g) => under(g, p))) || isImported(list);
-  const isFloor = (list) => list.some((p) => floor.includes(p));
+  /** @param {string[]} list the spellings of one path */
+  const inGuards = (list) => list.some((p) => wiring.includes(p) || guards.some((g) => under(g, p)) || imported.some((s) => s.includes(p)));
+  // (A folder above them: the floor, or one that holds a file a guard imports. They would go with it.)
+  const holds = (list) => list.some((p) => floor.includes(p) || imported.some((s) => s.some((f) => f !== p && under(p, f))));
   const command = commandOf(input);
-  // (The path written from the brain's folder counts for the file a tool names, not for any text a tool of another server carries.)
-  const named = ["file_path", "path", "notebook_path"].map((k) => args?.[k]).filter((p) => typeof p === "string" && p);
-  let aimed = pathsOf(isShell(tool) ? {} : input).some((p) => inGuards(spellings(p, cwd))) || (!isShell(tool) && named.some((p) => !isAbsolute(p) && RELATIVE.test(p.replaceAll("\\", "/"))));
-  let moved = false;
-  if (!aimed && command) {
-    const { paths, folders } = commandPaths(command, cwd);
-    // (A reading may send what it shows to a file outside the floor.)
-    aimed = (paths.some(inGuards) || folders.some(inGuards) || NAMED(command)) && !plainRead(command, (target) => !spellings(target, cwd).some((p) => floor.some((d) => under(d, p)) || isImported([p])), cwd);
-    // The floor's own folder renamed, moved or removed: the guards would go with it. So would a file a guard imports with a folder above it.
-    moved = !aimed && MOVES.test(command) && (paths.some(isFloor) || paths.some(holdsImported));
-  }
-  if (moved) {
-    return (
-      "Refused: this would rename, move or remove the brain's executive floor (its executive folder), or a folder that holds a file a guard runs with, and the guards with it. A guard frames what the AI does, so the AI never moves one, alone or with its folder. " +
-      "Tell the person what you would change and why: they do it by hand. Do not look for another way."
-    );
+  let aimed = false;
+  // A tool of another server that moves or deletes (Write and Edit write: free).
+  if (!isShell(tool) && !FILE_TOOL.test(tool)) aimed = /(move|rename|delete|remove|trash)/i.test(tool) && pathsOf(input).some((p) => { const list = spellings(p, cwd); return inGuards(list) || holds(list); });
+  if (!aimed && command && TAKES_AWAY.test(command)) {
+    const files = [guards, wiring, ...imported];
+    /** The names a pattern of `find` may fall on. */
+    let known = null;
+    const names = () => (known ??= ["executive", "guards", "guards.json", ...imported.map((s) => basename(s[0])), ...inFolder(join(brain, "executive", "guards"))]);
+    aimed = piecesOf(command, cwd).some((piece) => {
+      const { gone, dest, named } = removedBy(piece);
+      if (gone.some((w) => lost(w, piece.at, files, command) && (named === null || names().some((n) => fits(named, n))))) return true;
+      // (Moved over a guard: the one that was there goes. Moved into a folder that only holds the floor: nothing goes.)
+      if (dest !== null && files.some((f) => ["same", "under"].includes(String(aims(dest, piece.at, f))))) return true;
+      // Code that deletes or moves, and names them, or runs in their folder.
+      const code = piece.code ?? (NET_WRITES.test(piece.text) ? piece.text : null);
+      if (code === null || !(MOVES.test(code) || NET_MOVES.test(code))) return false;
+      if (NAMED(code)) return true;
+      const here = spellings(piece.at);
+      if (!/guard|executive/i.test(code) && !inGuards(here) && !holds(here) && !imported.some((s) => code.toLowerCase().includes(basename(s[0]).toLowerCase()))) return false;
+      return commandPaths(code, piece.at).paths.some((l) => inGuards(l) || holds(l)) || inGuards(here);
+    });
   }
   if (!aimed) return null;
-  return (
-    "Refused: this is a guard of the brain's executive floor (executive/guards), or a file of the brain a guard the person approved runs with. A guard frames what the AI does, so the AI never writes, moves or deletes one, nor what it runs with. " +
-    "Tell the person what you would change and why: they change it by hand. Do not look for another way to write this file."
-  );
+  return {
+    fr: "Claude veut supprimer, renommer ou déplacer un de tes garde-fous (ou un dossier qui en contient). Tant que tu n’approuves rien d’autre, la version que tu as approuvée continue de tourner. Autoriser ?",
+    en: "Claude wants to delete, rename or move one of your guards (or a folder that holds some). As long as you approve nothing else, the version you approved goes on running. Allow it?",
+    ai: "this would delete, rename or move a guard of the brain's executive floor (executive/guards), or a folder that holds one.",
+  };
 }
 
-// Run alone (not imported by hook-locks.mjs).
 if (/hook-executive\.mjs$/i.test(process.argv[1] ?? "")) {
   const brain = lockedBrain(readSettings());
   if (brain) {
     const input = readInput();
     const reason = input ? executiveRefusal(input, brain) : null;
-    if (reason) process.stdout.write(deny(reason));
+    if (reason) process.stdout.write(askPerson(input, reason, { french: false, host: hostId() }));
   }
 }

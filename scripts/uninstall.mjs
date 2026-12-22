@@ -3,8 +3,8 @@
 // own folder, before the person removes the plugin itself (2026-12-22).
 //
 //   node scripts/uninstall.mjs state     what is laid here, what goes, what stays (reads only)
-//   node scripts/uninstall.mjs window    opens a terminal of the person's on `go`
-//   node scripts/uninstall.mjs go        (in the person's own terminal) takes it away, after a word they type
+//   node scripts/uninstall.mjs window [--give <parts>]   opens a terminal of the person's on `go`
+//   node scripts/uninstall.mjs go [--give <parts>]       (in the person's own terminal) takes it away, after a word they type
 //   node scripts/uninstall.mjs back      the person keeps the plugin after all, or installed it again:
 //                                        the rules and the access come back (/brain:start-brain does it by itself)
 //
@@ -14,11 +14,14 @@
 // Claude Code's own memory still turned off, with nothing in its place.
 //
 // WHAT IT NEVER TOUCHES. The brain: its folder, its notes, its history, its
-// copy on GitHub. The person's skills, scripts, instructions and guards, which
-// live in the brain and go on working without the plugin: the platform reads
-// them through links, an import line, and a small program of its own beside
-// the settings (hook-guard.mjs, copied), none of which need the plugin.
-// The key vault: other harnesses use it.
+// copy on GitHub. The key vault: other harnesses use it.
+//
+// WHAT IT GIVES BACK (`--give memory,skills,scripts,instructions,guards`, or
+// `--give all`; give-back.mjs). What the brain had taken in from the person's
+// AI becomes the AI's own again, copied from the brain, which keeps it all.
+// What is not given back goes on working all the same, read from the brain's
+// folder through links, an import line, and a small program of its own beside
+// the settings (hook-guard.mjs, copied): that folder must then stay in place.
 //
 // IT IS THE PERSON'S OWN GESTURE. It lifts the lock of the memory and stops
 // what watches the brain: `go` runs in a terminal of theirs, never for the AI
@@ -34,6 +37,7 @@ import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { HOME, PLUGIN_ROOT, setUserConfig, userConfig } from "./lib.mjs";
 import { accessState, dropAccess, grantAccess } from "./access.mjs";
+import { PARTS, giveBack, giveable, stillGiven, takeBack } from "./give-back.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
 import { readBrainJson } from "./uninstall-facts.mjs";
 import { forgetToken } from "./judge-token.mjs";
@@ -43,7 +47,15 @@ import { NOT_THE_PERSON, WORD_NOT_TYPED, keyboardWord, openTerminal, personAsks 
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
 const script = (name) => join(PLUGIN_ROOT, "scripts", name);
-const me = () => `node "${fwd(script("uninstall.mjs"))}" go`;
+const me = (give = []) => `node "${fwd(script("uninstall.mjs"))}" go${give.length ? ` --give ${give.join(",")}` : ""}`;
+/** The parts named after --give; null for a word that is none of them. @param {string[]} args @returns {string[] | null} */
+function partsOf(args) {
+  const i = args.indexOf("--give");
+  if (i < 0) return [];
+  const words = String(args[i + 1] ?? "").split(",").map((w) => w.trim()).filter(Boolean);
+  if (words.includes("all")) return [...PARTS];
+  return words.length && words.every((w) => PARTS.includes(w)) ? words : null;
+}
 
 /** Runs a program of the plugin, and reads its JSON answer. */
 function run(name, args) {
@@ -80,6 +92,8 @@ export function facts() {
       memoryLock: c.memory?.lock === true || c.memory?.autoMemoryOwed === true,
       backgroundReadersAccess: existsSync(join(HOME, ".hypervibe-brain", "judge-token.json")),
     },
+    // (What can become the AI's own again: the person chooses, --give.)
+    canGiveBack: giveable(),
     // (Tasks of Claude and online services: taken away by the skill, with the person.)
     withThePerson: {
       weeklyReview: routines.review ?? null,
@@ -97,8 +111,11 @@ export function facts() {
   };
 }
 
-/** Takes away everything of `goes`. Each step is tried whatever became of the one before; run again, it finishes. */
-export function takeAway() {
+/**
+ * Takes away everything of `goes`, and gives back what is asked. Each step is tried whatever became of the one before; run again, it finishes.
+ * @param {string[]} [give] the parts given back (give-back.mjs, PARTS)
+ */
+export function takeAway(give = []) {
   const before = facts();
   const done = [];
   const problems = [];
@@ -119,17 +136,27 @@ export function takeAway() {
   step("backgroundProgram", true, () => run("routines.mjs", ["hub", "off"]));
   step("eveningSave", true, () => run("routines.mjs", ["disarm"]));
   step("liveView", true, () => run("live.mjs", ["off"]));
+  /** @type {ReturnType<typeof giveBack> | null} */
+  let gave = null;
+  step("givenBack", give.length > 0, () => {
+    gave = giveBack(give);
+  });
   step("memoryLock", before.goes.memoryLock, () => lock(false));
   step("folderOfWork", before.goes.folderOfWork, () => dropAccess());
   step("backgroundReadersAccess", before.goes.backgroundReadersAccess, () => forgetToken());
   step("rulesInClaudeMd", rulesBlockThere(), () => removeRulesBlock());
-  return { ok: problems.length === 0, done, ...(problems.length ? { problems } : {}), stays: before.stays, withThePerson: before.withThePerson };
+  return { ok: problems.length === 0, done, ...(gave ? { givenBack: gave } : {}), ...(problems.length ? { problems } : {}), stays: before.stays, withThePerson: before.withThePerson };
 }
 
 /** The plugin is kept, or back: what the brain's server lays by itself is laid again. The rest is asked by /brain:start-brain. */
 export function comeBack() {
   const left = userConfig().left;
-  if (!left) return { ok: true, changed: false };
+  if (!left) {
+    // (Something given back could not be taken back the first time: the brain was away, a file was open.)
+    if (!stillGiven()) return { ok: true, changed: false };
+    const more = takeBack();
+    return { ok: true, changed: more.changed, back: [], takenBack: more };
+  }
   setUserConfig({ left: undefined });
   const back = [];
   if (left.access) {
@@ -137,7 +164,8 @@ export function comeBack() {
     if (grantAccess().changed) back.push("folderOfWork");
   }
   if (userConfig().brain && writeRulesBlock().changed) back.push("rulesInClaudeMd");
-  return { ok: true, changed: true, back, ...(left.memoryLock ? { memoryLockWas: true } : {}) };
+  const taken = takeBack();
+  return { ok: true, changed: true, back, ...(taken.changed || taken.left ? { takenBack: taken } : {}), ...(left.memoryLock ? { memoryLockWas: true } : {}) };
 }
 
 const SAY = {
@@ -146,6 +174,9 @@ const SAY = {
     intro: ["This stops the evening save, the background program and the live view,", "takes the brain's rules out of your global CLAUDE.md, gives Claude its own memory back,", "and deletes the access of the background readers kept on this computer.", "", "Your brain is not touched: its folder, its notes and its online copy stay as they are."],
     done: "Done. Last step, in the Claude app: Customize > Plugins, then remove Hypervibe Brain.",
     problems: "Some of it could not be done:",
+    giving: "Given back to your AI, copied from your brain: ",
+    kept: "Left as it is today:",
+    parts: { skills: "your skills", scripts: "your scripts", instructions: "your instructions", guards: "your guards", memory: "its memory" },
     close: "Press Enter to close this window.",
     noTty: "This command is yours to run, in a terminal of your own.",
   },
@@ -154,6 +185,9 @@ const SAY = {
     intro: ["Ceci arrête la sauvegarde du soir, le programme de fond et la vue en direct,", "retire les règles du brain de ton CLAUDE.md global, rend à Claude sa propre mémoire,", "et efface l’accès des lecteurs en fond gardé sur cet ordinateur.", "", "Ton brain n’est pas touché : son dossier, ses fiches et sa copie en ligne restent tels quels."],
     done: "C’est fait. Dernière étape, dans l’app Claude : Personnalisation > Plugins, puis retire Hypervibe Brain.",
     problems: "Une partie n’a pas pu se faire :",
+    giving: "Rendu à ton IA, copié depuis ton brain : ",
+    kept: "Laissé comme aujourd’hui :",
+    parts: { skills: "tes skills", scripts: "tes scripts", instructions: "tes consignes", guards: "tes garde-fous", memory: "sa mémoire" },
     close: "Appuie sur Entrée pour fermer cette fenêtre.",
     noTty: "Cette commande est à lancer par toi, dans un terminal à toi.",
   },
@@ -162,27 +196,30 @@ const SAY = {
 const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/uninstall.mjs");
 if (isMain) {
   const verb = process.argv.slice(2).filter((x, i, all) => x !== "--brain" && all[i - 1] !== "--brain")[0] ?? "state";
+  const give = partsOf(process.argv);
   const out = (o) => {
     console.log(JSON.stringify(o, null, 2));
     if (o.ok === false) process.exitCode = 1;
   };
-  if (verb === "state") out(facts());
-  else if (verb === "window") out({ ok: true, ...openTerminal(script("uninstall.mjs"), ["go"]), byHand: me() });
+  if (give === null) out({ ok: false, error: `--give takes "all", or some of: ${PARTS.join(", ")} (separated by commas)` });
+  else if (verb === "state") out(facts());
+  else if (verb === "window") out({ ok: true, ...openTerminal(script("uninstall.mjs"), ["go", ...(give.length ? ["--give", give.join(",")] : [])]), byHand: me(give) });
   else if (verb === "back") out(comeBack());
   else if (verb === "go") {
     const W = SAY[(userConfig().brain ? brainLang(userConfig().brain) : osLang()) === "fr" ? "fr" : "en"];
     if (!personAsks()) {
       console.error(W.noTty);
-      out({ ...NOT_THE_PERSON(), error: "uninstalling is the person's own gesture: open a terminal of theirs with `uninstall.mjs window`, or give them this line", byHand: me() });
+      out({ ...NOT_THE_PERSON(), error: "uninstalling is the person's own gesture: open a terminal of theirs with `uninstall.mjs window`, or give them this line", byHand: me(give) });
     } else {
       const seen = process.stdin.isTTY && process.stdout.isTTY;
-      if (seen) console.log(`\n${W.title}\n\n${W.intro.join("\n")}\n`);
+      if (seen) console.log(`\n${W.title}\n\n${W.intro.join("\n")}\n${give.length ? `\n${W.giving}${give.map((p) => W.parts[p]).join(", ")}.\n` : ""}`);
       if (!(await keyboardWord())) out(WORD_NOT_TYPED());
       else {
-        const r = takeAway();
+        const r = takeAway(give);
         if (!seen) out(r);
         else {
           if (r.problems) console.log(`\n${W.problems}\n${r.problems.map((p) => `  - ${p.step}: ${p.why}`).join("\n")}`);
+          if (r.givenBack?.left?.length) console.log(`\n${W.kept}\n${r.givenBack.left.map((p) => `  - ${p.what}: ${p.why}`).join("\n")}`);
           console.log(`\n${W.done}\n`);
           if (r.problems) process.exitCode = 1;
         }
