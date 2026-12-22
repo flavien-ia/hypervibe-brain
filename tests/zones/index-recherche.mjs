@@ -99,6 +99,7 @@ const search = (q, extra = [], o = {}) => json(node("query.mjs", ["search", q, "
 /** A question to the index itself, read only, closed at once. */
 const sql = (query, ...params) => {
   const db = new DatabaseSync(DB, { readOnly: true });
+  db.exec("PRAGMA busy_timeout = 5000"); // as the plugin opens it: another program may be writing
   try {
     return db.prepare(query).all(...params);
   } finally {
@@ -196,6 +197,7 @@ try {
   // An index written by another version is written again whole, once.
   {
     const db = new DatabaseSync(DB);
+    db.exec("PRAGMA busy_timeout = 5000"); // as the plugin opens it: another program may be writing
     db.prepare("UPDATE meta SET v = '1|en' WHERE k = 'schema'").run();
     db.close();
   }
@@ -509,6 +511,7 @@ try {
   // A vector whose note is not in the index (an index of before, read between two writes).
   {
     const db = new DatabaseSync(DB);
+    db.exec("PRAGMA busy_timeout = 5000"); // as the plugin opens it: another program may be writing
     db.prepare("INSERT INTO vec (slug, hash, dims, vec) SELECT 'fantome', hash, dims, vec FROM vec WHERE slug = 'les-abeilles'").run();
     db.prepare("UPDATE meta SET v = 'changed-by-the-test' WHERE k = 'rev_vec'").run();
     db.close();

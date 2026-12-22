@@ -107,10 +107,12 @@ function readVectorFile(slug) {
  * and the latest date) did not see a note renamed or moved to another folder,
  * nor an edit that kept the file's date: the index kept the old name until
  * another note moved. A note that leaves during the walk is simply not there.
- * `maxAge` (milliseconds): a program that stays up may reuse the look it took
- * a moment ago, so that a burst of questions walks the vault once.
+ * `since`: when the question arrived (performance.now()). A look begun after
+ * that saw all that was written before it: it is given back, so that questions
+ * sent together walk the vault once. (Until 0.26.0 a look less than a second
+ * old was given back: a note written in that second was missing, without a word.)
  */
-let lastLook = { at: 0, stamp: "" };
+let lastLook = { at: 0, began: 0, stamp: "" };
 
 // THE VAULT IS WATCHED BY A PROGRAM THAT STAYS UP (2026-12-20). The look above
 // reads the date of every note: 0.07 ms a note on a real computer, so 80 ms for
@@ -127,14 +129,17 @@ let lastLook = { at: 0, stamp: "" };
 //     drives; a burst the system dropped) is caught by a whole look every
 //     SAFETY_MS, as before.
 //   - A watcher that fails, a system that cannot watch, more folders than
-//     MAX_WATCHED, or HVBRAIN_WATCH=off: the vault is looked at as before, at
-//     every call more than a second after the last look.
+//     MAX_WATCHED, or HVBRAIN_WATCH=off: the vault is looked at at every call.
+//   - NEVER ON A MAC (2026-12-21). Windows and Linux keep what moved ready for
+//     the program that asks; macOS tells it later, when it chooses to. A note
+//     written just before a question was missing from its answer, without a
+//     word (seen on GitHub's Macs). There, the vault is looked at at every call.
 // A program that answers one question and leaves never watches: it looks.
 const SAFETY_MS = 30_000;
 const MAX_WATCHED = 2000;
 /** What the bench and the tests read: how many whole looks were taken, and whether the vault is watched. */
 export const looks = { walks: 0, watching: false };
-const watch = { handles: new Map(), dirty: true, broken: process.env.HVBRAIN_WATCH === "off" };
+const watch = { handles: new Map(), dirty: true, broken: process.env.HVBRAIN_WATCH === "off" || process.platform === "darwin" };
 function watchDir(dir) {
   if (watch.broken || watch.handles.has(dir)) return;
   if (watch.handles.size >= MAX_WATCHED) return stopWatching();
@@ -178,14 +183,15 @@ export const vaultMoved = () => watch.broken || watch.dirty || !lastLook.stamp |
  * `watched`: the caller stays up (the server of a conversation); the vault is
  * then watched, and the look of before is given back while nothing moved.
  */
-export function vaultStamp({ maxAge = 0, watched = false } = {}) {
+export function vaultStamp({ since = 0, watched = false } = {}) {
   if (watched && !watch.broken) {
     if (!vaultMoved()) return lastLook.stamp;
-  } else if (maxAge > 0 && lastLook.stamp && Date.now() - lastLook.at < maxAge) return lastLook.stamp;
+  } else if (since > 0 && lastLook.stamp && lastLook.began > since) return lastLook.stamp;
   const watching = watched && !watch.broken;
   // Lowered BEFORE the folders are read: what moves while they are read raises it again.
   if (watching) watch.dirty = false;
   looks.walks++;
+  const began = performance.now();
   const lines = [];
   const seen = new Set();
   for (const abs of listFiches(watching ? { onDir: (dir) => (seen.add(dir), watchDir(dir)) } : {})) {
@@ -210,7 +216,7 @@ export function vaultStamp({ maxAge = 0, watched = false } = {}) {
     }
   }
   looks.watching = watching && !watch.broken && watch.handles.size > 0;
-  lastLook = { at: Date.now(), stamp: `${lines.length}:${sha256(lines.join("\n")).slice(0, 24)}` };
+  lastLook = { at: Date.now(), began, stamp: `${lines.length}:${sha256(lines.join("\n")).slice(0, 24)}` };
   return lastLook.stamp;
 }
 
@@ -240,8 +246,8 @@ function catalogueMoved(db) {
  * (the notes, the catalogue): the vectors still owed do not count, they are
  * computed apart (vectorsOwed).
  */
-export function isStale(db, { text = false, maxAge = 0, watched = false } = {}) {
-  const moved = meta(db, "schema") !== schemaKey(config()) || meta(db, "vault") !== vaultStamp({ maxAge, watched }) || catalogueMoved(db);
+export function isStale(db, { text = false, since = 0, watched = false } = {}) {
+  const moved = meta(db, "schema") !== schemaKey(config()) || meta(db, "vault") !== vaultStamp({ since, watched }) || catalogueMoved(db);
   return text ? moved : moved || readPending().length > 0 || vectorsOwed(db);
 }
 
@@ -806,11 +812,11 @@ function dropCatalogueOrphans(entries) {
 // go, does what is long under the vectors' lock (vectorWork), then takes the
 // build's lock again for a last pass over what that changed.
 // `full`: every note is written again, whatever the index holds.
-// `maxAge`: see vaultStamp.
+// `since`: see vaultStamp.
 // `ok: false` with `errors`: notes that are not valid were left out, the
 // others are indexed. `busy`: another program is building, nothing was done.
 // `computing`: the text is up to date, another program is computing the vectors.
-export async function buildIndex({ quiet = false, ifStale = false, vectors: withVectors = true, full = false, maxAge = 0, watched = false } = {}) {
+export async function buildIndex({ quiet = false, ifStale = false, vectors: withVectors = true, full = false, since = 0, watched = false } = {}) {
   const say = quiet ? () => {} : (l) => console.log(l);
   loadEnv();
   const cfg = config();
@@ -819,7 +825,7 @@ export async function buildIndex({ quiet = false, ifStale = false, vectors: with
   let computing = false;
   try {
     if (ifStale) {
-      const moved = isStale(db, { text: true, maxAge, watched });
+      const moved = isStale(db, { text: true, since, watched });
       const more = withVectors && (readPending().length > 0 || vectorsOwed(db));
       if (!moved && !more) {
         // Nothing moved since a build that left notes out: they are still out,

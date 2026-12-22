@@ -119,7 +119,9 @@ export const TOOL_NAMES = Object.keys(RUN);
 // connection, and several can wait for the API together.
 let turn = Promise.resolve();
 function freshInTurn(o) {
-  const p = turn.then(() => freshDb(o));
+  // (When it arrived, not when its turn came: the look taken for the one before it may do for it.)
+  const since = performance.now();
+  const p = turn.then(() => freshDb({ ...o, since }));
   turn = p.catch(() => {});
   return p;
 }

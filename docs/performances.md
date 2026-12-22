@@ -158,7 +158,7 @@ Sur un brain de 1 000 fiches, un passage de chaque côté.
 - **Après une modification**, le serveur réécrit l'index avant de répondre : 0,2 à 0,3 s pour 1 000 fiches, 1 à 2 s pour 10 000, comme avant. Seules les fiches modifiées sont réécrites, mais tout le coffre est relu pour les trouver.
 - **La copie en ligne** (le Worker) n'a pas été mesurée. Elle a reçu la proximité, la règle du titre et la liste de toutes les fiches qui passent, vérifiées par comparaison avec l'ordinateur sur une fausse base, jamais sur Cloudflare.
 - **Le verrou des vecteurs** (un programme qui calcule des vecteurs ne tient plus le verrou de construction pendant l'appel à l'API) est vérifié par un test avec une API lente, pas mesuré par le banc : il ne change pas la vitesse d'une réponse, il change ce qu'elle contient.
-- **macOS et Linux** : le code de la surveillance est le même (un `fs.watch` par dossier, sans option récursive), mais le banc n'a tourné que sous Windows.
+- **macOS et Linux** : le banc n'a tourné que sous Windows. Linux surveille le coffre de la même façon. Un Mac ne le surveille pas (voir `docs/interroger.md`) : il relit la date de chaque fiche à chaque appel, un coût qui grandit avec le nombre de fiches et qui n'a pas été mesuré sur un Mac.
 
 ## Dans le code
 

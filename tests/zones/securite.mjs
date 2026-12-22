@@ -16,7 +16,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SCRIPTS = join(PLUGIN, "scripts");
-const BASE = join(tmpdir(), `hvb-securite-${process.pid}`);
+// (The real path: a Mac's temporary folder is reached through a link, and a brain behind a link is declared under both its names: zone acces.)
+const BASE = join(realpathSync.native(tmpdir()), `hvb-securite-${process.pid}`);
 const HOME = join(BASE, "home");
 const HB = join(HOME, ".hypervibe-brain");
 const BRAIN = join(BASE, "brain");

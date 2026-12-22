@@ -65,7 +65,7 @@ if (command === "catalogue") {
   m.openReadWrite = await timed(() => build.openDb().close(), reps);
   m.openReadOnly = await timed(() => build.openDb({ readonly: true }).close(), reps);
   m.fresh = await timed(async () => (await engine.freshDb({ vectors: false })).db.close(), reps);
-  // The server that stays up: the look at the vault is kept a second. Calls one after the other, then two seconds apart.
+  // The server that stays up: it watches the vault (on a Mac, it looks at each call). Calls one after the other, then a second apart.
   m.freshResidentBurst = await timed(async () => (await engine.freshDb({ vectors: false, resident: true })).db.close(), reps);
   const spaced = [];
   for (let i = 0; i < 3; i++) {

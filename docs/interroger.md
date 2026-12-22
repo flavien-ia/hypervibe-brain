@@ -64,12 +64,14 @@ Une question qui est le titre d'une fiche, à la casse, aux accents et à la pon
 
 Avant chaque réponse, le brain vérifie que son index est à jour. Il le faisait en lisant la date de chaque fiche du coffre : 50 à 150 millisecondes pour mille fiches, une demi-seconde pour dix mille, près de huit secondes pour cent mille, à chaque appel espacé de plus d'une seconde du précédent.
 
-Le serveur MCP, qui reste ouvert le temps d'une conversation, surveille maintenant le coffre (`fs.watch`, un par dossier, sans option récursive, donc le même comportement sous Windows, macOS et Linux). Tant que rien n'a bougé, il ne relit rien. Ce qui tient la garantie :
+Le serveur MCP, qui reste ouvert le temps d'une conversation, surveille maintenant le coffre sous Windows et Linux (`fs.watch`, un par dossier, sans option récursive). Tant que rien n'a bougé, il ne relit rien. Ce qui tient la garantie :
 
 - Un dossier est surveillé avant d'être lu : une fiche écrite entre les deux est vue.
 - Avant de se fier à la surveillance, le serveur laisse au système un tour de boucle pour dire ce qui a bougé : une fiche modifiée l'instant d'avant un appel est vue par cet appel.
 - Toutes les 30 secondes au plus, le coffre est relu en entier quand même, au cas où le système aurait manqué un changement (un disque réseau, un dossier synchronisé).
-- Si la surveillance échoue (trop de dossiers, un système qui la refuse), le serveur revient à la lecture d'avant. `HVBRAIN_WATCH=off` la coupe.
+- Si la surveillance échoue (trop de dossiers, un système qui la refuse), le coffre est relu à chaque appel. `HVBRAIN_WATCH=off` la coupe.
+- **Sur un Mac, le coffre n'est jamais surveillé : il est relu à chaque appel.** macOS signale ce qui a bougé avec un retard qu'il choisit, et une fiche modifiée juste avant une question manquait à la réponse sans un mot (vu sur les Mac de GitHub, version 0.26.0).
+- Une lecture commencée après l'arrivée d'une question vaut pour elle : des questions envoyées ensemble ne relisent le coffre qu'une fois.
 - Un programme lancé pour une seule question (la ligne de commande) lit toujours le coffre lui-même.
 - Une question n'attend jamais qu'un autre programme ait fini d'écrire l'index : elle répond avec l'index tel qu'il est, et sa réponse dit alors qu'une fiche écrite à l'instant peut manquer.
 - Ce cas ne dure plus que le temps d'écrire le texte. Un programme qui calcule des vecteurs tenait le verrou de construction pendant tout son travail, l'attente de l'API des embeddings comprise : une fiche écrite pendant ce temps manquait aux réponses. Depuis le 20 décembre 2026, il écrit le texte, relâche ce verrou, puis fait ce qui est long (l'API, les fichiers de vecteurs à réparer) sous un second verrou, celui des vecteurs, qui sert seulement à ce que deux programmes ne paient jamais les mêmes vecteurs. Un vecteur qui revient pour une fiche partie entre-temps n'est pas gardé, et une fiche modifiée entre-temps reste due.

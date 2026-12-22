@@ -67,6 +67,7 @@ const build = () => {
 };
 const sql = (query, ...params) => {
   const db = new DatabaseSync(DB, { readOnly: true });
+  db.exec("PRAGMA busy_timeout = 5000"); // as the plugin opens it: another program may be writing
   try {
     return db.prepare(query).all(...params);
   } finally {
@@ -75,6 +76,7 @@ const sql = (query, ...params) => {
 };
 const setMeta = (k, v) => {
   const db = new DatabaseSync(DB);
+  db.exec("PRAGMA busy_timeout = 5000"); // as the plugin opens it: another program may be writing
   try {
     db.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(k, v);
   } finally {

@@ -15,7 +15,7 @@
 // Prints one line per check (ok / FAIL), and exits 1 when one failed.
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -197,6 +197,8 @@ try {
 
   // ---------------------------------------------------------------- D
   section("D. A server that stays up no longer walks the vault at every call");
+  // (build.mjs: macOS says what moved too late for the question that follows; the vault is never watched there.)
+  const WATCHED = process.platform !== "darwin";
   const stay = (lines, o = {}) =>
     mod(
       `const { answer } = await import(${JSON.stringify(U("tool.mjs"))}); const b = await import(${JSON.stringify(U("build.mjs"))}); const fs = await import("node:fs");
@@ -224,7 +226,7 @@ try {
     fs.rmSync(V + "/notes/deeper", { recursive: true });
     await wait(300); out.removed = (await ask("brain_search", { query: "quetzalcoatlus", words: true })).length;
   `);
-  check("five calls a second apart: the vault is not walked again (it is watched)", w?.watching === true && w.walks === 0, JSON.stringify(w));
+  check(WATCHED ? "five calls a second apart: the vault is not walked again (it is watched)" : "five calls a second apart, on a Mac: the vault is walked at each one (it is never watched there)", w?.watching === WATCHED && w.walks === (WATCHED ? 0 : 5), JSON.stringify(w));
   check("a note added, a note edited in place: found at the next call", JSON.stringify(w?.added) === '["new-one"]' && JSON.stringify(w?.edited) === '["fill-3"]', JSON.stringify(w));
   check("a note moved into a new folder, then edited there, then its folder removed: all seen", w?.moved === "vault/notes/deeper/new-one.md" && JSON.stringify(w?.inNewFolder) === '["new-one"]' && w?.removed === 0, JSON.stringify(w));
   w = stay(
@@ -242,20 +244,45 @@ try {
     out.atOnce = (await ask("brain_search", { query: "triceratops", words: true })).map((x) => x.slug);
   `);
   check("an edit made the instant before a call is seen by that call", JSON.stringify(w?.atOnce) === '["fill-5"]', JSON.stringify(w));
+  w = stay(
+    `await ask("brain_stats", {});
+     fs.appendFileSync(V + "/notes/fill-8.md", "\\nankylosaurus\\n");
+     out.atOnce = (await ask("brain_search", { query: "ankylosaurus", words: true })).map((x) => x.slug);
+     await wait(50); const first = b.looks.walks;
+     const five = await Promise.all([1, 2, 3, 4, 5].map(() => answer("brain_search", { query: "filler", words: true }, { resident: true })));
+     out.five = five.every((r) => r.ok); out.walks = b.looks.walks - first;`,
+    { env: { HVBRAIN_WATCH: "off" } },
+  );
+  check("the same where the vault is not watched", JSON.stringify(w?.atOnce) === '["fill-8"]', JSON.stringify(w));
+  check("and five questions sent together there walk the vault once", w?.five === true && w.walks === 1, JSON.stringify(w));
+
+  // A PROGRAM STARTED FOR ONE QUESTION, IN A BRAIN WITH NO KEY. With a key, each answer that leaves a vector
+  // owed starts a program that computes it: it builds the index too, and it came between a note changed here
+  // and the question that follows (seen on GitHub: it held the lock, or it had already read the note).
   {
+    const QUIET = join(BASE, "quiet");
+    cpSync(BRAIN, QUIET, { recursive: true, filter: (p) => p !== join(BRAIN, "index") });
+    const o = { env: { HVBRAIN_DIR: QUIET, EMBEDDINGS_API_KEY: "" } };
+    const change = (slug, word) => {
+      const f = join(QUIET, "vault", "notes", `${slug}.md`);
+      const was = readFileSync(f, "utf8");
+      if (!was.includes("alpha")) throw new Error(`${slug} was already changed`);
+      writeFileSync(f, was.replace("alpha", word), "utf8");
+    };
+    const once = (query) => lastJson(node("tool.mjs", ["brain_search"], { ...o, input: JSON.stringify({ query, words: true }) }).stdout);
+    once("filler"); // its index is built
     // Another program holds the build (its lock, with a number a living program has): the answer says so.
-    const LOCK = join(BRAIN, "index", "brain.sqlite.build.lock");
+    const LOCK = join(QUIET, "index", "brain.sqlite.build.lock");
     writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), "utf8");
-    writeFileSync(join(BRAIN, "vault", "notes", "fill-7.md"), readFileSync(join(BRAIN, "vault", "notes", "fill-7.md"), "utf8").replace("alpha", "diplodocus"), "utf8");
-    const held = lastJson(node("tool.mjs", ["brain_search"], { input: JSON.stringify({ query: "diplodocus", words: true }) }).stdout);
+    change("fill-7", "diplodocus");
+    const held = once("diplodocus");
     rmSync(LOCK, { force: true });
-    const free = lastJson(node("tool.mjs", ["brain_search"], { input: JSON.stringify({ query: "diplodocus", words: true }) }).stdout);
+    const free = once("diplodocus");
     check("while another program builds the index, an answer that may miss a note just written says so; then the note is found, without a word", /being brought up to date/.test(held?.result?.warning ?? "") && Array.isArray(held.result.result) && Array.isArray(free?.result) && free.result[0]?.slug === "fill-7", JSON.stringify({ held, free }).slice(0, 600));
+    change("fill-6", "stegosaurus");
+    const looked = once("stegosaurus");
+    check("a program that answers one question and leaves still looks at the vault itself", Array.isArray(looked?.result) && JSON.stringify(looked.result.map((x) => x.slug)) === '["fill-6"]', JSON.stringify(looked));
   }
-  check("a program that answers one question and leaves still looks at the vault itself", (() => {
-    writeFileSync(join(BRAIN, "vault", "notes", "fill-6.md"), readFileSync(join(BRAIN, "vault", "notes", "fill-6.md"), "utf8").replace("alpha", "stegosaurus"), "utf8");
-    return JSON.stringify(tool("brain_search", { query: "stegosaurus", words: true }).map((x) => x.slug)) === '["fill-6"]';
-  })());
 
   // ---------------------------------------------------------------- F
   section("F. Several questions at once, a server ready before the first one");
@@ -263,6 +290,14 @@ try {
     // An API that takes its time (a real one takes a few hundred milliseconds a question). Here it takes
     // far longer than a search takes to reach it, even on a loaded computer: with 600 ms, side by side
     // with other pieces, the third search reached the API after the first had its answer.
+    // Nothing is left to compute before: a vector owed is asked for by a program of its own, and that call of
+    // one text was counted as a fourth question (seen on GitHub).
+    let owed = true;
+    for (const until = Date.now() + 60_000; owed && Date.now() < until; ) {
+      node("build.mjs", ["--quiet"]);
+      owed = mod(`const b = await import(${JSON.stringify(U("build.mjs"))}); const db = b.openDb({ readonly: true }); console.log(JSON.stringify({ owed: b.vectorsOwed(db) || b.isStale(db) })); db.close();`).value?.owed !== false;
+    }
+    check("(nothing is left to compute before the count)", !owed);
     const slow = spawn("node", [join(HERE, "..", "perf", "embedder.mjs"), "", "--delay", "2500"], { windowsHide: true });
     const slowPort = await new Promise((res) => slow.stdout.once("data", (d) => res(Number(String(d).trim()))));
     try {
@@ -285,7 +320,7 @@ try {
       await t.warmUp(); out.afterWarm = b.looks.walks; out.watching = b.looks.watching;
       await ask("brain_search", { query: "filler", words: true }); out.afterCall = b.looks.walks;
     `);
-    check("warmed as it starts, a server has looked at the vault once, and its first question does not look again", w2?.afterWarm === 1 && w2.afterCall === 1 && w2.watching === true, JSON.stringify(w2));
+    check(`warmed as it starts, a server has looked at the vault once, and its first question ${WATCHED ? "does not look again" : "looks again, on a Mac"}`, w2?.afterWarm === 1 && w2.afterCall === (WATCHED ? 1 : 2) && w2.watching === WATCHED, JSON.stringify(w2));
 
     // A vault that holds the key and takes its time to give it (a real one takes seconds).
     const HV = join(BASE, "hv-plugin");
