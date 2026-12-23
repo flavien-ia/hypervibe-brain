@@ -6,6 +6,19 @@
 // families and their colours are the brain's (brain.json, viz.families). What
 // is not connected is not drawn.
 //
+// EVERY SOURCE THE BRAIN READS IS DRAWN (2026-12-23). The ring showed what the
+// sources declare, and nothing checked that it was all they read: conversations
+// with Codex were read for days without a circle, since their source only
+// declares Claude Code; a source with no tool of its own, or naming one nobody
+// described, was nowhere. The ring now follows what is READ:
+//   - an AI whose conversations a source has read, or is about to (their
+//     addresses, in what it has judged and on its pile), has its circle;
+//   - a tool that is named and never described has one, with its name alone;
+//   - a source with no tool at all is in the "inner workings" circle, which
+//     opens on a click.
+// So a source that is enabled always has a circle (sourcesNotDrawn is the
+// check, and the test bench holds the ring to it), and one that is not has none.
+//
 // Gives the page's shape ({ families, tools }, contract.d.ts) and, for the
 // server alone, the logos, the tools of each source and where each watched
 // address comes from.
@@ -13,8 +26,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
+import { NAMES, SCHEMES } from "../scripts/readers/names.mjs";
 import { language } from "./brain.mjs";
 import { rhythm, t } from "./i18n.mjs";
+import { readJsonOnce } from "./journal.mjs";
 
 /** @typedef {import("./contract.d.ts").Tool} Tool */
 /** @typedef {import("./contract.d.ts").Family} Family */
@@ -57,6 +72,43 @@ const builtIn = (say) => [
 ];
 /** @param {Dictionary} say @returns {Record<string, { name: string, color: string }>} */
 const defaultFamilies = (say) => ({ code: { name: say.familyCode, color: "#4aa3ff" }, files: { name: say.familyFiles, color: "#3fb984" } });
+
+// THE OTHER AI (readers/names.mjs), each under the name of its scheme.
+/** @param {Dictionary} say @param {string} scheme @returns {Declaration} */
+const aiCircle = (say, scheme) => ({ id: scheme, name: NAMES[scheme] ?? scheme, family: "code", in: true, out: false, targets: [{ domain: "tech", type: "project" }, { domain: "tech", type: "note" }], role: say.otherAiRole(NAMES[scheme] ?? scheme), access: say.otherAiAccess, prefixes: [`${scheme}://`] });
+/** The circle of the sources that have no tool of their own. */
+const WORKINGS = "inner-workings";
+const WORKINGS_LOGO = { path: "M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z", hex: "9AA0B8" };
+/** A name a person can read, from the id of a tool or the folder of a source. @param {string} id */
+const readable = (id) => { const s = id.replace(/[-_]+/g, " ").trim() || id; return s.charAt(0).toUpperCase() + s.slice(1); };
+// The other AI whose conversations each file names: a list of what was judged
+// holds thousands of addresses, and is gone through once per version of it.
+/** @type {Map<string, { from: unknown, found: string[] }>} */
+const aiOfFile = new Map();
+/** @param {string} file @param {(value: any) => unknown[]} addresses @returns {string[]} */
+function aiNamedIn(file, addresses) {
+  const value = readJsonOnce(file, null);
+  const kept = aiOfFile.get(file);
+  if (kept && kept.from === value) return kept.found;
+  const found = new Set();
+  if (value && typeof value === "object") {
+    for (const a of addresses(value)) {
+      const scheme = /^([a-z][a-z0-9+.-]*):\/\/session\//.exec(String(a ?? ""))?.[1];
+      if (scheme && SCHEMES.includes(scheme)) found.add(scheme);
+    }
+  }
+  const out = { from: value, found: [...found] };
+  aiOfFile.set(file, out);
+  return out.found;
+}
+/** @param {string} brain @param {string} source @returns {string[]} the other AI whose conversations this source has read, or is about to */
+function aiReadBy(brain, source) {
+  const judge = join(process.env.HVBRAIN_HOME || homedir(), ".hypervibe-brain", "judge");
+  /** @param {any} v */
+  const items = (v) => (Array.isArray(v.items) ? v.items.map((/** @type {any} */ i) => i?.ref) : []);
+  const found = new Set([...aiNamedIn(join(brain, "sources", source, "seen.json"), Object.keys), ...aiNamedIn(join(judge, `${source}.json`), items), ...aiNamedIn(join(judge, `${source}.unread.json`), items)]);
+  return SCHEMES.filter((s) => found.has(s));
+}
 
 /** @param {string} file @returns {any} a JSON file, or null when it cannot be read */
 const readJson = (file) => {
@@ -124,6 +176,25 @@ export function connectedTools(brain, { fresh = false } = {}) {
   return value;
 }
 
+/**
+ * THE CHECK OF THE RING: the enabled sources of the brain that no circle
+ * shows. Always empty: the ring is made from what is read. It is what the
+ * test bench holds it to, whatever a source declares.
+ * @param {string} brain
+ * @returns {string[]}
+ */
+export function sourcesNotDrawn(brain) {
+  const { tools, bySource } = connectedTools(brain, { fresh: true });
+  const ids = new Set(tools.map((o) => o.id));
+  const names = existsSync(join(brain, "sources")) ? readdirSync(join(brain, "sources")) : [];
+  return names.filter((n) => {
+    const d = readJson(join(brain, "sources", n, "source.json"));
+    if (!d || typeof d !== "object" || Array.isArray(d) || d.enabled === false) return false;
+    const own = bySource.get(n) ?? [];
+    return !own.length || own.some((id) => !ids.has(id)) || aiReadBy(brain, n).some((s) => !own.includes(s));
+  });
+}
+
 /** @param {string} brain @returns {ConnectedTools} */
 function computeTools(brain) {
   const say = t(language(brain));
@@ -174,6 +245,8 @@ function computeTools(brain) {
   // it is folders of the computer, which the Folders circle shows.
   /** @param {string} id */
   const isRoot = (id) => Object.hasOwn(roots, id);
+  /** @type {Set<string>} the other AI whose conversations are read here */
+  const otherAi = new Set();
   /** @type {{ prefix: string, tool: string }[]} */
   const origins = [];
   const sourceNames = existsSync(join(brain, "sources")) ? readdirSync(join(brain, "sources")) : [];
@@ -212,6 +285,15 @@ function computeTools(brain) {
       e.sources.push(n);
     }
     const own = itsFolders.map(idOf);
+    // (Last of its tools comes the one it declares: what it writes without
+    // saying from where is shown as coming from there.)
+    for (const scheme of aiReadBy(brain, n)) if (!ids.includes(scheme)) {
+      ids.unshift(scheme);
+      if (!declared.has(scheme)) otherAi.add(scheme);
+      const lines = readers.get(scheme) ?? [];
+      readers.set(scheme, lines);
+      lines.push(say.reader(n, rhythm(say, d.every) ?? d.every ?? "", d.description ?? ""));
+    }
     bySource.set(n, ids.flatMap((id) => (isRoot(id) ? (own.length ? own : ["folders"]) : [id])));
     // What comes from one of its folders comes from its own tool if it has
     // one (the transcripts of meetings come from the meetings tool, not from
@@ -319,6 +401,7 @@ function computeTools(brain) {
   };
   for (const [id, d] of declared) add({ ...d, id }, "live", d.folder);
   for (const d of internal) if (!declared.has(d.id)) add(d, "live", null);
+  for (const scheme of SCHEMES) if (otherAi.has(scheme) && !declared.has(scheme)) add(aiCircle(say, scheme), "live", null);
   // (A source that names the folders while no folder is watched yet still has
   // its circle: it is where its rhythm and its judge are set.)
   if (watched.size || readFolders.length) {
@@ -371,6 +454,26 @@ function computeTools(brain) {
     }
     add({ ...d, prefixes: [`${scheme}://`] }, "extends", brain);
   }
+  // WHAT IS READ AND WAS NOT DRAWN YET (2026-12-23, see the top). A tool that a
+  // source names and that nobody describes: its name, and its sources.
+  /** @param {string} id */
+  const drawn = (id) => tools.some((o) => o.id === id);
+  if (!families.other) families.other = { name: say.familyOther, color: "#9aa0b8" };
+  for (const ids of bySource.values()) for (const id of ids) if (!drawn(id)) add({ id, name: readable(id), family: "other" }, "live", null);
+  // A source with no tool: one circle for all of them, each inside it.
+  const toolless = [...bySource].filter(([, ids]) => !ids.length).map(([n]) => n).sort();
+  if (toolless.length) {
+    const parent = add({ id: WORKINGS, name: say.workingsName, family: "other", logo: WORKINGS_LOGO, role: say.workingsRole, access: "" }, "live", null);
+    const children = (parent.children = /** @type {string[]} */ ([]));
+    for (const n of toolless) {
+      const d = readJson(join(brain, "sources", n, "source.json")) ?? {};
+      const child = add({ id: `source-${n}`, name: readable(n), family: "other", logo: WORKINGS_LOGO, role: String(d.description ?? ""), access: "" }, "live", null);
+      child.parent = parent.id;
+      children.push(child.id);
+      bySource.set(n, [child.id]);
+    }
+  }
+  if (!tools.some((o) => o.family === "other")) delete families.other;
   for (const o of tools) o.sector = ROLE_ORDER.find((r) => o.roles.includes(r)) ?? "source";
   for (const o of tools) {
     if (links[o.id]) o.link = links[o.id];

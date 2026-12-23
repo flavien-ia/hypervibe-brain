@@ -2464,8 +2464,8 @@ try {
       const prompt = existsSync(promptFile) ? readFileSync(promptFile, "utf8") : "";
       const tools = p[0]?.args ?? [];
       check(
-        "the judge of the standard source runs with its rules resolved: the brain's tools, the plugin's reader and writing commands, nothing refused",
-        p.length === 1 && p[0].items === 1 && pile("conversations").length === 0 && firstRef in readJ(join(sourceDir("conversations"), "seen.json"), {}) && tools.includes("mcp__brain__brain_search") && tools.includes(`Bash(node ${plugin}/scripts/readers/conversation.mjs:*)`) && tools.includes(`Bash(node ${plugin}/scripts/capture.mjs:*)`) && tools[tools.indexOf("--tools") + 1] === "Bash" && !events().filter((e) => e.what === "running" && e.who === "source:conversations").at(-1)?.refused,
+        "the judge of the standard source runs with its rules resolved: the brain's tools, the plugin's reader and writing commands through its own server, no shell, nothing refused",
+        p.length === 1 && p[0].items === 1 && pile("conversations").length === 0 && firstRef in readJ(join(sourceDir("conversations"), "seen.json"), {}) && tools.includes("mcp__brain__brain_search") && tools.includes("mcp__brain__judge_run") && !tools.some((a) => /^Bash/.test(a)) && tools[tools.indexOf("--tools") + 1] === "" && same(readJ(join(hb, "judge", "conversations.judge.json"), {}).programs?.map((x) => x.path), ["readers/conversation.mjs", "fact.mjs", "capture.mjs"].map((x) => `${plugin}/scripts/${x}`)) && !events().filter((e) => e.what === "running" && e.who === "source:conversations").at(-1)?.refused,
         `${JSON.stringify(h)} ${JSON.stringify(tools)}`,
       );
       check(
@@ -2657,7 +2657,7 @@ try {
         writeFileSync(join(hb, "judge", "documents.now"), new Date().toISOString(), "utf8");
         h = hub();
         const docArgs = passes().at(-1)?.args ?? [];
-        check("the documents judge runs with Read among its tools, scoped to the watched folders, and nothing wider", passes().length === 1 && passes()[0].items === 1 && docArgs[docArgs.indexOf("--tools") + 1] === "Bash,Read" && readRules.length > 0 && readRules.every((x) => docArgs.includes(x)) && !docArgs.includes("Read") && !docArgs.some((a) => /^(Write|Edit|WebFetch)/.test(a)) && pile("documents").length === 0, `passes ${passes().map((x) => x.items).join()}, tools ${docArgs[docArgs.indexOf("--tools") + 1]}, left on the pile ${pile("documents").length} ${JSON.stringify(h)} ${JSON.stringify(docArgs)}`);
+        check("the documents judge runs with Read among its tools, scoped to the watched folders, and nothing wider", passes().length === 1 && passes()[0].items === 1 && docArgs[docArgs.indexOf("--tools") + 1] === "Read" && readRules.length > 0 && readRules.every((x) => docArgs.includes(x)) && !docArgs.includes("Read") && !docArgs.some((a) => /^(Write|Edit|WebFetch)/.test(a)) && pile("documents").length === 0, `passes ${passes().map((x) => x.items).join()}, tools ${docArgs[docArgs.indexOf("--tools") + 1]}, left on the pile ${pile("documents").length} ${JSON.stringify(h)} ${JSON.stringify(docArgs)}`);
 
         // "depth", in the watch's own source.json: how deep it looks.
         settledFile(join(FOLDER, "à la racine.md"), "Ici.\n");
@@ -3057,7 +3057,32 @@ try {
       check("handed over again and not opened, they still wait", r.ok && json(r.out).judged === 0 && json(r.out).unread === 2 && report().waiting === 2, r.out + r.err);
       r = node("judge.mjs", ["run", "conversations"], { env: { ...lazy, FAUX_CLAUDE_LAZY: "0" } });
       const rep = report();
-      check("after three runs that did not read them, they are left aside and named, never dropped in silence", r.ok && json(r.out).leftAside === 2 && rep.waiting === 0 && rep.unread === 2 && rep.handedAgain === 6, r.out + JSON.stringify(rep));
+      check("after three runs that did not read them, they leave the pile and are named, never dropped in silence", r.ok && json(r.out).leftAside === 2 && rep.waiting === 0 && rep.unread === 2 && rep.unreadNow === 2 && rep.handedAgain === 6, r.out + JSON.stringify(rep));
+      // WHAT COULD NOT BE READ IS NOT READ (2026-12-23).
+      {
+        const unreadFile = join(HOME, ".hypervibe-brain", "judge", "conversations.unread.json");
+        const held = () => (existsSync(unreadFile) ? JSON.parse(readFileSync(unreadFile, "utf8")).items : []);
+        const seenNow = () => JSON.parse(frFile("conversations", "seen.json"));
+        const refsOut = held().map((i) => i.ref);
+        const days = held().map((i) => Math.round((Date.parse(i.retry) - Date.now()) / 86400_000));
+        check("and are not counted as read: they wait for a try the day after", refsOut.length === 2 && refsOut.every((x) => !seenNow()[x]) && days.every((d) => d === 1), JSON.stringify([held(), seenNow()]));
+        r = node("judge.mjs", ["add", "--source", "conversations", "--ref", refsOut[0], "--title", "again"]);
+        check("what waits for its next try is not put twice", json(r.out).added === false && report().waiting === 0, r.out);
+        const past = (list) => writeFileSync(unreadFile, JSON.stringify({ items: list.map((i) => ({ ...i, retry: new Date(Date.now() - 1000).toISOString() })) }), "utf8");
+        past(held());
+        node("judge.mjs", ["due"]);
+        check("its time come, it is back on the pile by itself", report().waiting === 2 && held().length === 0, JSON.stringify([report(), held()]));
+        r = node("judge.mjs", ["run", "conversations"], { env: { ...lazy, FAUX_CLAUDE_LAZY: "1" } });
+        const still = held();
+        check("one more try reads what can be read, and the other waits two days", json(r.out).judged === 1 && still.length === 1 && Math.round((Date.parse(still[0]?.retry) - Date.now()) / 86400_000) === 2 && Object.keys(seenNow()).filter((x) => refsOut.includes(x)).length === 1, r.out + JSON.stringify(still));
+        const said = json(node("status.mjs", ["--json"]).out);
+        check("and the state of the brain names it", said?.couldNotBeRead?.length === 1 && said.couldNotBeRead[0].judge === "conversations", JSON.stringify(said?.couldNotBeRead));
+        const newer = String(still[0]?.ref).replace(/#.*$/, "#2026-02-02T00:00:00.000Z");
+        node("judge.mjs", ["add", "--source", "conversations", "--ref", newer, "--title", "taken up again", "--replace"]);
+        check("a newer version of it is handed over at once, in its place", report().waiting === 1 && held().length === 0, JSON.stringify([report(), held()]));
+        r = node("judge.mjs", ["run", "conversations"], { env: lazy });
+        check("and read, it is read for good", json(r.out).judged === 1 && Boolean(seenNow()[newer]) && report().unreadNow === 0, r.out + r.err);
+      }
       node("judge.mjs", ["add", "--source", "conversations", "--ref", "claude://session/cinq#2026-01-03T00:00:00.000Z", "--title", "Conversation « cinq »"]);
       r = node("judge.mjs", ["run", "conversations"], { env: lazy });
       check("and a run that opens what it was given reads it", r.ok && json(r.out).judged === 1 && json(r.out).unread === undefined && report().waiting === 0, r.out + r.err);

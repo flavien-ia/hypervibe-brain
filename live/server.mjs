@@ -71,6 +71,7 @@ import { eventsSince, journalReader, readForWrite, readJsonOnce, writeFileAtomic
 import { askPlugin, catchUp, exclude, judgeCosts, judgeState } from "./judges.mjs";
 import { claudeAsker, rename, territories } from "./territories.mjs";
 import { readFolder } from "../scripts/plugin-folder.mjs";
+import { SCHEMES } from "../scripts/readers/names.mjs";
 
 /** @typedef {import("node:http").IncomingMessage} Request */
 /** @typedef {import("node:http").ServerResponse} Response */
@@ -708,12 +709,18 @@ function runSignal(e) {
     // a source without a readable declaration: the bubble only says its name
   }
   let titles = [];
+  let lit = tools;
   try {
-    titles = JSON.parse(readFileSync(join(HUB, "judge", `${name}.json`), "utf8")).items?.map((i) => i.title).filter(Boolean).slice(0, 8) ?? [];
+    const items = JSON.parse(readFileSync(join(HUB, "judge", `${name}.json`), "utf8")).items ?? [];
+    titles = items.map((i) => i.title).filter(Boolean).slice(0, 8);
+    // Of the AI whose conversations it reads, only those that wait to be read light up.
+    const waits = items.map((i) => String(i.ref ?? "").split("://")[0]);
+    const here = tools.filter((id) => (id === "claude-code" ? waits.includes("claude") : SCHEMES.includes(id) ? waits.includes(id) : true));
+    if (here.length) lit = here;
   } catch {
     // not a judge's source
   }
-  return { at: e.at, source: name, tools, state: "start", description, why: e.why ?? "", items: e.items ?? null, titles };
+  return { at: e.at, source: name, tools: lit, state: "start", description, why: e.why ?? "", items: e.items ?? null, titles };
 }
 
 /** At start: the reads still lit, then the place is taken at the end of each file. */
@@ -1175,7 +1182,8 @@ function watchBrain() {
   // (A brain without a folder of sources yet: awaited, and the first source
   // added redraws the circle.)
   watchFolder("sources", (_type, f) => {
-    if (!f || /source\.json$|run\.mjs$/.test(String(f)) || !String(f).includes(".")) onToolsChange();
+    // (What a source has read counts too: a first conversation with another AI brings its circle.)
+    if (!f || /source\.json$|run\.mjs$|seen\.json$/.test(String(f)) || !String(f).includes(".")) onToolsChange();
   }, { recursive: true, onStart: onToolsChange });
   // The brain's own folder: its settings (brain.json), and the folders that
   // were missing at start (watchFolder).
@@ -1917,12 +1925,12 @@ async function translateSkill(file, lang) {
 /**
  * The words that name each tool of the ring in a skill's text: its name, its
  * id, a few common other names. Tools whose name is a common word (the
- * folders, the repositories, this very AI) are left out: every skill would
- * seem to use them.
+ * folders, the repositories, this very AI and the others) are left out: every
+ * skill would seem to use them.
  * @returns {{ id: string, re: RegExp }[]}
  */
 function toolWords() {
-  const ASIDE = new Set(["folders", "depots", "claude-code", "x", "blog", "podcasts"]);
+  const ASIDE = new Set(["folders", "depots", "claude-code", "codex", "opencode", "antigravity", "inner-workings", "x", "blog", "podcasts"]);
   // The other names a tool goes by: the agenda's common ones, and those a
   // tool declares itself (`aliases` in its definition). No person's own
   // tools are written here (2026-11-24): this code is published.

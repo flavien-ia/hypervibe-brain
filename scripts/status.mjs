@@ -12,7 +12,7 @@ import { DB_PATH, EMB_DIR, HOME, ROOT, config, loadEnv, readVault, requireBrain,
 requireBrain();
 import { embeddingsAvailable } from "./embeddings.mjs";
 import { hasRemote, repoState, tryGit } from "./git.mjs";
-import { judgeHealth, liveSources, waiting } from "./judge.mjs";
+import { judgeHealth, liveSources, unreadOf, waiting } from "./judge.mjs";
 import { readQueue } from "./vault-queue.mjs";
 import { startState } from "./start.mjs";
 import { pending } from "./trust.mjs";
@@ -63,6 +63,9 @@ const judges = liveSources()
 // An alert about a judge that has worked since is a thing of the past: still
 // shown for its week, and said as over.
 if (lastAlert?.judge && !judges.some((j) => j.name === lastAlert.judge) && (judgeHealth(lastAlert.judge).lastSuccess ?? "") > lastAlert.date) lastAlert.resolved = true;
+// WHAT A JUDGE COULD NOT READ (2026-12-23, judge.mjs): it is not counted as
+// read, it waits for its next try, and it is said here meanwhile.
+const couldNotBeRead = liveSources().flatMap((j) => unreadOf(j.name).map((i) => ({ judge: j.name, title: i.title, since: i.since, retry: i.retry })));
 // THE SOURCES THAT WAIT FOR THE VAULT (2026-11-21, vault-queue.mjs). A source
 // that takes a key in a closed vault is not a failure: it waits in the queue,
 // and runs once the vault is open. Said here, for /brain:status to say it,
@@ -163,6 +166,7 @@ const s = {
   ...(openTo ? { folderWritableBy: openTo } : {}),
   waitingForVault,
   ...(waitingForVault.length ? { waitingForVaultSince } : {}),
+  ...(couldNotBeRead.length ? { couldNotBeRead } : {}),
   start,
 };
 
@@ -178,6 +182,7 @@ else {
   if (s.executive?.skillSecrets.length) console.log(`  A SKILL SEEMS TO HOLD A SECRET (it works as before; a brain is saved and synchronised): ${s.executive.skillSecrets.map((k) => `${k.skill} (${k.lines.slice(0, 4).map((l) => `${l.file} line ${l.line}: ${l.kind}`).join("; ")}${k.count > 4 ? `; and ${k.count - 4} more` : ""})`).join(" ; ")}`);
   if (s.executive?.skillsOff.length || s.executive?.harnessesOff.length) console.log(`  switched off in the brain: ${[...s.executive.skillsOff.map((k) => `skill ${k}`), ...s.executive.harnessesOff.map((h) => `harness ${h}`)].join(", ")}`);
   if (s.folderWritableBy) console.log(`  WARNING: the brain's folder can be changed by ${s.folderWritableBy}, not by you alone`);
+  if (s.couldNotBeRead) console.log(`  could not be read yet (not lost, each is tried again by itself): ${s.couldNotBeRead.slice(0, 6).map((i) => `${i.title} (${i.judge}, next try ${String(i.retry).slice(0, 10)})`).join(" ; ")}${s.couldNotBeRead.length > 6 ? ` ; and ${s.couldNotBeRead.length - 6} more` : ""}`);
   if (s.waitingForVault.length) console.log(`  waiting for the Hypervibe vault to be opened (not a failure): ${s.waitingForVault.join(", ")}`);
   console.log(`${s.name}: ${s.notes} note(s) ${JSON.stringify(s.byStatus)}, stage ${s.stage ?? "?"}`);
   console.log(`  domains: ${Object.entries(s.byDomain).map(([d, n]) => `${d} ${n}`).join(", ")}`);

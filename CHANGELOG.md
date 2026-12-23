@@ -5,6 +5,10 @@
 - **Very long conversations are read.** A conversation file of more than half a gigabyte, which Codex reaches by keeping the outputs of its tools, was passed over and nothing said so. Files are now read a piece at a time, whatever their size. A Codex conversation that goes on in a second file is read as one.
 - **The watch over your conversations is fast again.** Codex's files were read whole at every pass, until the pass was stopped by its time limit. Each is now read once, then only what was added to it. A first pass over a great many conversations keeps what it has read and goes on at the next one.
 - **The work of Codex's sub-agents is no longer taken for yours.** Some of their files could pass for a conversation of the person.
+- **Your judges read what they are given.** On Claude Code, a judge often wrote a permitted command in a way its rules did not recognise. It was refused, and the whole pass ended with nothing read. A judge no longer has a command line: it calls the brain's programs directly, as it already did on the other AI. There is nothing new to approve.
+- **What could not be read is no longer counted as read.** After three failed tries, a conversation or a document was marked as read. It now waits, is tried again after a day, then less and less often, and the brain tells you how many are in that case.
+- **More of what you say is read.** Your answers to questions with choices, the messages you send while your AI is working, and the questions Codex asks you were passed over. A long answer now keeps its end, where the questions usually are. A conversation you take up again starts with what your AI had just said.
+- **Everything your brain reads is on the map.** Each AI whose conversations are read has its circle. So has a tool a source names without describing it. The sources that read no tool are together in "Inner workings". A source that runs can no longer be missing.
 - **The alert says why.** When the list of conversations does not come, the message now names the cause, such as a pass stopped after 8 minutes.
 
 ## 0.27.1 (2026-12-23)

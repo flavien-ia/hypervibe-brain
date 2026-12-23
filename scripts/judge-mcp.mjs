@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// judge-mcp.mjs - The one server a judge has on an AI platform other than
-// Claude Code: the tools of the brain its rules name, and the programs its
-// rules let it run, and nothing else (2026-12-05).
+// judge-mcp.mjs - The one server a judge has: the tools of the brain its rules
+// name, and the programs its rules let it run, and nothing else (2026-12-05 on
+// the other AI platforms, 2026-12-23 on Claude Code too).
 //
 //   node scripts/judge-mcp.mjs <the judge's file>
 //
-// WHY. In Claude Code a judge is sealed by Claude's own rules: the built-in
-// tools that exist for it, and a pattern for each command it may run
-// ("Bash(node {plugin}/scripts/fact.mjs:*)"). No other platform has rules of
-// that grain: a shell that is open is open to every command. So elsewhere a
-// judge is given NO tool of the platform at all (no shell, no file, no web:
+// WHY. A judge's rules name the commands it may run
+// ("Bash(node {plugin}/scripts/fact.mjs:*)"). Most platforms have no rule of
+// that grain: a shell that is open is open to every command. Claude Code has
+// them, and refused a judge that wrote an allowed command another way ("cd
+// ...; node ...", a loop): the pass was lost. So a judge is given NO shell
+// anywhere (and elsewhere than in Claude Code no tool of the platform at all:
 // judge-host.mjs starts it so), and everything it does goes through this
 // server, which the plugin starts for that judge alone:
 //   - the brain's own tools, those its rules name (brain_search, brain_get...);

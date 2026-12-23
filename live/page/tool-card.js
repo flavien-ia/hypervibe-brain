@@ -51,7 +51,7 @@ function sourceLine(source) {
   const last = lastAt || !running ? `${t("lastRun", shortDate(lastAt))}${done && lastAt ? `, ${done}` : ""}` : "";
   // A source that needs a key while the vault is closed waits: it is not broken.
   const vault = source.waitsForVault ? ` · <span class="waits-vault">${keyIcon()} ${escapeHtml(t("waitsForVault"))}</span>` : "";
-  return `<li>${t("colon", `<strong>${escapeHtml(source.name)}</strong>`, escapeHtml(source.description))}<br><small>${escapeHtml(source.when.join(", "))}${source.key ? ` · ${escapeHtml(source.key)}` : ""}${vault}</small><br><small>${escapeHtml([running, last].filter(Boolean).join(" · "))}${source.lastError ? ` · <span class="error">${escapeHtml(String(source.lastError).slice(0, 160))}</span>` : ""} · ${escapeHtml(t("runsThisWeek", source.runs))}</small></li>`;
+  return `<li>${t("colon", `<strong>${escapeHtml(source.name)}</strong>`, escapeHtml(source.description))}<br><small>${escapeHtml(source.when.join(", "))}${source.key ? ` · ${escapeHtml(source.key)}` : ""}${vault}${source.unread ? ` · ${escapeHtml(t("couldNotBeRead", source.unread))}` : ""}</small><br><small>${escapeHtml([running, last].filter(Boolean).join(" · "))}${source.lastError ? ` · <span class="error">${escapeHtml(String(source.lastError).slice(0, 160))}</span>` : ""} · ${escapeHtml(t("runsThisWeek", source.runs))}</small></li>`;
 }
 
 /** The small key drawn beside what waits for the vault (the same shape as on the ring). */
@@ -164,7 +164,7 @@ function drawTool(tool, answer) {
   }
   const paths = tool.paths ?? [];
   const children = tool.children ? state.tools.filter((x) => x.parent === tool.id) : [];
-  const childList = children.length ? `<h3>${tool.id === "folders" ? t("itsFolders") : t("itsDatabases")}</h3><ul class="links">${children.map((x) => `<li><a href="#" class="go-tool" data-tool="${escapeHtml(x.id)}">${escapeHtml(t("shortDatabaseName", x.name))}</a>${x.disconnected ? ` · ${t("childDisconnected")}` : x.problems?.length ? ` · ${t("childToCheck")}` : ""}</li>`).join("")}</ul>` : "";
+  const childList = children.length ? `<h3>${tool.id === "folders" ? t("itsFolders") : tool.id === "inner-workings" ? t("itsSources") : t("itsDatabases")}</h3><ul class="links">${children.map((x) => `<li><a href="#" class="go-tool" data-tool="${escapeHtml(x.id)}">${escapeHtml(t("shortDatabaseName", x.name))}</a>${x.disconnected ? ` · ${t("childDisconnected")}` : x.problems?.length ? ` · ${t("childToCheck")}` : ""}</li>`).join("")}</ul>` : "";
   const sources = (detail?.sources ?? []).map(sourceLine).join("");
   const week = detail?.week;
   const kinds = week ? Object.entries(week.byKind).map(([kind, n]) => t("countByKind", kind, n)).join(", ") : "";

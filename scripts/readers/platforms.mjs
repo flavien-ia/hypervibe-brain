@@ -46,11 +46,10 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { bytesAt, eachLine, keepFiles, keptFiles, parsed } from "./files.mjs";
+import { NAMES, SCHEMES } from "./names.mjs";
 
 const HOME = () => process.env.HVBRAIN_HOME || homedir();
-/** The schemes of the conversations of the other platforms, as a reference writes them: <scheme>://session/<id>#<its last exchange>. */
-export const SCHEMES = ["codex", "opencode", "antigravity"];
-export const NAMES = { codex: "Codex", opencode: "OpenCode", antigravity: "Antigravity" };
+export { NAMES, SCHEMES };
 /** Whether a reference names a conversation of a platform this module reads. */
 export const isOtherRef = (ref) => new RegExp(`^(${SCHEMES.join("|")})://session/`).test(String(ref ?? ""));
 /** The scheme and the id of such a reference. */
@@ -64,26 +63,24 @@ const fwd = (p) => String(p ?? "").replaceAll("\\", "/");
 const judgeRoom = (cwd) => /\/\.hypervibe-brain\/judge\/room\/?$/i.test(fwd(cwd));
 const iso = (ms) => (Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : "");
 
-/** A base opened read-only, or null (none on this computer, or a version that cannot be read). */
+/** A base opened read-only, or null when there is none on this computer. One that is there and cannot be opened throws. */
 async function openBase(file) {
   if (!existsSync(file)) return null;
-  try {
-    const { DatabaseSync } = await import("node:sqlite");
-    return new DatabaseSync(file, { readOnly: true });
-  } catch {
-    return null;
-  }
+  const { DatabaseSync } = await import("node:sqlite");
+  return new DatabaseSync(file, { readOnly: true });
 }
 
-/** @typedef {{ who: "USER" | "AI", at: string, text: string }} Exchange */
+/** `asks`: a question the AI put to the person, kept whatever it writes next. @typedef {{ who: "USER" | "AI", at: string, text: string, asks?: boolean }} Exchange */
 /** @typedef {{ title: string, cwd: string, exchanges: Exchange[], own: boolean, last: number }} Read */
 
-/** Only the AI's last written answer after each message of the person counts, as for Claude Code. */
-function push(exchanges, who, at, text) {
+/** Only the AI's last written answer after each message of the person counts, as for Claude Code, and the questions it asked them. */
+function push(exchanges, who, at, text, asks = false) {
   const t = String(text ?? "").trim();
   if (!t) return;
-  if (who === "AI" && exchanges.at(-1)?.who === "AI") exchanges[exchanges.length - 1] = { who, at, text: t };
-  else exchanges.push({ who, at, text: t });
+  const x = { who, at, text: t, ...(asks ? { asks } : {}) };
+  const last = exchanges.at(-1);
+  if (who === "AI" && last?.who === "AI" && !last.asks) exchanges[exchanges.length - 1] = x;
+  else exchanges.push(x);
 }
 
 // ------------------------------------------------------------------ Codex
@@ -128,7 +125,12 @@ function codexSaid(e) {
   if (e?.type === "event_msg" && p.type === "item_completed") {
     const item = p.item ?? {};
     const who = item.type === "UserMessage" ? "USER" : item.type === "AgentMessage" ? "AI" : null;
-    return who && { who, item: true, text: (item.content ?? []).map((c) => c?.text ?? "").join("\n") };
+    if (!who) return null;
+    const said = (item.content ?? []).map((c) => c?.text ?? "").join("\n");
+    // A question it asks the person, with the choices it gives them.
+    const questions = Array.isArray(item.questions) ? item.questions : [];
+    const choices = questions.flatMap((q) => (Array.isArray(q?.options) ? q.options : [])).map((o) => (typeof o === "string" ? o : String(o?.label ?? o?.title ?? ""))).filter((o) => o && !said.includes(o));
+    return { who, item: true, asks: questions.length > 0, text: [said, ...choices.map((o) => `- ${o}`)].join("\n") };
   }
   if (e?.type === "response_item" && p.type === "message") {
     const text = (p.content ?? []).map((c) => c?.text ?? "").join("\n");
@@ -147,7 +149,7 @@ const mark = (file, to) => createHash("sha256").update(bytesAt(file, Math.max(0,
 /**
  * Where a session's file holds its conversation: `items` (the completed ones)
  * and `old` (the messages of an older file), each [is it the person's, where
- * the line starts, its length, its time].
+ * the line starts, its length, its time, 1 for a question the AI asks].
  * @typedef {{ s: string, to: number, mark: string, id: string, cwd: string, own: boolean, items: number[][], old: number[][] }} Places
  */
 
@@ -177,8 +179,9 @@ function codexPlaces(file, kept, deadline = Infinity) {
       const said = codexSaid(e);
       if (!said?.text.trim()) return;
       const list = said.item ? k.items : k.old;
-      const place = [said.who === "USER" ? 1 : 0, at, bytes.length, Date.parse(e.timestamp) || 0];
-      if (!place[0] && list.length && !list[list.length - 1][0]) list[list.length - 1] = place;
+      const place = [said.who === "USER" ? 1 : 0, at, bytes.length, Date.parse(e.timestamp) || 0, ...(said.asks ? [1] : [])];
+      const last = list[list.length - 1];
+      if (!place[0] && last && !last[0] && !last[4]) list[list.length - 1] = place;
       else list.push(place);
     },
     { from: k.to, deadline },
@@ -199,7 +202,7 @@ function codexRead(files, places, { first = false } = {}) {
   for (const { file, x } of all) {
     if (first && !x[0]) continue;
     const e = parsed(bytesAt(file, x[1], x[2]));
-    push(exchanges, x[0] ? "USER" : "AI", e?.timestamp, codexSaid(e)?.text);
+    push(exchanges, x[0] ? "USER" : "AI", e?.timestamp, codexSaid(e)?.text, Boolean(x[4]));
     if (first) break;
   }
   const own = places.every((k) => k.own) && !judgeRoom(places[0].cwd);
@@ -214,6 +217,7 @@ function codexList({ since, deadline }) {
   const next = {};
   const out = [];
   let left = 0;
+  let unreadable = 0;
   let saved = Date.now();
   let moved = false;
   for (const files of codexSessions().values()) {
@@ -234,10 +238,11 @@ function codexList({ since, deadline }) {
       else if (places[0].id) out.push(codexRead(files, places, { first: true }));
     } catch {
       // a file being written, or gone: the next pass
+      if (files.every((f) => existsSync(f))) unreadable++;
     }
   }
   if (moved || Object.keys(next).length !== Object.keys(kept).length) keepFiles(CODEX_KEPT, next);
-  return { out, left };
+  return { out, left, unreadable };
 }
 
 /** One session of Codex, read whole. @returns {(Read & { id: string }) | null} */
@@ -297,8 +302,6 @@ async function opencodeRead({ since = 0, ids } = {}) {
       out.push({ id: String(s.id), title: String(s.title ?? "").replace(/^New session - .*$/, "").slice(0, 100), cwd: String(s.directory ?? ""), exchanges, own, last: Math.max(0, ...exchanges.map((x) => Date.parse(x.at) || 0)) });
     }
     return out;
-  } catch {
-    return [];
   } finally {
     db.close();
   }
@@ -357,8 +360,6 @@ async function antigravityRead({ since = 0, ids } = {}) {
       out.push({ id: String(c.id), title: String(c.title ?? "").slice(0, 100), cwd, exchanges, own, last });
     }
     return out;
-  } catch {
-    return [];
   } finally {
     db.close();
   }
@@ -371,7 +372,8 @@ async function antigravityRead({ since = 0, ids } = {}) {
  * lists Claude Code's: the person's own, three messages of theirs or more,
  * quiet for `calm` milliseconds, their last exchange after `since`.
  * `deadline`: the time (ms) past which no more of Codex's files is read;
- * `left`: how many conversations wait for the next pass for it.
+ * `left`: how many conversations wait for the next pass for it;
+ * `unreadable`: how many (or the whole base of a platform) could not be opened.
  * @param {{ since: number, calm: number, deadline?: number }} o
  */
 export async function listOthers({ since, calm, deadline = Infinity }) {
@@ -384,22 +386,24 @@ export async function listOthers({ since, calm, deadline = Infinity }) {
   };
   const codex = codexList({ since, deadline });
   for (const x of codex.out) keep("codex", x);
-  for (const x of await opencodeRead({ since })) keep("opencode", x);
-  for (const x of await antigravityRead({ since })) keep("antigravity", x);
-  return { list, left: codex.left };
+  let unreadable = codex.unreadable;
+  for (const [scheme, reading] of /** @type {const} */ ([["opencode", opencodeRead], ["antigravity", antigravityRead]])) {
+    try {
+      for (const x of await reading({ since })) keep(scheme, x);
+    } catch {
+      // its base cannot be read today: the others are listed all the same
+      unreadable++;
+    }
+  }
+  return { list, left: codex.left, unreadable };
 }
 
-/** One conversation of another platform, or null when it is no longer on this computer. @returns {Promise<Read | null>} */
+/** One conversation of another platform, or null when it is no longer on this computer. Throws when it is there and cannot be read. @returns {Promise<Read | null>} */
 export async function readOther(ref) {
   const r = parseRef(ref);
   if (!r) return null;
-  if (r.scheme === "codex") {
-    try {
-      return codexOne(r.id);
-    } catch {
-      return null;
-    }
-  }
+  if (r.scheme === "codex") return codexOne(r.id);
+  // (A base that is there and cannot be read throws: it is not a conversation that is gone.)
   const [x] = r.scheme === "opencode" ? await opencodeRead({ ids: [r.id] }) : await antigravityRead({ ids: [r.id] });
   return x ?? null;
 }

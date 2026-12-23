@@ -44,9 +44,15 @@ const en = {
   // ---- the tools around the brain (tools.mjs)
   familyCode: "Code and AI",
   familyFiles: "Files",
+  familyOther: "Other",
   claudeCodeRole: "The working conversations, the memory and the skills.",
   claudeCodeAccess: "The brain MCP server (reading), the /brain skill (writing).",
   claudeCodeToday: "Both ways: Claude reads the brain through the MCP server, and the brain receives the titles of the sessions, the /brain captures and the facts the machine adds.",
+  /** @param {string} name */
+  otherAiRole: (name) => `Your conversations with ${name}: the brain takes in what is decided and learnt there.`,
+  otherAiAccess: "The conversations this computer keeps, read in place.",
+  workingsName: "Inner workings",
+  workingsRole: "The sources that read no tool: they work on the brain itself.",
   afterSkillOrSource: "after a skill or another source",
   /** One source that reads a tool: its name, when it runs, what it does. */
   reader: (name, when, description) => `${name} (${when}): ${description}`,

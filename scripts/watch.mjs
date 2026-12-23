@@ -24,7 +24,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { PLUGIN_ROOT, ROOT, config, isFrench, saidWrong, userConfig } from "./lib.mjs";
-import { add, pileOf } from "./judge.mjs";
+import { add, pileOf, unreadOf } from "./judge.mjs";
 import { watchedApproved } from "./trust.mjs";
 import { excludedBy, exclusionsOf } from "./exclude.mjs";
 import { addressOf } from "./roots.mjs";
@@ -75,13 +75,14 @@ export const listFailure = (r) =>
 function listConversations({ calm, since }) {
   const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "readers", "conversation.mjs"), "--list", "--calm", String(minutes(calm, 30) / 60_000), ...(since ? ["--since", since] : [])], { encoding: "utf8", windowsHide: true, timeout: LIST_MINUTES * 60_000, maxBuffer: 32 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(listFailure(r));
-  return { list: JSON.parse(r.stdout), left: Number(/^left: (\d+)$/m.exec(r.stderr ?? "")?.[1] ?? 0) };
+  const said = (word) => Number(new RegExp(`^${word}: (\\d+)$`, "m").exec(r.stderr ?? "")?.[1] ?? 0);
+  return { list: JSON.parse(r.stdout), left: said("left"), unreadable: said("unreadable") };
 }
 
 export function watchConversations({ judge = "conversations", calm, from, cap } = {}) {
   requireJudge(judge);
   const floor = Date.parse(from ?? "") || 0;
-  const { list, left } = listConversations({ calm, since: floor ? new Date(floor).toISOString() : undefined });
+  const { list, left, unreadable } = listConversations({ calm, since: floor ? new Date(floor).toISOString() : undefined });
 
   // Up to where each conversation was read: the references already judged.
   // (Keyed by the conversation's address without its date, whatever AI it was held with.)
@@ -116,7 +117,7 @@ export function watchConversations({ judge = "conversations", calm, from, cap } 
     if (a.added && !a.replaced) until ? resumed++ : fresh++;
     else if (a.reason === "excluded") excluded++;
   }
-  return { fresh, resumed, excluded, left, report: `conversations: ${list.length} settled, ${fresh} new and ${resumed} taken up again put on the pile of "${judge}"${excluded ? `, ${excluded} left out by its exclusions` : ""}${more ? `, the rest at the next pass (${limit} at a time)` : ""}${left ? `, ${left} not opened yet for want of time, at the next pass` : ""}` };
+  return { fresh, resumed, excluded, left, report: `conversations: ${list.length} settled, ${fresh} new and ${resumed} taken up again put on the pile of "${judge}"${excluded ? `, ${excluded} left out by its exclusions` : ""}${more ? `, the rest at the next pass (${limit} at a time)` : ""}${left ? `, ${left} not opened yet for want of time, at the next pass` : ""}${unreadable ? `, ${unreadable} could not be opened, tried again at the next pass` : ""}` };
 }
 
 // What a judge can read: Word, PowerPoint, Excel and text with the plugin's
@@ -282,7 +283,8 @@ export function conversationsBacklog({ judge = "conversations", days = 30, calm,
     if (m && (!readUntil.has(m[1]) || m[2] > readUntil.get(m[1]))) readUntil.set(m[1], m[2]);
   }
   const patterns = exclusionsOf(judge);
-  const onPile = new Set(pileOf(judge).map((i) => String(i.ref)));
+  // (What could not be read and waits for its next try is not to be asked for again.)
+  const onPile = new Set([...pileOf(judge), ...unreadOf(judge)].map((i) => String(i.ref)));
   let items = 0;
   let waiting = 0;
   for (const c of list) {
@@ -313,7 +315,7 @@ export function documentsBacklog({ judge = "documents", days = 30, settle, exten
   if (put) requireJudge(judge);
   const { found } = changedDocuments(judge, watched, { from: Date.now() - span * 86400_000, settled: minutes(settle, 15), extensions, depth });
   const seen = readJson(join(ROOT, "sources", judge, "seen.json"), {});
-  const onPile = new Set(pileOf(judge).map((i) => String(i.ref)));
+  const onPile = new Set([...pileOf(judge), ...unreadOf(judge)].map((i) => String(i.ref)));
   const fresh = found.filter((d) => !seen[d.ref] && !onPile.has(d.ref));
   const out = { items: fresh.length, waiting: onPile.size, days: span, folders: watched.length };
   if (!put) return out;

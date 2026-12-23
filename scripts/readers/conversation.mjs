@@ -8,12 +8,27 @@
 //
 // READING. The person's messages and Claude's written answers, in order;
 // NEVER the tool outputs, the files read, the system reminders nor the pasted
-// attachments (that is where secrets and volume lie). Nothing is cut: a long
-// conversation is read in pages of 20 000 characters, cut between messages
+// attachments (that is where secrets and volume lie). A very long message
+// shows its beginning and its end, and says what is left out between them. A
+// long conversation is read in pages of 20 000 characters, cut between messages
 // (`--page N`), under the size (30 KB) above which Claude Code stores an output
 // in a file and shows only a preview (seen 2026-11-09: a judge saw 2 000
 // characters and concluded the conversation was erased). `--since` keeps only
 // the exchanges after a date: a conversation taken up again is not read twice.
+//
+// WHAT THE PERSON SAID WITHOUT TYPING A MESSAGE (2026-12-23). Two things they
+// say were passed over: their answers to the questions Claude asks with
+// choices (kept in the file as the output of a tool), and what they send while
+// Claude is at work (kept as an attachment). Decisions are taken there: both
+// are shown, an answer with its question.
+//
+// TAKEN UP AGAIN, IT KEEPS ITS THREAD (2026-12-23). `--since` begins at a
+// message of the person, often an answer ("1) yes"): Claude's last words before
+// it are shown first, marked as already read.
+//
+// GONE OR UNREADABLE (2026-12-23). A conversation whose file is no longer there
+// has nothing left to read, and counts as read. One that is there and cannot be
+// opened is said so, and does not: the judge keeps it for a later try.
 //
 // LISTING. The conversations worth judging, as JSON. A conversation counts if
 // it is the person's own (not a sub-agent, not a background run of `claude -p`,
@@ -50,7 +65,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { eachLine, keepFiles, keptFiles, parsed } from "./files.mjs";
+import { eachLine, keepFiles, keptFiles, parsed, shown } from "./files.mjs";
 import { opened } from "./opened.mjs";
 import { NAMES, isOtherRef, listOthers, parseRef, readOther } from "./platforms.mjs";
 
@@ -63,7 +78,7 @@ const val = (...names) => {
   return undefined;
 };
 
-/** @typedef {{ who: "USER" | "CLAUDE", at: string, text: string }} Exchange */
+/** `chosen`: an answer to a question with choices, which is not a message of the person's own. @typedef {{ who: "USER" | "CLAUDE", at: string, text: string, chosen?: boolean }} Exchange */
 
 /** The top-level conversation files (sub-agents live in a sub-folder). */
 function conversations() {
@@ -89,6 +104,25 @@ function textOf(content) {
     .trim();
 }
 
+/** What the person answered to questions with choices, each with its question; "" when the line is no such answer. */
+function chosen(e) {
+  const r = e.toolUseResult;
+  if (!r || typeof r !== "object" || !Array.isArray(r.questions) || !r.answers || typeof r.answers !== "object") return "";
+  return Object.entries(r.answers)
+    .map(([q, a]) => {
+      const note = r.annotations?.[q]?.notes;
+      return `(asked: ${q})\n${[].concat(a).join(", ")}${note ? ` (${note})` : ""}`;
+    })
+    .join("\n");
+}
+/** What the person sent while Claude was at work: neither the news of a background task, nor another session's message. */
+const sentMeanwhile = (e) => {
+  const a = e.attachment;
+  if (e.type !== "attachment" || a?.type !== "queued_command" || a.commandMode !== "prompt" || a.isMeta) return "";
+  if (a.origin && a.origin.kind !== "human") return "";
+  return textOf(a.prompt);
+};
+
 /** A conversation's exchanges, with its title, its folder and how it was started. */
 function read(path) {
   /** @type {Exchange[]} */
@@ -103,9 +137,15 @@ function read(path) {
     if (e.cwd) cwd = e.cwd;
     if (e.entrypoint) entry = e.entrypoint;
     if (e.isSidechain || e.isMeta || e.isCompactSummary || e.isVisibleInTranscriptOnly) return;
-    if (e.type === "user" && e.message?.role === "user") {
+    const sent = sentMeanwhile(e);
+    if (sent) exchanges.push({ who: "USER", at: e.timestamp, text: sent });
+    else if (e.type === "user" && e.message?.role === "user") {
       const c = e.message.content;
-      if (Array.isArray(c) && c.some((b) => b?.type === "tool_result")) return;
+      if (Array.isArray(c) && c.some((b) => b?.type === "tool_result")) {
+        const answer = chosen(e);
+        if (answer) exchanges.push({ who: "USER", at: e.timestamp, text: answer, chosen: true });
+        return;
+      }
       const t = textOf(c);
       if (t) exchanges.push({ who: "USER", at: e.timestamp, text: t });
     } else if (e.type === "assistant") {
@@ -131,6 +171,7 @@ if (args.includes("--list") || args.includes("--lister")) {
   let moved = false;
   let saved = Date.now();
   let left = 0;
+  let unreadable = 0;
   const list = [];
   for (const c of conversations()) {
     let k;
@@ -146,7 +187,7 @@ if (args.includes("--list") || args.includes("--lister")) {
           continue;
         }
         const x = read(c.path);
-        k = { s: stamp, entry: x.entry, mine: x.exchanges.filter((m) => m.who === "USER").length, last: x.exchanges.reduce((n, m) => Math.max(n, Date.parse(m.at) || 0), 0), cwd: x.cwd, title: x.title };
+        k = { s: stamp, entry: x.entry, mine: x.exchanges.filter((m) => m.who === "USER" && !m.chosen).length, last: x.exchanges.reduce((n, m) => Math.max(n, Date.parse(m.at) || 0), 0), cwd: x.cwd, title: x.title };
         next[c.path] = k;
         moved = true;
         if (Date.now() - saved > 10_000) {
@@ -156,6 +197,7 @@ if (args.includes("--list") || args.includes("--lister")) {
       }
     } catch {
       // a file gone, or that cannot be read just now: the next pass
+      if (existsSync(c.path)) unreadable++;
       continue;
     }
     // A background run (claude -p: a judge, a routine) is not a conversation.
@@ -172,10 +214,12 @@ if (args.includes("--list") || args.includes("--lister")) {
     const others = await listOthers({ since, calm, deadline });
     list.push(...others.list);
     left += others.left;
+    unreadable += others.unreadable;
   } catch {
     // a platform whose conversations cannot be read today: Claude Code's are listed all the same
   }
   if (left) console.error(`left: ${left}`);
+  if (unreadable) console.error(`unreadable: ${unreadable}`);
   console.log(JSON.stringify(list.sort((a, b) => a.modified.localeCompare(b.modified))));
   process.exit(0);
 }
@@ -194,23 +238,41 @@ const id = other ? other.id : ref.replace(/^claude:\/\/session\//, "").replace(/
 const key = other ? `${other.scheme}://session/${id}` : `claude://session/${id}`;
 const platform = other ? NAMES[other.scheme] : "Claude Code";
 const found = other ? null : conversations().find((c) => c.id === id);
-const x = other ? await readOther(ref) : found ? read(found.path) : null;
+let x = null;
+let trouble = "";
+try {
+  x = other ? await readOther(ref) : found ? read(found.path) : null;
+  if (x && !x.exchanges.length) trouble = "nothing that was said could be found in it";
+} catch (e) {
+  trouble = String(e?.message ?? e).split("\n")[0].slice(0, 200);
+}
+if (trouble) {
+  // There, and not read: nothing is noted, so that it does not count as read.
+  console.log(`The conversation ${id} is on this computer and cannot be read for now (${platform}: ${trouble}). It is not counted as read: it will be handed over again later. Go on with the next item.`);
+  process.exit(0);
+}
 if (!x) {
-  console.log(`The conversation ${id} no longer exists on this computer (${platform} may have erased it, or its base cannot be read).`);
+  console.log(`The conversation ${id} no longer exists on this computer (${platform} may have erased it).`);
   // Nothing is left to read: for the judge that asked, it is read.
   opened(key);
   process.exit(0);
 }
 const since = Date.parse(val("--since", "--depuis") ?? "") || 0;
 const kept = x.exchanges.filter((m) => !since || Date.parse(m.at) > since);
-const cut = (s, n) => (s.length > n ? `${s.slice(0, n)} [...]` : s);
+// What the AI had just said when the conversation was left: what follows often answers it.
+const before = since && kept.length ? x.exchanges.slice(0, x.exchanges.indexOf(kept[0])).findLast((m) => m.who !== "USER") : null;
+// The person's own words keep more room than the AI's.
+const SIZES = { USER: { whole: 8000, start: 5000, end: 3000 }, AI: { whole: 5000, start: 2000, end: 3000 } };
 const head = [
   `CONVERSATION WITH ${platform.toUpperCase()}: ${x.title || "(untitled)"}`,
   `PROJECT: ${x.cwd || found?.project || "?"}`,
   `FROM ${x.exchanges[0]?.at?.slice(0, 16) ?? "?"} TO ${x.exchanges.at(-1)?.at?.slice(0, 16) ?? "?"}`,
   ...(since ? [`(only what follows ${new Date(since).toISOString().slice(0, 16)})`] : []),
 ].join("\n");
-const blocks = kept.map((m) => `--- ${m.who} (${String(m.at ?? "").slice(0, 16)})\n${cut(m.text, m.who === "USER" ? 4000 : 3000)}`);
+const blocks = [
+  ...(before ? [`--- ${before.who} (${String(before.at ?? "").slice(0, 16)}, already read: what the next message answers)\n${shown(before.text, { whole: 2500, start: 500, end: 2000 })}`] : []),
+  ...kept.map((m) => `--- ${m.who} (${String(m.at ?? "").slice(0, 16)})\n${shown(m.text, m.who === "USER" ? SIZES.USER : SIZES.AI)}`),
+];
 const pages = [];
 let current = "";
 for (const b of blocks) {

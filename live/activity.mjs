@@ -12,6 +12,7 @@ import { eventsSince, hubDir, journalStamp, readJson, readJsonOnce } from "./jou
 import { judgeState } from "./judges.mjs";
 import { restAfter } from "../scripts/judge-errors.mjs";
 import { nextTick } from "../scripts/pure.mjs";
+import { SCHEMES } from "../scripts/readers/names.mjs";
 import { connectedTools } from "./tools.mjs";
 
 /** @typedef {import("./contract.d.ts").ToolDetail} ToolDetail */
@@ -101,6 +102,8 @@ export function toolDetail(brain, id) {
       lastError: state.lastError ?? null,
       outcome: last ? { created: last.created ?? 0, updated: last.updated ?? 0, zones: last.zones ?? 0, entries: last.entries ?? 0, judged: last.judged ?? 0, report: last.report ?? "" } : null,
       runs: itsRuns.length,
+      // What it could not read, and will try again (judge.mjs): never counted as read.
+      unread: (readJsonOnce(join(hubDir(), "judge", `${n}.unread.json`), null)?.items ?? []).length,
       // It needs a key and the vault is closed: it waits, it is not broken.
       // (Never a judge: its access to Claude does not come from the vault.)
       waitsForVault: Boolean(queue[n]) && !(d.kind === "claude" && d.live),
@@ -110,7 +113,11 @@ export function toolDetail(brain, id) {
   // through the captures and the facts of the judgement.
   const who = new Set(sources.flatMap((n) => [`source:${n}`, `ai:${n}`]));
   if (id === "claude-code") ["ai", "person"].forEach((x) => who.add(x));
-  const written = events.filter((e) => e.act === "write" && who.has(e.who) && e.what !== "undone");
+  // (One source reads the conversations with every AI: each circle counts what came from its own.)
+  /** @param {unknown} from */
+  const aiOf = (from) => SCHEMES.find((s) => String(from ?? "").startsWith(`${s}://session/`)) ?? "claude-code";
+  const isAi = id === "claude-code" || SCHEMES.includes(id);
+  const written = events.filter((e) => e.act === "write" && who.has(e.who) && e.what !== "undone" && (!isAi || aiOf(e.from) === id));
   /** @type {Record<string, number>} */
   const byKind = {};
   for (const e of written) byKind[e.what] = (byKind[e.what] ?? 0) + 1;

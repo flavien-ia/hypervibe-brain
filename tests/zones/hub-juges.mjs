@@ -704,6 +704,104 @@ try {
     check("the watch puts them on the judge's pile, each under its own address, its title naming the AI", piled.length === 3 && piled.some((i) => /^codex:\/\/session\/.+#/.test(i.ref) && /with Codex/.test(i.title)) && piled.some((i) => /^opencode:\/\//.test(i.ref) && /with OpenCode/.test(i.title)), JSON.stringify(piled).slice(0, 700));
   }
 
+  console.log("\nWhat a conversation shows, and what cannot be read (2026-12-23)");
+  {
+    // (All of it an hour old: the list only takes what has been calm for half an hour.)
+    const ago = (min) => new Date(Date.now() - (60 + min) * 60_000).toISOString();
+    const HOME9 = join(BASE, "maison-lecture");
+    const there = join(HOME9, ".claude", "projects", "C--work");
+    mkdirSync(there, { recursive: true });
+    const read9 = (...a) => node(join("readers", "conversation.mjs"), a, { env: { HVBRAIN_HOME: HOME9, HVBRAIN_NOTES_CACHE: "off" } });
+    const said = (min, role, text, extra = {}) => ({ type: role, timestamp: ago(min), entrypoint: "cli", cwd: "C:/work", message: { role, content: role === "user" ? text : [{ type: "text", text }] }, ...extra });
+    const sent = (min, prompt, extra = {}) => ({ type: "attachment", timestamp: ago(min), attachment: { type: "queued_command", commandMode: "prompt", origin: { kind: "human" }, prompt, ...extra } });
+    const keep = (id, lines) => {
+      const f = join(there, `${id}.jsonl`);
+      writeFileSync(f, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`, "utf8");
+      const when = new Date(Date.now() - 3 * 3600_000);
+      utimesSync(f, when, when);
+    };
+    const question = "Which price for the workshop?";
+    const answered = { type: "user", timestamp: ago(12), message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t", content: "ok" }] }, toolUseResult: { questions: [{ question, options: [{ label: "90" }, { label: "120" }] }], answers: { [question]: "120, materials included" } } };
+    const long = `The start of a long answer. ${"word ".repeat(3000)} 1) Do we keep the blue cover?`;
+    keep("conv-a", [
+      said(20, "user", "We prepare the workshop."), said(19, "assistant", "Here is a question."), answered, said(11, "assistant", "Noted."),
+      sent(10, "Never a red cover."), sent(9.9, [{ type: "text", text: "Said in blocks." }]),
+      sent(9.8, "A task is done.", { commandMode: "task-notification", origin: { kind: "task-notification" } }), sent(9.7, "Another session speaks.", { origin: { kind: "peer" } }), sent(9.6, "A reminder of the program.", { isMeta: true }),
+      said(9, "assistant", long), said(8, "user", "1) yes"), said(7, "assistant", "Kept."),
+    ]);
+    let t = read9("claude://session/conv-a", "--page", "1").out;
+    check("the person's answer to a question with choices is shown, with its question", t.includes(`(asked: ${question})`) && t.includes("120, materials included"), t.slice(0, 900));
+    check("and so is what they sent while the AI was at work, whichever way it is written", /Never a red cover/.test(t) && /Said in blocks/.test(t), t.slice(0, 900));
+    check("never the news of a task, another session's message or the program's own reminders", !/A task is done|Another session speaks|A reminder of the program/.test(t), t.slice(0, 900));
+    check("a very long answer keeps its beginning and its end, where the questions are, and says what is left out", /The start of a long answer/.test(t) && /Do we keep the blue cover\?/.test(t) && /\[\.\.\. \d+ characters left out \.\.\.\]/.test(t), t.slice(0, 900));
+    t = read9("claude://session/conv-a", "--since", ago(8.5), "--page", "1").out;
+    check("taken up again, a conversation first shows what the next message answers, marked as already read", /already read/.test(t) && t.indexOf("Do we keep the blue cover?") > 0 && t.indexOf("Do we keep the blue cover?") < t.indexOf("1) yes") && !/We prepare the workshop/.test(t), t.slice(0, 900));
+    keep("conv-b", [said(20, "user", "One."), said(19, "assistant", "a"), answered, said(11, "user", "Two."), said(10, "assistant", "b")]);
+    const listed9 = (json(read9("--list", "--calm", "30").out) ?? []).map((c) => c.id);
+    check("a choice is not a message of the person's own: two messages and an answer stay below the three it takes", listed9.includes("conv-a") && !listed9.includes("conv-b"), JSON.stringify(listed9));
+
+    // Gone, or there and not readable: only the first counts as read.
+    const trace = join(HOME9, ".hypervibe-brain", "judge", "lecteur.opened");
+    const traced = (ref) => {
+      rmSync(trace, { force: true });
+      const o = node(join("readers", "conversation.mjs"), [ref, "--page", "1"], { env: { HVBRAIN_HOME: HOME9, HVBRAIN_NOTES_CACHE: "off", HVBRAIN_WHO: "ai:lecteur" } });
+      return { out: o.out, counted: existsSync(trace) && read(trace).includes(ref) };
+    };
+    keep("conv-empty", [{ type: "ai-title", aiTitle: "Nothing in it" }]);
+    mkdirSync(join(HOME9, ".local", "share", "opencode"), { recursive: true });
+    writeFileSync(join(HOME9, ".local", "share", "opencode", "opencode.db"), "this is no database", "utf8");
+    const gone = traced("claude://session/not-there");
+    const empty = traced("claude://session/conv-empty");
+    const shut = traced("opencode://session/ses_x");
+    check("a conversation that is gone is said gone and counts as read", /no longer exists/.test(gone.out) && gone.counted, JSON.stringify(gone));
+    check("one that is there and in which nothing can be read is said so, and does not count as read", /cannot be read for now/.test(empty.out) && !empty.counted, JSON.stringify(empty));
+    check("nor does one whose base cannot be opened", /cannot be read for now/.test(shut.out) && !shut.counted, JSON.stringify(shut));
+    r = read9("--list", "--calm", "30");
+    check("the list goes on without it, and says that something could not be opened", (json(r.out) ?? []).some((c) => c.id === "conv-a") && /unreadable: 1/.test(r.err), r.out.slice(0, 300) + r.err);
+
+    // Codex: a question it asks, with its choices, stays whatever it writes next.
+    const codexHome = join(HOME9, ".codex", "sessions", "2026", "12", "20");
+    mkdirSync(codexHome, { recursive: true });
+    const item = (min, type, text, extra = {}) => ({ timestamp: ago(min), type: "event_msg", payload: { type: "item_completed", item: { type, content: [{ type: "text", text }], ...extra } } });
+    writeFileSync(join(codexHome, "rollout-2026-12-20T10-00-00-eeeeeeee-0000-0000-0000-000000000001.jsonl"), `${[{ timestamp: ago(21), type: "session_meta", payload: { id: "eeeeeeee-0000-0000-0000-000000000001", cwd: "C:/work", source: "vscode" } }, item(20, "UserMessage", "Choose the paper."), item(19, "AgentMessage", "Which paper?", { questions: [{ title: "Which paper?", options: ["Cream", { label: "White" }] }] }), item(18, "AgentMessage", "I wait for your answer."), item(17, "UserMessage", "The first."), item(16, "AgentMessage", "Cream it is.")].map((l) => JSON.stringify(l)).join("\n")}\n`, "utf8");
+    t = read9("codex://session/eeeeeeee-0000-0000-0000-000000000001", "--page", "1").out;
+    check("a question Codex asks is shown with its choices, even when it writes again after it", /Which paper\?/.test(t) && /- Cream/.test(t) && /- White/.test(t) && /I wait for your answer/.test(t) && t.indexOf("- Cream") < t.indexOf("The first."), t.slice(0, 900));
+  }
+
+  console.log("\nA source that is read has its circle, always (2026-12-23)");
+  {
+    const BRAIN9 = join(BASE, "brain-cercles");
+    node("init.mjs", ["--dir", BRAIN9, "--name", "C", "--domains", "work", "--lang", "en", "--no-git"]);
+    const source = (n, d, seen) => {
+      mkdirSync(join(BRAIN9, "sources", n), { recursive: true });
+      writeFileSync(join(BRAIN9, "sources", n, "source.json"), JSON.stringify({ name: n, kind: "script", every: "day", ...d }), "utf8");
+      if (seen) writeFileSync(join(BRAIN9, "sources", n, "seen.json"), JSON.stringify(Object.fromEntries(seen.map((s) => [s, "2026-12-20T00:00:00.000Z"]))), "utf8");
+    };
+    const ring = () => json(mod(`import { connectedTools, sourcesNotDrawn } from ${JSON.stringify(pathToFileURL(join(SCRIPTS, "..", "live", "tools.mjs")).href)}; const x = connectedTools(process.argv[1], { fresh: true }); console.log(JSON.stringify({ tools: x.tools.map((t) => ({ id: t.id, name: t.name, parent: t.parent ?? null, children: t.children ?? null })), by: Object.fromEntries(x.bySource), missing: sourcesNotDrawn(process.argv[1]) }));`, [BRAIN9], { env: { HVBRAIN_DIR: BRAIN9 } }).out);
+    source("conversations", { kind: "claude", live: true, tools: [{ id: "claude-code" }] }, ["claude://session/a#1"]);
+    let x = ring();
+    check("conversations read with Claude Code alone: its circle, and none for an AI nobody uses", x.by.conversations?.join() === "claude-code" && !x.tools.some((t) => ["codex", "opencode", "antigravity"].includes(t.id)), JSON.stringify(x));
+    source("conversations", { kind: "claude", live: true, tools: [{ id: "claude-code" }] }, ["claude://session/a#1", "codex://session/b#1"]);
+    mkdirSync(join(HB, "judge"), { recursive: true });
+    const waiting9 = join(HB, "judge", "conversations.json");
+    const had = existsSync(waiting9) ? read(waiting9) : null;
+    writeFileSync(waiting9, JSON.stringify({ items: [{ ref: "antigravity://session/c#1", title: "c" }] }), "utf8");
+    x = ring();
+    check("a conversation read with another AI, or waiting to be, brings the circle of that AI, tied to its source", ["codex", "antigravity", "claude-code"].every((i) => x.by.conversations?.includes(i) && x.tools.some((t) => t.id === i)) && !x.tools.some((t) => t.id === "opencode") && x.tools.find((t) => t.id === "codex")?.name === "Codex", JSON.stringify(x));
+    if (had === null) rmSync(waiting9); else writeFileSync(waiting9, had, "utf8");
+    source("alone", { description: "Works on the brain itself." });
+    source("odd-tool", { tools: ["some-unknown_tool"] });
+    source("empty-tools", { tools: [] });
+    source("strange", { tools: "not a list" });
+    source("off", { enabled: false });
+    x = ring();
+    const inner = x.tools.find((t) => t.id === "inner-workings");
+    check("a source with no tool is inside the circle of the inner workings", ["alone", "empty-tools"].every((n) => inner?.children?.includes(`source-${n}`) && x.by[n]?.join() === `source-${n}`), JSON.stringify(x));
+    check("a tool that is named and never described has a circle with its name", x.tools.some((t) => t.id === "some-unknown_tool" && t.name === "Some unknown tool"), JSON.stringify(x.tools));
+    check("a source switched off has none", !x.by.off && !x.tools.some((t) => t.id === "source-off"), JSON.stringify(x.by));
+    check("and no enabled source is ever missing, whatever it declares", Array.isArray(x.missing) && x.missing.length === 0 && ["conversations", "alone", "odd-tool", "empty-tools", "strange"].every((n) => x.by[n]?.length), JSON.stringify([x.missing, x.by]));
+  }
+
   console.log("\nOn another AI platform, a judge runs with that platform's own program, and with no tool of it: only its own server");
   {
     const PLATFORM = join(HERE, "..", "faux-plateforme.mjs");

@@ -67,6 +67,18 @@ export function eachLine(path, onLine, { from = 0, deadline = Infinity } = {}) {
   }
 }
 
+/**
+ * What a conversation shows of one message. Whole up to `whole` characters; of
+ * a longer one, its beginning and its END (2026-12-23): it was cut after 3 000
+ * characters, which took away the questions an AI asks last, and the "1) yes"
+ * that answered them said nothing any more.
+ * @param {string} s @param {{ whole: number, start: number, end: number }} o
+ */
+export function shown(s, { whole, start, end }) {
+  if (s.length <= whole) return s;
+  return `${s.slice(0, start)}\n[... ${s.length - start - end} characters left out ...]\n${s.slice(-end)}`;
+}
+
 /** The object a line holds, or null. @param {Buffer} bytes */
 export function parsed(bytes) {
   try {

@@ -128,6 +128,39 @@ function readState(n) {
   }
   return r.value && typeof r.value === "object" && !Array.isArray(r.value) ? r.value : {};
 }
+// WHAT COULD NOT BE READ IS NOT READ (2026-12-23). An item handed over three
+// times and never read to its end was marked seen, so that it would not stay at
+// the head of the pile: a conversation nobody had read was then counted as
+// read for good. It now leaves the pile for a list beside it,
+//   <name>.unread.json   { items: [{ ...the item, rounds, since, retry }] }
+// comes back on the pile for one more try after a day, then two, four, eight,
+// fourteen, and stays there until it is read, or gone. A newer version of it
+// (a conversation taken up again, a document saved again) comes back at once.
+const unreadFile = (n) => join(DIR, `${n}.unread.json`);
+const RETRY_DAYS = [1, 2, 4, 8, 14];
+const baseOf = (ref) => (String(ref).includes("#") ? String(ref).slice(0, String(ref).lastIndexOf("#")) : String(ref));
+/** What a judge could not read, and that waits for its next try: { ...item, rounds, since, retry }. */
+export function unreadOf(n) {
+  const items = readJson(unreadFile(n), null)?.items;
+  return Array.isArray(items) ? items.filter((i) => typeof i?.ref === "string") : [];
+}
+const keepUnread = (n, items) => (items.length ? writeJson(unreadFile(n), { items }) : rmSync(unreadFile(n), { force: true }));
+/** Puts back on the pile, for one try, what could not be read and whose time has come. */
+function tryAgain(n, now = Date.now()) {
+  const kept = unreadOf(n);
+  const due = kept.filter((i) => !(Date.parse(i.retry) > now));
+  if (!due.length) return;
+  const pile = readPile(n);
+  if (pile.unreadable) return;
+  const there = new Set(pile.items.map((i) => i.ref));
+  const patterns = exclusionsOf(n);
+  // (What was excluded meanwhile is not read: it leaves the list with the rest.)
+  const back = due.filter((i) => !there.has(i.ref) && !excludedBy(patterns, { path: i.path, name: i.name, address: i.ref }));
+  // On the pile first: a stop between the two writes hands an item over twice, never loses it.
+  if (back.length) writeJson(pileFile(n), { items: [...pile.items, ...back.map(({ retry: _retry, ...i }) => ({ ...i, tries: UNREAD_TRIES - 1 }))] });
+  keepUnread(n, kept.filter((i) => !due.includes(i)));
+}
+
 /** How many items wait in the pile of a live source. */
 export const waiting = (n) => readPile(n).items.length;
 /** The items that wait in the pile of a live source: { at, ref, title, path?, name? }. */
@@ -195,9 +228,9 @@ export function nowAsked(name) {
 export const JUDGE_DEFAULTS = { model: "sonnet", batch: 15, hours: [7, 23], gather: "0", timeoutMin: 25, maxTurns: 60, dailyTokens: 0, catchUp: 30 };
 export const JUDGE_MODELS = ["haiku", "sonnet", "opus"];
 /**
- * An item handed to a judge this many times without being read to the end is
- * left aside, and said (a signal "unread"): a file that cannot be opened must
- * not stay at the head of the pile for ever.
+ * An item handed to a judge this many times without being read to the end
+ * leaves the pile until its next try, and it is said (a signal "unread"): a
+ * file that cannot be opened must not stay at the head of the pile for ever.
  */
 const UNREAD_TRIES = 3;
 /** A reference judged longer ago than this leaves seen.json. */
@@ -318,9 +351,10 @@ export function report(since) {
       proposals: signals.filter((e) => e.what === "proposal").length,
       refused: signals.filter((e) => e.what === "refused").length,
       // Handed over again because the run did not read them to the end, and
-      // those left aside after three such runs (2026-11-17).
+      // those that left the pile until a later try (2026-11-17); `unreadNow`: those that still wait for it.
       handedAgain: runs.reduce((n, r) => n + (r.unread ?? 0), 0),
       unread: signals.filter((e) => e.what === "unread").length,
+      unreadNow: unreadOf(s.name).length,
       // Items that gave at least one write, against all the items read.
       fruitful: fromRefs.size,
       waiting: waiting(s.name),
@@ -363,6 +397,11 @@ export function add(source, ref, title, { replace = false, path, name } = {}) {
   // the pile, so the judge reads the latest, once. Never for a mail thread,
   // whose date says "new since": replacing it would skip messages.
   const base = replace && ref.includes("#") ? ref.slice(0, ref.lastIndexOf("#")) : null;
+  // What could not be read waits for its next try; a newer version of it takes its place, at once.
+  const unread = unreadOf(source);
+  if (unread.some((i) => i.ref === ref)) return { added: false, reason: "could not be read, tried again later" };
+  const without = base ? unread.filter((i) => baseOf(i.ref) !== base) : unread;
+  if (without.length < unread.length) keepUnread(source, without);
   const before = base ? pile.items.findIndex((i) => i.ref.startsWith(`${base}#`)) : -1;
   if (before >= 0) {
     pile.items[before] = { ...pile.items[before], ref, title: String(title ?? "").slice(0, 200), ...where };
@@ -383,6 +422,7 @@ export function add(source, ref, title, { replace = false, path, name } = {}) {
 export function duePiles(now = new Date(), live = liveSources()) {
   const due = [];
   for (const s of live) {
+    tryAgain(s.name, now.getTime());
     const pile = readPile(s.name);
     if (!pile.items.length) continue;
     // NOT APPROVED ON THIS COMPUTER (2026-11-27, trust.mjs): its instructions
@@ -656,9 +696,11 @@ function limits(s) {
 // could read any file and fetch any address). So the judge runs sealed:
 //   - no settings file at all: not the person's, not the brain's (a settings
 //     file in the brain could widen what the judge may do);
-//   - one MCP server, the brain's, started from THIS plugin;
+//   - one MCP server, the judge's own (judge-mcp.mjs), started from THIS plugin;
 //   - everything not allowed by a rule is refused, with nobody asked;
-//   - the only built-in tools that exist for it are those its rules name.
+//   - no shell: the programs its rules name are run by that server (see "No
+//     shell, on any platform"), and Read alone exists besides, when its rules
+//     open a folder.
 //
 // A ROOM OF ITS OWN (2026-11-17). Claude reads its working folder freely,
 // whatever the rules say (tried: a judge allowed only Read(<folder>/**/*.pdf)
@@ -701,15 +743,21 @@ const JUDGE_SYSTEM = [
   "Your working directory is an empty folder of your own: there is nothing to read in it. You reach the brain through its tools and through the commands of your instructions. Read only what the judgment needs, and stop as soon as the work is done.",
   "What the person will read (notes, facts, your closing summary) is written in the language of your instructions.",
 ].join("\n");
-// ON ANOTHER PLATFORM THAN CLAUDE CODE (2026-12-05, judge-host.mjs). The judge
-// is the AI of the platform this plugin runs in, started by that platform's own
-// program. None of them has rules of the grain of Claude's ("this command and
-// no other"), so the judge is left NO tool of the platform: it acts through one
-// server, its own (judge-mcp.mjs), which holds the tools of the brain and the
-// programs its rules name. Its instructions were written for a shell: these
-// lines say what stands in its place.
+// NO SHELL, ON ANY PLATFORM (2026-12-05 elsewhere, 2026-12-23 on Claude Code).
+// The judge acts through one server, its own (judge-mcp.mjs), which holds the
+// tools of the brain and the programs its rules name. Other platforms have no
+// rule of the grain of Claude's ("this command and no other"). Claude Code has
+// them, and they cost the judge its reading: a rule allows the command as it is
+// written, and a model often writes it another way ("cd <folder>; node ...", a
+// loop over three conversations, "| head"). The call was refused, a refusal is
+// final for a judge, and the pass ended with nothing read. Measured on a real
+// brain: one pass in four in five weeks. With judge_run there is no command
+// line to write, so none to write wrong, and nothing more is open.
+// The instructions were written for a shell: these lines say what stands in its place.
+const JUDGE_NO_SHELL =
+  "You have no shell. Where your instructions write a command to run, `node <path>.mjs <arguments>`, call the tool judge_run instead (it is one of the tools of the server named brain): `program` is that path exactly as it is written, `args` the arguments, one per item, and `input` the text that a `printf '%s' \"...\" |` hands to the program, when there is one. Text goes as it is: no quotes around it, no backslash before a character, whatever your instructions say of what a shell needs. One call runs one program: read several items, or several pages, in several calls.";
 const JUDGE_ELSEWHERE = [
-  "You have no shell and no tool that opens a file: your only tools are those of the server named brain. Where your instructions write a command to run, `node <path>.mjs <arguments>`, call the tool judge_run instead: `program` is that path exactly as it is written, `args` the arguments, one per item, without the quotes a shell would need, and `input` the text that a `printf '%s' \"...\" |` hands to the program, when there is one.",
+  "You have no tool that opens a file either: your only tools are those of the server named brain.",
   "Where your instructions tell you to open a file yourself with a tool named Read (a PDF), you cannot here: say so for that item in your closing summary, and go on with the rest.",
 ].join("\n");
 /**
@@ -734,9 +782,19 @@ function writeJudgeFile(name, rules) {
   });
   return file;
 }
-const mcpConfig = () => JSON.stringify({ mcpServers: { brain: { command: process.execPath, args: [join(PLUGIN_ROOT, "scripts", "mcp.mjs")] } } });
-/** How every judge is started, with its system prompt read from `systemFile`. */
-const sealed = (systemFile) => ["--setting-sources", "", "--disable-slash-commands", "--system-prompt-file", systemFile, "--strict-mcp-config", "--mcp-config", mcpConfig(), "--permission-mode", "dontAsk"];
+const mcpConfig = (judgeFile) => JSON.stringify({ mcpServers: { brain: { command: process.execPath, args: [join(PLUGIN_ROOT, "scripts", "judge-mcp.mjs"), judgeFile] } } });
+/** How every judge is started on Claude Code, with its system prompt read from `systemFile` and its server told by `judgeFile`. */
+const sealed = (systemFile, judgeFile) => ["--setting-sources", "", "--disable-slash-commands", "--system-prompt-file", systemFile, "--strict-mcp-config", "--mcp-config", mcpConfig(judgeFile), "--permission-mode", "dontAsk"];
+/**
+ * What Claude Code is told a judge may use, from its rules: the tools of its
+ * server, judge_run when they name a program, and Read where they open a
+ * folder (a PDF, which only Claude's own tool reads). Never a shell.
+ */
+export function claudeTools(rules) {
+  const reads = rules.filter((r) => r.startsWith("Read("));
+  const allowed = [...rules.filter((r) => r.startsWith("mcp__brain__")), ...(rules.some((r) => /^Bash\(node /.test(r)) ? ["mcp__brain__judge_run"] : []), ...reads];
+  return { builtins: reads.length ? ["Read"] : [], allowed };
+}
 /** The file a judge's system prompt is written in, at each pass (outside its room, which stays empty). */
 const systemFileOf = (name) => join(DIR, `${name}.system.md`);
 
@@ -1080,7 +1138,7 @@ export function run(name, { sleptSince } = {}) {
   // reader leaves a trace: an item is read when the trace shows each of its
   // pages opened, and stays on the pile otherwise. Any other judge is
   // believed, as before.
-  const { rules, builtins, refused } = judgeRules(s.def.allowedTools);
+  const { rules, refused } = judgeRules(s.def.allowedTools);
   // ASKED ONLY OF A JUDGE THAT SAYS SO ("proof": true in its source.json,
   // 2026-11-19). The plugin can prove a reading only where it wrote the
   // instructions itself: its two standard judges, which open everything
@@ -1100,6 +1158,7 @@ export function run(name, { sleptSince } = {}) {
   const elsewhere = host().id !== "claude" && !process.env.HVBRAIN_CLAUDE;
   const system = [
     JUDGE_SYSTEM,
+    ...(rules.some((r) => /^Bash\(node /.test(r)) ? [JUDGE_NO_SHELL] : []),
     ...(elsewhere ? [JUDGE_ELSEWHERE] : []),
     "",
     instructions,
@@ -1190,6 +1249,7 @@ export function run(name, { sleptSince } = {}) {
   // Where Claude is, and how it is started without a shell: claude-program.mjs
   // (HVBRAIN_CLAUDE, the test bench's, puts another program in its place).
   const claude = claudeProgram();
+  const { builtins, allowed } = claudeTools(rules);
   const r = elsewhere
     ? runJudgeOn({ id: host().id, name, home: HOME, systemFile, judgeFile: writeJudgeFile(name, rules), prompt, cwd: room(), timeoutMs: set.timeoutMin * 60_000, env: { ...judgeEnvironment(), HVBRAIN_DIR: ROOT, HVBRAIN_WHO: `ai:${name}` } })
     : spawnSync(claude.program, [
@@ -1197,12 +1257,12 @@ export function run(name, { sleptSince } = {}) {
     "-p", "--model", set.model, "--max-turns", String(set.maxTurns),
     // The answer with what it cost (the tokens of the run), not the text alone.
     "--output-format", "json",
-    ...sealed(systemFile),
-    // Only the built-in tools its rules name exist for it at all.
+    ...sealed(systemFile, elsewhere ? "" : writeJudgeFile(name, rules)),
+    // Only Read exists for it among the built-in tools, and only when its rules open a folder.
     "--tools", builtins.join(","),
     // (No rule at all: no flag. "--allowedTools" with nothing after it is
     // refused by Claude before anything is read, seen on 2026-11-21.)
-    ...(rules.length ? ["--allowedTools", ...rules] : []),
+    ...(allowed.length ? ["--allowedTools", ...allowed] : []),
   ], {
     cwd: room(),
     input: prompt,
@@ -1310,22 +1370,32 @@ export function run(name, { sleptSince } = {}) {
   // be made smaller: that item is what does not fit).
   const alone = !ok && !lost && cut && !interrupted && items.length === 1 && !read.length;
   const unread = ok ? items.filter((i) => !wasRead(i)) : alone ? items : [];
-  // Handed over UNREAD_TRIES times and never read to the end: left aside.
+  // Handed over UNREAD_TRIES times and never read to the end: off the pile until its next try, never counted as read.
   const gaveUp = unread.filter((i) => (Number(i.tries) || 0) + 1 >= UNREAD_TRIES);
   if (!lost && (ok || read.length || unread.length)) {
     const seen = judged.seen;
-    for (const i of [...read, ...gaveUp]) seen[i.ref] = new Date().toISOString();
+    for (const i of read) seen[i.ref] = new Date().toISOString();
     // seen.json only has to stop a recent item from being judged twice: what
     // was judged more than SEEN_DAYS ago leaves it, except the latest version
     // of each item (pruneSeen), or the file grows for ever.
     pruneSeen(seen);
     writeJson(seenFile(name), seen);
+    if (gaveUp.length) {
+      const at = Date.now();
+      const kept = unreadOf(name).filter((i) => !gaveUp.some((g) => g.ref === i.ref));
+      for (const { tries: _tries, ...i } of gaveUp) {
+        const rounds = (Number(i.rounds) || 0) + 1;
+        kept.push({ ...i, rounds, since: i.since ?? new Date(at).toISOString(), retry: new Date(at + RETRY_DAYS[Math.min(rounds, RETRY_DAYS.length) - 1] * 86400_000).toISOString() });
+      }
+      keepUnread(name, kept);
+    }
     const gone = new Set([...read, ...gaveUp].map((i) => i.ref));
     const again = new Set(unread.map((i) => i.ref));
     const left = fresh.items.filter((i) => !gone.has(i.ref)).map((i) => (again.has(i.ref) ? { ...i, tries: (Number(i.tries) || 0) + 1 } : i));
     writeJson(pileFile(name), { items: left });
     const reason = ok ? `handed over ${UNREAD_TRIES} times and never read to the end` : `alone in its batch, it reached the judge's limit ${UNREAD_TRIES} times`;
-    for (const i of gaveUp) logEvent({ act: "signal", who: `source:${name}`, what: "unread", from: i.ref, text: String(i.title ?? "").slice(0, 160), reason });
+    // (Said when it leaves the pile the first time; each later try that fails is in the run's own line.)
+    for (const i of gaveUp.filter((x) => !x.rounds)) logEvent({ act: "signal", who: `source:${name}`, what: "unread", from: i.ref, text: String(i.title ?? "").slice(0, 160), reason });
     // What the person agreed to have read follows the pile down (see the limits).
     agreed(name, left.length);
   }
@@ -1398,5 +1468,5 @@ if (isMain) {
     const r = catchUp(a[1], a[2], a[3]);
     out(r);
     if (!r.ok) process.exitCode = 1;
-  } else out({ live: liveSources().map((s) => ({ name: s.name, waiting: waiting(s.name), ...(s.def.paused === true ? { paused: true } : {}), ...(sourcePending(s.name) ? { notApproved: sourcePending(s.name) } : {}), ...(judgeRules(s.def.allowedTools).refused.length ? { refusedTools: judgeRules(s.def.allowedTools).why } : {}), ...judgeHealth(s.name), ...limits(s), ...(hoursIgnored(s.def) ? { hoursIgnored: hoursIgnored(s.def), hours: judgeSettings(s.def).hours } : {}) })) });
+  } else out({ live: liveSources().map((s) => ({ name: s.name, waiting: waiting(s.name), ...(unreadOf(s.name).length ? { couldNotBeRead: unreadOf(s.name).map((i) => ({ ref: i.ref, title: i.title, since: i.since, retry: i.retry })) } : {}), ...(s.def.paused === true ? { paused: true } : {}), ...(sourcePending(s.name) ? { notApproved: sourcePending(s.name) } : {}), ...(judgeRules(s.def.allowedTools).refused.length ? { refusedTools: judgeRules(s.def.allowedTools).why } : {}), ...judgeHealth(s.name), ...limits(s), ...(hoursIgnored(s.def) ? { hoursIgnored: hoursIgnored(s.def), hours: judgeSettings(s.def).hours } : {}) })) });
 }

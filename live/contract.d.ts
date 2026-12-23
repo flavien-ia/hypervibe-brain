@@ -248,7 +248,7 @@ export interface ToolProblem {
 }
 
 export interface Tool {
-  /** As declared; "folders" and "folder-<slug>" for the folders the sources collect from; "<scheme>-<project>" for one database of a registry entry. */
+  /** As declared; "folders" and "folder-<slug>" for the folders the sources collect from; "<scheme>-<project>" for one database of a registry entry; "codex", "opencode", "antigravity" for an AI whose conversations are read; "inner-workings" and "source-<name>" for the sources with no tool. */
   id: string;
   name: string;
   family: string;
@@ -326,6 +326,8 @@ export interface SourceDetail {
   runningSince: string | null;
   /** It needs a key and the vault is closed: it waits for the vault to be opened (never a judge). */
   waitsForVault: boolean;
+  /** How many items it could not read, and will try again (never counted as read). */
+  unread: number;
   lastSuccess: string | null;
   lastError: string | null;
   outcome: RunOutcome | null;
