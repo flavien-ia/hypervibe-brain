@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.2 (2026-12-23)
 
 - **Very long conversations are read.** A conversation file of more than half a gigabyte, which Codex reaches by keeping the outputs of its tools, was passed over and nothing said so. Files are now read a piece at a time, whatever their size. A Codex conversation that goes on in a second file is read as one.
 - **The watch over your conversations is fast again.** Codex's files were read whole at every pass, until the pass was stopped by its time limit. Each is now read once, then only what was added to it. A first pass over a great many conversations keeps what it has read and goes on at the next one.
@@ -10,6 +10,7 @@
 - **More of what you say is read.** Your answers to questions with choices, the messages you send while your AI is working, and the questions Codex asks you were passed over. A long answer now keeps its end, where the questions usually are. A conversation you take up again starts with what your AI had just said.
 - **Everything your brain reads is on the map.** Each AI whose conversations are read has its circle. So has a tool a source names without describing it. The sources that read no tool are together in "Inner workings". A source that runs can no longer be missing.
 - **The alert says why.** When the list of conversations does not come, the message now names the cause, such as a pass stopped after 8 minutes.
+- To update: upload the new zip in Claude.
 
 ## 0.27.1 (2026-12-23)
 
