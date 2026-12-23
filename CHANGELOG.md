@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.0 (2026-12-23)
 
 - **The brain can be uninstalled.** `/brain:uninstall-brain` shows what goes and what stays, then opens a window where you confirm. It takes away what the plugin laid on this computer (its rules, its background programs, its lock on Claude's memory). It offers to give your AI back its memory, with what it learnt since, and your skills, scripts, instructions and guards. Your notes, your brain's folder and your vault stay. Start again later, and the brain finds its place.
 - **Fewer refusals.** The settings of your projects are free again, and so is a command that only reads or names a settings file. Your AI can write a guard for you: it runs only once you approved it. Removing a guard, taking a hook out of your own settings or switching off the plugin is now asked to you instead of refused. As long as you have no brain, nothing is locked.
@@ -14,6 +14,8 @@
 - **Your text is kept as you wrote it.** A dollar sign in a captured note, an apostrophe in a list, an accent in the name of a field no longer damage or hide anything.
 - **The online copy keeps your contacts' mails apart.** A key without the right to read addresses no longer sees them as the source of a note, and archived notes stay out of its searches.
 - **After an update by zip, the background programs follow.** They used to keep running the previous version.
+- **A note written just before a question is found on a Mac too.** It could be missing from the answer until the next question.
+- To update: upload the new zip in Claude.
 
 ## 0.26.0 (2026-12-21)
 
