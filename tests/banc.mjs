@@ -2657,7 +2657,7 @@ try {
         writeFileSync(join(hb, "judge", "documents.now"), new Date().toISOString(), "utf8");
         h = hub();
         const docArgs = passes().at(-1)?.args ?? [];
-        check("the documents judge runs with Read among its tools, scoped to the watched folders, and nothing wider", passes().length === 1 && passes()[0].items === 1 && docArgs[docArgs.indexOf("--tools") + 1] === "Read" && readRules.length > 0 && readRules.every((x) => docArgs.includes(x)) && !docArgs.includes("Read") && !docArgs.some((a) => /^(Write|Edit|WebFetch)/.test(a)) && pile("documents").length === 0, `passes ${passes().map((x) => x.items).join()}, tools ${docArgs[docArgs.indexOf("--tools") + 1]}, left on the pile ${pile("documents").length} ${JSON.stringify(h)} ${JSON.stringify(docArgs)}`);
+        check("the documents judge runs with Read among its tools, scoped to the watched folders, and nothing wider", passes().length === 1 && passes()[0].items === 1 && docArgs[docArgs.indexOf("--tools") + 1] === "Read" && readRules.length > 0 && readRules.every((x) => docArgs.includes(x)) && !docArgs.slice(docArgs.indexOf("--allowedTools")).includes("Read") && !docArgs.some((a) => /^(Write|Edit|WebFetch)/.test(a)) && pile("documents").length === 0, `passes ${passes().map((x) => x.items).join()}, tools ${docArgs[docArgs.indexOf("--tools") + 1]}, left on the pile ${pile("documents").length} ${JSON.stringify(h)} ${JSON.stringify(docArgs)}`);
 
         // "depth", in the watch's own source.json: how deep it looks.
         settledFile(join(FOLDER, "à la racine.md"), "Ici.\n");
