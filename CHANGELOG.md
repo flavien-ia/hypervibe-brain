@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Very long conversations are read.** A conversation file of more than half a gigabyte, which Codex reaches by keeping the outputs of its tools, was passed over and nothing said so. Files are now read a piece at a time, whatever their size. A Codex conversation that goes on in a second file is read as one.
+- **The watch over your conversations is fast again.** Codex's files were read whole at every pass, until the pass was stopped by its time limit. Each is now read once, then only what was added to it. A first pass over a great many conversations keeps what it has read and goes on at the next one.
+- **The work of Codex's sub-agents is no longer taken for yours.** Some of their files could pass for a conversation of the person.
+- **The alert says why.** When the list of conversations does not come, the message now names the cause, such as a pass stopped after 8 minutes.
+
 ## 0.27.1 (2026-12-23)
 
 - **Your AI can write in your brain without being refused.** The lock that protects the plugin's own files refused any command that merely named its folder. A note your AI captured was refused when the path of the capture program was kept in a variable, which is how most commands are written. The lock now looks at what a command does. Reading the plugin, running its programs or naming it goes through. Writing, moving or deleting one of its files is still refused. What it cannot tell is asked to you.

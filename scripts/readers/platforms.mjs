@@ -14,7 +14,10 @@
 //     (CODEX_HOME moves it). The person's messages and the AI's answers are
 //     the items it records as completed ("UserMessage", "AgentMessage"),
 //     without the instructions it adds itself; an older file has only its
-//     "response_item" messages, read then without those instructions.
+//     "response_item" messages, read then without those instructions. Its FIRST
+//     "session_meta" says whose file it is: a sub-agent's file carries its
+//     parent's after its own (2026-12-23). A long session goes on in a second
+//     file, which bears the same id: both are one conversation.
 //   - OpenCode (1.18): one SQLite base, ~/.local/share/opencode/opencode.db
 //     (XDG_DATA_HOME moves it): its sessions, their messages, the text parts
 //     of each message.
@@ -25,14 +28,24 @@
 //     again is read whole.
 // Read only: a base is opened read-only, and nothing of it is copied.
 //
+// A CODEX FILE IS READ ONCE (2026-12-23). They hold the outputs of its tools:
+// eight gigabytes for twenty-seven files on a real computer, read whole at
+// every pass, until the watch was stopped by its time limit. What is kept of a
+// file, beside the plugin's other caches, is WHERE each message lies in it,
+// never a word of what was said: a file that did not move is not opened, one
+// that grew is read from where it stood, and reading a conversation opens its
+// messages alone.
+//
 // WHAT IS NOT A CONVERSATION OF THE PERSON: a run with nobody in front of it
 // (Codex's `exec`), a sub-agent's (a parent conversation, a nesting), and
 // above all the brain's own judges, which run in these platforms too: their
 // room (~/.hypervibe-brain/judge/room) or their agent (brain-judge...).
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { bytesAt, eachLine, keepFiles, keptFiles, parsed } from "./files.mjs";
 
 const HOME = () => process.env.HVBRAIN_HOME || homedir();
 /** The schemes of the conversations of the other platforms, as a reference writes them: <scheme>://session/<id>#<its last exchange>. */
@@ -97,46 +110,144 @@ function codexFiles() {
   return out;
 }
 
-/** @returns {Read & { id: string }} */
-function codexRead(file) {
+/** The files of each session, in the order they were written: a long one goes on in a second file, "rollout-<date>-<its id>_<another>.jsonl". */
+function codexSessions() {
+  /** @type {Map<string, string[]>} */
+  const sessions = new Map();
+  for (const f of codexFiles().sort((a, b) => (name(a) < name(b) ? -1 : 1))) {
+    const id = /^rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-([^_]+)(?:_.+)?\.jsonl$/.exec(name(f))?.[1] ?? f;
+    sessions.set(id, [...(sessions.get(id) ?? []), f]);
+  }
+  return sessions;
+}
+const name = (f) => fwd(f).split("/").at(-1) ?? "";
+
+/** What a line of a Codex file says of the conversation: who, the text, and whether it is a completed item or a message as an older file has it. */
+function codexSaid(e) {
+  const p = e?.payload ?? {};
+  if (e?.type === "event_msg" && p.type === "item_completed") {
+    const item = p.item ?? {};
+    const who = item.type === "UserMessage" ? "USER" : item.type === "AgentMessage" ? "AI" : null;
+    return who && { who, item: true, text: (item.content ?? []).map((c) => c?.text ?? "").join("\n") };
+  }
+  if (e?.type === "response_item" && p.type === "message") {
+    const text = (p.content ?? []).map((c) => c?.text ?? "").join("\n");
+    if (p.role === "user" && !codexInjected(text)) return { who: "USER", item: false, text };
+    if (p.role === "assistant") return { who: "AI", item: false, text };
+  }
+  return null;
+}
+/** The words without which a line says nothing of the conversation: looked for in its bytes, before it is decoded. */
+const CODEX_WORDS = ['"session_meta"', '"UserMessage"', '"AgentMessage"', '"message"'].map((w) => Buffer.from(w));
+
+const CODEX_KEPT = "conversations-codex.json";
+/** The end of what was read, recognised when the file is taken up again: a file written anew is read from its start. */
+const mark = (file, to) => createHash("sha256").update(bytesAt(file, Math.max(0, to - 512), Math.min(512, to))).digest("hex").slice(0, 16);
+
+/**
+ * Where a session's file holds its conversation: `items` (the completed ones)
+ * and `old` (the messages of an older file), each [is it the person's, where
+ * the line starts, its length, its time].
+ * @typedef {{ s: string, to: number, mark: string, id: string, cwd: string, own: boolean, items: number[][], old: number[][] }} Places
+ */
+
+/** Finds them, from what is kept of the file. Its `s` stays empty when the deadline came before the end. @returns {Places} */
+function codexPlaces(file, kept, deadline = Infinity) {
+  const st = statSync(file);
+  const s = `${st.mtimeMs}:${st.size}`;
+  if (kept?.s === s) return kept;
+  const goesOn = kept && kept.to > 0 && kept.to <= st.size && mark(file, kept.to) === kept.mark;
+  /** @type {Places} */
+  const k = goesOn ? { ...kept, items: [...kept.items], old: [...kept.old] } : { s: "", to: 0, mark: "", id: "", cwd: "", own: true, items: [], old: [] };
+  const r = eachLine(
+    file,
+    (bytes, at) => {
+      if (!CODEX_WORDS.some((w) => bytes.includes(w))) return;
+      const e = parsed(bytes);
+      if (e?.type === "session_meta") {
+        const p = e.payload ?? {};
+        // The first one is the file's own; a sub-agent's file has its parent's next.
+        if (k.id || !p.id) return;
+        k.id = String(p.id);
+        k.cwd = String(p.cwd ?? "");
+        // A run with nobody in front of it (exec), or a sub-agent (its source is an object): not the person's.
+        if (p.source === "exec" || (p.source && typeof p.source !== "string")) k.own = false;
+        return;
+      }
+      const said = codexSaid(e);
+      if (!said?.text.trim()) return;
+      const list = said.item ? k.items : k.old;
+      const place = [said.who === "USER" ? 1 : 0, at, bytes.length, Date.parse(e.timestamp) || 0];
+      if (!place[0] && list.length && !list[list.length - 1][0]) list[list.length - 1] = place;
+      else list.push(place);
+    },
+    { from: k.to, deadline },
+  );
+  k.to = r.to;
+  k.mark = mark(file, r.to);
+  k.s = r.done ? s : "";
+  return k;
+}
+/** An older file records no completed item of the person: its messages are read instead. */
+const placesOf = (k) => (k.items.some((x) => x[0]) ? k.items : k.old);
+
+/** A session, from the places of its files, its exchanges read there (`first`: only up to the person's first message). @returns {Read & { id: string, mine: number }} */
+function codexRead(files, places, { first = false } = {}) {
   /** @type {Exchange[]} */
   const exchanges = [];
-  const fallback = [];
-  let id = "";
-  let cwd = "";
-  let own = true;
-  let completed = false;
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    let e;
+  const all = files.flatMap((file, i) => placesOf(places[i]).map((x) => ({ file, x })));
+  for (const { file, x } of all) {
+    if (first && !x[0]) continue;
+    const e = parsed(bytesAt(file, x[1], x[2]));
+    push(exchanges, x[0] ? "USER" : "AI", e?.timestamp, codexSaid(e)?.text);
+    if (first) break;
+  }
+  const own = places.every((k) => k.own) && !judgeRoom(places[0].cwd);
+  const title = (exchanges.find((x) => x.who === "USER")?.text ?? "").split("\n")[0].slice(0, 80);
+  return { id: places[0].id, title, cwd: places.at(-1)?.cwd ?? "", exchanges, own, last: all.reduce((n, { x }) => Math.max(n, x[3]), 0), mine: all.filter(({ x }) => x[0]).length };
+}
+
+/** The sessions of Codex that settled, their files read up to `deadline`: what is left is said, and read at the next pass. */
+function codexList({ since, deadline }) {
+  const kept = keptFiles(CODEX_KEPT);
+  /** @type {Record<string, any>} */
+  const next = {};
+  const out = [];
+  let left = 0;
+  let saved = Date.now();
+  let moved = false;
+  for (const files of codexSessions().values()) {
     try {
-      e = JSON.parse(line);
+      for (const f of files) if (kept[f]) next[f] = kept[f];
+      // Files that did not move since `since` hold nothing newer.
+      if (files.every((f) => statSync(f).mtimeMs < since)) continue;
+      const places = files.map((f) => {
+        const k = codexPlaces(f, next[f], deadline);
+        if (k !== next[f]) moved = true;
+        return (next[f] = k);
+      });
+      if (moved && Date.now() - saved > 10_000) {
+        keepFiles(CODEX_KEPT, { ...kept, ...next });
+        saved = Date.now();
+      }
+      if (places.some((k) => !k.s)) left++;
+      else if (places[0].id) out.push(codexRead(files, places, { first: true }));
     } catch {
-      continue;
-    }
-    const p = e?.payload ?? {};
-    if (e?.type === "session_meta") {
-      id = String(p.id ?? id);
-      cwd = String(p.cwd ?? cwd);
-      // A run with nobody in front of it (exec), or a sub-agent (its source is an object): not the person's.
-      if (p.source === "exec" || (p.source && typeof p.source !== "string")) own = false;
-    } else if (e?.type === "event_msg" && p.type === "item_completed") {
-      const item = p.item ?? {};
-      const text = (item.content ?? []).map((c) => c?.text ?? "").join("\n");
-      if (item.type === "UserMessage") {
-        completed = true;
-        push(exchanges, "USER", e.timestamp, text);
-      } else if (item.type === "AgentMessage") push(exchanges, "AI", e.timestamp, text);
-    } else if (e?.type === "response_item" && p.type === "message") {
-      const text = (p.content ?? []).map((c) => c?.text ?? "").join("\n");
-      if (p.role === "user" && !codexInjected(text)) fallback.push(["USER", e.timestamp, text]);
-      else if (p.role === "assistant") fallback.push(["AI", e.timestamp, text]);
+      // a file being written, or gone: the next pass
     }
   }
-  // An older file records no completed item: its messages are read instead.
-  if (!completed) for (const [who, at, text] of fallback) push(exchanges, who, at, text);
-  if (judgeRoom(cwd)) own = false;
-  const first = exchanges.find((x) => x.who === "USER")?.text ?? "";
-  return { id: id || file.replace(/^.*rollout-[^-]+-[^-]+-[^-]+-/, "").replace(/\.jsonl$/, ""), title: first.split("\n")[0].slice(0, 80), cwd, exchanges, own, last: Math.max(0, ...exchanges.map((x) => Date.parse(x.at) || 0)) };
+  if (moved || Object.keys(next).length !== Object.keys(kept).length) keepFiles(CODEX_KEPT, next);
+  return { out, left };
+}
+
+/** One session of Codex, read whole. @returns {(Read & { id: string }) | null} */
+function codexOne(id) {
+  const files = codexSessions().get(id);
+  if (!files) return null;
+  const kept = keptFiles(CODEX_KEPT);
+  const places = files.map((f) => codexPlaces(f, kept[f]));
+  if (files.some((f, i) => places[i] !== kept[f])) keepFiles(CODEX_KEPT, { ...kept, ...Object.fromEntries(files.map((f, i) => [f, places[i]])) });
+  return codexRead(files, places);
 }
 
 // ------------------------------------------------------------------ OpenCode
@@ -259,28 +370,23 @@ async function antigravityRead({ since = 0, ids } = {}) {
  * The conversations of the other platforms worth judging, as conversation.mjs
  * lists Claude Code's: the person's own, three messages of theirs or more,
  * quiet for `calm` milliseconds, their last exchange after `since`.
- * @param {{ since: number, calm: number }} o
+ * `deadline`: the time (ms) past which no more of Codex's files is read;
+ * `left`: how many conversations wait for the next pass for it.
+ * @param {{ since: number, calm: number, deadline?: number }} o
  */
-export async function listOthers({ since, calm }) {
+export async function listOthers({ since, calm, deadline = Infinity }) {
   const now = Date.now();
-  const out = [];
+  const list = [];
   const keep = (scheme, x) => {
-    const mine = x.exchanges.filter((m) => m.who === "USER").length;
+    const mine = x.mine ?? x.exchanges.filter((m) => m.who === "USER").length;
     if (!x.own || mine < 3 || !x.last || x.last < since || now - x.last < calm) return;
-    out.push({ id: x.id, ref: `${scheme}://session/${x.id}`, platform: NAMES[scheme], project: NAMES[scheme], cwd: x.cwd, title: x.title, modified: new Date(x.last).toISOString(), messages: mine });
+    list.push({ id: x.id, ref: `${scheme}://session/${x.id}`, platform: NAMES[scheme], project: NAMES[scheme], cwd: x.cwd, title: x.title, modified: new Date(x.last).toISOString(), messages: mine });
   };
-  for (const f of codexFiles()) {
-    try {
-      // A file that did not move since `since` holds nothing newer.
-      if (statSync(f).mtimeMs < since) continue;
-      keep("codex", codexRead(f));
-    } catch {
-      // a file being written, or gone: the next pass
-    }
-  }
+  const codex = codexList({ since, deadline });
+  for (const x of codex.out) keep("codex", x);
   for (const x of await opencodeRead({ since })) keep("opencode", x);
   for (const x of await antigravityRead({ since })) keep("antigravity", x);
-  return out;
+  return { list, left: codex.left };
 }
 
 /** One conversation of another platform, or null when it is no longer on this computer. @returns {Promise<Read | null>} */
@@ -288,15 +394,11 @@ export async function readOther(ref) {
   const r = parseRef(ref);
   if (!r) return null;
   if (r.scheme === "codex") {
-    for (const f of codexFiles()) {
-      if (!f.includes(r.id)) continue;
-      try {
-        return codexRead(f);
-      } catch {
-        return null;
-      }
+    try {
+      return codexOne(r.id);
+    } catch {
+      return null;
     }
-    return null;
   }
   const [x] = r.scheme === "opencode" ? await opencodeRead({ ids: [r.id] }) : await antigravityRead({ ids: [r.id] });
   return x ?? null;

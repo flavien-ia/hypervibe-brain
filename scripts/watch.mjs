@@ -59,19 +59,29 @@ function requireJudge(judge) {
  * A conversation of a project the judge excludes (by the project's folder or
  * its name) never reaches the pile: `add` refuses it and marks it seen, so
  * that lifting the exclusion later lets in only what is said from then on.
- * @returns {{ report: string, fresh: number, resumed: number, excluded: number }}
+ * @returns {{ report: string, fresh: number, resumed: number, excluded: number, left: number }}
  */
 /** A conversation's reference, whatever AI it was held with: its address without its date, and its date. */
 const SESSION = /^((?:claude|codex|opencode|antigravity):\/\/session\/[^#]+)#(.+)$/;
 /** The AI a conversation was held with, said in its title on the pile when it is not Claude Code. */
 const with_ = (c, french) => (c.platform && c.platform !== "Claude Code" ? (french ? ` avec ${c.platform}` : ` with ${c.platform}`) : "");
 
+const LIST_MINUTES = 8;
+/** Why the list of conversations did not come, in words: a program stopped by its time limit says nothing itself. */
+export const listFailure = (r) =>
+  r.error?.code === "ETIMEDOUT" ? `the list of conversations was stopped after ${LIST_MINUTES} min` : saidWrong(r.stderr).slice(0, 400) || `the list of conversations failed (${r.error?.message ?? (r.signal ? `stopped by ${r.signal}` : `exit ${r.status}`)})`;
+
+/** The settled conversations, and how many are left for the next pass (readers/conversation.mjs, --list). */
+function listConversations({ calm, since }) {
+  const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "readers", "conversation.mjs"), "--list", "--calm", String(minutes(calm, 30) / 60_000), ...(since ? ["--since", since] : [])], { encoding: "utf8", windowsHide: true, timeout: LIST_MINUTES * 60_000, maxBuffer: 32 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(listFailure(r));
+  return { list: JSON.parse(r.stdout), left: Number(/^left: (\d+)$/m.exec(r.stderr ?? "")?.[1] ?? 0) };
+}
+
 export function watchConversations({ judge = "conversations", calm, from, cap } = {}) {
   requireJudge(judge);
   const floor = Date.parse(from ?? "") || 0;
-  const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "readers", "conversation.mjs"), "--list", "--calm", String(minutes(calm, 30) / 60_000), ...(floor ? ["--since", new Date(floor).toISOString()] : [])], { encoding: "utf8", windowsHide: true, timeout: 8 * 60_000, maxBuffer: 32 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(saidWrong(r.stderr).slice(0, 400) || "the list of conversations failed");
-  const list = JSON.parse(r.stdout);
+  const { list, left } = listConversations({ calm, since: floor ? new Date(floor).toISOString() : undefined });
 
   // Up to where each conversation was read: the references already judged.
   // (Keyed by the conversation's address without its date, whatever AI it was held with.)
@@ -106,7 +116,7 @@ export function watchConversations({ judge = "conversations", calm, from, cap } 
     if (a.added && !a.replaced) until ? resumed++ : fresh++;
     else if (a.reason === "excluded") excluded++;
   }
-  return { fresh, resumed, excluded, report: `conversations: ${list.length} settled, ${fresh} new and ${resumed} taken up again put on the pile of "${judge}"${excluded ? `, ${excluded} left out by its exclusions` : ""}${more ? `, the rest at the next pass (${limit} at a time)` : ""}` };
+  return { fresh, resumed, excluded, left, report: `conversations: ${list.length} settled, ${fresh} new and ${resumed} taken up again put on the pile of "${judge}"${excluded ? `, ${excluded} left out by its exclusions` : ""}${more ? `, the rest at the next pass (${limit} at a time)` : ""}${left ? `, ${left} not opened yet for want of time, at the next pass` : ""}` };
 }
 
 // What a judge can read: Word, PowerPoint, Excel and text with the plugin's
@@ -254,11 +264,17 @@ export function conversationsBacklog({ judge = "conversations", days = 30, calm,
   const span = Math.min(30, Math.max(1, Number(days) || 30));
   const from = new Date(Date.now() - span * 86400_000).toISOString();
   if (put) {
-    const r = watchConversations({ judge, calm, from, cap: 100_000 });
-    return { items: r.fresh + r.resumed, waiting: pileOf(judge).length, days: span, put: r.fresh + r.resumed };
+    let r = watchConversations({ judge, calm, from, cap: 100_000 });
+    let put = r.fresh + r.resumed;
+    for (let i = 0; r.left && i < 3; i++) {
+      r = watchConversations({ judge, calm, from, cap: 100_000 });
+      put += r.fresh + r.resumed;
+    }
+    return { items: put, waiting: pileOf(judge).length, days: span, put };
   }
-  const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "readers", "conversation.mjs"), "--list", "--calm", String(minutes(calm, 30) / 60_000), "--since", from], { encoding: "utf8", windowsHide: true, timeout: 8 * 60_000, maxBuffer: 32 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(saidWrong(r.stderr).slice(0, 400) || "the list of conversations failed");
+  // (Everything is counted before its cost is said: as many passes as it takes, within reason.)
+  let { list, left } = listConversations({ calm, since: from });
+  for (let i = 0; left && i < 3; i++) ({ list, left } = listConversations({ calm, since: from }));
   const seen = Object.keys(readJson(join(ROOT, "sources", judge, "seen.json"), {}));
   const readUntil = new Map();
   for (const ref of seen) {
@@ -269,7 +285,7 @@ export function conversationsBacklog({ judge = "conversations", days = 30, calm,
   const onPile = new Set(pileOf(judge).map((i) => String(i.ref)));
   let items = 0;
   let waiting = 0;
-  for (const c of JSON.parse(r.stdout)) {
+  for (const c of list) {
     if (Date.parse(c.modified) < Date.parse(from)) continue;
     const base = c.ref ?? `claude://session/${c.id}`;
     const until = readUntil.get(base);

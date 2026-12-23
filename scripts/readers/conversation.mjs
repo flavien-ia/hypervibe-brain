@@ -3,7 +3,7 @@
 //
 //   node scripts/readers/conversation.mjs <claude://session/<id>#<version> | id> [--since <ISO date>] [--page N]
 //   node scripts/readers/conversation.mjs <codex|opencode|antigravity>://session/<id>#<version> [--since <ISO date>] [--page N]
-//   node scripts/readers/conversation.mjs --list [--since <ISO date>] [--calm <minutes>]
+//   node scripts/readers/conversation.mjs --list [--since <ISO date>] [--calm <minutes>] [--budget <seconds>]
 //   node scripts/readers/conversation.mjs --where <id> [<id> ...]
 //
 // READING. The person's messages and Claude's written answers, in order;
@@ -33,6 +33,12 @@
 // plugin's other caches, by the date and size of its file: a conversation
 // that did not move is not opened. Nothing of what was said is kept there.
 //
+// A LIST THAT ALWAYS ENDS (2026-12-23). Past `--budget` seconds (300) no more
+// file is opened: what was read is kept, the conversations left are counted on
+// the error output ("left: 3"), and the next pass goes on from there. A
+// computer with a great many conversations, or a slow one, was stopped by the
+// time limit of whoever asked, with nothing kept, and began again each time.
+//
 // Reads only (and writes that cache). Born in the brain this plugin grew from
 // (2026-11-09), moved here on 2026-11-10 so that every brain has it.
 //
@@ -41,9 +47,10 @@
 // listed and read too, by the same rules, each under an address of its own
 // (codex://session/<id>...). Claude Code's are read here as before.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { eachLine, keepFiles, keptFiles, parsed } from "./files.mjs";
 import { opened } from "./opened.mjs";
 import { NAMES, isOtherRef, listOthers, parseRef, readOther } from "./platforms.mjs";
 
@@ -72,19 +79,6 @@ function conversations() {
   return out;
 }
 
-const lines = (path) =>
-  readFileSync(path, "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((l) => {
-      try {
-        return JSON.parse(l);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
-
 /** The text of a message, without system reminders nor command tags. */
 function textOf(content) {
   const raw = typeof content === "string" ? content : (content ?? []).filter((b) => b?.type === "text").map((b) => b.text).join("\n");
@@ -102,57 +96,67 @@ function read(path) {
   let title = "";
   let cwd = "";
   let entry = "";
-  for (const e of lines(path)) {
+  eachLine(path, (bytes) => {
+    const e = parsed(bytes);
+    if (!e) return;
     if (e.type === "custom-title" || e.type === "ai-title") title = e.customTitle ?? e.aiTitle ?? e.title ?? title;
     if (e.cwd) cwd = e.cwd;
     if (e.entrypoint) entry = e.entrypoint;
-    if (e.isSidechain || e.isMeta || e.isCompactSummary || e.isVisibleInTranscriptOnly) continue;
+    if (e.isSidechain || e.isMeta || e.isCompactSummary || e.isVisibleInTranscriptOnly) return;
     if (e.type === "user" && e.message?.role === "user") {
       const c = e.message.content;
-      if (Array.isArray(c) && c.some((b) => b?.type === "tool_result")) continue;
+      if (Array.isArray(c) && c.some((b) => b?.type === "tool_result")) return;
       const t = textOf(c);
       if (t) exchanges.push({ who: "USER", at: e.timestamp, text: t });
     } else if (e.type === "assistant") {
       const t = textOf(e.message?.content);
       // Only Claude's LAST written answer after each message of the person
       // counts: the small sentences between two tools teach nothing.
-      if (!t) continue;
+      if (!t) return;
       if (exchanges.at(-1)?.who === "CLAUDE") exchanges[exchanges.length - 1] = { who: "CLAUDE", at: e.timestamp, text: t };
       else exchanges.push({ who: "CLAUDE", at: e.timestamp, text: t });
     }
-  }
+  });
   return { title, cwd, entry, exchanges };
 }
 
 if (args.includes("--list") || args.includes("--lister")) {
   const since = Date.parse(val("--since", "--depuis") ?? "") || Date.now() - 30 * 86400_000;
   const calm = Number(val("--calm", "--calme") ?? 30) * 60_000;
+  const deadline = Date.now() + (Number(val("--budget") ?? 300) || 0) * 1000;
   // What the list needs of each conversation, kept by the version of its file.
-  const cacheFile = join(process.env.HVBRAIN_HOME || homedir(), ".hypervibe-brain", "cache", "conversations.json");
-  const useCache = process.env.HVBRAIN_NOTES_CACHE !== "off";
-  let kept = {};
-  if (useCache) {
-    try {
-      const c = JSON.parse(readFileSync(cacheFile, "utf8"));
-      if (c.v === 1 && c.files && typeof c.files === "object") kept = c.files;
-    } catch {
-      // no cache yet, or an unreadable one: everything is read
-    }
-  }
+  const KEPT = "conversations.json";
+  const kept = keptFiles(KEPT);
   const next = {};
   let moved = false;
+  let saved = Date.now();
+  let left = 0;
   const list = [];
   for (const c of conversations()) {
-    const st = statSync(c.path);
-    const stamp = `${st.mtimeMs}:${st.size}`;
-    if (kept[c.path]?.s === stamp) next[c.path] = kept[c.path];
-    if (st.mtimeMs < since || Date.now() - st.mtimeMs < calm) continue;
-    let k = next[c.path];
-    if (!k) {
-      const x = read(c.path);
-      k = { s: stamp, entry: x.entry, mine: x.exchanges.filter((m) => m.who === "USER").length, last: Math.max(0, ...x.exchanges.map((m) => Date.parse(m.at) || 0)), cwd: x.cwd, title: x.title };
-      next[c.path] = k;
-      moved = true;
+    let k;
+    try {
+      const st = statSync(c.path);
+      const stamp = `${st.mtimeMs}:${st.size}`;
+      if (kept[c.path]?.s === stamp) next[c.path] = kept[c.path];
+      if (st.mtimeMs < since || Date.now() - st.mtimeMs < calm) continue;
+      k = next[c.path];
+      if (!k) {
+        if (Date.now() > deadline) {
+          left++;
+          continue;
+        }
+        const x = read(c.path);
+        k = { s: stamp, entry: x.entry, mine: x.exchanges.filter((m) => m.who === "USER").length, last: x.exchanges.reduce((n, m) => Math.max(n, Date.parse(m.at) || 0), 0), cwd: x.cwd, title: x.title };
+        next[c.path] = k;
+        moved = true;
+        if (Date.now() - saved > 10_000) {
+          keepFiles(KEPT, { ...kept, ...next });
+          saved = Date.now();
+        }
+      }
+    } catch {
+      // a file gone, or that cannot be read just now: the next pass
+      continue;
     }
     // A background run (claude -p: a judge, a routine) is not a conversation.
     if (/^sdk/i.test(k.entry)) continue;
@@ -162,23 +166,16 @@ if (args.includes("--list") || args.includes("--lister")) {
     // what a judge's exclusions are checked against (2026-11-17).
     list.push({ id: c.id, ref: `claude://session/${c.id}`, platform: "Claude Code", project: c.project, cwd: k.cwd, title: k.title, modified: new Date(k.last).toISOString(), messages: k.mine });
   }
-  if (useCache && (moved || Object.keys(next).length !== Object.keys(kept).length)) {
-    try {
-      mkdirSync(join(cacheFile, ".."), { recursive: true });
-      // Written beside, then renamed: another program never reads half a file.
-      const tmp = `${cacheFile}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ v: 1, files: next }), "utf8");
-      renameSync(tmp, cacheFile);
-    } catch {
-      // a comfort, not a guarantee: the next listing reads what it must
-    }
-  }
+  if (moved || Object.keys(next).length !== Object.keys(kept).length) keepFiles(KEPT, next);
   // The other AI platforms of this computer, by the same rules (platforms.mjs).
   try {
-    list.push(...(await listOthers({ since, calm })));
+    const others = await listOthers({ since, calm, deadline });
+    list.push(...others.list);
+    left += others.left;
   } catch {
     // a platform whose conversations cannot be read today: Claude Code's are listed all the same
   }
+  if (left) console.error(`left: ${left}`);
   console.log(JSON.stringify(list.sort((a, b) => a.modified.localeCompare(b.modified))));
   process.exit(0);
 }

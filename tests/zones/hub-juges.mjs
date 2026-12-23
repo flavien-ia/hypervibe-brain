@@ -11,7 +11,7 @@
 //   node tests/zones/hub-juges.mjs [--keep]
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -636,6 +636,64 @@ try {
     check("an Antigravity conversation reads both sides in their order, accents kept", /CONVERSATION WITH ANTIGRAVITY/.test(r.out) && order.every((p, i) => p > 0 && (i === 0 || p > order[i - 1])), r.out.slice(0, 800));
     r = conv("codex://session/not-there", "--page", "1");
     check("a conversation that is gone is said gone, and counts as read", /no longer exists on this computer/.test(r.out), r.out);
+    // (2026-12-23) Codex keeps the outputs of its tools in the same file: gigabytes on a real computer.
+    {
+      const HOME8 = join(BASE, "maison-codex");
+      const there = join(HOME8, ".codex", "sessions", "2026", "12", "15");
+      mkdirSync(there, { recursive: true });
+      const keptIn = join(HOME8, ".hypervibe-brain", "cache", "conversations-codex.json");
+      const at8 = (...a) => node(join("readers", "conversation.mjs"), a, { env: { HVBRAIN_HOME: HOME8, HVBRAIN_NOTES_CACHE: "on" } });
+      const meta = (id, source = "vscode") => ({ timestamp: ago(300), type: "session_meta", payload: { id, cwd: "C:/work/book", source } });
+      const turn = (min, u, a) => [["UserMessage", u, min], ["AgentMessage", a, min - 1]].map(([type, text, m]) => ({ timestamp: ago(Number(m)), type: "event_msg", payload: { type: "item_completed", item: { type, content: [{ type: "text", text }] } } }));
+      const written = (lines) => lines.map((l) => JSON.stringify(l)).join("\n");
+      const mine = "bbbbbbbb-0000-0000-0000-000000000001";
+      const file = join(there, `rollout-2026-12-15T10-00-00-${mine}.jsonl`);
+      const listed = (...a) => {
+        const out = at8("--list", "--calm", "30", ...a);
+        return { all: json(out.out) ?? [], one: (json(out.out) ?? []).find((c) => c.id === mine), left: /left: (\d+)/.exec(out.err ?? out.all ?? "")?.[1] };
+      };
+
+      // A line longer than a piece of the reading, one that no text could hold, a last line without its end.
+      writeFileSync(file, `${written([meta(mine), ...turn(290, "The first word, façade rouge.", "Noted."), { timestamp: ago(288), type: "response_item", payload: { type: "custom_tool_call_output", output: "x".repeat(9_000_000) } }, ...turn(280, "The second word.", "Noted too.")])}\n`, "utf8");
+      truncateSync(file, 600 * 1024 * 1024);
+      appendFileSync(file, `\n${written(turn(270, "The third word, after the great line.", "Third."))}`, "utf8");
+      let l = listed();
+      check("a Codex conversation is listed whatever the size of its file, beyond what one text can hold", l.one?.messages === 3 && l.one?.title === "The first word, façade rouge.", JSON.stringify(l).slice(0, 500));
+      let t = at8(`codex://session/${mine}`, "--page", "1").out;
+      check("and read whole, on both sides of its longest lines", /façade rouge/.test(t) && /The second word/.test(t) && /after the great line/.test(t) && /Third\./.test(t), t.slice(0, 600));
+      check("what is kept of it says where its messages lie, never a word of them", existsSync(keptIn) && !/façade|second word|great line/.test(readFileSync(keptIn, "utf8")), existsSync(keptIn) ? readFileSync(keptIn, "utf8").slice(0, 400) : "no cache");
+
+      // Written anew, then grown.
+      writeFileSync(file, written([meta(mine), ...turn(260, "Another start.", "Yes."), ...turn(250, "And its middle.", "Yes."), ...turn(240, "And its end.", "Yes.")]), "utf8");
+      l = listed();
+      t = at8(`codex://session/${mine}`, "--page", "1").out;
+      check("a file written anew is read from its start", l.one?.messages === 3 && l.one?.title === "Another start." && !/first word/.test(t) && /And its end/.test(t), JSON.stringify(l.one));
+      const before = readJ(keptIn)?.files?.[file]?.to;
+      appendFileSync(file, `\n${written(turn(230, "One more, said later.", "Heard."))}\n`, "utf8");
+      l = listed();
+      t = at8(`codex://session/${mine}`, "--since", ago(235), "--page", "1").out;
+      check("one that grew goes on from where it stood", before > 0 && l.one?.messages === 4 && /One more, said later/.test(t) && !/And its end/.test(t), JSON.stringify([before, l.one, t.slice(0, 300)]));
+
+      // The same session goes on in a second file.
+      writeFileSync(join(there, `rollout-2026-12-17T10-00-00-${mine}_cccccccc-0000-0000-0000-000000000009.jsonl`), `${written([meta(mine), ...turn(220, "Said in the second file.", "Followed.")])}\n`, "utf8");
+      l = listed();
+      t = at8(`codex://session/${mine}`, "--page", "1").out;
+      check("a session that goes on in a second file is one conversation, in its order", l.all.filter((c) => c.id === mine).length === 1 && l.one?.messages === 5 && t.indexOf("Another start") > 0 && t.indexOf("Said in the second file") > t.indexOf("One more, said later"), JSON.stringify(l.all));
+
+      // A sub-agent's file: its own header, then its parent's.
+      writeFileSync(join(there, "rollout-2026-12-16T10-00-00-dddddddd-0000-0000-0000-000000000002.jsonl"), `${written([meta("dddddddd-0000-0000-0000-000000000002", { subagent: { thread_spawn: { parent_thread_id: mine } } }), meta(mine), ...turn(200, "An order of the AI.", "a"), ...turn(190, "Another order.", "b"), ...turn(180, "A third order.", "c")])}\n`, "utf8");
+      l = listed();
+      check("a sub-agent's file, which carries its parent's header after its own, is not the person's conversation", l.all.length === 1 && l.one?.messages === 5, JSON.stringify(l.all));
+
+      // Out of time: said, and taken up again at the next pass.
+      rmSync(keptIn);
+      l = listed("--budget", "0");
+      const next = listed();
+      check("out of time, the list ends all the same, says how many conversations are left, and has them at the next pass", l.all.length === 0 && Number(l.left) === 2 && next.one?.messages === 5 && next.left === undefined, JSON.stringify([l, next]));
+      r = mod(`import { listFailure } from ${url("watch.mjs")}; console.log(JSON.stringify([listFailure({ status: null, stderr: "", error: { code: "ETIMEDOUT" } }), listFailure({ status: 1, stderr: "Error: the disk is full" }), listFailure({ status: 3, stderr: "" })]));`);
+      const why = json(r.out) ?? [];
+      check("when the list does not come, its alert says why: stopped by its time limit, or what the program said", /stopped after \d+ min/.test(why[0]) && why[1] === "Error: the disk is full" && /exit 3/.test(why[2]), r.out);
+    }
     // The watch puts them on the judge's pile, under their own address, saying which AI.
     judge("conversations-ia");
     r = mod(`import { watchConversations } from ${url("watch.mjs")}; console.log(JSON.stringify(watchConversations({ judge: "conversations-ia", calm: 30 })));`, [], { env: { HVBRAIN_DIR: BRAIN, HVBRAIN_NOTES_CACHE: "off" } });
