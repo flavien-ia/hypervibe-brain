@@ -17,7 +17,7 @@
 // this reads (decision of 2026-12-09: stay sober on disguises).
 
 import { basename, resolve } from "node:path";
-import { onTime, shellWords, spellings } from "./lock-paths.mjs";
+import { GIT_READS, NOT_A_READING, READERS, commandPaths, onTime, shellWords, spellings } from "./lock-paths.mjs";
 
 /**
  * @typedef {{ words: string[], to: string[], at: string, piped: string[] | null, code: string | null, text: string }} Piece
@@ -382,3 +382,100 @@ export const CODE_WRITES = /\b(writefile|appendfile|writefilesync|appendfilesync
 export const NET_WRITES = /::\s*(writeall|appendall|delete|move|copy|replace|create|openwrite)|streamwriter/i;
 /** @param {Piece} piece the folder and the name a `Join-Path` puts together, or null */
 export const joined = (piece) => (/^join-path$/i.test(piece.words[0] ?? "") ? piece.words.slice(1).filter((w) => !/^-/.test(w)).join("/") : null);
+
+// ------------------------------------------------------------------ a folder closed to writing
+/** The commands that show, test or wait, beside the readers. */
+const SAYS = /^(echo|printf|test|\[|\[\[|true|false|:|sleep|date|exit|write-host|write-output|convertfrom-json|convertto-json|where-object|foreach-object|group-object|resolve-path|split-path|join-path|fc|which|where|command)$/;
+/** Code that hands the work to another program: what that one does is not read here. */
+const CODE_RUNS = /child_process|execsync|spawn|subprocess|os\.system|popen|\bsystem\s*\(|\bexec\s*\(/i;
+const CODE_ENV = /process\.env|os\.environ|getenv|\bENV\[/;
+/** A word that is a variable nobody can read here (`$f` of a `while read f`, `$_`, xargs' `{}`), the usual folders apart. */
+const UNREADABLE = /^(\{\}|\$_|`|\$(\(|[\\/]|$)|[$%](?!\{?(env:)?(HOME|TMP|TEMP|TMPDIR|USERPROFILE|PWD|CLAUDE_\w+)\b)\{?\w)/i;
+
+/**
+ * What a command does to a folder closed to writing, of which it names a path
+ * (2026-12-23). The lock of the plugin's own files refused every command that
+ * named one, but for a plain reading and a program written in full right after
+ * `node`: `C=<the plugin>/scripts/capture.mjs; node "$C" ...`, the way most
+ * commands are written, was refused, and the note was not captured. Read piece
+ * by piece now: "writes" when a piece writes, moves or deletes something of the
+ * folder, or stands in it for anything but a reading; "unknown" when a program
+ * nobody knows here is handed a path of it; null when it reads, runs one of the
+ * folder's own programs, or only names it in a text.
+ * @param {string} command @param {string | undefined} cwd @param {string[]} root its spellings
+ * @returns {"writes" | "unknown" | null}
+ */
+export function doneTo(command, cwd, root) {
+  if (NET_WRITES.test(command)) return "writes";
+  /** @param {string} word @param {string} at */
+  const stands = (word, at) => word.split(/[=,]/).map((w) => w.replace(/^@/, "")).filter(Boolean).map((w) => aims(w, at, root));
+  const inIt = (word, at) => stands(word, at).some((x) => x === "same" || x === "under");
+  const names = (text, at) => commandPaths(text, at).paths.some((list) => list.some((p) => root.some((r) => p === r || p.startsWith(`${r}/`))));
+  /** The variables the command sets: a heredoc that writes one of them is worked out by the shell, not here. */
+  const set = [...command.matchAll(/\b([A-Za-z_]\w*)=/g)].map((m) => m[1]);
+  let unknown = false;
+  // A folder worked out from a path of it (`cd "$(dirname <a file of it>)"`): what is written after stands nobody knows where.
+  const lost = /(^|[;&|(\n])\s*(cd|pushd|set-location|sl)\s+["']?(\$\(|`)(?!\s*node\s)/i.test(command);
+  for (const piece of piecesOf(command, cwd)) {
+    onTime();
+    const { at, piped, code } = piece;
+    let words = piece.words;
+    let verb = verbOf(words[0]);
+    const here = spellings(at).some((p) => root.some((r) => p === r || p.startsWith(`${r}/`)));
+    const { files, into } = writtenBy(piece);
+    const { gone } = removedBy(piece);
+    if (files.some((w) => inIt(w, at)) || gone.some((w) => stands(w, at).some(Boolean))) return "writes";
+    if (into && into.names.some((n) => stands(`${into.folder}/${n}`, at).some(Boolean))) return "writes";
+    if ([...files, ...gone].some((w) => UNREADABLE.test(w) || (lost && !/^([\\/~$]|[a-z]:)/i.test(w)))) unknown = true;
+    if (!words.length) continue;
+    if (code !== null) {
+      const named = here || names(code, at) || words.slice(1).some((w) => inIt(w, at)) || (CODE_ENV.test(code) && set.some((v) => new RegExp(`\\b${v}\\b`).test(code))) || set.some((v) => new RegExp(`\\$\\{?${v}\\b`).test(code));
+      if (named && CODE_WRITES.test(code)) return "writes";
+      if (named && CODE_RUNS.test(code)) unknown = true;
+      continue;
+    }
+    // A text piped into what runs it.
+    if (SHELLS.test(verb) || INTERPRETERS.test(verb)) {
+      if (SHELLS.test(verb) && words.some((w) => /^(-[a-z]*c|-command|\/c|\/k)$/i.test(w))) continue; // (its own command is a piece apart)
+      const script = words.findIndex((w, i) => i > 0 && !/^-/.test(w));
+      if (script < 0) {
+        if (piped && names(piped.join(" "), at)) unknown = true;
+        continue;
+      }
+      if (verb === "node" && inIt(words[script], at) && !here) {
+        // One of the folder's own programs, running: it changes nothing of it, unless it is handed a file of it.
+        if (words.slice(script + 1).some((w) => inIt(w, at))) return "writes";
+        continue;
+      }
+    }
+    if (/^(eval|invoke-expression|iex)$/.test(verb)) continue; // (a piece apart too)
+    let handed = words.slice(1);
+    const byName = verb === "xargs";
+    if (byName) {
+      const i = words.findIndex((w, n) => n > 0 && !/^-/.test(w) && !/^\d+$/.test(w) && !w.includes("{}"));
+      words = i > 0 ? words.slice(i) : ["echo"];
+      verb = verbOf(words[0]);
+      handed = [...words.slice(1), ...(piped ?? [])];
+    }
+    if (!here && !handed.some((w) => inIt(w, at))) continue;
+    if (onlyShows(verb, words)) continue;
+    if (here) return "writes";
+    // (A copy OUT of the folder reads it. A link to it does not: what is written through the link lands in it.)
+    if (COPIES.test(verb) && verb !== "ln" && !byName && !words.some((w) => /^(\/(move|mov|mir|purge)|--remove-source-files)$/i.test(w))) continue;
+    unknown = true;
+  }
+  return unknown ? "unknown" : null;
+}
+
+/** Whether a piece, by its verb and its options, only shows something. @param {string} verb @param {string[]} words */
+function onlyShows(verb, words) {
+  const rest = words.slice(1);
+  const never = /** @type {Record<string, RegExp>} */ (NOT_A_READING)[verb];
+  if (never && rest.some((w) => never.test(w))) return false;
+  if (verb === "git") return GIT_READS.test(words.map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" "));
+  if (verb === "uniq") return rest.filter((w) => !/^-/.test(w)).length < 2;
+  // (Not in place; and a script of sed or awk may write a file, or run something.)
+  if (verb === "sed") return !rest.some((w) => /^(-[a-zA-Z]*i|--in-place)/.test(w)) && !rest.some((w) => /(^|[\s;{}/\d$])[wWe](\s|$)/.test(w)) && !rest.some((w) => /^(-f|--file)/.test(w));
+  if (/^[gm]?awk$/.test(verb)) return !rest.some((w) => />|\||system\s*\(/.test(w)) && !rest.some((w) => /^-[fi]/.test(w));
+  return READERS.test(verb) || SAYS.test(verb);
+}

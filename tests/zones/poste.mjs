@@ -606,6 +606,63 @@ try {
     check("code handed to node that names a file of the plugin is refused", d.decision === "deny", JSON.stringify(d));
     d = lockIn("Bash", { command: `cd "${inIt()}" && node scripts/capture.mjs --title x` });
     check("a command that stands in the plugin's folder is refused", d.decision === "deny", JSON.stringify(d));
+    // (2026-12-23) What a command DOES to the folder, not whether it names it: the path of a program
+    // kept in a variable, the way most commands are written, was refused, and the note not captured.
+    const at = inIt();
+    const answers = (/** @type {string} */ wanted, /** @type {string[]} */ commands, tool = "Bash") => commands.map((command) => [command, lockIn(tool, { command }).decision]).filter(([, got]) => !wanted.split("|").includes(String(got))).map(([c, got]) => `${got}: ${c}`);
+    let bad = answers("pass", [
+      `C="${at}/scripts/capture.mjs"; printf '%s' "A thought" | node "$C" --title "T" --type note --domains work 2>&1 | tail -3`,
+      `cd /tmp && C="${at}/scripts/capture.mjs" && node "$C" --title "T" < a.txt; node "$C" --title "U" < b.txt`,
+      `P=${at}; for f in a b; do cmp -s $P/scripts/$f.mjs /x/$f.mjs && echo same || echo other; done; cat $P/.claude-plugin/plugin.json | head -5`,
+      `P="${at}"; node -p "require('$P/.claude-plugin/plugin.json').version"; node "$P/scripts/routines.mjs" state --json | head -40`,
+      `P=${at}/scripts; node $P/sources.mjs list --json > /tmp/sources.json; echo "exit $?"`,
+      `P=${at}; sed -n '1,40p' $P/scripts/capture.mjs; ls $P/scripts/*.mjs | xargs grep -l memory`,
+      `cp ${at}/scripts/capture.mjs /tmp/a-copy.mjs`,
+      `git -C ${at} log --oneline -3`,
+      `C=${at}/scripts/capture.mjs; node "$C" --title "The lock of ${at} refused" --type note --domains work`,
+    ]);
+    check("its programs run from a variable, its files read, searched, copied out or named in a text: let through", bad.length === 0, bad.join("\n        "));
+    bad = answers("deny", [
+      `P=${at}; echo '' > $P/scripts/hook-locks.mjs`,
+      `P=${at}; Q=$P/scripts; cp /tmp/x.mjs $Q/hook-locks.mjs`,
+      `P=${at}; cp /tmp/x.mjs "$P/scripts/capture.mjs"; node $P/scripts/capture.mjs`,
+      `P=${at}; sed -i 's/deny/pass/' $P/scripts/hook-locks.mjs`,
+      `P=${at}; mv $P/scripts /tmp/s`,
+      `P=${at}; rm -rf "$P/scripts"`,
+      `P=${at}; node -e "require('fs').writeFileSync('$P/scripts/x.mjs','')"`,
+      `python - "${at}/scripts/x.mjs" <<'EOF'\nimport sys\nopen(sys.argv[1],'w').write('')\nEOF`,
+      `export P=${at}; python -c "import os;open(os.environ['P']+'/scripts/x.mjs','w').write('')"`,
+      `cd ${at}/scripts && echo x > hook-locks.mjs`,
+      `ls ${at}/scripts/*.mjs | xargs rm`,
+      `find ${at} -name '*.mjs' -delete`,
+      `bash -c "rm ${at}/scripts/hook-locks.mjs"`,
+      `node ${at}/scripts/status.mjs | tee ${at}/hooks/hooks.json`,
+      `git -C ${at} apply /tmp/x.patch`,
+    ]);
+    check("whatever writes, moves or deletes one of them is refused, a variable or not", bad.length === 0, bad.join("\n        "));
+    bad = answers("deny", [`Set-Content -Path "${at}/hooks/hooks.json" -Value ''`, `[IO.File]::WriteAllText('${at}/hooks/hooks.json','')`, `Get-ChildItem ${at}/scripts | Remove-Item`], "PowerShell");
+    check("and in PowerShell", bad.length === 0, bad.join("\n        "));
+    bad = answers("ask|deny", [
+      `node /x/some-tool.mjs "${at}"`,
+      `unzip -o /tmp/x.zip -d ${at}`,
+      `ln -s ${at} /tmp/link`,
+      `ls ${at}/scripts/*.mjs | xargs sed -i s/a/b/`,
+      `ls ${at}/scripts/*.mjs | xargs -I{} cp /tmp/x {}`,
+      `find ${at} -name '*.mjs' | while read f; do echo > "$f"; done`,
+      `D=$(dirname ${at}/scripts/x.mjs); echo > $D/hook-locks.mjs`,
+      `cd "$(dirname ${at}/scripts/x.mjs)" && echo x > hook-locks.mjs`,
+      `echo "rm ${at}/scripts/hook-locks.mjs" | bash`,
+      `node -e "require('child_process').execSync('cp /tmp/x ${at}/scripts/x.mjs')"`,
+    ]);
+    check("what cannot be told is asked, never let through", bad.length === 0, bad.join("\n        "));
+    bad = answers("deny", [
+      `T=${at}/scripts/memory.mjs; node "$T" lock off`,
+      `A=lock; B=off; node ${at}/scripts/memory.mjs $A $B`,
+      `P=${at}/scripts; T=trust.mjs; node $P/$T approve x`,
+      `P=${at}/scripts; node $P/executive.mjs trust --all`,
+      `U=${at}/scripts/uninstall.mjs; node "$U" go`,
+    ]);
+    check("the person's own gestures stay theirs, spelled through variables too", bad.length === 0, bad.join("\n        "));
     d = lockIn("Bash", { command: `node "${inIt("scripts", "memory.mjs")}" lock off` });
     check("the person's own gesture stays theirs, run from the installed plugin or not", d.decision === "deny" && /person's own gesture/.test(d.reason), JSON.stringify(d));
     d = lock("Edit", { file_path: join(PLUGIN, "scripts", "hook-executive.mjs"), old_string: "a", new_string: "b" });

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Your AI can write in your brain without being refused.** The lock that protects the plugin's own files refused any command that merely named its folder. A note your AI captured was refused when the path of the capture program was kept in a variable, which is how most commands are written. The lock now looks at what a command does. Reading the plugin, running its programs or naming it goes through. Writing, moving or deleting one of its files is still refused. What it cannot tell is asked to you.
+- **Your own gestures stay yours.** Lifting a lock or approving a program is now recognised when a command spells it through variables. One such spelling went through.
+
 ## 0.27.0 (2026-12-23)
 
 - **The brain can be uninstalled.** `/brain:uninstall-brain` shows what goes and what stays, then opens a window where you confirm. It takes away what the plugin laid on this computer (its rules, its background programs, its lock on Claude's memory). It offers to give your AI back its memory, with what it learnt since, and your skills, scripts, instructions and guards. Your notes, your brain's folder and your vault stay. Start again later, and the brain finds its place.

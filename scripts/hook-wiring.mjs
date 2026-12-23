@@ -35,7 +35,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CODE_WRITES, NET_WRITES, aims, joined, piecesOf, removedBy, writtenBy } from "./lock-commands.mjs";
+import { CODE_WRITES, NET_WRITES, aims, doneTo, joined, piecesOf, removedBy, writtenBy } from "./lock-commands.mjs";
 import { FILE_TOOL, SETTINGS_DIR, commandOf, commandPaths, isShell, pathsOf, plainRead, shellWords, spellings, under } from "./lock-paths.mjs";
 
 const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -240,7 +240,7 @@ export function wiringRefusal(input) {
   if (switchesOwnOff(command) && !plainRead(command, () => false, cwd))
     return { fr: "Claude veut couper ou retirer le plugin de ton brain. Ses verrous s’arrêteraient avec lui. Autoriser ?", en: "Claude wants to switch off or remove your brain's plugin. Its locks would stop with it. Allow it?", ai: "this would switch off or remove the brain's plugin, which carries the locks." };
   // The folder the platform installed it in, or one above it, deleted or moved.
-  if (installed && /plugins|\.claude/i.test(command) && piecesOf(command, cwd).some((p) => removedBy(p).gone.some((w) => aims(w, p.at, pluginRoot) === "above")))
+  if (installed && /plugins|\.claude|\.hypervibe\b/i.test(command) && piecesOf(command, cwd).some((p) => removedBy(p).gone.some((w) => aims(w, p.at, pluginRoot) === "above")))
     return { fr: "Claude veut supprimer ou déplacer un dossier où vit le plugin de ton brain. Ses verrous s’arrêteraient avec lui. Autoriser ?", en: "Claude wants to delete or move a folder your brain's plugin lives in. Its locks would stop with it. Allow it?", ai: "this would delete or move a folder the brain's plugin is installed in, which carries the locks." };
   const { paths, folders, ran, rest } = commandPaths(command, cwd);
   if (writesSettings(command, cwd)) {
@@ -259,5 +259,11 @@ export function wiringRefusal(input) {
   if (!paths.some(inPlugin) && !folders.some(inPlugin)) return null;
   if (ran.some(inPlugin) && !rest.some(inPlugin) && !folders.some(inPlugin)) return null;
   if (plainRead(command, (target) => !inPlugin(spellings(target, cwd)), cwd)) return null;
+  // WHAT IT DOES, NOT WHAT IT NAMES (2026-12-23): the path of a program kept in a variable, a
+  // search in two files, a text that mentions the folder were refused like a file written over.
+  const does = doneTo(command, cwd, pluginRoot);
+  if (does === null) return null;
+  if (does === "unknown")
+    return { fr: "Claude veut confier un dossier du plugin de ton brain à un programme que ses verrous ne connaissent pas. Il pourrait le modifier. Autoriser ?", en: "Claude wants to hand a folder of your brain's plugin to a program its locks do not know. It could change it. Allow it?", ai: "this hands a path of the brain's plugin, as it is installed here, to a program the locks cannot read: it could change it." };
   return refuse("this command would change the brain's plugin as it is installed here, which holds the locks");
 }

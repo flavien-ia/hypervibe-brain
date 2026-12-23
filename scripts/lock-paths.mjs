@@ -22,12 +22,14 @@
 // command holds (built at run time by a program the command starts), and the
 // platform's own settings.
 //
-// It imports nothing of the plugin, to start fast.
+// It imports nothing of the plugin but lock-commands.mjs, to start fast. (The two
+// files call each other inside their functions only, never while they load.)
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { piecesOf } from "./lock-commands.mjs";
 
 export const HOME = process.env.HVBRAIN_HOME || homedir();
 /** The plugin's folder on this computer: its settings, and the launcher of the guards. */
@@ -449,12 +451,12 @@ let readCommand = null;
 // THE READINGS A LOCK LETS NEAR IT: one command that only shows something,
 // alone or piped into other commands that only show something.
 // (No pager: `less` and `more` can write a file of their own.)
-const READERS = /^(cat|type|gc|get-content|head|tail|wc|grep|egrep|fgrep|rg|findstr|select-string|sls|ls|ll|dir|gci|get-childitem|gi|get-item|stat|file|sha256sum|sha1sum|md5sum|get-filehash|test-path|realpath|readlink|basename|dirname|tree|diff|cmp|select-object|measure-object|format-list|format-table|out-string|jq|sort|sort-object|cut|tr|nl|find|du|uniq)$/i;
-const GIT_READS = /^git(\s+(-C\s+("[^"]*"|'[^']*'|\S+)|--no-pager|-c\s+core\.quotepath=\w+))*\s+(diff|log|show|status|blame|ls-files|ls-tree|cat-file|rev-parse|grep)(\s|$)/i;
+export const READERS = /^(cat|type|gc|get-content|head|tail|wc|grep|egrep|fgrep|rg|findstr|select-string|sls|ls|ll|dir|gci|get-childitem|gi|get-item|stat|file|sha256sum|sha1sum|md5sum|get-filehash|test-path|realpath|readlink|basename|dirname|tree|diff|cmp|select-object|measure-object|format-list|format-table|out-string|jq|sort|sort-object|cut|tr|nl|find|du|uniq)$/i;
+export const GIT_READS = /^git(\s+(-C\s+("[^"]*"|'[^']*'|\S+)|--no-pager|-c\s+core\.quotepath=\w+))*\s+(diff|log|show|status|blame|ls-files|ls-tree|cat-file|rev-parse|grep)(\s|$)/i;
 // AN OPTION THAT MAKES A READER WRITE OR RUN SOMETHING takes it out of the
 // readings: git's --output (a file), --ext-diff and -O/--open-files-in-pager
 // (a program), ripgrep's --pre (a program), tree's -o and file's -C (a file).
-const NOT_A_READING = { git: /^(--output($|=)|--ext-diff$|--open-files-in-pager($|=)|-O)/, rg: /^--(pre|pre-glob|hostname-bin)($|=)/, tree: /^-o/, file: /^(-C|--compile)/, sort: /^(-[a-zA-Z]*[oT]|--output|--temporary|--compress)/, find: /^-(delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/ };
+export const NOT_A_READING = { git: /^(--output($|=)|--ext-diff$|--open-files-in-pager($|=)|-O)/, rg: /^--(pre|pre-glob|hostname-bin)($|=)/, tree: /^-o/, file: /^(-C|--compile)/, sort: /^(-[a-zA-Z]*[oT]|--output|--temporary|--compress)/, find: /^-(delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/ };
 // The plugin's own commands that only read (the state of the floor, of the
 // memory, of the approvals, of the brain): THIS plugin's files, by their real
 // place (a file of the same name anywhere else is any program).
@@ -715,6 +717,10 @@ export function gestureRefusal(input) {
   // taken its backtick off. The text as written, and each of those readings (a
   // word that holds a space quoted again, for the --brain option).
   const readings = [command, command.replace(/`(.)/g, "$1")].flatMap((c) => [c, shellWords(c).map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" ")]);
+  // AND WITH ITS VARIABLES WORKED OUT (2026-12-23): `T=<the plugin>/scripts/memory.mjs; node "$T" lock off`
+  // names no gesture as it is written. Only the lock of the plugin's own folder stopped it, by refusing
+  // every command that kept a path of the plugin in a variable, a note captured that way included.
+  if (/[$%]/.test(command) && /\.mjs/i.test(command)) readings.push(...piecesOf(command, typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined).map((p) => p.words.map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" ")));
   const hit = GESTURES.find(([re]) => readings.some((r) => re.test(r)));
   if (!hit) return null;
   return (
