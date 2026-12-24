@@ -32,7 +32,7 @@ import { colors, dataColor } from "./theme.js";
  * A dot of the dust around the notes: a catalogue entry, or a contact of the directory.
  * @typedef {Point & { address: string, tool: string, title: string, date?: string, contact?: true, email?: string, client?: string, note?: string, n?: number, weight?: number }} Dust
  */
-/** A logo ready to paint: a drawn path and its colour as the brain gives it (six hexadecimal digits; theme.js logoColor paints it), or a loaded image. @typedef {{ path: Path2D, hex: string } | { image: HTMLImageElement, round: boolean }} ReadyLogo */
+/** A logo ready to paint: a drawn path and its colour as the brain gives it (six hexadecimal digits; theme.js logoColor paints it), or a loaded image. @typedef {{ path: Path2D, hex: string, evenodd?: boolean } | { image: HTMLImageElement, round: boolean }} ReadyLogo */
 /**
  * The path between two notes read one after the other by a conversation, as last painted.
  * @typedef {{ conv: string, read: ReadEvent, from: string, to: string, followed: boolean, p0: Point, pc: Point, p1: Point }} LivePath

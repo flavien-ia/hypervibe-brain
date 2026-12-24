@@ -156,6 +156,9 @@ once the next time.
   through the plugin (`sources.mjs exclude`, `judge.mjs catch-up`).
 - `i18n.mjs`, `i18n/`: the texts in the person's language.
 - `logo-claude-code.json`: the logo of the one tool every brain has.
+- `logos-ai.json`: the logos of the other AI (Codex and Antigravity from Lobe
+  Icons, MIT; OpenCode from Simple Icons, CC0). Those of a source are in its
+  own `source.json`, written by `scripts/logo.mjs`.
 - `contract.d.ts`: the shapes of everything the server and the page exchange.
 - `page/`: the page, with no library and no build step: plain files, loaded
   as modules.

@@ -335,7 +335,7 @@ export function paintRing(c, floor = 0) {
       c.translate(e.x - side / 2, e.y - side / 2);
       c.scale(side / 24, side / 24);
       c.fillStyle = logoColor(logo.hex);
-      c.fill(logo.path);
+      c.fill(logo.path, logo.evenodd ? "evenodd" : "nonzero");
       c.restore();
     } else {
       c.font = `700 8.5px ${colors.font}`;

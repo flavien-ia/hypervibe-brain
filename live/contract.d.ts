@@ -292,8 +292,8 @@ export interface ToolsResponse {
   tools: Tool[];
 }
 
-/** A drawn logo (an SVG path and its colour), or an image served by GET /api/logo?id=. */
-export type Logo = { path: string; hex: string } | { image: string; round: boolean };
+/** A drawn logo (an SVG path, its colour, and how its holes are cut when it is not the usual way), or an image served by GET /api/logo?id=. */
+export type Logo = { path: string; hex: string; evenodd?: boolean } | { image: string; round: boolean };
 
 /** GET /logos.json: tool id -> its logo. */
 export type LogosResponse = Record<string, Logo>;

@@ -49,6 +49,23 @@ For the catalogue, the program prints its entries as `{ "kind": "entry", ... }` 
 
 It creates `sources/<name>/` in the brain, with a `run.mjs` whose contract is written at its top, or an `instructions.md`. Write it with them.
 
+## Its logo
+
+In the live view, each service a source reads has its circle around the map: its logo, or its initials when nobody gave one. **Look for the logo each time you add a source that reads a service** (an app, a site, a network, a bank), without being asked:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/logo.mjs" set <name> --tool "<the service, as the person calls it>" --role "<one sentence: what the brain reads there>"
+```
+
+It looks in two free libraries, by the name of the service, and writes the circle in the source. Read its answer:
+
+- `found: true`: check that `title` is that service and not another of the same name. If it is another, run it again with `--icon <the right name>` and `--replace`.
+- `kept: true`: this service already has its logo, from another source. Nothing to do.
+- `found: false`: try its other names with `--icon` (the brand rather than the product). Still nothing: take the icon the service shows on its own official site (the one of its browser tab or of its app, a plain PNG or SVG), save it in the scratch folder and give it with `--image <file>` (`--round` for a square app icon, cut into a disc).
+- `unreachable`: no network just now. Go on, and say the logo can come later.
+
+No logo to be found, or a source that reads no service (a folder, a program of theirs): it keeps its initials, and that is fine. Never draw one yourself, never take the logo of something else. `node "${CLAUDE_SKILL_DIR}/../../scripts/logo.mjs" state` lists the services still without one (`without`).
+
 ## A script is tested before anything is written
 
 ```bash
@@ -82,10 +99,10 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" add <name> --kind step --ev
 node "${CLAUDE_SKILL_DIR}/../../scripts/sources.mjs" run <name>
 ```
 
-Between the two, their approval, as for a script: `trust.mjs chat` alone on its line (the confirmation in the conversation), or the window where none can be shown. Run it once they have.
+If it works with a service, its logo too ("Its logo", above). Between the two, their approval, as for a script: `trust.mjs chat` alone on its line (the confirmation in the conversation), or the window where none can be shown. Run it once they have.
 
 What it prints is its report, kept with its last success or error, and read in the weekly review.
 
 ## End
 
-One line: what the new source reads, how often, and when it next runs. Then hand back to the skill that called you.
+One line: what the new source reads, how often, and when it next runs (and that it kept its initials on the map, when no logo was found). Then hand back to the skill that called you.

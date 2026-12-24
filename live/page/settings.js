@@ -40,7 +40,7 @@ function ringHtml(tool) {
   const raw = state.rawLogos[tool.id];
   let inside = `<b>${escapeHtml(initials(tool.name))}</b>`;
   if (logo && "image" in logo) inside = `<img src="${escapeHtml(logo.image.src)}" alt="">`;
-  else if (logo) inside = `<svg viewBox="0 0 24 24"><path d="${escapeHtml(raw && "path" in raw ? raw.path : "")}" fill="${escapeHtml(logoColor(logo.hex))}"/></svg>`;
+  else if (logo) inside = `<svg viewBox="0 0 24 24"><path d="${escapeHtml(raw && "path" in raw ? raw.path : "")}" fill="${escapeHtml(logoColor(logo.hex))}"${logo.evenodd ? ' fill-rule="evenodd"' : ""}/></svg>`;
   return `<span class="ring" style="--c:${familyColor(tool, colors.unknown)}">${inside}</span>`;
 }
 

@@ -34,6 +34,7 @@ Ces sujets ne sont expliqués aujourd'hui que dans les commentaires du code et d
 | La validation d'une graine | `scripts/promote.mjs`, `scripts/review.mjs` (les promotions de la revue), `live/page/validate.js` |
 | Ce qu'une fiche privée laisse sur l'ordinateur | En-têtes de `scripts/engine.mjs`, `scripts/cloud.mjs` et `scripts/viz.mjs` |
 | L'index et la recherche (la construction de ce qui a changé, les suggestions à chaque message) | En-têtes de `scripts/build.mjs`, `scripts/engine.mjs`, `scripts/suggest.mjs`, `scripts/hook-suggest.mjs` |
+| Le logo de ce que lit une source (où il est cherché, ce qui est gardé, les initiales sinon) | En-tête de `scripts/logo.mjs`, `skills/_own-source/` |
 | La vue en direct (son jeton, ses routes, sa mise à jour) | `live/README.md`, `live/server.mjs`, `live/page/main.js` |
 | Le coffre et les connexions | `scripts/health.mjs`, `scripts/judge-token.mjs`, `scripts/vault-queue.mjs` (l'attente d'une source et la place du jeton des juges sont déjà dans [Le rythme du brain](rythme.md)) |
 | Le banc d'essai, ses scènes, ses chapitres et les vérifications par partie | En-tête de `tests/run-all.mjs` (tous les morceaux, de front), de `tests/banc.mjs` (les scènes), `tests/parcours/*.mjs` (les chapitres), `tests/zones/*.mjs` |

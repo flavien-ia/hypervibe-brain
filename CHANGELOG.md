@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **One refused note no longer holds back the whole save.** A brain may have a check of its own before each commit. When it refused a note, nothing was saved at all, evening after evening. The files it names are now set aside, you are told which and why, and everything else is saved.
+- **A save that failed no longer stops the next one.** It left its files half prepared, and the saves that followed could fail on them even once the cause was fixed. It now puts things back as they were, and a save goes through what an older version left behind.
+- **A note removed is always saved as removed.** When it looked much like a note just written, its removal could be left out of every save.
+- **Codex, OpenCode and Antigravity have their logo on the map**, in place of their initials.
+- **A new source gets its logo.** When your AI adds a source that reads a service, it now looks for its logo in two free libraries, then on the service's own site. Only the name of the service is sent. When there is none, the circle keeps its initials.
+
 ## 0.27.3 (2026-12-24)
 
 - **A guard for Bash watches every way to run a command.** Claude can also run one with PowerShell on Windows, with its Monitor tool, or in the terminal of its app. A guard you had wired for Bash alone let through what went by the others, and nothing said so. Your guards already in place are put right by themselves, with nothing to approve again.

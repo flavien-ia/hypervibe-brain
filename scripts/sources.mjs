@@ -490,6 +490,9 @@ const since = process.env.HVBRAIN_SOURCE_SINCE || "";
 // console.log(JSON.stringify({ id, title, body }));
 `;
 
+/** What whoever adds a source is told of its logo (2026-12-24): without this, a new source kept its initials for good. */
+const LOGO_NEXT = (n) => `if it reads a service (an app, a site, a network), give it its logo on the map: node logo.mjs set ${n} --tool "<the service>"`;
+
 const TEMPLATE_CLAUDE = (n, d) => `# ${n}
 
 ${d.description ?? ""}
@@ -532,7 +535,7 @@ if (command === "list") {
     mkdirSync(join(DIR, name), { recursive: true });
     writeJson(join(DIR, name, "source.json"), d);
     writeFileSync(join(DIR, name, "run.mjs"), TEMPLATE_STEP(name, d), "utf8");
-    out({ ok: true, name, kind, when, folder: join(DIR, name).replace(/\\/g, "/"), file: "run.mjs" });
+    out({ ok: true, name, kind, when, folder: join(DIR, name).replace(/\\/g, "/"), file: "run.mjs", logo: LOGO_NEXT(name) });
     process.exit(0);
   }
   if (!cfg.types[type]) fail(`--type must be one of this brain's types: ${Object.keys(cfg.types).join(", ")}`);
@@ -542,7 +545,7 @@ if (command === "list") {
   writeJson(join(DIR, name, "source.json"), d);
   if (kind === "script") writeFileSync(join(DIR, name, "run.mjs"), TEMPLATE_SCRIPT(name, d), "utf8");
   else writeFileSync(join(DIR, name, "instructions.md"), TEMPLATE_CLAUDE(name, d), "utf8");
-  out({ ok: true, name, kind, folder: join(DIR, name).replace(/\\/g, "/"), file: kind === "script" ? "run.mjs" : "instructions.md" });
+  out({ ok: true, name, kind, folder: join(DIR, name).replace(/\\/g, "/"), file: kind === "script" ? "run.mjs" : "instructions.md", logo: LOGO_NEXT(name) });
 } else if (command === "test") {
   if (!def(name)) fail(`no source named "${name}"`);
   if (def(name).kind === "step") fail("a step writes no note: run it once with sources.mjs run <name>, after approving it");

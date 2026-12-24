@@ -39,6 +39,7 @@ import { readJsonOnce } from "./journal.mjs";
  * @typedef {object} ToolLogo A logo as the server keeps it.
  * @property {string} [path]   an SVG path
  * @property {string} [hex]    its colour
+ * @property {boolean} [evenodd] how its holes are cut (the SVG rule), when it is not the usual one
  * @property {string} [image]  the address that serves its image
  * @property {boolean} [round]
  * @property {string | null} [file] the image on disk, never sent to the page
@@ -66,6 +67,8 @@ const insideFolder = (folder, relative) => {
 
 // The brain's own channels: always there, with no source to declare them.
 const CLAUDE_CODE_LOGO = JSON.parse(readFileSync(new URL("./logo-claude-code.json", import.meta.url), "utf8"));
+/** @type {Record<string, ToolLogo>} the logos of the other AI (Lobe Icons, MIT; OpenCode's from Simple Icons, CC0) */
+const AI_LOGOS = JSON.parse(readFileSync(new URL("./logos-ai.json", import.meta.url), "utf8"));
 /** @param {Dictionary} say @returns {Declaration[]} */
 const builtIn = (say) => [
   { id: "claude-code", name: "Claude Code", family: "code", in: true, out: true, logo: CLAUDE_CODE_LOGO, targets: [{ domain: "tech", type: "project" }, { domain: "tech", type: "note" }], role: say.claudeCodeRole, access: say.claudeCodeAccess, today: say.claudeCodeToday },
@@ -75,7 +78,7 @@ const defaultFamilies = (say) => ({ code: { name: say.familyCode, color: "#4aa3f
 
 // THE OTHER AI (readers/names.mjs), each under the name of its scheme.
 /** @param {Dictionary} say @param {string} scheme @returns {Declaration} */
-const aiCircle = (say, scheme) => ({ id: scheme, name: NAMES[scheme] ?? scheme, family: "code", in: true, out: false, targets: [{ domain: "tech", type: "project" }, { domain: "tech", type: "note" }], role: say.otherAiRole(NAMES[scheme] ?? scheme), access: say.otherAiAccess, prefixes: [`${scheme}://`] });
+const aiCircle = (say, scheme) => ({ id: scheme, name: NAMES[scheme] ?? scheme, family: "code", in: true, out: false, logo: AI_LOGOS[scheme], targets: [{ domain: "tech", type: "project" }, { domain: "tech", type: "note" }], role: say.otherAiRole(NAMES[scheme] ?? scheme), access: say.otherAiAccess, prefixes: [`${scheme}://`] });
 /** The circle of the sources that have no tool of their own. */
 const WORKINGS = "inner-workings";
 const WORKINGS_LOGO = { path: "M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z", hex: "9AA0B8" };
@@ -375,10 +378,12 @@ function computeTools(brain) {
    * @returns {Tool}
    */
   const add = (d, level, folder) => {
-    if (!families[d.family]) families[d.family] = { name: d.family, color: "#9aa0b8" };
+    // (A service whose source gives no family is with the others: logo.mjs does not make one up.)
+    const family = d.family || "other";
+    if (!families[family]) families[family] = { name: family === "other" ? say.familyOther : family, color: "#9aa0b8" };
     /** @type {Tool} */
     const tool = {
-      id: d.id, name: d.name ?? d.id, family: d.family, level,
+      id: d.id, name: d.name ?? d.id, family, level,
       // Which side of the brain: what feeds it, or what uses it (a tool that
       // reads the brain without feeding it, and the brain's own channels).
       side: d.side === "uses" || (d.out && d.in === false) || internal.some((x) => x.id === d.id) ? "uses" : "feeds",
@@ -395,7 +400,7 @@ function computeTools(brain) {
       ...(d.prefixes?.length ? { prefixes: d.prefixes } : {}),
     };
     tools.push(tool);
-    if (d.logo?.path) logos[d.id] = { path: d.logo.path, hex: d.logo.hex };
+    if (d.logo?.path) logos[d.id] = { path: d.logo.path, hex: d.logo.hex, ...(d.logo.evenodd ? { evenodd: true } : {}) };
     else if (d.logo?.image) logos[d.id] = { image: `/api/logo?id=${encodeURIComponent(d.id)}`, round: Boolean(d.logo.round), file: folder ? insideFolder(folder, d.logo.image) : null };
     return tool;
   };

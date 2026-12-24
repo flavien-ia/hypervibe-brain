@@ -771,7 +771,8 @@ try {
   console.log("\nA source that is read has its circle, always (2026-12-23)");
   {
     const BRAIN9 = join(BASE, "brain-cercles");
-    node("init.mjs", ["--dir", BRAIN9, "--name", "C", "--domains", "work", "--lang", "en", "--no-git"]);
+    // (With a home of its own: the zone's stays on its brain.)
+    node("init.mjs", ["--dir", BRAIN9, "--name", "C", "--domains", "work,home", "--lang", "en", "--no-git"], { env: { HVBRAIN_HOME: join(BASE, "home-circles") } });
     const source = (n, d, seen) => {
       mkdirSync(join(BRAIN9, "sources", n), { recursive: true });
       writeFileSync(join(BRAIN9, "sources", n, "source.json"), JSON.stringify({ name: n, kind: "script", every: "day", ...d }), "utf8");
@@ -800,6 +801,50 @@ try {
     check("a tool that is named and never described has a circle with its name", x.tools.some((t) => t.id === "some-unknown_tool" && t.name === "Some unknown tool"), JSON.stringify(x.tools));
     check("a source switched off has none", !x.by.off && !x.tools.some((t) => t.id === "source-off"), JSON.stringify(x.by));
     check("and no enabled source is ever missing, whatever it declares", Array.isArray(x.missing) && x.missing.length === 0 && ["conversations", "alone", "odd-tool", "empty-tools", "strange"].every((n) => x.by[n]?.length), JSON.stringify([x.missing, x.by]));
+
+    // THE LOGO OF WHAT A SOURCE READS (logo.mjs, 2026-12-24). The libraries are a folder here: nothing goes online.
+    const LOGOS = join(BASE, "logos");
+    for (const [lib, n, svg] of [
+      ["simple-icons", "readbook", '<svg fill="#12ab34" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>ReadBook</title><path d="M0 0h24v24H0z"/></svg>'],
+      ["lobe-icons", "thinker", '<svg fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>Thinker</title><path clip-rule="evenodd" d="M1 1h9v9H1z"></path><path d="M12 12h3v3h-3z"></path></svg>'],
+      ["simple-icons", "trap", '<svg viewBox="0 0 24 24"><script>alert(1)</script><path d="M0 0h1"/></svg>'],
+      ["simple-icons", "quote", '<svg viewBox="0 0 24 24"><path d="M0 0&quot; onload=1"/></svg>'],
+    ]) {
+      mkdirSync(join(LOGOS, lib), { recursive: true });
+      writeFileSync(join(LOGOS, lib, `${n}.svg`), svg, "utf8");
+    }
+    const logo = (...a) => json(node("logo.mjs", a, { env: { HVBRAIN_DIR: BRAIN9, HVBRAIN_LOGOS_DIR: LOGOS } }).out);
+    const logos = () => json(mod(`import { connectedTools } from ${JSON.stringify(pathToFileURL(join(SCRIPTS, "..", "live", "tools.mjs")).href)}; const x = connectedTools(process.argv[1], { fresh: true }); console.log(JSON.stringify({ logos: x.logos, tools: x.tools, families: x.families }));`, [BRAIN9], { env: { HVBRAIN_DIR: BRAIN9 } }).out);
+    const toolsOf = (n) => readJ(join(BRAIN9, "sources", n, "source.json")).tools;
+    let l = logos();
+    check("the circle of another AI has its logo, not its initials", /^M/.test(l.logos.codex?.path ?? "") && l.logos.codex.evenodd === true, JSON.stringify(Object.keys(l.logos)));
+    let o = logo("set", "alone", "--tool", "Read Book", "--role", "The books read.");
+    l = logos();
+    check(
+      "a source that reads a service gets its logo by its name, with the colour of the brand, and its circle on the map",
+      o.found && o.title === "ReadBook" && toolsOf("alone")[0].logo.hex === "12AB34" && l.logos["read-book"]?.path === "M0 0h24v24H0z" && l.tools.some((t) => t.id === "read-book" && t.name === "Read Book" && t.family === "other" && t.role === "The books read.") && l.families.other.name !== "other",
+      JSON.stringify([o, toolsOf("alone"), l.families]),
+    );
+    o = logo("set", "empty-tools", "--tool", "Read Book");
+    check("the same service read by a second source keeps one description and one logo", o.kept && o.describedBy === "alone" && toolsOf("empty-tools").join() === "read-book", JSON.stringify([o, toolsOf("empty-tools")]));
+    o = logo("set", "odd-tool", "--tool", "Thinker", "--id", "some-unknown_tool");
+    check("a tool that was only named is described in its place, and the second library is asked when the first has nothing", o.found && o.library === "lobe-icons" && toolsOf("odd-tool").length === 1 && toolsOf("odd-tool")[0].logo.path === "M1 1h9v9H1zM12 12h3v3h-3z" && toolsOf("odd-tool")[0].logo.evenodd === true, JSON.stringify([o, toolsOf("odd-tool")]));
+    source("nowhere", { description: "Reads a service nobody knows." });
+    o = logo("set", "nowhere", "--tool", "Unknown Service");
+    const st = logo("state");
+    check("no logo found: the service has its circle all the same, the answer says what to try, and the state lists it", o.ok && o.found === false && /--image/.test(o.next) && !toolsOf("nowhere")[0].logo && st.without.map((t) => t.tool).join() === "unknown-service" && !st.without.some((t) => t.tool === "codex"), JSON.stringify([o, st]));
+    check("of what a library sends, only a plain outline is kept", logo("find", "Trap").found === false && logo("find", "Quote").found === false && logo("find", "ReadBook").found === true);
+    const svg = join(BASE, "icon.svg");
+    writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><path d="M0 0h1"/></svg>', "utf8");
+    const bad = logo("set", "nowhere", "--tool", "Unknown Service", "--image", svg);
+    writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.invalid/x.png"/></svg>', "utf8");
+    const bad2 = logo("set", "nowhere", "--tool", "Unknown Service", "--image", svg);
+    writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><defs><linearGradient id="g"/></defs><path fill="url(#g)" d="M0 0h1"/></svg>', "utf8");
+    o = logo("set", "nowhere", "--tool", "Unknown Service", "--image", svg, "--round");
+    l = logos();
+    check("an image taken from the service's own site is copied beside the source and served; one that holds a script or an address is refused", !bad.ok && !bad2.ok && o.found && existsSync(join(BRAIN9, "sources", "nowhere", "logo-unknown-service.svg")) && l.logos["unknown-service"]?.image === "/api/logo?id=unknown-service" && l.logos["unknown-service"].round === true && fwd(l.logos["unknown-service"].file).endsWith("nowhere/logo-unknown-service.svg"), JSON.stringify([bad, bad2, o, l.logos["unknown-service"]]));
+    o = json(node("sources.mjs", ["add", "my-reads", "--kind", "script", "--every", "day", "--type", "note", "--domains", "work", "--description", "What I read"], { env: { HVBRAIN_DIR: BRAIN9 } }).out);
+    check("whoever adds a source is told to look for its logo", o.ok && /logo\.mjs set my-reads --tool/.test(o.logo ?? ""), JSON.stringify(o));
   }
 
   console.log("\nOn another AI platform, a judge runs with that platform's own program, and with no tool of it: only its own server");

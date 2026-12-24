@@ -79,7 +79,7 @@ export async function loadTools() {
   for (const family of Object.values(state.families)) family.color = safeColor(family.color);
   // The families take the colours of the design in their order (theme.js).
   seedColors("family", Object.values(state.families).map((family) => family.color));
-  // The logos: a path of Simple Icons (CC0) on 24 units, ready to paint, or
+  // The logos: a path on 24 units (scripts/logo.mjs says from where), ready to paint, or
   // an image the brain gives, loaded once.
   state.rawLogos = logos;
   for (const [id, logo] of Object.entries(logos)) {
@@ -91,7 +91,7 @@ export async function loadTools() {
     }
     // Its colour is worked out at each paint (theme.js logoColor): a black or
     // very dark logo is painted in cream, to be seen on the disc of its tool.
-    state.logos[id] = { path: new Path2D(logo.path), hex: logo.hex };
+    state.logos[id] = { path: new Path2D(logo.path), hex: logo.hex, evenodd: logo.evenodd };
   }
 }
 
