@@ -22,7 +22,8 @@
 // brain itself (a check of its links, a copy sent elsewhere) lives in sources/
 // because the hub runs it, but it feeds the brain with nothing: a circle for
 // those showed them as sources. They stay in the list of the sources
-// (sources.mjs list), and the weekly letter says when one failed.
+// (sources.mjs list) and at the foot of the settings, and the weekly letter
+// says when one failed.
 //
 // WHAT IS ONLY FOUND AGAIN IS NOT A SOURCE (2026-12-24). A source that has only
 // ever filled the catalogue (a registry of works, a press review) brings no

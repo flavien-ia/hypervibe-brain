@@ -2628,7 +2628,7 @@ const server = createServer(async (req, res) => {
       if (!existsSync(folder)) {
         if (req.method === "POST") return sendJson(res, /** @type {SettingsSaved} */ ({ ok: false, error: say.sourceUnknown }), { noStore: true });
         /** @type {import("./contract.d.ts").SettingsResponse} */
-        const none = { sources: [], judges: [], models: [] };
+        const none = { sources: [], judges: [], inner: [], models: [] };
         return sendJson(res, none, { noStore: true });
       }
       /** @returns {{ n: string, d: Record<string, any> }[]} every source that declares itself, with its declaration */
@@ -2738,9 +2738,17 @@ const server = createServer(async (req, res) => {
       const sources = declared()
         .filter((x) => x.d.enabled !== false && Array.isArray(x.d.tools) && x.d.tools.length && !(x.d.kind === "claude" && x.d.live))
         .map(({ n, d }) => ({ name: n, tools: bySource.get(n) ?? [], paused: d.paused === true, every: d.every ?? "week", choices: choices(d), description: String(d.description ?? "").replace(/\s*\([^)]*:\/\/[^)]*\)/g, ""), rhythm: rhythm(say, d.every) ?? "" }));
+      // WHAT WORKS ON THE BRAIN ITSELF (2026-12-24): it reads no tool, no circle
+      // shows it (tools.mjs). Its last run and what stopped it are said here.
+      const inner = declared()
+        .filter(({ n, d }) => d.enabled !== false && !(bySource.get(n) ?? []).length)
+        .map(({ n, d }) => {
+          const st = readJsonOnce(join(folder, n, "state.json"), {}) ?? {};
+          return { name: n, description: String(d.description ?? ""), rhythm: rhythm(say, d.every) ?? "", paused: d.paused === true, lastRun: typeof st.lastRun === "string" ? st.lastRun : null, lastError: st.lastError ? String(st.lastError).slice(0, 300) : null };
+        });
       const { J } = await loadEngine();
       /** @type {import("./contract.d.ts").SettingsResponse} */
-      const body = { sources, judges: judges.map(({ n, d }) => { const s = J.judgeSettings(d); return { name: n, tools: bySource.get(n) ?? [], paused: d.paused === true, model: s.model, batch: s.batch, hours: s.hours, exclude: Array.isArray(d.exclude) ? d.exclude.map(String) : [], ...judgeState(BRAIN, n, d) }; }), models: J.JUDGE_MODELS };
+      const body = { sources, inner, judges: judges.map(({ n, d }) => { const s = J.judgeSettings(d); return { name: n, tools: bySource.get(n) ?? [], paused: d.paused === true, model: s.model, batch: s.batch, hours: s.hours, exclude: Array.isArray(d.exclude) ? d.exclude.map(String) : [], ...judgeState(BRAIN, n, d) }; }), models: J.JUDGE_MODELS };
       return sendJson(res, body, { noStore: true });
     }
     // THE JUDGES (2026-11-17): what each one cost, run by run (the page does

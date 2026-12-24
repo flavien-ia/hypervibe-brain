@@ -326,6 +326,16 @@ async function main() {
   const quarter = await ask("/api/settings?source=s2&every=15m", { method: "POST" });
   const settings = await ask("/api/settings");
   check("E8: a quarter of an hour is no longer offered", quarter.body?.ok === false && !settings.body?.sources?.find((s) => s.name === "s2")?.choices.includes("15m"), `${quarter.text} ${JSON.stringify(settings.body?.sources)}`);
+  // What reads no tool is at the foot of the settings, with its last run and what stopped it (2026-12-24).
+  source("inner-ok", { kind: "step", every: "day", description: "Checks the brain itself." });
+  source("inner-ko", { kind: "step", every: "day", tools: [], paused: true });
+  source("inner-off", { kind: "step", every: "day", enabled: false });
+  writeFileSync(join(BRAIN, "sources", "inner-ko", "state.json"), JSON.stringify({ lastRun: "2026-12-20T10:00:00.000Z", lastError: "it broke" }), "utf8");
+  await sleep(2200);
+  const inner = (await ask("/api/settings")).body?.inner;
+  const [ok1, ko1] = ["inner-ok", "inner-ko"].map((n) => inner?.find((/** @type {any} */ x) => x.name === n));
+  check("the settings list the tasks that read no tool, with their last run and what stopped it, and nothing else", inner?.length === 2 && ok1?.lastRun === null && ok1.lastError === null && ok1.description === "Checks the brain itself." && ko1?.lastError === "it broke" && ko1.paused === true && ko1.lastRun === "2026-12-20T10:00:00.000Z", JSON.stringify(inner));
+  for (const n of ["inner-ok", "inner-ko", "inner-off"]) rmSync(join(BRAIN, "sources", n), { recursive: true, force: true });
   writeFileSync(join(BRAIN, "sources", "j1", "source.json"), "{ not json", "utf8");
   const unreadable = await ask("/api/settings?source=s2&every=hour", { method: "POST" });
   check("audit 8: a declaration written again is whole (written beside, renamed)", unreadable.body?.ok === true && readJ(join(BRAIN, "sources", "s2", "source.json"))?.every === "hour");

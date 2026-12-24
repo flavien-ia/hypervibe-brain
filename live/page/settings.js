@@ -9,7 +9,7 @@
 import { attempt, excludePattern, getSettings, saveSettings } from "./api.js";
 import { loadNext } from "./data.js";
 import { $, $all, closest } from "./dom.js";
-import { escapeHtml, initials, numberOr } from "./format.js";
+import { escapeHtml, initials, numberOr, shortWhen } from "./format.js";
 import { t } from "./i18n.js";
 import { drawHeld, heldSlot, loadJudges } from "./judges.js";
 import { drawRunning } from "./running.js";
@@ -20,6 +20,7 @@ import { keyIcon } from "./tool-card.js";
 
 /** @typedef {import("../contract.d.ts").SettingsResponse} SettingsResponse */
 /** @typedef {import("../contract.d.ts").JudgeSettings} JudgeSettings */
+/** @typedef {import("../contract.d.ts").InnerTask} InnerTask */
 /** @typedef {import("../contract.d.ts").SettingsSaved} SettingsSaved */
 /** @typedef {import("../contract.d.ts").SettingsQuery} SettingsQuery */
 /** @typedef {import("./state.js").Tool} Tool */
@@ -60,6 +61,19 @@ function drawNotices() {
 }
 
 /**
+ * The tasks that work on the brain itself, at the foot of the page: what each
+ * does, when it last ran, and what stopped it. No circle shows them.
+ * @param {InnerTask[]} tasks
+ */
+function drawInner(tasks) {
+  $("#settings-inner").hidden = !tasks.length;
+  $("#inner-list").innerHTML = tasks.map((task) => {
+    const facts = [task.paused ? t("innerPaused") : task.rhythm, task.lastRun ? t("innerLastRun", shortWhen(task.lastRun)) : t("innerNeverRan")].filter(Boolean).join(" · ");
+    return `<div class="inner-task"><b>${escapeHtml(task.name)}</b>${task.description ? `<p>${escapeHtml(task.description)}</p>` : ""}<small>${escapeHtml(facts)}${task.lastError ? ` · <span class="error">${escapeHtml(t("innerFailed", task.lastError))}</span>` : ""}</small></div>`;
+  }).join("");
+}
+
+/**
  * Opens the settings page over the map: reads the settings, then shows the
  * tool whose card is open (2026-11-21: it always showed the first one), else
  * the first that has something to set.
@@ -70,6 +84,7 @@ export async function openSettings() {
   $("#settings-detail").innerHTML = "";
   $("#settings-notices").innerHTML = "";
   nothingToSet = false;
+  drawInner([]);
   // What runs, at the foot of the page: read apart, it says itself when it cannot be.
   drawRunning();
   const read = await attempt(getSettings());
@@ -78,6 +93,7 @@ export async function openSettings() {
     return;
   }
   settings = read;
+  drawInner(read.inner ?? []);
   // Where the judges stand right now (one may wait for an answer): read with the settings.
   loadJudges();
   // What the brain lacks (the hub may have been turned on since the page was loaded): read with the settings.

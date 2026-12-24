@@ -479,10 +479,25 @@ export interface JudgeSettings extends JudgeState {
   exclude: string[];
 }
 
+/** A task that works on the brain itself: it reads no tool, so no circle of the ring shows it. */
+export interface InnerTask {
+  name: string;
+  description: string;
+  /** `every`, worded; "" when it is none of the known ones. */
+  rhythm: string;
+  paused: boolean;
+  /** When it last ran (ISO), null when it never did. */
+  lastRun: string | null;
+  /** Why its last run failed, null when it went well. */
+  lastError: string | null;
+}
+
 /** GET /api/settings */
 export interface SettingsResponse {
   sources: SourceSettings[];
   judges: JudgeSettings[];
+  /** The tasks that work on the brain itself, at the foot of the page. */
+  inner: InnerTask[];
   /** The models a judge may use (the plugin's list). */
   models: string[];
 }

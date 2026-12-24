@@ -469,6 +469,12 @@ body.dimmed #background { opacity: 0.1; }
 .restart-button:disabled { opacity: 0.5; cursor: default; }
 .notice .restart-button { margin-top: 8px; }
 #running-hub.is-stopped { color: #fab219; }
+/* The tasks that work on the brain itself (settings.js): what each does, then when it ran. */
+.inner-task { margin-top: 12px; font-size: 13px; line-height: 1.5; }
+.inner-task b { font-weight: 600; }
+.inner-task p { margin: 1px 0; color: var(--text); }
+.inner-task small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.inner-task .error { color: #ff8a8a; }
 /* (The words to say can be selected at once, to be copied.) */
 .notice .say b { color: var(--text); font-weight: 600; user-select: all; cursor: text; }
 /* In the middle of an empty map; the map under it is still dragged. */
