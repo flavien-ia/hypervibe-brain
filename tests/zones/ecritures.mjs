@@ -609,10 +609,54 @@ try {
       !r.ok && /never writes/.test(r.out) && /a-note-the-hook-refuses/.test(r.out) && /saved: /.test(r.out) && tracked.includes("a-note-the-hook-lets-pass") && !tracked.includes("a-note-the-hook-refuses"),
       r.out,
     );
-    rmSync(hookFile, { force: true });
     rmSync(noteFile("a-note-the-hook-refuses"), { force: true });
     writeFileSync(brainJson, keptBrain, "utf8");
-    git("reset", "-q");
+    // A REFUSAL HOLDS BACK WHAT IT NAMES, NOTHING ELSE (2026-12-24). A brain's own hook, for a
+    // reason the plugin does not know, naming a note by its path in the vault, one at a time.
+    writeFileSync(hookFile, "#!/bin/sh\nfor f in $(git diff --cached --name-only --no-renames --diff-filter=AM -- vault sources); do if grep -q 'NOT-HERE' \"$f\"; then echo \"[own] refused:\" >&2; echo \"  ${f#vault/} : a source of its own reasons\" >&2; exit 1; fi; done\nexit 0\n", { encoding: "utf8", mode: 0o755 });
+    capture("Held one", "NOT-HERE, says the hook of this brain.");
+    capture("Held two", "NOT-HERE either, says the hook of this brain.");
+    capture("Held one and a half", "Its name starts like another's, and nobody refuses it.");
+    writeFileSync(join(BRAIN, "sources", "zone", "state.json"), '{ "saved": "with the rest" }\n', "utf8");
+    rmSync(noteFile("a-note-the-hook-lets-pass"), { force: true });
+    r = node("save.mjs", ["--now"]);
+    let kept = git("ls-tree", "-r", "--name-only", "HEAD").out;
+    const staged = git("diff", "--cached", "--name-only").out.trim();
+    check(
+      "notes a brain's own hook refuses, one at a time, are set aside with its words, and the rest is saved: a new note, a removal, what programs write",
+      !r.ok && /NOT saved, refused by the check before a commit \(notes\/held-one\.md : a source of its own reasons\): vault\/notes\/held-one\.md/.test(r.out) && /: vault\/notes\/held-two\.md/.test(r.out) && /saved: /.test(r.out)
+        && kept.includes("held-one-and-a-half.md") && !/held-one\.md|held-two\.md/.test(kept) && !kept.includes("a-note-the-hook-lets-pass") && git("show", "HEAD:sources/zone/state.json").out.includes("with the rest"),
+      r.out + kept.split("\n").filter((l) => /held|lets-pass/.test(l)).join(" "),
+    );
+    check("what was refused is not left staged for the next commit of another session", staged === "", staged);
+    // A refusal that names no file is the refusal of the whole save.
+    writeFileSync(hookFile, "#!/bin/sh\necho 'the scanner is missing' >&2\nexit 1\n", { encoding: "utf8", mode: 0o755 });
+    rmSync(noteFile("held-one"), { force: true });
+    rmSync(noteFile("held-two"), { force: true });
+    rmSync(noteFile("held-one-and-a-half"), { force: true });
+    capture("Written while the hook refuses all", "A text like any other.");
+    r = node("save.mjs", ["--now"]);
+    check("a refusal that names no file stays the refusal of the whole save, with its reason, and leaves nothing staged", !r.ok && /NOT saved: the scanner is missing/.test(r.out) && !/^saved/m.test(r.out) && git("diff", "--cached", "--name-only").out.trim() === "", r.out + git("status", "--porcelain").out);
+    // THE SAVE AFTER A FAILED ONE. What an older version left staged (a removal, a new file gone since) stopped every save.
+    rmSync(hookFile, { force: true });
+    writeFileSync(join(BRAIN, "sources", "zone", "gone-since.json"), "{}\n", "utf8");
+    git("add", "-A");
+    rmSync(join(BRAIN, "sources", "zone", "gone-since.json"), { force: true });
+    const left = git("diff", "--cached", "--no-renames", "--name-status").out;
+    r = node("save.mjs", ["--now"]);
+    kept = git("ls-tree", "-r", "--name-only", "HEAD").out;
+    check(
+      "a save goes through what a failed one left staged: a removal already staged, a new file gone since",
+      /^D\tvault\/notes\/held-one-and-a-half\.md/m.test(left) && /^A\tsources\/zone\/gone-since\.json/m.test(left) && r.ok && /^saved: /m.test(r.out) && !kept.includes("held-one-and-a-half") && kept.includes("written-while-the-hook-refuses-all") && git("status", "--porcelain").out.trim() === "",
+      left + r.out + git("status", "--porcelain").out,
+    );
+    // What another session staged before a commit that fails stays staged.
+    writeFileSync(join(BRAIN, "sources", "zone", "of-another.txt"), "staged by another session\n", "utf8");
+    git("add", "--", "sources/zone/of-another.txt");
+    writeFileSync(hookFile, "#!/bin/sh\nexit 1\n", { encoding: "utf8", mode: 0o755 });
+    r = node("capture.mjs", ["--title", "Refused alone", "--type", "note", "--domains", "work"], { input: "A capture the hook refuses." });
+    check("a commit that fails takes back only what it had staged itself", /not committed/.test(r.out) && !/line endings|LF will be/.test(r.out) && git("diff", "--cached", "--name-only").out.trim() === "sources/zone/of-another.txt", r.out + git("status", "--porcelain").out);
+    rmSync(hookFile, { force: true });
     node("save.mjs", ["--now"]);
 
     // THE WHOLE BRAIN (2026-12-04): everything the .gitignore lets through, the executive floor included.

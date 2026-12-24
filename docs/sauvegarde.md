@@ -17,6 +17,7 @@ Ce qui n'a pas changé :
 - **Le repos** : une fiche modifiée attend trente minutes sans bouger avant d'être commitée (une session l'écrit peut-être encore). Une fiche nouvelle ou supprimée part tout de suite, comme ce que les programmes du brain écrivent (l'état des sources, les vecteurs, les journaux, les réglages).
 - **Le repos vaut aussi pour tout ce qu'une main écrit ailleurs** (une skill, un script, un fichier posé dans le brain), nouveau ou modifié : trente minutes sans bouger. Le banc des deux ordinateurs l'a montré le jour du changement : sans cela, la sauvegarde emportait le brouillon qu'une autre session venait d'écrire.
 - **Les fiches non valides** restent hors de git, les autres partent.
+- **Ce qu'un contrôle propre au brain refuse** reste aussi hors de git, sans retenir le reste (voir plus bas).
 - **Un fichier en conflit** n'est jamais commité tel quel, et une fusion laissée à moitié arrête la sauvegarde.
 - **Ce que seul le poste qui fait tourner les sources calcule** (les vecteurs, les revues, l'état des sources) n'est commité que par lui.
 
@@ -55,9 +56,19 @@ Le remède normal : ranger la valeur dans un coffre et ne garder que son nom dan
 | `save-secrets.mjs check` | Ce que la prochaine sauvegarde retiendrait, sans rien commiter |
 | `save-secrets.mjs allow <fichier>` | Les lignes suspectes de ce fichier sont saines : `brain.json` garde leur empreinte (`save.allowed`), pas la ligne. Une autre ligne suspecte du même fichier sera encore retenue. Refusé à une IA de fond |
 
+## Quand le commit est refusé
+
+Un brain peut avoir son propre contrôle avant chaque commit (un hook git), avec des règles que le plugin ne connaît pas. Le 23 décembre 2026, un tel contrôle a refusé trois fiches pour la forme de leur source : 107 fichiers sont restés hors de git avec elles, et la sauvegarde suivante aurait échoué aussi, même les fiches corrigées. Depuis le 24 décembre :
+
+- **Ce que le refus nomme est mis de côté**, avec la phrase du contrôle, et le reste est commité. Un contrôle qui s'arrête au premier fichier refusé est rappelé jusqu'à ce qu'il laisse passer (vingt tours au plus). La sauvegarde finit en échec, pour que l'alerte du soir prévienne.
+- **Un refus qui ne nomme aucun fichier** (le détecteur de secrets absent, un disque plein) reste le refus de toute la sauvegarde : rien ne permet de deviner quel fichier est en cause.
+- **Un commit qui échoue remet l'index de git comme il l'a trouvé** : il en retire ce qu'il y avait mis, jamais ce qu'une autre session avait préparé.
+- **Une sauvegarde passe sur ce qu'une ancienne version a laissé préparé** : une suppression déjà inscrite n'est pas inscrite une seconde fois (git répond sinon « pathspec did not match any files »), et un fichier jamais commité puis disparu n'est rien à commiter.
+- **Les renommages ne sont pas suivis** : quand une fiche supprimée ressemble à une fiche nouvelle, git les annonce comme un renommage, et la suppression restait hors de toute sauvegarde.
+
 ## Dans le code
 
 - `scripts/save.mjs` : la sauvegarde. `scripts/lib.mjs` : `NEVER_SAVED`, `SAVE_MAX_BYTES`, ce qui est dérivé (`DERIVED`, `ownership.derived` dans `brain.json`).
 - `scripts/save-secrets.mjs` : le contrôle avant commit, `check` et `allow`.
-- `scripts/git.mjs` : le commit de chemins nommés et la poussée.
+- `scripts/git.mjs` : le commit de chemins nommés (`commitPaths`) et la poussée. `refusedBy`, dans `save.mjs`, lit ce qu'un refus nomme.
 - Les vérifications : la scène de la sauvegarde de `tests/zones/ecritures.mjs`.

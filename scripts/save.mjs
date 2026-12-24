@@ -33,6 +33,32 @@ import { foldEvents, foldJournal, foldedPaths, logEvent, pendingEvents, readEven
 import { writeSourcesZone } from "./sources-zone.mjs";
 import { brainLang, t } from "./i18n.mjs";
 
+/**
+ * The files a refused commit names, each with the line that names it. Written
+ * by its path in the brain ("vault/notes/x.md"), under a longer one, or, for a
+ * note, by its path in the vault ("notes/x.md"). Git's warnings are left out:
+ * they name every file whose line endings it would change.
+ * @param {string} err what git and the hooks said
+ * @param {string[]} among
+ * @returns {Map<string, string>}
+ */
+function refusedBy(err, among) {
+  const lines = String(err).replace(/\\/g, "/").split("\n").map((l) => l.trim()).filter((l) => l && !/^warning: /.test(l));
+  const names = (line, name, before) => {
+    for (let at = line.indexOf(name); at >= 0; at = line.indexOf(name, at + 1)) {
+      if (!before.test(line.slice(0, at)) && !/^(?:[\w-]|\.\w)/.test(line.slice(at + name.length))) return true;
+    }
+    return false;
+  };
+  const found = new Map();
+  for (const path of among) {
+    const p = path.replace(/\\/g, "/");
+    const line = lines.find((l) => names(l, p, /[\w.-]$/) || (p.startsWith("vault/") && names(l, p.slice(6), /[\w./-]$/)));
+    if (line) found.set(path, `refused by the check before a commit (${line.slice(0, 240)})`);
+  }
+  return found;
+}
+
 const REST_MS = process.argv.includes("--now") ? 0 : 30 * 60_000;
 const cfgNow = config();
 const runner = isRunner(cfgNow);
@@ -118,7 +144,9 @@ try {
   // the list waits for the next save
 }
 
-const listed = tryGit(["status", "--porcelain", "-z", "--untracked-files=all"], { raw: true });
+// (No renames: git tells a removal and a new file that look alike, both staged, as
+// one, and the removal was left out of every save, 2026-12-24.)
+const listed = tryGit(["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], { raw: true });
 // A list that git could not give whole is not a list to save from.
 if (!listed.ok) {
   console.log(`NOT saved: git could not list what changed (${listed.err.split("\n").find((l) => l.trim() && !/^warning: /.test(l))?.slice(0, 240) ?? "no reason given"})`);
@@ -134,7 +162,6 @@ for (let i = 0; i < status.length; i++) {
   const entry = status[i];
   const code = entry.slice(0, 2);
   const path = entry.slice(3);
-  if (code[0] === "R" || code[0] === "C") i++; // the old name follows a rename
   if (neverSaved(path)) continue;
   if (!runner && isDerived(path, cfgNow)) continue;
   // A file being written beside its place by another program of the brain
@@ -257,26 +284,41 @@ else {
   };
   let c = commit(paths);
   if (!c.ok) {
-    // WHAT THIS BRAIN NEVER WRITES, FOUND IN A NOTE (brain.json, neverWrite;
-    // 2026-11-21). A brain that says so often has a commit hook of its own
-    // that checks it: one note holding such a character (brought by a hand, or
-    // by a program before the writes checked it) and the hook refused every
-    // save. Those notes are set aside, named, and the rest is saved.
-    const faulty = paths.filter((p) => {
-      if (!p.startsWith("vault/") || !p.endsWith(".md")) return false;
+    // ONE FILE REFUSED DOES NOT HOLD THE OTHERS BACK. What is refused is set
+    // aside, named with its reason, and the rest is saved. Two ways to know it:
+    //  - what this brain never writes, found in a note (brain.json, neverWrite;
+    //    2026-11-21): a brain that says so often has a commit hook of its own
+    //    that checks it, and one such character made it refuse every save;
+    //  - what the refusal itself names (2026-12-24): a brain's own hook refused
+    //    three notes for their source, named them, and a hundred other files
+    //    stayed out of git with them. A hook may stop at the first file it
+    //    refuses: the next try names the next one, so it goes round.
+    // A refusal that names nothing (no secrets scanner, no room on the disk)
+    // stays the refusal of the whole save: nobody guesses which file it means.
+    const never = (p) => {
+      if (!p.startsWith("vault/") || !p.endsWith(".md")) return null;
       try {
-        return Boolean(textProblem(readFileSync(join(ROOT, p), "utf8"), cfgNow));
+        return textProblem(readFileSync(join(ROOT, p), "utf8"), cfgNow);
       } catch {
-        return false; // a note removed has nothing in it
+        return null; // a note removed has nothing in it
       }
-    });
-    const rest = paths.filter((p) => !faulty.includes(p));
-    const again = faulty.length && rest.length ? commit(rest) : null;
-    if (again?.ok) {
-      for (const p of faulty) console.log(`NOT saved, ${textProblem(readFileSync(join(ROOT, p), "utf8"), cfgNow)}: ${p}`);
-      for (const p of faulty) paths.splice(paths.indexOf(p), 1);
+    };
+    const aside = new Map();
+    let list = paths;
+    let last = c;
+    for (let round = 0; round < 20 && !last.ok; round++) {
+      const named = refusedBy(last.err, list);
+      const found = list.map((p) => [p, never(p) ?? named.get(p)]).filter(([, why]) => why);
+      if (!found.length || found.length === list.length) break;
+      for (const [p, why] of found) aside.set(p, why);
+      list = list.filter((p) => !aside.has(p));
+      last = commit(list);
+    }
+    if (last.ok) {
+      for (const [p, why] of aside) console.log(`NOT saved, ${why}: ${p}`);
+      for (const p of aside.keys()) paths.splice(paths.indexOf(p), 1);
       process.exitCode = 1;
-      c = again;
+      c = last;
     }
   }
   if (!c.ok) {

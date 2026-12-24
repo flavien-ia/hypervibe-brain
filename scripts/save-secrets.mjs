@@ -117,14 +117,13 @@ if (isMain) {
     process.exit(1);
   }
   // What a save would take now, as git lists it (the save's own rules of rest are not applied: every change is read).
-  const listed = tryGit(["status", "--porcelain", "-z", "--untracked-files=all"], { raw: true });
+  const listed = tryGit(["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], { raw: true });
   const entries = listed.ok ? listed.out.split("\0").filter(Boolean) : [];
   const paths = [];
   const fresh = new Set();
   for (let i = 0; i < entries.length; i++) {
     const code = entries[i].slice(0, 2);
     const path = norm(entries[i].slice(3));
-    if (code[0] === "R" || code[0] === "C") i++;
     if (code.includes("D")) continue;
     paths.push(path);
     if (code.includes("?") || code.includes("A")) fresh.add(path);

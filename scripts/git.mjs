@@ -8,7 +8,7 @@
 //    autostash (it unstages what other sessions staged).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ROOT, config } from "./lib.mjs";
@@ -66,16 +66,64 @@ export function repoState() {
 export const isRepo = () => repoState().state === "yes";
 export const hasRemote = () => Boolean(tryGit(["remote"]).out);
 
-/** Commits exactly these paths (added first), with this message. */
+/** The paths whose change is staged (filter "D": the removals alone). @param {string} [filter] @returns {Set<string>} */
+const stagedPaths = (filter) => {
+  const r = tryGit(["diff", "--cached", "--name-only", "--no-renames", "-z", ...(filter ? [`--diff-filter=${filter}`] : [])], { raw: true });
+  return new Set(r.ok ? r.out.split("\0").filter(Boolean) : []);
+};
+const onDisk = (path) => {
+  try {
+    lstatSync(join(ROOT, path));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Commits exactly these paths (added first), with this message.
+ *
+ * A COMMIT THAT FAILED MUST NOT STOP THE NEXT ONE (2026-12-24). A commit hook
+ * refused a save: what it had added stayed staged, three removals among it, and
+ * every save after that failed on "pathspec did not match any files", even with
+ * the refused notes put right: git does not add a file that is neither on the
+ * disk nor in its index. So a removal already staged is not added again, a file
+ * that git never kept and that is gone is nothing to commit, and a commit that
+ * fails takes out of the index what it had put there (never what was staged
+ * before it: that is another session's).
+ */
 export function commitPaths(paths, message) {
   if (!paths.length) return { ok: true, committed: 0 };
   const list = join(tmpdir(), `brain-${process.pid}-${Date.now()}.txt`);
-  writeFileSync(list, paths.join("\0"), "utf8");
+  const named = [`--pathspec-from-file=${list}`, "--pathspec-file-nul"];
+  const write = (some) => writeFileSync(list, some.join("\0"), "utf8");
+  const slashed = (p) => p.replace(/\\/g, "/");
+  const gone = new Set(paths.filter((p) => !onDisk(p)));
+  const before = stagedPaths();
+  const back = (err) => {
+    const mine = paths.filter((p) => !before.has(slashed(p)));
+    if (mine.length) {
+      write(mine);
+      tryGit(["reset", "-q", ...named], { literal: true });
+    }
+    // (Git's warnings on line endings, one per file, come before the reason and hid it.)
+    const why = err.split("\n").filter((l) => !/^warning: /.test(l)).join("\n").trim();
+    return { ok: false, err: why || err };
+  };
   try {
-    const add = tryGit(["add", `--pathspec-from-file=${list}`, "--pathspec-file-nul"], { literal: true });
-    if (!add.ok) return { ok: false, err: add.err };
-    const c = tryGit(["commit", "-q", "-m", message, "--only", `--pathspec-from-file=${list}`, "--pathspec-file-nul"], { timeout: 180_000, literal: true });
-    return c.ok ? { ok: true, committed: paths.length } : { ok: false, err: c.err };
+    const removed = gone.size ? stagedPaths("D") : new Set();
+    const toAdd = paths.filter((p) => !gone.has(p) || !removed.has(slashed(p)));
+    if (toAdd.length) {
+      write(toAdd);
+      const add = tryGit(["add", ...named], { literal: true });
+      if (!add.ok) return back(add.err);
+    }
+    const removals = gone.size ? stagedPaths("D") : new Set();
+    const toCommit = paths.filter((p) => !gone.has(p) || removals.has(slashed(p)));
+    if (!toCommit.length) return { ok: true, committed: 0 };
+    write(toCommit);
+    const c = tryGit(["commit", "-q", "-m", message, "--only", ...named], { timeout: 180_000, literal: true });
+    return c.ok ? { ok: true, committed: toCommit.length } : back(c.err);
   } finally {
     try {
       unlinkSync(list);
