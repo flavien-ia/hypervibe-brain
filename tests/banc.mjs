@@ -2824,6 +2824,7 @@ try {
           JSON.stringify(c.conversations),
         );
         s = st();
+        check("the state keeps how far back the person chose to go: the days of the last count", s.session?.countedDays === 1, JSON.stringify(s.session?.countedDays));
         check("and the state says what is listed and what is in", block(s, "writings").state === "todo" && block(s, "writings").listed === 3 && block(s, "writings").ingested === 1 && s.next === "writings", JSON.stringify(s.session));
         // (2026-11-23) The totals counted are kept: each block shows its total before anything is read.
         const w0 = block(s, "writings").progress ?? {};

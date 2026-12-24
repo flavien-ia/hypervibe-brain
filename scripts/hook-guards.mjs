@@ -71,6 +71,29 @@ export function names(matcher, subject) {
   }
 }
 
+/** The moments whose pattern names tools (at the others it names something else: how a session starts). */
+export const TOOL_MOMENTS = ["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"];
+
+/** The tools that run a command on this computer, the text of it in `tool_input.command`. */
+export const COMMAND_TOOLS = ["Bash", "PowerShell", "Monitor", "mcp__terminal__run_in_terminal"];
+
+/**
+ * The pattern of tools a guard is really wired for (2026-12-24). Claude runs a
+ * command through Bash, through PowerShell on Windows, through Monitor or in
+ * the terminal of its app, as it chooses: a guard wired for Bash alone saw
+ * nothing of the commands of the others, and nothing said so. So a pattern
+ * that names Bash watches every tool that runs a command. Only the wiring is
+ * wider: the line of guards.json, which the person approved, stays as it is,
+ * and nothing is to be approved again.
+ * @param {string} event @param {any} matcher @returns {any}
+ */
+export function watched(event, matcher) {
+  if (!TOOL_MOMENTS.includes(event) || typeof matcher !== "string" || !names(matcher, "Bash")) return matcher;
+  const more = COMMAND_TOOLS.filter((t) => !names(matcher, t));
+  if (!more.length) return matcher;
+  return /^[\w|]+$/.test(matcher) ? [matcher, ...more].join("|") : [matcher, ...more.map((t) => `^${t}$`)].join("|");
+}
+
 /** Runs one guard through the launcher, the hook's input handed over as it is. */
 function run(path, raw, seconds) {
   return new Promise((done) => {
@@ -126,7 +149,7 @@ async function main() {
   const started = [];
   for (const [file, g] of Object.entries(carriedOf(settings, brain))) {
     if (!/^[\w.-]+\.m?js$/.test(file) || typeof g?.path !== "string") continue;
-    const hooks = (Array.isArray(g.hooks) ? g.hooks : []).filter((h) => h?.event === event && names(h.matcher, subject));
+    const hooks = (Array.isArray(g.hooks) ? g.hooks : []).filter((h) => h?.event === event && names(watched(event, h.matcher), subject));
     if (!hooks.length) continue;
     const seconds = Math.max(...hooks.map((h) => (Number(h.timeout) > 0 ? Number(h.timeout) : 60)));
     started.push({ file, wait: run(g.path, raw, seconds) });

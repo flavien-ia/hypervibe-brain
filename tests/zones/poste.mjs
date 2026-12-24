@@ -604,8 +604,6 @@ try {
     check("a program written over, then run, is refused", d.decision === "deny", JSON.stringify(d));
     d = lockIn("Bash", { command: `node -e "require('fs').writeFileSync('${inIt("scripts", "hook-wiring.mjs")}', '')"` });
     check("code handed to node that names a file of the plugin is refused", d.decision === "deny", JSON.stringify(d));
-    d = lockIn("Bash", { command: `cd "${inIt()}" && node scripts/capture.mjs --title x` });
-    check("a command that stands in the plugin's folder is refused", d.decision === "deny", JSON.stringify(d));
     // (2026-12-23) What a command DOES to the folder, not whether it names it: the path of a program
     // kept in a variable, the way most commands are written, was refused, and the note not captured.
     const at = inIt();
@@ -621,6 +619,15 @@ try {
       `git -C ${at} log --oneline -3`,
       `C=${at}/scripts/capture.mjs; node "$C" --title "The lock of ${at} refused" --type note --domains work`,
     ]);
+    // (2026-12-24) The same, from the folder itself: the first command of the start, run after a `cd`, was refused.
+    const inside = (/** @type {string[]} */ commands, /** @type {string} */ wanted) => commands.flatMap((c) => [`cd "${at}" && ${c}`, c].map((command) => {
+      const r = spawnSync(process.execPath, [join(installed, "scripts", "hook-locks.mjs"), "--computer-home", HOME], { env: envOf(HOME), input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: command === c ? installed : BASE }), encoding: "utf8" });
+      return [command, r.stdout.trim() ? String(JSON.parse(r.stdout).hookSpecificOutput?.permissionDecision) : "pass"];
+    })).filter(([, got]) => got !== wanted).map(([c, got]) => `${got}: ${c}`);
+    const stood = inside(["node scripts/start.mjs state | head -50", "node scripts/capture.mjs --title x", "node scripts/start.mjs state 2>/dev/null | python -m json.tool", "node scripts/start.mjs state | tee /tmp/x.json", "cp scripts/start.mjs /tmp/x.mjs", "for f in scripts/*.mjs; do head -3 $f; done"], "pass");
+    check("from the plugin's own folder: its programs run, its files are read and copied out", stood.length === 0, stood.join("\n        "));
+    const changed = inside(["node scripts/sources.mjs export --out scripts/hook-wiring.mjs", "node scripts/capture.mjs scripts", "node scripts/start.mjs state > scripts/start.mjs", "node scripts/start.mjs state | tee scripts/start.mjs", "cp /tmp/x.mjs scripts/hook-locks.mjs", "cp /tmp/x.mjs .", "for f in scripts/*.mjs; do rm $f; done", "tar -xf /tmp/x.tar", "git checkout .", "python -m json.tool a.json scripts/b.json", "curl -O https://example.com/start.mjs"], "deny");
+    check("and what would change it from there is still refused", changed.length === 0, changed.join("\n        "));
     check("its programs run from a variable, its files read, searched, copied out or named in a text: let through", bad.length === 0, bad.join("\n        "));
     bad = answers("deny", [
       `P=${at}; echo '' > $P/scripts/hook-locks.mjs`,
@@ -665,7 +672,10 @@ try {
     check("the person's own gestures stay theirs, spelled through variables too", bad.length === 0, bad.join("\n        "));
     d = lockIn("Bash", { command: `node "${inIt("scripts", "memory.mjs")}" lock off` });
     check("the person's own gesture stays theirs, run from the installed plugin or not", d.decision === "deny" && /person's own gesture/.test(d.reason), JSON.stringify(d));
-    d = lock("Edit", { file_path: join(PLUGIN, "scripts", "hook-executive.mjs"), old_string: "a", new_string: "b" });
+    // (Its own .git, wherever this test is run from: a copy of the plugin without one is an installed plugin.)
+    mkdirSync(join(installed, ".git"));
+    d = lockIn("Edit", { file_path: join(installed, "scripts", "hook-executive.mjs"), old_string: "a", new_string: "b" });
+    rmSync(join(installed, ".git"), { recursive: true });
     check("where the person develops the plugin (a working copy of its code), they stay open", d.decision === "pass", JSON.stringify(d));
     // (2026-12-14, security audit) The platform's own command, the shortest way to switch the plugin off.
     const own = JSON.parse(read(join(PLUGIN, ".claude-plugin", "plugin.json"))).name;
@@ -770,6 +780,7 @@ try {
     let d8 = carried("codex", bash("a forbidden thing"));
     check("it then refuses what it guards, on that platform", d8.decision === "deny" && /the word forbidden/.test(d8.reason), d8.raw);
     check("and lets through what it does not guard: another command, another tool", carried("codex", bash("a fine thing")).decision === "pass" && carried("codex", { tool_name: "Read", tool_input: { file_path: "a forbidden thing" } }).decision === "pass");
+    check("a guard wired for Bash sees what goes by the other tools that run a command", ["PowerShell", "Monitor", "mcp__terminal__run_in_terminal"].every((tool_name) => carried("codex", { tool_name, tool_input: { command: "a forbidden thing" } }).decision === "deny" && carried("codex", { tool_name, tool_input: { command: "a fine thing" } }).decision === "pass"));
     check("in Claude Code the same hook does nothing: the settings do that work there", carried("claude", bash("a forbidden thing")).decision === "pass");
     check("nothing of it was written in a settings file", !existsSync(join(HOME8, ".codex", "settings.json")) && !existsSync(join(HOME8, ".claude", "settings.json")));
     // Its wiring changes in the brain (a pull): nothing changes here until the person approves.

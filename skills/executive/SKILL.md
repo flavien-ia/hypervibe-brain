@@ -67,7 +67,7 @@ Say when it takes effect: **at their next session of Claude Code**, or at once i
 
 **A guard is never switched off behind their back.** No command does it: a guard frames what you do. If they ask for one to be paused or removed, say in one sentence what it will no longer stop, then do it: its line taken out of Claude Code's own settings, with the Edit tool. The platform asks them before it happens, and only they answer. Never propose it yourself to get past a refusal.
 
-**They can ask you to write or change a guard.** Write it in the brain (`executive/guards/<name>.mjs`, and how it is wired in `executive/guards.json`), try it on a few harmless cases, then have them approve it (see "What waits for their approval"): until they do, it does not run, and the version they approved goes on running.
+**They can ask you to write or change a guard.** Write it in the brain (`executive/guards/<name>.mjs`, and how it is wired in `executive/guards.json`; one wired for `Bash` is also run for PowerShell, Monitor and the app's terminal, so it reads `tool_input.command` whatever the tool), try it on a few harmless cases, then have them approve it (see "What waits for their approval"): until they do, it does not run, and the version they approved goes on running.
 
 Never edit `executive/switches.json` by hand: the command writes it, and does what goes with it.
 

@@ -502,7 +502,7 @@ export function startState() {
     next: done ? null : nextOne?.id ?? null,
     parts,
     steps,
-    session: { blocks, finished, ...(resting ? { resting: true } : {}), ...(rec.began ? { began: rec.began } : {}), ...(rec.counted?.at ? { counted: rec.counted.at } : {}) },
+    session: { blocks, finished, ...(resting ? { resting: true } : {}), ...(rec.began ? { began: rec.began } : {}), ...(rec.counted?.at ? { counted: rec.counted.at, ...(rec.counted.days ? { countedDays: rec.counted.days } : {}) } : {}) },
     // Begun and not finished: the live view shows its panel of the building.
     underway: !done && lively(cfg),
     ...leftOff(),

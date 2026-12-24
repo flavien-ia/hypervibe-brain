@@ -16,6 +16,7 @@
 // WHAT IT IS NOT. A shell. A command built to hide what it does is not what
 // this reads (decision of 2026-12-09: stay sober on disguises).
 
+import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { GIT_READS, NOT_A_READING, READERS, commandPaths, onTime, shellWords, spellings } from "./lock-paths.mjs";
 
@@ -442,13 +443,17 @@ export function doneTo(command, cwd, root) {
         if (piped && names(piped.join(" "), at)) unknown = true;
         continue;
       }
-      if (verb === "node" && inIt(words[script], at) && !here) {
+      if (verb === "node" && inIt(words[script], at) && (!here || existsSync(resolve(at, words[script])))) {
         // One of the folder's own programs, running: it changes nothing of it, unless it is handed a file of it.
-        if (words.slice(script + 1).some((w) => inIt(w, at))) return "writes";
+        // (2026-12-24: run from the folder itself, `cd <the plugin> && node scripts/start.mjs state`,
+        // it was refused, "state" being read as a file of the folder. A bare word is one only when it is there.)
+        const file = (w) => inIt(w, at) && (!here || w.split(/[=,]/).some((p) => /[\\/.~$%*?]/.test(p) || (p && existsSync(resolve(at, p)))));
+        if (words.slice(script + 1).some(file)) return "writes";
         continue;
       }
     }
     if (/^(eval|invoke-expression|iex)$/.test(verb)) continue; // (a piece apart too)
+    if (/^(for|foreach|done|fi|esac)$/.test(verb)) continue; // (the head and the end of a loop: what it does is in the pieces between)
     let handed = words.slice(1);
     const byName = verb === "xargs";
     if (byName) {
@@ -459,6 +464,8 @@ export function doneTo(command, cwd, root) {
     }
     if (!here && !handed.some((w) => inIt(w, at))) continue;
     if (onlyShows(verb, words)) continue;
+    // (Standing in the folder, a copy to a place that is not in it, or what is shown kept in a file elsewhere, only reads it.)
+    if (here && !byName && files.length && /^(tee|cp|copy|copy-item)$/.test(verb)) continue;
     if (here) return "writes";
     // (A copy OUT of the folder reads it. A link to it does not: what is written through the link lands in it.)
     if (COPIES.test(verb) && verb !== "ln" && !byName && !words.some((w) => /^(\/(move|mov|mir|purge)|--remove-source-files)$/i.test(w))) continue;
@@ -474,6 +481,7 @@ function onlyShows(verb, words) {
   if (never && rest.some((w) => never.test(w))) return false;
   if (verb === "git") return GIT_READS.test(words.map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" "));
   if (verb === "uniq") return rest.filter((w) => !/^-/.test(w)).length < 2;
+  if (/^python3?$/.test(verb)) return rest[0] === "-m" && rest[1] === "json.tool" && rest.slice(2).filter((w) => !/^-/.test(w)).length < 2;
   // (Not in place; and a script of sed or awk may write a file, or run something.)
   if (verb === "sed") return !rest.some((w) => /^(-[a-zA-Z]*i|--in-place)/.test(w)) && !rest.some((w) => /(^|[\s;{}/\d$])[wWe](\s|$)/.test(w)) && !rest.some((w) => /^(-f|--file)/.test(w));
   if (/^[gm]?awk$/.test(verb)) return !rest.some((w) => />|\||system\s*\(/.test(w)) && !rest.some((w) => /^-[fi]/.test(w));

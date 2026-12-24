@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A guard for Bash watches every way to run a command.** Claude can also run one with PowerShell on Windows, with its Monitor tool, or in the terminal of its app. A guard you had wired for Bash alone let through what went by the others, and nothing said so. Your guards already in place are put right by themselves, with nothing to approve again.
+- **The plugin's own programs run from its own folder.** When Claude stood in the plugin's folder, the lock that protects it refused even the commands of the start that only read. They go through now; what would change the plugin is still refused.
+- **The start asks how far back to go.** Before anything is counted, you choose one month, three months, one year, or a date, for the documents of your folders and the people of your mail. Until now the documents went back thirty days, and nothing told you that they could go further.
+
 ## 0.27.2 (2026-12-23)
 
 - **Very long conversations are read.** A conversation file of more than half a gigabyte, which Codex reaches by keeping the outputs of its tools, was passed over and nothing said so. Files are now read a piece at a time, whatever their size. A Codex conversation that goes on in a second file is read as one.

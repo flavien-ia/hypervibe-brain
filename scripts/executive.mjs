@@ -109,7 +109,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { CARRIED_MOMENTS, carriedOf } from "./hook-guards.mjs";
+import { CARRIED_MOMENTS, carriedOf, watched } from "./hook-guards.mjs";
 import { host, hostPath } from "./hosts.mjs";
 import { logEvent } from "./journal.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, setUserConfig, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
@@ -239,6 +239,49 @@ export function launched(command) {
 const guardsCommand = (files) => `node "${fwd(LAUNCHER)}" ${files.map((f) => `"${fwd(join(GUARDS, f))}"`).join(" ")}`;
 /** Whether a command of the settings runs this guard through the launcher, alone or with others. */
 const viaLauncher = (command, file) => squeezed(command) === squeezed(guardCommand(file)) || (launched(command) ?? []).some((p) => squeezed(p) === squeezed(fwd(join(GUARDS, file))));
+/** Whether a group of the settings is the one a line of guards.json is wired in: its pattern of tools as written, or as widened (hook-guards.mjs, watched). */
+export const wiredFor = (event, group, matcher) => (group?.matcher ?? "") === (matcher ?? "") || (group?.matcher ?? "") === (watched(event, matcher) ?? "");
+/**
+ * The guards of the floor wired for Bash watch every tool that runs a command: their
+ * commands go to the wider pattern, what else their group runs stays where it
+ * is. Changes the settings it is handed, writes nothing.
+ * @param {any} settings @returns {boolean} whether something moved
+ */
+function widen(settings) {
+  let moved = false;
+  for (const [event, groups] of Object.entries(settings.hooks ?? {})) {
+    if (!Array.isArray(groups)) continue;
+    for (const group of [...groups]) {
+      const wide = watched(event, group?.matcher);
+      if (!Array.isArray(group?.hooks) || wide === group.matcher) continue;
+      const ours = group.hooks.filter((h) => launched(h?.command));
+      if (!ours.length) continue;
+      moved = true;
+      const there = groups.find((g) => g?.matcher === wide && Array.isArray(g?.hooks));
+      if (!there && ours.length === group.hooks.length) {
+        group.matcher = wide;
+        continue;
+      }
+      if (there) there.hooks.push(...ours);
+      else groups.splice(groups.indexOf(group) + 1, 0, { ...group, matcher: wide, hooks: ours });
+      group.hooks = group.hooks.filter((h) => !ours.includes(h));
+      if (!group.hooks.length) groups.splice(groups.indexOf(group), 1);
+    }
+  }
+  return moved;
+}
+/** The same, on this computer's settings: a guard wired before 2026-12-24 is put right the first time the floor is looked at. */
+function widenHere() {
+  if (!WIRED_IN_SETTINGS) return;
+  try {
+    const settings = readSettings();
+    if (!widen(settings)) return;
+    backup("settings.json", SETTINGS);
+    writeFileAtomic(SETTINGS, `${JSON.stringify(settings, null, 2)}\n`);
+  } catch {
+    // settings that cannot be read or written: the guards stay wired as they were
+  }
+}
 /** Whether a command of the settings runs this guard straight from the brain, as before 2026-11-27. */
 const straight = (command, file) => squeezed(command) === squeezed(`node ${fwd(join(GUARDS, file))}`);
 /** Keeps the launcher beside the settings equal to the plugin's own (an update of the plugin may have changed it). */
@@ -331,6 +374,7 @@ function headComment(path) {
 export function state({ harnesses: withHarnesses = true, secrets: withSecrets = withHarnesses } = {}) {
   // What ran here before the approvals existed is approved once, as it is (migrate).
   const carried = migrate();
+  widenHere();
   // What is switched off in the brain (2026-11-27). Switches that cannot be read switch nothing off, and it is said.
   const off = switchesOrNone();
   // A skill that is linked stays so; one that is not waits for an approval
@@ -357,7 +401,7 @@ export function state({ harnesses: withHarnesses = true, secrets: withSecrets = 
       // In place: the settings run it through the launcher, which checks its fingerprint at each run;
       // where the plugin carries the guards, its own hook stands at that moment and was told of this line.
       placed: WIRED_IN_SETTINGS
-        ? (settings.hooks?.[h.event] ?? []).some((group) => (group.matcher ?? "") === (h.matcher ?? "") && (group.hooks ?? []).some((x) => viaLauncher(x.command, file)))
+        ? (settings.hooks?.[h.event] ?? []).some((group) => wiredFor(h.event, group, h.matcher) && (group.hooks ?? []).some((x) => viaLauncher(x.command, file)))
         : CARRIED_MOMENTS.includes(h.event) && kept.has(wiringLine(h)),
     }));
     const present = !invalid && existsSync(join(GUARDS, file));
@@ -1155,6 +1199,7 @@ export function adoptGuard(file, companions = []) {
   approve([["guard", file, guardPrint(file, entry)]], "adopted");
   // The settings run it from the brain, through the launcher, at the same place in the same order.
   for (const groups of Object.values(settings.hooks ?? {})) for (const group of groups ?? []) for (const h of group.hooks ?? []) if (runs(h.command, from)) h.command = guardCommand(file);
+  widen(settings);
   writeFileAtomic(SETTINGS, `${JSON.stringify(settings, null, 2)}\n`);
   writeJsonAtomic(MANIFEST, { ...manifest, [file]: entry });
   rmSync(from);
@@ -1280,7 +1325,7 @@ export function place() {
       // command is put right. (Per matcher: one guard may be wired twice, for
       // two kinds of tools.)
       let found = false;
-      for (const group of groups.filter((x) => (x.matcher ?? "") === (h.matcher ?? ""))) for (const x of group.hooks ?? []) {
+      for (const group of groups.filter((x) => wiredFor(h.event, x, h.matcher))) for (const x of group.hooks ?? []) {
         // A command of the launcher that names several guards: this one's path is put right in its list.
         const several = launched(x.command);
         if (several && several.length > 1) {
@@ -1300,13 +1345,16 @@ export function place() {
         }
       }
       if (found) continue;
-      let group = groups.find((x) => (x.matcher ?? "") === (h.matcher ?? ""));
-      if (!group) { group = { ...(h.matcher !== undefined ? { matcher: h.matcher } : {}), hooks: [] }; groups.push(group); }
+      const tools = watched(h.event, h.matcher);
+      let group = groups.find((x) => (x.matcher ?? "") === (tools ?? ""));
+      if (!group) { group = { ...(tools !== undefined ? { matcher: tools } : {}), hooks: [] }; groups.push(group); }
       group.hooks.push({ type: "command", command: guardCommand(file), ...(h.timeout ? { timeout: h.timeout } : {}) });
       changed = true;
       done.push(`guard ${file}`);
     }
   }
+  // (A guard whose path was just put right in a group for Bash alone goes to the wider pattern too.)
+  if (WIRED_IN_SETTINGS && widen(settings)) changed = true;
   // ONE COMMAND A GROUP (2026-12-20): the guards of the floor a group of the settings runs (one
   // moment, one pattern of tools) are gathered on one command of the launcher, which runs them in one
   // process (hook-guard.mjs, "several guards, one process"). Its time limit is the longest of theirs

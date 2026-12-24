@@ -44,21 +44,45 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" state
 
 What was begun and not ended shows there too: `writings.left` with its `ledgers` (a writing opened, and how many of its items still wait), `contacts.monthsLeft` (the months of their mail not read yet), `memory.left` with its `ledgers` (the files of their AI's memory not brought in yet). **Take up what is open before opening anything new.**
 
+## How far back
+
+**Ask it once, before anything is counted**, when at least one of the two blocks it decides can be read (the documents of their watched folders: not `na`; the people of their mail: the mail connector is there). One question, in their words, as a choice of four:
+
+> How far back do you want me to go? One month, three months, one year, or since a date you give me.
+
+Say with it, in two sentences: it is for the documents of their folders (those changed since then) and for the people of their mail; the further back, the more it uses of their Claude plan, and they will see the figures before anything is read. With no strong wish, propose three months.
+
+| Their answer | `--days` (documents) | `--back` (mail, `/brain:contacts`) |
+|---|---|---|
+| one month | 31 | 1 |
+| three months | 92 | 3 |
+| one year | 365 | 12 |
+| since a date | the days from that date to today | the months from that date's month to this one, 12 at most |
+
+What it does not decide, said in one line each when they have it:
+
+- **Their conversations with Claude: thirty days at most**, whatever they answer. Claude Code keeps no older ones on the computer. One month or more: `--days 30` for that block; a shorter span: that span.
+- **The people of their mail: one year at most.** A date further back than that holds for the documents only: say so.
+- **Their writings and what their AI remembers of them** come in whole: they have no period.
+- **Their mail gives a directory of people, not what was decided in it.** The meetings and decisions of past months are not read: from now on, the weekly review reads the week's mail and calendar.
+
+The answer is kept by the count (`session.countedDays` in the state). Coming back to a block kept for later, take it up with the same period, without asking again; if they want another, count again with it.
+
 ## Count first
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" count --days 30
+node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" count --days <N>
 ```
 
-It reads nothing, it counts. **Count every block before any is read**, even the ones they may keep for later: the totals are kept, and from then on `start.mjs state` follows each block element by element (`progress`: `total`, `done`, `left`, `notes`, the notes it added), which the live view's panel shows them. Give the figures of `progress` at each closing check. For each block, `items` and an `estimate` in tokens: the number of items times the size of one item read, about 150,000 tokens (the order measured on a real brain: 100,000 to 200,000 for each conversation or document, nine tenths of them context read again), or the median of this brain's own readings once it has some (`perItem`).
+`<N>`: the days of their answer above (30 when neither block is there to ask about). It reads nothing, it counts. If a figure makes them change their mind about the period, count again with the new one. **Count every block before any is read**, even the ones they may keep for later: the totals are kept, and from then on `start.mjs state` follows each block element by element (`progress`: `total`, `done`, `left`, `notes`, the notes it added), which the live view's panel shows them. Give the figures of `progress` at each closing check. For each block, `items` and an `estimate` in tokens: the number of items times the size of one item read, about 150,000 tokens (the order measured on a real brain: 100,000 to 200,000 for each conversation or document, nine tenths of them context read again), or the median of this brain's own readings once it has some (`perItem`).
 
 - **`writings`**: the sources listed in `SOURCES.md` and not brought in yet. `list` gives each line with the number of files found when the line names a folder of this computer; `uncounted` says how many lines name something that cannot be counted from here (a website, an app): look at those with the person. No writing listed at all: invoke `/brain:_writings` first, which lists them, then count again.
 - **`memory`**: the files Claude keeps of its own accord about them, one folder per working folder (rules it was given, states of projects, lessons). `items` files in `projects` working folders; the estimate is about fifteen thousand tokens a file, the order measured on a real memory. `na` in the state when Claude kept nothing: say nothing of it then.
-- **`conversations`**: their settled conversations with Claude of the last thirty days (Claude Code keeps no more) that were not read yet. `--days N` counts a shorter span.
-- **`documents`**: the documents of their watched folders changed in the span, not read yet. `--days 365` looks a year back.
-- **`contacts`**: the people they exchange with by email. No program can count them: with the mail connector, look at how many messages they sent over the period they want (this month and the three before it, or up to a year), without opening any, and say the order of size. This block has no measured cost: say so plainly. It is read in this conversation, month by month, from the headers of their mail only, never the text.
+- **`conversations`**: their settled conversations with Claude of the last thirty days (Claude Code keeps no more, and a longer `--days` changes nothing here) that were not read yet.
+- **`documents`**: the documents of their watched folders changed in the period they chose, not read yet.
+- **`contacts`**: the people they exchange with by email. No program can count them: with the mail connector, look at how many messages they sent over the period they chose, without opening any, and say the order of size. This block has no measured cost: say so plainly. It is read in this conversation, month by month, from the headers of their mail only, never the text.
 
-**The people of their mail are asked for, never assumed.** Before this block, say what it is and what it keeps: a directory of the people they write to, with names, addresses, dates, numbers of messages and subjects, never the text of a mail; it stays on their computer and in their brain's private copies; nobody becomes a note without their yes. Then their choice, as for the others: now, later, never, and over which period. A person who says never loses nothing else.
+**The people of their mail are asked for, never assumed.** Before this block, say what it is and what it keeps: a directory of the people they write to, with names, addresses, dates, numbers of messages and subjects, never the text of a mail; it stays on their computer and in their brain's private copies; nobody becomes a note without their yes. Then their choice, as for the others: now, later, never. A person who says never loses nothing else.
 
 ## Say the cost, block by block
 
@@ -93,7 +117,7 @@ The order shows a result early: their writings first, so that within the hour th
 
 2. **What their AI remembers of them.** Invoke `/brain:_memory`. It makes a whole backup first, moves the files aside, brings each one in as notes that name it as their source, lot by lot, and asks whether Claude should from now on write what it learns in the brain. Nothing is deleted, and one command puts everything back.
 
-3. **Their conversations with Claude.** They need the live reading of conversations (`na` otherwise: offer `/brain:_live-sources`, or leave the block). A live reading installed by an earlier version of the plugin may lack the proof of reading: before the first of the two background blocks, see that both judges have it (`/brain:_live-sources`, "A judge from before the proof of reading"). On their agreement, with the number of days they chose:
+3. **Their conversations with Claude.** They need the live reading of conversations (`na` otherwise: offer `/brain:_live-sources`, or leave the block). A live reading installed by an earlier version of the plugin may lack the proof of reading: before the first of the two background blocks, see that both judges have it (`/brain:_live-sources`, "A judge from before the proof of reading"). On their agreement (`<N>`: 30 at most, as said above):
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" catch-up conversations --days <N>
@@ -102,13 +126,13 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" catch-up conversations --days
 
    It puts them on the pile of the background Claude and records their agreement with it, so that it does not ask again. The answer says how many are kept (`kept`), the estimate, and `daysAtCap`. If `hub` is false the background program is not on and nothing will be read: `node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" hub on`. If `paused` is true, the reading is paused: `sources.mjs resume conversations` when they want it to start. When it was paused because the background Claude's token was postponed (`token` is `later` in the state), the token comes first: `/brain:_judge-token`, then `resume`.
 
-4. **The documents of their watched folders.** The same, with the live reading of documents:
+4. **The documents of their watched folders.** The same, with the live reading of documents, and the days of the period they chose:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" catch-up documents --days <N> [--latest <n>]
 ```
 
-5. **The people of their mail**, if they said yes. Invoke `/brain:contacts`, and tell it the period they chose. It needs the mail connector in this session. It reads one month after the other, the most recent first, and the block is done when no month is left.
+5. **The people of their mail**, if they said yes. Invoke `/brain:contacts`, and tell it the period they chose, as its `--back`. It needs the mail connector in this session. It reads one month after the other, the most recent first, and the block is done when no month is left.
 
 What to tell them about the two background blocks: the reading happens between 7 am and 11 pm, a few items at a time, and stops each day at its cap. Nothing has to stay open but the computer. Each item is read to its last page or handed over again; one that could not be read after three tries is left aside and named in the report (`unread`), never dropped in silence.
 

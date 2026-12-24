@@ -47,6 +47,8 @@ node scripts/executive.mjs switch harness <plugin@marketplace> on|off   # étein
 
 `place` ne pose que ce que la personne a approuvé sur cet ordinateur, et liste le reste (`pending`). Faire entrer une skill ou un garde-fou depuis l'ordinateur (`adopt-*`) l'approuve sur cet ordinateur ; sur un autre, ou après un changement, c'est `trust`, dans le terminal de la personne (`node scripts/trust.mjs window` ouvre la fenêtre). Une ligne de `guards.json` mal formée (un nom qui n'est pas un nom de fichier, un moment que la plateforme ne connaît pas, un motif d'outils sur plusieurs lignes) n'est jamais écrite dans les réglages.
 
+**Un garde-fou branché sur `Bash` surveille tous les outils qui lancent une commande** (24 décembre 2026) : `Bash`, `PowerShell` sous Windows, `Monitor` et le terminal de l'app. Claude prend l'un ou l'autre, à son choix : un garde-fou branché sur `Bash` seul ne voyait rien passer par les autres, et rien ne le disait. Le branchement est donc élargi (`hook-guards.mjs`, `watched`), dans les réglages de Claude Code comme dans le hook des autres plateformes. La ligne de `guards.json`, que la personne a approuvée, ne change pas : rien n'est à approuver de nouveau. Un garde-fou déjà en place est remis à niveau la première fois que l'étage est regardé (`state`) ; un hook à elle, rangé dans le même groupe, reste sur `Bash`. Un garde-fou qui compare lui-même le nom de l'outil à `Bash` se corrige à la main.
+
 Rien n'est jamais supprimé sans copie : ce qui bouge est d'abord copié dans `~/.hypervibe-brain/backups/executive/<date>/`, réglages compris. Un garde-fou lancé autrement que par `node <fichier>` n'est pas déplacé : ce qui l'entoure se perdrait.
 
 ## Une skill créée dans le dossier de l'IA entre toute seule dans le brain

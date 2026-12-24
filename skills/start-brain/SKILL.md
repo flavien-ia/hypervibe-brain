@@ -138,7 +138,7 @@ What will feed the brain, set up before any knowledge comes in, so that they alw
 
 Their brain is set up and nearly empty. This part fills it with what already exists: their writings, what Claude already remembers of them, their recent conversations with Claude, the documents of their watched folders, the people of their mail.
 
-Invoke `/brain:_catch-up`. **Everything is counted before anything is read**: every element of every block, with an estimate of its cost; the totals are kept, and the view's panel shows them. Then the person chooses, block by block (now, later, never), and the blocks come in one at a time, their writings first, so that their brain holds their own words within the hour.
+Invoke `/brain:_catch-up`. It first asks how far back to go (one month, three months, one year, or since a date), for the documents of their folders and the people of their mail. **Everything is counted before anything is read**: every element of every block, with an estimate of its cost; the totals are kept, and the view's panel shows them. Then the person chooses, block by block (now, later, never), and the blocks come in one at a time, their writings first, so that their brain holds their own words within the hour.
 
 **Exhaustive, and said in figures.** Each block is followed element by element (`progress` in the state: `total`, `done`, `left`, and `notes`, the notes of the brain that name one of its elements as their source). Say where a block stands with these figures ("62 of 80 are in, 18 left, 140 notes added"), never on an impression; where `notes` is null, the count is not measured: say so rather than guess. A program says that a source is in, never you.
 

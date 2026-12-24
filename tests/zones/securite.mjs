@@ -301,7 +301,7 @@ try {
     x = several([guard, `${fwd(BASE)}/elsewhere/not-a-guard.mjs`], bash("ls"));
     check("a path that is not a guard of the floor is refused, as alone", x.decision === "deny" && /is not a guard/.test(x.reason), JSON.stringify(x));
     // `place` gathers the guards of one group of the settings on one command, the longest time limit kept.
-    const bashGroup = () => (settingsOf(HOME).hooks?.PreToolUse ?? []).filter((g) => g.matcher === "Bash").flatMap((g) => g.hooks ?? []);
+    const bashGroup = () => (settingsOf(HOME).hooks?.PreToolUse ?? []).filter((g) => g.matcher === "Bash|PowerShell|Monitor|mcp__terminal__run_in_terminal").flatMap((g) => g.hooks ?? []);
     r = exec(["place"]);
     const gathered = bashGroup().filter((h) => /guard\.mjs"/.test(String(h.command)));
     check("place: the guards of the floor wired for Bash run from one command of the launcher", gathered.length === 1 && ["send-guard.mjs", "second-guard.mjs", "ask-guard.mjs", "throw-guard.mjs", "two-guard.mjs"].every((f) => String(gathered[0].command).includes(`${fwd(GUARDS)}/${f}"`)), JSON.stringify(bashGroup()));
@@ -310,6 +310,19 @@ try {
     const before2 = JSON.stringify(settingsOf(HOME));
     exec(["place"]);
     check("place again: nothing moves (no guard wired a second time)", JSON.stringify(settingsOf(HOME)) === before2);
+    // (2026-12-24) Claude runs a command through Bash, PowerShell, Monitor or its app's terminal: a guard for Bash alone let the others through.
+    check("a guard wired for Bash is wired for every tool that runs a command, its line of guards.json left as the person approved it", !(settingsOf(HOME).hooks?.PreToolUse ?? []).some((g) => g.matcher === "Bash" && JSON.stringify(g.hooks).includes("guard.mjs")) && readJ(manifestFile)?.["send-guard.mjs"]?.hooks?.[0]?.matcher === "Bash" && st2?.guards?.find((g) => g.file === "send-guard.mjs")?.pending === null, JSON.stringify(settingsOf(HOME).hooks?.PreToolUse));
+    const own = { type: "command", command: "node my-own-hook.mjs" };
+    const wide = settingsOf(HOME);
+    writeFileSync(join(HOME, ".claude", "settings.json"), JSON.stringify({ ...wide, hooks: { ...wide.hooks, PreToolUse: [{ matcher: "Bash", hooks: [own, ...gathered] }] } }, null, 2), "utf8");
+    exec(["state"]);
+    const righted = settingsOf(HOME).hooks?.PreToolUse ?? [];
+    check("one wired before is put right when the floor is looked at, and the person's own hook stays for Bash alone", righted.length === 2 && JSON.stringify(righted.find((g) => g.matcher === "Bash")?.hooks) === JSON.stringify([own]) && JSON.stringify(righted.find((g) => g.matcher === "Bash|PowerShell|Monitor|mcp__terminal__run_in_terminal")?.hooks) === JSON.stringify(gathered), JSON.stringify(righted));
+    const settled = JSON.stringify(settingsOf(HOME));
+    exec(["state"]);
+    check("and only once: a second look changes nothing", JSON.stringify(settingsOf(HOME)) === settled);
+    const { watched } = await import(new URL("../../scripts/hook-guards.mjs", import.meta.url).href);
+    check("the tools really watched: every one that runs a command beside Bash, each once, and nothing else is widened", watched("PreToolUse", "Bash|Write") === "Bash|Write|PowerShell|Monitor|mcp__terminal__run_in_terminal" && watched("PreToolUse", "Bash|PowerShell") === "Bash|PowerShell|Monitor|mcp__terminal__run_in_terminal" && ["PowerShell", "Monitor", "mcp__terminal__run_in_terminal"].every((t) => new RegExp(watched("PreToolUse", "Bash.*")).test(t)) && !new RegExp(watched("PreToolUse", "Bash.*")).test("Read") && ["Bash|PowerShell|Monitor|mcp__terminal__run_in_terminal", "Write", "PowerShell", "*", "", undefined, "(Bash"].every((m) => watched("PreToolUse", m) === m) && watched("Stop", "Bash") === "Bash");
     const named = String(gathered[0]?.command ?? "").match(/"[^"]+"/g)?.slice(1).map((s) => s.slice(1, -1)) ?? [];
     x = several(named, bash("please"));
     check("the gathered command answers as its guards would (one of them refused as it stands: everything is refused)", x.decision === "deny" && /pkg-guard\.mjs/.test(x.reason), JSON.stringify(x));

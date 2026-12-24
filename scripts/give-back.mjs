@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { blockNames, importLineOf } from "./claude-md.mjs";
-import { GUARDS, PLATFORM_HOOKS, PLATFORM_SCRIPTS, PLATFORM_SKILLS, SCRIPTS, SETTINGS, SKILLS, WIRED_IN_SETTINGS, backup, guardCommand, launched, link, linkScripts, place, placementOf, readManifest, unlinkAt } from "./executive.mjs";
+import { GUARDS, PLATFORM_HOOKS, PLATFORM_SCRIPTS, PLATFORM_SKILLS, SCRIPTS, SETTINGS, SKILLS, WIRED_IN_SETTINGS, backup, guardCommand, launched, link, linkScripts, place, placementOf, readManifest, unlinkAt, wiredFor } from "./executive.mjs";
 import { packagesOf } from "./hook-guard.mjs";
 import { host, hostPath } from "./hosts.mjs";
 import { brainLang } from "./i18n.mjs";
@@ -246,7 +246,7 @@ const GIVE = {
           const others = run.filter((p) => !mine.includes(p));
           const own = mine.map((p) => {
             const file = basename(fwd(p));
-            const line = (manifest[file]?.hooks ?? []).find((x) => x.event === event && (x.matcher ?? "") === (group.matcher ?? ""));
+            const line = (manifest[file]?.hooks ?? []).find((x) => x.event === event && wiredFor(event, group, x.matcher));
             const { timeout, ...rest } = h;
             const limit = line ? line.timeout : timeout;
             return { ...rest, command: ownCommand(file), ...(limit ? { timeout: limit } : {}) };
