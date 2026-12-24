@@ -496,7 +496,7 @@ export interface InnerTask {
 export interface SettingsResponse {
   sources: SourceSettings[];
   judges: JudgeSettings[];
-  /** The tasks that work on the brain itself, at the foot of the page. */
+  /** The tasks that work on the brain itself, in the menu under the sources. */
   inner: InnerTask[];
   /** The models a judge may use (the plugin's list). */
   models: string[];

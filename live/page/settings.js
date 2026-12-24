@@ -5,8 +5,9 @@
 // (2026-12-24): on the left the sources with their circles, on the right the
 // one that is open, with what can be set for it: the rhythm of what collects
 // it, and the judge that reads what it brings (model, hours, batches, its cap
-// per day, what it never reads). Under them, the tasks that work on the brain
-// itself, and what runs.
+// per day, what it never reads). Under the sources, in the same menu, the
+// tasks that work on the brain itself and what runs, each opened like a
+// source: at the foot of the page, under a long source, nobody found them.
 
 import { attempt, excludePattern, getSettings, saveSettings } from "./api.js";
 import { loadNext } from "./data.js";
@@ -63,16 +64,33 @@ function drawNotices() {
 }
 
 /**
- * The tasks that work on the brain itself, at the foot of the page: what each
- * does, when it last ran, and what stopped it. No circle shows them.
+ * The tasks that work on the brain itself: what each does, when it last ran,
+ * and what stopped it. No circle shows them; the menu has a line for them when
+ * there are some.
  * @param {InnerTask[]} tasks
  */
 function drawInner(tasks) {
-  $("#settings-inner").hidden = !tasks.length;
+  $('[data-own="settings-inner"]').hidden = !tasks.length;
   $("#inner-list").innerHTML = tasks.map((task) => {
     const facts = [task.paused ? t("innerPaused") : task.rhythm, task.lastRun ? t("innerLastRun", shortWhen(task.lastRun)) : t("innerNeverRan")].filter(Boolean).join(" · ");
     return `<div class="inner-task"><b>${escapeHtml(task.name)}</b>${task.description ? `<p>${escapeHtml(task.description)}</p>` : ""}<small>${escapeHtml(facts)}${task.lastError ? ` · <span class="error">${escapeHtml(t("innerFailed", task.lastError))}</span>` : ""}</small></div>`;
   }).join("");
+}
+
+/**
+ * Shows one thing on the right: the source that was chosen, or a card of the
+ * brain itself, and lights its line in the menu.
+ * @param {{ tool?: string, own?: string }} what
+ */
+function showOpen({ tool, own }) {
+  $("#settings-detail").hidden = Boolean(own);
+  for (const button of $all("#settings-menu .source-pick")) {
+    const card = button.dataset.own;
+    const on = card ? card === own : button.dataset.tool === tool;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-current", String(on));
+    if (card) $(`#${card}`).hidden = !on;
+  }
 }
 
 /**
@@ -89,7 +107,8 @@ export async function openSettings() {
   $("#settings-notices").innerHTML = "";
   nothingToSet = false;
   drawInner([]);
-  // What runs, at the foot of the page: read apart, it says itself when it cannot be.
+  showOpen({});
+  // What runs: read apart, it says itself when it cannot be.
   drawRunning();
   const read = await attempt(getSettings());
   if (!read) {
@@ -108,7 +127,8 @@ export async function openSettings() {
   const withSources = state.tools.filter((tool) => !tool.parent && [...(read.sources ?? []), ...(read.judges ?? [])].some((s) => ids(tool).some((id) => s.tools.includes(id))));
   nothingToSet = !withSources.length;
   drawNotices();
-  if (!withSources.length) return;
+  // No source to open: what runs is there whatever the brain has to set.
+  if (!withSources.length) return void showOpen({ own: "settings-running" });
   $("#settings-sources").innerHTML = withSources.map((tool) => `<button type="button" class="source-pick" data-tool="${escapeHtml(tool.id)}">${ringHtml(tool)}<span>${escapeHtml(tool.name)}</span></button>`).join("");
   const open = realId(state.chosenTool);
   const wanted = withSources.find((tool) => tool.id === open || (tool.children ?? []).includes(open ?? "")) ?? withSources[0];
@@ -265,11 +285,7 @@ async function saveCap(select) {
 /** Shows what can be set for one tool: what collects it, and its judges. @param {string} id */
 function chooseSetting(id) {
   if (!settings) return;
-  for (const button of $all(".source-pick")) {
-    const on = button.dataset.tool === id;
-    button.classList.toggle("active", on);
-    button.setAttribute("aria-current", String(on));
-  }
+  showOpen({ tool: id });
   const tool = toolById(id);
   const ids = [id, ...(tool?.children ?? [])];
   const own = (settings.sources ?? []).filter((s) => ids.some((i) => s.tools.includes(i)));
@@ -357,12 +373,13 @@ export function setUpSettings() {
   onSetupDrawn(drawNotices);
   $("#settings-close").addEventListener("click", closeSettings);
 
-  $("#settings-sources").addEventListener("click", (ev) => {
+  $("#settings-menu").addEventListener("click", (ev) => {
     const button = closest(ev, ".source-pick");
     if (!button) return;
-    chooseSetting(button.dataset.tool ?? "");
-    // The list stays in sight while a long source is read: another one opens at its beginning.
-    if ($("#settings-detail").getBoundingClientRect().top < 0) $("#settings-browse").scrollIntoView({ block: "start" });
+    if (button.dataset.own) showOpen({ own: button.dataset.own });
+    else chooseSetting(button.dataset.tool ?? "");
+    // The menu stays in sight while a long source is read: what is chosen next opens at its beginning.
+    if ($("#settings-open").getBoundingClientRect().top < 0) $("#settings-browse").scrollIntoView({ block: "start" });
   });
   $("#settings-detail").addEventListener("click", (ev) => {
     const pause = closest(ev, ".pause-button");

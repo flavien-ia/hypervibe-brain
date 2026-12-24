@@ -2,7 +2,7 @@
 //
 // WHAT RUNS (2026-12-11). Two programs keep a brain alive on a computer: this
 // view, and the hub that runs the sources. The Settings show both in a card
-// at their foot (the view's version and when it started, the hub's last beat),
+// of their own (the view's version and when it started, the hub's last beat),
 // with one button that starts both again. The same button stands beside the
 // notice of a hub that stopped, and the installed app offers it in the menu of
 // its icon (a shortcut of the manifest, which opens the page at `?do=restart`).

@@ -249,8 +249,14 @@ body.dimmed #background { opacity: 0.1; }
 #settings .meta { max-width: 700px; }
 /* The sources on the left, the one that is open on the right (2026-12-24). The list stays in sight while a long source is read, and scrolls by itself when it is longer than the window. */
 #settings-browse { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; gap: 24px; margin: 18px 0 32px; scroll-margin-top: 20px; }
-#settings-sources { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-#settings-detail > :first-child { margin-top: 0; }
+#settings-menu { position: sticky; top: 0; display: flex; flex-direction: column; max-height: calc(100vh - 200px); }
+#settings-sources { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+/* The brain itself, under the sources: always in sight, however long their list is. */
+#settings-own { display: flex; flex: none; flex-direction: column; gap: 2px; }
+#settings-sources:not(:empty) + #settings-own { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+#settings-own .source-pick { min-height: 34px; }
+#settings-own .source-pick[hidden] { display: none; }
+#settings-open > .setting-card, #settings-detail > :first-child { margin-top: 0; }
 .source-pick { display: flex; flex: none; align-items: center; gap: 12px; width: 100%; padding: 4px 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .source-pick .ring { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c, #9aa0b8); background: #15162a; overflow: hidden; }
 .source-pick .ring svg { width: 16px; height: 16px; }
@@ -260,7 +266,7 @@ body.dimmed #background { opacity: 0.1; }
 .source-pick:hover { color: var(--text); }
 .source-pick.active { color: #ffe500; }
 /* On a narrow window, the list stands above the source that is open. */
-@media (max-width: 760px) { #settings-browse { grid-template-columns: minmax(0, 1fr); gap: 16px; } #settings-sources { position: static; max-height: 38vh; } }
+@media (max-width: 760px) { #settings-browse { grid-template-columns: minmax(0, 1fr); gap: 16px; } #settings-menu { position: static; max-height: none; } #settings-sources { max-height: 38vh; } }
 .setting-card { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
 .setting-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 15px; }
 .help-mark { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid var(--border); border-radius: 50%; color: var(--muted); font-size: 11px; font-weight: 600; cursor: help; }
@@ -469,7 +475,7 @@ body.dimmed #background { opacity: 0.1; }
 .notice.warn { border-color: rgba(250, 178, 25, 0.55); background: rgba(250, 178, 25, 0.07); }
 .notice p { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; }
 .notice .say { margin-top: 4px; color: var(--muted); }
-/* The button that starts the brain again (running.js): at the foot of the Settings, and under the notice of a hub that stopped. */
+/* The button that starts the brain again (running.js): in the Settings, under "What runs", and under the notice of a hub that stopped. */
 .restart-button { padding: 5px 13px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
 .restart-button:hover { border-color: #9aa0d0; }
 .restart-button:disabled { opacity: 0.5; cursor: default; }

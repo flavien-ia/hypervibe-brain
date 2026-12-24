@@ -41,23 +41,31 @@
       </div>
       <!-- What the brain lacks to have anything to set: no source, the hub off (setup.js). -->
       <div id="settings-notices"></div>
-      <!-- The sources on the left, the one that is open on the right (settings.js, 2026-12-24). -->
+      <!-- The menu on the left, what is open on the right (settings.js, 2026-12-24): the sources, then the brain itself. -->
       <div id="settings-browse">
-        <nav id="settings-sources" data-i18n-label="settingsSources" aria-label="Sources"></nav>
-        <div id="settings-detail"></div>
-      </div>
-      <!-- What works on the brain itself (settings.js, 2026-12-24): it reads no tool, so no circle shows it. Hidden when there is none. -->
-      <div class="setting-card" id="settings-inner" hidden>
-        <h3><span data-i18n="innerTitle">Inner tasks</span> <span class="help-mark" tabindex="0" data-i18n-tip="innerTip">?</span></h3>
-        <div id="inner-list"></div>
-      </div>
-      <!-- What runs (running.js, 2026-12-11): this view and the hub, and the button that starts both again. Written
-           here, not by settings.js: it is there whatever the brain has to set. -->
-      <div class="setting-card" id="settings-running">
-        <h3><span data-i18n="runningTitle">What runs</span> <span class="help-mark" tabindex="0" data-i18n-tip="runningTip">?</span></h3>
-        <div class="row"><span data-i18n="runningViewLabel">The view</span><span id="running-view"></span></div>
-        <div class="row"><span data-i18n="runningHubLabel">The program of the sources</span><span id="running-hub"></span></div>
-        <div class="row"><button type="button" class="restart-button" data-restart data-i18n="restartButton" data-i18n-tip="restartTip">Restart the brain</button></div>
+        <div id="settings-menu">
+          <nav id="settings-sources" data-i18n-label="settingsSources" aria-label="Sources"></nav>
+          <nav id="settings-own" data-i18n-label="settings" aria-label="Settings">
+            <button type="button" class="source-pick" data-own="settings-inner" hidden><span data-i18n="innerTitle">Inner tasks</span></button>
+            <button type="button" class="source-pick" data-own="settings-running"><span data-i18n="runningTitle">What runs</span></button>
+          </nav>
+        </div>
+        <div id="settings-open">
+          <div id="settings-detail"></div>
+          <!-- What works on the brain itself (settings.js, 2026-12-24): it reads no tool, so no circle shows it. No line in the menu when there is none. -->
+          <div class="setting-card" id="settings-inner" hidden>
+            <h3><span data-i18n="innerTitle">Inner tasks</span> <span class="help-mark" tabindex="0" data-i18n-tip="innerTip">?</span></h3>
+            <div id="inner-list"></div>
+          </div>
+          <!-- What runs (running.js, 2026-12-11): this view and the hub, and the button that starts both again. Written
+               here, not by settings.js: it is there whatever the brain has to set. -->
+          <div class="setting-card" id="settings-running" hidden>
+            <h3><span data-i18n="runningTitle">What runs</span> <span class="help-mark" tabindex="0" data-i18n-tip="runningTip">?</span></h3>
+            <div class="row"><span data-i18n="runningViewLabel">The view</span><span id="running-view"></span></div>
+            <div class="row"><span data-i18n="runningHubLabel">The program of the sources</span><span id="running-hub"></span></div>
+            <div class="row"><button type="button" class="restart-button" data-restart data-i18n="restartButton" data-i18n-tip="restartTip">Restart the brain</button></div>
+          </div>
+        </div>
       </div>
     </section>
     <section id="legend" hidden>

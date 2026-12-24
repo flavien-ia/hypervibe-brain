@@ -11,7 +11,7 @@
 - **Codex, OpenCode and Antigravity have their logo on the map**, in place of their initials.
 - **The map shows only what feeds your brain.** The "Inner workings" circle is gone: the tasks it held work on the brain itself and read no tool. They still run: the settings show them under "Inner tasks", with their last run and what stopped them.
 - **Each tool sits where it belongs on the map.** One whose content is only listed, never turned into notes, is now among the data your brain can look up, and no longer among its sources too. The folders your brain follows are among the sources alone.
-- **The settings open on your sources.** The list is on the left, the source you open is on the right. It stays in sight while you read a long one.
+- **The settings open on your sources.** The list is on the left, the source you open is on the right. It stays in sight while you read a long one. Under it, in the same list, the inner tasks and what runs.
 - **Two settings are gone.** The view has one background, the Hypervibe night. When something waits for your accord and the view is closed, a small window of the brain tells you, always.
 - **A new source gets its logo.** When your AI adds a source that reads a service, it now looks for its logo in two free libraries, then on the service's own site. Only the name of the service is sent. When there is none, the circle keeps its initials.
 - To update: upload the new zip in Claude.
