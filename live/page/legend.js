@@ -7,8 +7,7 @@
 // on 2026-11-21 (a tool in both sectors, the amber key, the seeds and their
 // validation, the card of a note, the notices, the clock at the half hour).
 // The drawings are written in the colours the map paints (theme.js); the disc
-// of a tool is the ground of the page, read where it is drawn (var(--bg)), so
-// a drawing follows the ground the person chose (2026-11-27).
+// of a tool is the ground of the page, read where it is drawn (var(--bg)).
 
 import { $ } from "./dom.js";
 import { escapeHtml } from "./format.js";

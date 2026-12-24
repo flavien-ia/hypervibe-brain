@@ -245,16 +245,22 @@ body.dimmed #background { opacity: 0.1; }
 #settings-head h2, #legend-head h2, #index-head h2, #keys-head h2 { margin: 0; font-size: 20px; }
 #settings-close, #legend-close, #index-close, #keys-close { border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--muted); padding: 5px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
 #settings-close:hover, #legend-close:hover, #index-close:hover, #keys-close:hover { color: var(--text); }
+#settings { padding-inline: max(16px, calc(50vw - 540px)); }
 #settings .meta { max-width: 700px; }
-#settings-sources { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 18px 0 8px; }
-.source-pick { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 74px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; text-align: center; cursor: pointer; }
-.source-pick .ring { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--c, #9aa0b8); background: #15162a; overflow: hidden; }
-.source-pick .ring svg { width: 20px; height: 20px; }
-.source-pick .ring img { width: 22px; height: 22px; object-fit: contain; }
-.source-pick .ring b { color: var(--c, #9aa0b8); font-size: 12px; }
+/* The sources on the left, the one that is open on the right (2026-12-24). The list stays in sight while a long source is read, and scrolls by itself when it is longer than the window. */
+#settings-browse { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; gap: 24px; margin: 18px 0 32px; scroll-margin-top: 20px; }
+#settings-sources { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+#settings-detail > :first-child { margin-top: 0; }
+.source-pick { display: flex; flex: none; align-items: center; gap: 12px; width: 100%; padding: 4px 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.source-pick .ring { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c, #9aa0b8); background: #15162a; overflow: hidden; }
+.source-pick .ring svg { width: 16px; height: 16px; }
+.source-pick .ring img { width: 18px; height: 18px; object-fit: contain; }
+.source-pick .ring b { color: var(--c, #9aa0b8); font-size: 11px; }
+.source-pick > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .source-pick:hover { color: var(--text); }
 .source-pick.active { color: #ffe500; }
-.source-pick.active .ring { box-shadow: 0 0 0 2px #ffe500; }
+/* On a narrow window, the list stands above the source that is open. */
+@media (max-width: 760px) { #settings-browse { grid-template-columns: minmax(0, 1fr); gap: 16px; } #settings-sources { position: static; max-height: 38vh; } }
 .setting-card { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
 .setting-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 15px; }
 .help-mark { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid var(--border); border-radius: 50%; color: var(--muted); font-size: 11px; font-weight: 600; cursor: help; }

@@ -9,12 +9,10 @@
 //   brain-live:build-hidden      the start whose panel the person hid (when it began): a new start shows it again
 //   brain-live:layers            what is ticked in the filters box, as JSON:
 //                                { [the control's id, or "nature-<nature>"]: checked or value }
-//   brain-live:ground            the ground of the page: "black", "blue" or "hypervibe", the default
-//                                (theme.js; read before the first paint by theme-early.js)
 
 const PREFIX = "brain-live:";
 
-/** @typedef {"lang" | "filters" | "activity-folded" | "layers" | "floors" | "build-folded" | "build-hidden" | "ground"} StorageKey */
+/** @typedef {"lang" | "filters" | "activity-folded" | "layers" | "floors" | "build-folded" | "build-hidden"} StorageKey */
 
 /**
  * What the page remembered under a key, or null.
@@ -40,17 +38,6 @@ export function remember(key, value) {
   } catch {
     // no local storage: nothing is kept
   }
-}
-
-/**
- * Tells when another window of the view keeps a new value under a key (the
- * browser's storage event, which the window that wrote never receives).
- * @param {StorageKey} key
- * @param {(value: string | null) => void} fn
- */
-export function onRememberedElsewhere(key, fn) {
-  if (typeof addEventListener !== "function") return;
-  addEventListener("storage", (ev) => { if (ev.key === PREFIX + key) fn(ev.newValue); });
 }
 
 // THE FRENCH KEYS OF BEFORE (2026-11-10). Until the English pass the page kept
@@ -81,12 +68,12 @@ const FORMER_KEYS = [
 
 /**
  * Takes over the preferences kept under the French keys of before; a key already rewritten is left alone.
- * And forgets the design the page once let choose ("brain-live:theme", 2026-11-23 to 2026-11-27): there is one
- * design now, and nothing reads that key any more.
+ * And forgets what the page once let choose: its design ("brain-live:theme", 2026-11-23 to 2026-11-27) and its
+ * ground ("brain-live:ground", 2026-11-27 to 2026-12-24). There is one of each now, and nothing reads those keys.
  */
 export function takeOverFormerKeys() {
   try {
-    localStorage.removeItem(`${PREFIX}theme`);
+    for (const key of ["theme", "ground"]) localStorage.removeItem(`${PREFIX}${key}`);
   } catch {
     // no local storage: nothing was kept
   }

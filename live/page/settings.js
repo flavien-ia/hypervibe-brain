@@ -1,10 +1,12 @@
 // settings.js: the settings page.
 //
 // THE SETTINGS PAGE (2026-11-09): opened by the round button at the bottom
-// left, closed by "Back to the brain" or Esc. At the top, the sources with
-// their circles; a click shows what can be set for that one: the rhythm of
-// what collects it, and the judge that reads what it brings (model, hours,
-// batches, its cap per day, what it never reads).
+// left, closed by "Back to the brain" or Esc. First, in two columns
+// (2026-12-24): on the left the sources with their circles, on the right the
+// one that is open, with what can be set for it: the rhythm of what collects
+// it, and the judge that reads what it brings (model, hours, batches, its cap
+// per day, what it never reads). Under them, the tasks that work on the brain
+// itself, and what runs.
 
 import { attempt, excludePattern, getSettings, saveSettings } from "./api.js";
 import { loadNext } from "./data.js";
@@ -81,6 +83,8 @@ function drawInner(tasks) {
 export async function openSettings() {
   document.body.classList.add("page-open");
   $("#settings").hidden = false;
+  $("#settings").scrollTop = 0;
+  $("#settings-sources").innerHTML = "";
   $("#settings-detail").innerHTML = "";
   $("#settings-notices").innerHTML = "";
   nothingToSet = false;
@@ -89,7 +93,7 @@ export async function openSettings() {
   drawRunning();
   const read = await attempt(getSettings());
   if (!read) {
-    $("#settings-sources").innerHTML = `<p class="meta">${t("settingsUnreadable")}</p>`;
+    $("#settings-detail").innerHTML = `<p class="meta">${t("settingsUnreadable")}</p>`;
     return;
   }
   settings = read;
@@ -104,14 +108,13 @@ export async function openSettings() {
   const withSources = state.tools.filter((tool) => !tool.parent && [...(read.sources ?? []), ...(read.judges ?? [])].some((s) => ids(tool).some((id) => s.tools.includes(id))));
   nothingToSet = !withSources.length;
   drawNotices();
-  if (!withSources.length) {
-    $("#settings-sources").innerHTML = "";
-    return;
-  }
-  $("#settings-sources").innerHTML = withSources.map((tool) => `<button class="source-pick" data-tool="${escapeHtml(tool.id)}">${ringHtml(tool)}<span>${escapeHtml(tool.name)}</span></button>`).join("");
+  if (!withSources.length) return;
+  $("#settings-sources").innerHTML = withSources.map((tool) => `<button type="button" class="source-pick" data-tool="${escapeHtml(tool.id)}">${ringHtml(tool)}<span>${escapeHtml(tool.name)}</span></button>`).join("");
   const open = realId(state.chosenTool);
   const wanted = withSources.find((tool) => tool.id === open || (tool.children ?? []).includes(open ?? "")) ?? withSources[0];
   chooseSetting(wanted.id);
+  // A long list scrolls by itself: the source that is open shows in it.
+  $all(".source-pick").find((button) => button.dataset.tool === wanted.id)?.scrollIntoView({ block: "nearest" });
 }
 
 /** Whether the settings page is open. */
@@ -262,7 +265,11 @@ async function saveCap(select) {
 /** Shows what can be set for one tool: what collects it, and its judges. @param {string} id */
 function chooseSetting(id) {
   if (!settings) return;
-  for (const button of $all(".source-pick")) button.classList.toggle("active", button.dataset.tool === id);
+  for (const button of $all(".source-pick")) {
+    const on = button.dataset.tool === id;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-current", String(on));
+  }
   const tool = toolById(id);
   const ids = [id, ...(tool?.children ?? [])];
   const own = (settings.sources ?? []).filter((s) => ids.some((i) => s.tools.includes(i)));
@@ -352,7 +359,10 @@ export function setUpSettings() {
 
   $("#settings-sources").addEventListener("click", (ev) => {
     const button = closest(ev, ".source-pick");
-    if (button) chooseSetting(button.dataset.tool ?? "");
+    if (!button) return;
+    chooseSetting(button.dataset.tool ?? "");
+    // The list stays in sight while a long source is read: another one opens at its beginning.
+    if ($("#settings-detail").getBoundingClientRect().top < 0) $("#settings-browse").scrollIntoView({ block: "start" });
   });
   $("#settings-detail").addEventListener("click", (ev) => {
     const pause = closest(ev, ".pause-button");

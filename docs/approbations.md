@@ -159,15 +159,15 @@ Une suggestion glissée devant l'IA dit ce qu'est chaque fiche : « validée »,
 - **Un brain déplacé redemande le geste une fois** : la signature porte le dossier du brain.
 - **La vérification du geste n'a été faite que sur un poste** (Chrome, Windows Hello, le 6 décembre 2026). Un poste avec un code seul, un poste sans rien, Mac, Linux, Firefox et Safari restent à vérifier.
 
-### Quand la vue est fermée : la fenêtre du brain, ou la notification
+### Quand la vue est fermée : la fenêtre du brain
 
 Le bandeau ne parle qu'à une vue ouverte. Vue fermée, la personne apprenait que quelque chose attendait son accord quand une commande de son IA était refusée. Le hub, qui bat chaque minute avec ou sans vue, regarde maintenant ce qui attend et le dit (`scripts/accord-notice.mjs`, appelé entre deux battements).
 
-**Comment il le dit est le choix de la personne**, dans les Réglages de la vue (« Quand quelque chose attend ton accord »), gardé dans les réglages du plugin sur l'ordinateur (`accordNotice`) par le plugin lui-même (`accord-notice.mjs set`, `POST /api/notice/set`) :
+Il le dit par **une fenêtre du brain** (`scripts/accord-window.mjs`) : une petite fenêtre dans un coin de l'écran, au-dessus des autres, sans son, qui ne prend pas le clavier. Deux boutons : « Voir et autoriser » ouvre la page d'accord, « Plus tard » la ferme. Elle ne passe pas par les notifications du système, donc elle s'affiche aussi en « Ne pas déranger » (que Windows allume de lui-même pour une application en plein écran) : mesuré le 12 décembre 2026, une notification y part dans le centre de notifications sans un mot. Une seule à la fois ; elle se ferme d'elle-même quand plus rien n'attend. Sous Windows, un formulaire dessiné par PowerShell ; sur Mac, une boîte de dialogue du système (`osascript`) ; sous Linux, `zenity` quand le bureau l'a.
 
-- **Une fenêtre du brain** (par défaut, `scripts/accord-window.mjs`) : une petite fenêtre dans un coin de l'écran, au-dessus des autres, sans son, qui ne prend pas le clavier. Deux boutons : « Voir et autoriser » ouvre la page d'accord, « Plus tard » la ferme. Elle ne passe pas par les notifications du système, donc elle s'affiche aussi en « Ne pas déranger » (que Windows allume de lui-même pour une application en plein écran) : mesuré le 12 décembre 2026, une notification y part dans le centre de notifications sans un mot. Une seule à la fois ; elle se ferme d'elle-même quand plus rien n'attend. Sous Windows, un formulaire dessiné par PowerShell ; sur Mac, une boîte de dialogue du système (`osascript`) ; sous Linux, `zenity` quand le bureau l'a.
-- **Une notification de l'ordinateur** (`scripts/notify.mjs`, que la sauvegarde du soir utilisait déjà) : le système peut la taire. C'est aussi le repli là où la fenêtre ne peut pas s'afficher. Sous Windows, le clic ouvre la page d'accord (un petit fichier `accord-open.vbs` écrit à chaque notification) ; sur Mac et sous Linux une notification n'ouvre rien de nous, son texte dit quoi faire.
-- **Rien** : seul le bandeau de la vue le dit.
+Là où cette fenêtre ne peut pas s'afficher, une notification de l'ordinateur le dit (`scripts/notify.mjs`, que la sauvegarde du soir utilisait déjà). Sous Windows, le clic ouvre la page d'accord (un petit fichier `accord-open.vbs` écrit à chaque notification) ; sur Mac et sous Linux une notification n'ouvre rien de nous, son texte dit quoi faire.
+
+Du 12 au 24 décembre 2026, les Réglages de la vue laissaient choisir la notification, ou rien. Ce réglage n'existe plus, et ce qui avait été choisi (`accordNotice`) n'est plus lu.
 
 Quand il parle, et quand il se tait :
 
@@ -178,7 +178,7 @@ Quand il parle, et quand il se tait :
 
 **Rien ne s'approuve là** : la fenêtre et la notification ouvrent la page d'accord, où reste le geste. Le texte tient en deux ou trois lignes, dans la langue du brain, sans mot technique : ce qui attend, ce que cela empêche en attendant.
 
-**Seulement quand le hub tourne** : la carte des Réglages le dit quand il est arrêté. Non vérifié sur Mac ni sous Linux à ce jour (12 décembre 2026).
+**Seulement quand le hub tourne** : arrêté, il ne dit rien (les Réglages montrent s'il tourne). Non vérifié sur Mac ni sous Linux à ce jour (12 décembre 2026).
 
 ## Fichiers et vérifications
 
@@ -186,7 +186,7 @@ Quand il parle, et quand il se tait :
 - `scripts/hook-guard.mjs` : le lanceur des garde-fous.
 - `scripts/executive.mjs`, `scripts/sources.mjs`, `scripts/judge.mjs`, `scripts/fetch.mjs`, `scripts/health.mjs`, `scripts/watch.mjs` : chacun demande l'approbation de ce qu'il lance.
 - `tests/zones/securite.mjs` : une vérification au moins par point de l'audit.
-- `scripts/accord-notice.mjs` : dire ce qui attend, vue fermée (la règle dans `decide`, les mots, le choix de la personne, le regard du hub) ; `scripts/accord-window.mjs` : la fenêtre du brain ; `scripts/notify.mjs` : la notification du système ; `tests/zones/hub-juges.mjs` les éprouve sans rien afficher (la fenêtre y est dessinée dans une image), `tests/zones/vue.mjs` le réglage.
+- `scripts/accord-notice.mjs` : dire ce qui attend, vue fermée (la règle dans `decide`, les mots, le regard du hub) ; `scripts/accord-window.mjs` : la fenêtre du brain ; `scripts/notify.mjs` : la notification du système ; `tests/zones/hub-juges.mjs` les éprouve sans rien afficher (la fenêtre y est dessinée dans une image).
 - `tests/zones/accords.mjs` : ce qui attend est demandé par cause, dans le terminal et dans la conversation.
 - `scripts/presence.mjs` : la porte du geste (enregistrer une clé, donner un défi, reprendre la réponse, dire si la clé a changé).
 - `scripts/hook-guard.mjs`, « the gesture » : ce qui est signé et la vérification de la signature, sans rien importer du plugin.

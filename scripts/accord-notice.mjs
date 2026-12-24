@@ -20,15 +20,14 @@
 //     themselves need no notice on top.
 //   - A REMINDER A DAY, AT MOST, for what still waits.
 //
-// HOW IT SPEAKS, the person's choice (the Settings of the live view, kept in
-// the plugin's settings on the computer as "accordNotice"):
-//   - "window" (the default): a small window of the brain's own, with two
-//     buttons (accord-window.mjs). It does not go through the system's
-//     notices, so it shows in "do not disturb" too: a person in that mode
-//     otherwise still found out through a refusal.
-//   - "system": a notice of the computer (notify.mjs), which the system may
-//     keep silent. It is also what is used where the window cannot be shown.
-//   - "off" (or false): nothing. The banner of the live view remains.
+// HOW IT SPEAKS: a small window of the brain's own, with two buttons
+// (accord-window.mjs). It does not go through the system's notices, so it
+// shows in "do not disturb" too: a person in that mode otherwise still found
+// out through a refusal. Where the window cannot be shown (a Linux desktop
+// without zenity), a notice of the computer says it (notify.mjs). From
+// 2026-12-12 to 2026-12-24 the settings of the live view let choose the
+// system's notice, or nothing: one way is left, and what was chosen then
+// ("accordNotice" in the plugin's settings) is no longer read.
 //
 // A CLICK NEVER APPROVES ANYTHING. The window's first button, and on Windows a
 // click on the notice, open the accord page by the plugin's own command
@@ -38,15 +37,11 @@
 // The text is short (a notice shows two or three lines), in the brain's
 // language, for someone who does not read code. `HVBRAIN_NO_WINDOW` shows
 // nothing (the benches).
-//
-//   node scripts/accord-notice.mjs state              how this computer is told, as one JSON line
-//   node scripts/accord-notice.mjs set window|system|off
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { closeWindow, openWindow } from "./accord-window.mjs";
-import { HOME, PLUGIN_ROOT, config, hasBrain, isFrench, setUserConfig, userConfig, writeHiddenStarter } from "./lib.mjs";
+import { HOME, PLUGIN_ROOT, config, hasBrain, isFrench, writeHiddenStarter } from "./lib.mjs";
 import { notify } from "./notify.mjs";
 
 const DIR = join(HOME, ".hypervibe-brain");
@@ -159,9 +154,6 @@ export function words(lang, things, { reminder = false, click = false, buttons =
   return { title: w.title, text: `${reminder ? w.reminder : ""}${what}${buttons ? "" : ` ${click ? w.click : w.open}`}`, yes: w.yes, later: w.later };
 }
 
-/** How this computer is told that something waits: the person's choice, the brain's own window when they made none. @param {any} [cfg] the plugin's settings @returns {"window" | "system" | "off"} */
-export const channelOf = (cfg = userConfig()) => (cfg?.accordNotice === false || cfg?.accordNotice === "off" ? "off" : cfg?.accordNotice === "system" ? "system" : "window");
-
 /**
  * What waits for the person's accord on this computer, as the plugin itself
  * reads it (trust.mjs), each thing with a name a notice can show.
@@ -222,12 +214,11 @@ function opener() {
 /**
  * ONE LOOK: reads what waits, decides, and asks the system for a notice when
  * there is something to say. Called by the hub between two beats.
- * @param {{ now?: number, read?: () => Promise<Thing[]>, say?: typeof notify, window?: typeof openWindow, close?: typeof closeWindow, channel?: "window" | "system" | "off", lang?: "fr" | "en", kept?: string, page?: string, open?: () => string | undefined }} [o] everything it reads and does can be replaced (the tests show nothing)
+ * @param {{ now?: number, read?: () => Promise<Thing[]>, say?: typeof notify, window?: typeof openWindow, close?: typeof closeWindow, lang?: "fr" | "en", kept?: string, page?: string, open?: () => string | undefined }} [o] everything it reads and does can be replaced (the tests show nothing)
  * @returns {Promise<{ said: boolean, waiting: number, why?: string, by?: "window" | "system", things?: string[], reminder?: boolean, title?: string, text?: string }>}
  */
-export async function watchAccord({ now = Date.now(), read = waitingNow, say = notify, window = openWindow, close = closeWindow, channel = channelOf(), lang, kept = KEPT, page = PAGE, open = opener } = {}) {
+export async function watchAccord({ now = Date.now(), read = waitingNow, say = notify, window = openWindow, close = closeWindow, lang, kept = KEPT, page = PAGE, open = opener } = {}) {
   if (!hasBrain()) return { said: false, waiting: 0, why: "no brain" };
-  if (channel === "off") return { said: false, waiting: 0, why: "turned off" };
   const things = await read();
   // Nothing waits any more (the person gave their accord): a window still open has nothing left to say.
   if (!things.length) close();
@@ -244,28 +235,11 @@ export async function watchAccord({ now = Date.now(), read = waitingNow, say = n
   const about = d.say.reminder ? things : things.filter((t) => d.say.things.includes(t.id));
   const speaks = lang ?? (isFrench(config()) ? "fr" : "en");
   const told = { said: true, waiting: things.length, things: d.say.things, reminder: d.say.reminder };
-  if (channel === "window") {
-    const w = words(speaks, about, { reminder: d.say.reminder, buttons: true });
-    if (window(w)) return { ...told, by: "window", title: w.title, text: w.text };
-    // (This computer cannot show the window: the system's notice says it.)
-  }
+  const inWindow = words(speaks, about, { reminder: d.say.reminder, buttons: true });
+  if (window(inWindow)) return { ...told, by: "window", title: inWindow.title, text: inWindow.text };
+  // This computer cannot show the window: the system's notice says it.
   const file = open();
   const w = words(speaks, about, { reminder: d.say.reminder, click: Boolean(file) });
   say(w.title, w.text, file ? { open: file } : {});
   return { ...told, by: "system", title: w.title, text: w.text };
-}
-
-const isMain = process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === String(process.argv[1]).toLowerCase();
-if (isMain) {
-  const [command, to] = process.argv.slice(2);
-  if (command === "state") console.log(JSON.stringify({ ok: true, channel: channelOf() }));
-  else if (command === "set" && ["window", "system", "off"].includes(to)) {
-    setUserConfig({ accordNotice: to });
-    // Turned off, or handed to the system: a window still open is closed.
-    if (to !== "window") closeWindow();
-    console.log(JSON.stringify({ ok: true, channel: channelOf() }));
-  } else {
-    console.log(JSON.stringify({ ok: false, error: "usage: accord-notice.mjs state | set window|system|off" }));
-    process.exitCode = 1;
-  }
 }

@@ -1,49 +1,25 @@
-// theme.js: every colour the canvases paint, and the ground the page stands on.
+// theme.js: every colour the canvases paint.
 //
-// ONE DESIGN, THREE GROUNDS (2026-11-27). The page was first drawn in a night
-// blue of its own; on 2026-11-23 it was given a second design, chosen by a
-// switch, that followed the design system of Hypervibe. That design is now the
-// only one: cream text, the six colours of its rainbow, its own fonts (Archivo
-// and Geist, served from page/fonts/), its icons (icones-hypervibe.js). What
-// is left to choose, in the settings, is THE GROUND it stands on: a pure
-// black, the night blue the view was born in, or the night of the design
-// system, a warm black, which is the default.
+// ONE DESIGN, ONE GROUND. The page was first drawn in a night blue of its
+// own, then given the design system of Hypervibe (2026-11-23), its only
+// design since 2026-11-27: cream text, the six colours of its rainbow, its
+// own fonts (Archivo and Geist, served from page/fonts/), its icons
+// (icones-hypervibe.js). It stands on the night of that design system, a warm
+// black. The ground was a choice of the settings, among three, until
+// 2026-12-24.
 //
-// The panels read the ground in the stylesheet (theme-hypervibe.css: `--bg`,
-// set by the root's `data-ground`, itself set before the first paint by
-// theme-early.js). The canvases read it here, in `colors`: a live binding that
-// `setGround` replaces, so a module that imported it reads the new value at
-// its next paint. A SURFACE IS NEVER A COLOUR OF ITS OWN: it is the chosen
-// ground under the design system's veil of cream, mixed by the browser
+// The panels read the ground in the stylesheet (theme-hypervibe.css: `--bg`),
+// the canvases here, in `colors`. A SURFACE IS NEVER A COLOUR OF ITS OWN: it
+// is the ground under the design system's veil of cream, mixed by the browser
 // (`color-mix` on `--bg`) and worked out here by the same sum (`veiled`).
 //
 // This module touches the document only inside its functions: the bench
 // loads the page's modules in Node (tests/zones/vue.mjs).
 
-import { onRememberedElsewhere, recall, remember } from "./storage.js";
+// ------------------------------------------------------------ the ground
 
-// ------------------------------------------------------------ the grounds
-
-/** @typedef {"black" | "blue" | "hypervibe"} Ground */
-
-/**
- * The grounds, in the order of the choice. `heart` is the lighter colour at
- * the heart of the map, for a ground that has one of its own (the night blue
- * always had); without it, the heart is the ground under the veil of cream,
- * as any surface. The stylesheet names the same colours (`--ground-...` in
- * theme-hypervibe.css): the bench checks that the two agree.
- * @type {Record<Ground, { color: string, heart: string | null }>}
- */
-export const GROUNDS = {
-  black: { color: "#000000", heart: null },
-  blue: { color: "#0b0c18", heart: "#1c1d36" },
-  hypervibe: { color: "#1A1410", heart: null },
-};
-/** The ground of a page that never chose one. @type {Ground} */
-export const DEFAULT_GROUND = "hypervibe";
-
-/** @param {unknown} name @returns {name is Ground} */
-const isGround = (name) => name === "black" || name === "blue" || name === "hypervibe";
+/** The ground of the page and of the map: the night of the design system. The stylesheet names the same (`--bg`): the bench checks that the two agree. */
+export const GROUND = "#1A1410";
 
 // ------------------------------------------------------------ the tokens of Hypervibe
 
@@ -51,12 +27,10 @@ const isGround = (name) => name === "black" || name === "blue" || name === "hype
 // its night (NUIT, the scenes and the layers that float): the cream as text,
 // the grey of the night for what is secondary. A surface laid on the ground
 // is that ground under the design system's veil of cream (NUIT.voile, 6 %),
-// worked out here (`veiled`). The warm black is the lightest of the three
-// grounds, so the one where a text reads least: there the cream stays above
-// 14.8:1 and the grey above 5.6:1 on the ground and on a surface (16.2:1 and
-// 6.2:1 on the night blue, 18.1:1 and 6.9:1 on the black). The design system
+// worked out here (`veiled`). On the ground and on a surface, the cream stays
+// above 14.8:1 and the grey above 5.6:1. The design system
 // writes a colour in its vivid value (CONTRASTES_NUIT). Two of them stay
-// under 4.5:1 on a surface of the warm black (the blue, the violet): their
+// under 4.5:1 on a surface (the blue, the violet): their
 // text is the vivid colour lightened by a quarter of cream, `light`, which
 // also gives the map more colours than six, all of the same family.
 const HV = {
@@ -67,8 +41,8 @@ const HV = {
   violet: { vivid: "#8B5CF6", light: "#A783F6" },
   rose: { vivid: "#FF4D6D", light: "#FE788F" },
   // What is drawn on a colour (the padlock of a guard, the key on its yellow disc, the name of a floor brought
-  // forward): the night of the design system as an ink, whatever the ground.
-  ink: "#1A1410",
+  // forward): the night of the design system as an ink.
+  ink: GROUND,
   cream: "#FAF8F5",
   greyNight: "#A39A90",
   grey: "#635B53",
@@ -108,7 +82,6 @@ const HUES = [HV.coral, HV.yellow, HV.teal, HV.blue, HV.violet, HV.rose];
 /**
  * What the canvases paint with.
  * @typedef {object} Palette
- * @property {Ground} ground the ground it was worked out for
  * @property {string} font the family of the texts painted on the canvases
  * @property {string} displayFont the family of the names in capitals (domains, sectors, harnesses)
  * @property {string[]} vivid the colours of the conversations (and of the harnesses)
@@ -167,9 +140,8 @@ const HUES = [HV.coral, HV.yellow, HV.teal, HV.blue, HV.violet, HV.rose];
 // capitals and Geist for the rest. Each meaning keeps its hue, so that the
 // legend's words stay true: the memory in pink (rose), the decisions in
 // yellow, the seeds in mint, the sources in teal, the data in violet, the
-// guards in orange (coral), the key in yellow. Nothing here depends on the
-// ground: what does is worked out by `paletteOf` (2026-11-27).
-/** @type {Omit<Palette, "ground" | "textEdge" | "disc" | "veil" | "guardEdge" | "pill" | "plate" | "metaColor">} */
+// guards in orange (coral), the key in yellow. What is the ground itself, and
+// what is a surface on it, comes after (`colors`).
 const SHARED = {
   // The fonts of hypervibe.fr, served by the view itself (theme-hypervibe.css): Geist, Archivo.
   font: `"Geist", "Segoe UI", system-ui, sans-serif`,
@@ -219,41 +191,23 @@ const SHARED = {
 };
 
 /**
- * The palette on a ground: what is the ground itself (the disc of a tool, the
- * edge of a text, the veil over a floor set back, the edge of a guard, the
+ * The palette: with what is the ground itself (the disc of a tool, the edge
+ * of a text, the veil over a floor set back, the edge of a guard, the
  * window's bar), and what is a surface on it (a pill, a plate).
- * @param {Ground} name
- * @returns {Palette}
+ * @type {Palette}
  */
-function paletteOf(name) {
-  const ground = GROUNDS[name].color;
-  return {
-    ...SHARED,
-    ground: name,
-    textEdge: faded(ground, 0.8),
-    disc: ground,
-    veil: faded(ground, 0.9),
-    guardEdge: ground,
-    pill: veiled(ground, HV_VEIL, 0.88),
-    plate: veiled(ground, HV_VEIL, 0.84),
-    metaColor: ground,
-  };
-}
+export const colors = {
+  ...SHARED,
+  textEdge: faded(GROUND, 0.8),
+  disc: GROUND,
+  veil: faded(GROUND, 0.9),
+  guardEdge: GROUND,
+  pill: veiled(GROUND, HV_VEIL, 0.88),
+  plate: veiled(GROUND, HV_VEIL, 0.84),
+  metaColor: GROUND,
+};
 
-// ------------------------------------------------------------ the ground in use
-
-/** The ground of the page at its opening: the attribute theme-early.js set, else what this browser remembers. @returns {Ground} */
-function initialGround() {
-  const set = typeof document === "undefined" ? null : document.documentElement.dataset.ground;
-  if (isGround(set)) return set;
-  const kept = recall("ground");
-  return isGround(kept) ? kept : DEFAULT_GROUND;
-}
-
-/** The palette in use. A live binding: always the one of the current ground. */
-export let colors = paletteOf(initialGround());
-
-// The colours the other modules import by name. No ground changes them.
+// The colours the other modules import by name.
 /** The colours of the conversations. */
 export const VIVID = SHARED.vivid;
 /** The yellow of what is chosen. */
@@ -277,35 +231,6 @@ export const USAGE_YOU = SHARED.usage.you;
 export const USAGE_JUDGE = SHARED.usage.judge;
 export const USAGE_JUDGE_REREAD = SHARED.usage.judgeReread;
 export const USAGE_WARNING = SHARED.usage.warning;
-
-/** The ground in use. @returns {Ground} */
-export const groundName = () => colors.ground;
-
-/** @type {Set<(ground: Ground) => void>} */
-const listeners = new Set();
-/** Called after each change of ground. @param {(ground: Ground) => void} fn */
-export function onGroundChange(fn) { listeners.add(fn); }
-
-/** The root carries the ground (the stylesheet reads it there), and the window's bar its colour. */
-function showOnRoot() {
-  if (typeof document === "undefined") return;
-  document.documentElement.dataset.ground = colors.ground;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colors.metaColor);
-}
-
-/**
- * Changes the ground: the palette of the canvases, the root's attribute, what
- * this browser remembers; then each listener redraws what it owns.
- * @param {unknown} name a ground; anything else changes nothing
- * @param {{ keep?: boolean }} [options] keep: false to show it without remembering it
- */
-export function setGround(name, { keep = true } = {}) {
-  if (!isGround(name)) return;
-  colors = paletteOf(name);
-  showOnRoot();
-  if (keep) remember("ground", name);
-  for (const fn of listeners) fn(name);
-}
 
 // ------------------------------------------------------------ the colours of the brain's own data
 
@@ -334,7 +259,7 @@ function hslOf([r, g, b]) {
 }
 
 // The swatches a colour of the brain is brought to (each above 3:1 on the
-// three grounds and on a surface): the six vivid colours first, then their
+// ground and on a surface): the six vivid colours first, then their
 // light values, so that eight domains stay eight colours.
 const SWATCHES = [
   ...HUES.map((t) => ({ color: t.vivid, light: false })),
@@ -386,7 +311,7 @@ export function dataColor(color, kind) {
 /**
  * A colour as a text on the map or on a panel: a colour of the design system
  * is written in its vivid value, except the blue and the violet, written in
- * their light value (above 4.5:1 on the three grounds and on a surface); any
+ * their light value (above 4.5:1 on the ground and on a surface); any
  * other colour is lightened.
  * @param {string} color
  * @returns {string}
@@ -440,34 +365,4 @@ export async function loadFonts() {
   } catch {
     return false;
   }
-}
-
-// ------------------------------------------------------------ the choice of the ground
-
-/** The buttons of the choice say which ground is in use. */
-function showChoice() {
-  if (typeof document === "undefined") return;
-  for (const b of document.querySelectorAll("[data-ground-choice]")) {
-    const on = b.getAttribute("data-ground-choice") === colors.ground;
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-checked", String(on));
-  }
-}
-
-/**
- * Wires the choice of the ground (in the settings, under Appearance): a click
- * changes it at once, and the page remembers it. A ground chosen in another
- * window of the view is taken here too, without being remembered again.
- */
-export function setUpGroundChoice() {
-  showOnRoot();
-  showChoice();
-  for (const b of document.querySelectorAll("[data-ground-choice]")) {
-    b.addEventListener("click", () => {
-      const name = b.getAttribute("data-ground-choice");
-      if (name !== colors.ground) setGround(name);
-    });
-  }
-  onGroundChange(showChoice);
-  onRememberedElsewhere("ground", (kept) => setGround(isGround(kept) ? kept : DEFAULT_GROUND, { keep: false }));
 }

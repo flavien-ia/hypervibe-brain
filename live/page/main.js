@@ -58,7 +58,7 @@ import { setUpShortcuts } from "./shortcuts.js";
 import { state } from "./state.js";
 import { takeOverFormerKeys } from "./storage.js";
 import { connect } from "./stream.js";
-import { loadFonts, onGroundChange, setUpGroundChoice } from "./theme.js";
+import { loadFonts } from "./theme.js";
 import { refreshToolCard, setUpToolCard } from "./tool-card.js";
 import { setUpUsage } from "./usage.js";
 
@@ -76,14 +76,8 @@ setUpFloors();
 setUpSearch();
 setUpShortcuts();
 setUpFilterBox();
-setUpGroundChoice();
 // The icons of the design system (2026-11-24).
 startIcons();
-// A CHANGE OF GROUND REPAINTS THE MAP AT ONCE (2026-11-27), without reloading:
-// the stylesheet follows the root's attribute by itself, the canvases are
-// painted again with the palette of the new ground (the disc of a tool, the
-// edge of a text).
-onGroundChange(() => { if (state.layout) paint(); });
 // The fonts of the design come a moment after the page (2026-11-24): once
 // they are there, the canvases are painted again in them.
 const paintInFonts = () => loadFonts().then((loaded) => { if (loaded && state.layout) paint(); });

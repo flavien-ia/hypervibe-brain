@@ -10,20 +10,19 @@
    the design system of Hypervibe (src/lib/design/tokens.ts and
    src/app/globals.css of the app), in its night.
 
-   THE GROUND IS CHOSEN (2026-11-27), in the settings, among three: a pure
-   black, the night blue the view was born in, and the night of the design
-   system, its warm black #1A1410 (NUIT.fond, --color-night), the default.
-   The root says which (data-ground, set before the first paint by
-   theme-early.js), and ONE VARIABLE CARRIES IT, --bg: under the page, the
-   map, the full pages, a field and the disc of a tool. A surface laid on it
+   ONE GROUND (2026-12-24): the night of the design system, its warm black
+   #1A1410 (NUIT.fond, --color-night). From 2026-11-27 it was chosen in the
+   settings among three; there is nothing left to choose. ONE VARIABLE
+   CARRIES IT, --bg: under the page, the map, the full pages, a field and the
+   disc of a tool. A surface laid on it
    (a panel, a card, a tooltip, a dialog) is that ground under the design
    system's veil of cream (NUIT.voile, 6 %), mixed by the browser from --bg
-   and the cream: never a colour of its own, whatever the ground. One veil
+   and the cream: never a colour of its own. One veil
    over a surface at most (a control or a pill inside a panel), so that the
    grey of the night stays readable; a field is the ground itself under a
    strong border, as the design system's Champ. Cream text and the grey of
-   the night for what is secondary (on the warm black, the lightest of the
-   three grounds: 5.6:1 at least on a surface, 4.8:1 on a veil over it),
+   the night for what is secondary (5.6:1 at least on a surface, 4.8:1 on a
+   veil over it),
    panels drawn by a border of cream at 20 %, each colour written in its
    vivid value (the blue and the violet a quarter lighter, to stay above
    4.5:1 on a surface), what is chosen in blue with a dark text, the yellow
@@ -80,22 +79,15 @@
 }
 
 :root[data-theme="hypervibe"] {
-  /* The three grounds (2026-11-27), each named once, as theme.js names them for the canvases (the bench checks that
-     the two agree): the black, the night blue and the lighter blue at the heart of its map, the night of the design
-     system. --bg is the one in use: the night of the design system unless the root says another (the two rules
-     after this one). */
-  --ground-black: #000000;
-  --ground-blue: #0b0c18;
-  --ground-blue-heart: #1c1d36;
-  --ground-hypervibe: #1A1410;
-  --bg: var(--ground-hypervibe);
-  /* What is written on the cream or on the yellow: the night of the design system as an ink, whatever the ground. */
-  --hv-ink: var(--ground-hypervibe);
+  /* The ground, the night of the design system: written once here, as theme.js names it for the canvases (the bench
+     checks that the two agree). */
+  --bg: #1A1410;
+  /* What is written on the cream or on the yellow: the same night, as an ink. */
+  --hv-ink: var(--bg);
   /* The ground under its veils of cream. The veil (6 %) makes a surface, the hollow (12 %) what is set back; the
      browser mixes them with the ground where a ground must be opaque (what floats over the map, a shadow that cuts
      a bar in two), so no surface is written here: each follows --bg. The panels of the map let it show through a
-     little, blurred (90 %, 96 % for the card on the right). The heart of the map is a surface too, unless the
-     ground has a heart of its own. */
+     little, blurred (90 %, 96 % for the card on the right). The heart of the map is a surface too. */
   --hv-veil: rgba(250, 248, 245, 0.06);
   --hv-hollow: rgba(250, 248, 245, 0.12);
   --hv-hover: rgba(250, 248, 245, 0.08);
@@ -143,9 +135,6 @@
   --red: var(--hv-coral);
   color-scheme: dark;
 }
-/* The ground the person chose (theme.js, theme-early.js): everything above follows --bg. */
-:root[data-theme="hypervibe"][data-ground="black"] { --bg: var(--ground-black); }
-:root[data-theme="hypervibe"][data-ground="blue"] { --bg: var(--ground-blue); --hv-heart: var(--ground-blue-heart); }
 
 /* ---------------------------------------------------------------- the page, the fonts, the band */
 
@@ -219,9 +208,8 @@
 
 /* ---------------------------------------------------------------- the map */
 
-/* The map (2026-11-27): the chosen ground, a little lighter at its heart (a surface, or the heart the night blue
-   always had), fading into the ground towards the edges. The ring of the skill under the pointer keeps a dark edge,
-   in that ground. */
+/* The map: the ground, a little lighter at its heart (a surface), fading into the ground towards the edges. The ring
+   of the skill under the pointer keeps a dark edge, in that ground. */
 :root[data-theme="hypervibe"] #scene { background: radial-gradient(ellipse at 50% 45%, var(--hv-heart) 0%, var(--bg) 70%); }
 :root[data-theme="hypervibe"] #piece-ring { --ring-edge: color-mix(in srgb, var(--bg) 90%, transparent); }
 
@@ -269,38 +257,22 @@
 /* ---------------------------------------------------------------- the bar at the top, the filters */
 
 :root[data-theme="hypervibe"] #bar { top: 16px; }
-/* One choice among a few (the views, the period, the ground, the model of a judge, the periods of the usage, the
+/* One choice among a few (the views, the period, the model of a judge, the periods of the usage, the
    sources of the history): the design system's SelecteurSegmente on the night (2026-11-24). A pill drawn by the
    night's border on its veil, the options in pills inside it, all in semi-bold so that choosing changes no width;
    the chosen one in cream with a dark text, the others in grey. */
-:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, .ground-choice, #usage-periods, .history-page .sources) { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--hv-border); border-radius: 999px; background: var(--hv-veil); box-shadow: none; }
-:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, .ground-choice, #usage-periods, .history-page .sources) button { min-height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--hv-grey); font-weight: 600; box-shadow: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
-:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, .ground-choice, #usage-periods, .history-page .sources) button:hover { background: var(--hv-hover); color: var(--hv-cream); }
-:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, .ground-choice, #usage-periods, .history-page .sources) button.active,
+:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, #usage-periods, .history-page .sources) { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--hv-border); border-radius: 999px; background: var(--hv-veil); box-shadow: none; }
+:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, #usage-periods, .history-page .sources) button { min-height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--hv-grey); font-weight: 600; box-shadow: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, #usage-periods, .history-page .sources) button:hover { background: var(--hv-hover); color: var(--hv-cream); }
+:root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, #usage-periods, .history-page .sources) button.active,
 :root[data-theme="hypervibe"] .period-choices button[data-v=""].active { background: var(--hv-cream); color: var(--hv-ink); }
 /* In the filters box, the same in its small size: the box is narrow and its lines are short. (#filters, #settings:
    the rule above weighs an id, through #usage-periods.) */
 :root[data-theme="hypervibe"] #filters .period-choices { display: flex; flex-wrap: nowrap; padding: 2px; gap: 2px; }
 :root[data-theme="hypervibe"] #filters .period-choices button { flex: 1 1 auto; min-width: 0; min-height: 22px; padding: 0 3px; }
-:root[data-theme="hypervibe"] #settings :is(.model-choice, .ground-choice) button { min-height: 28px; }
-/* The choice of the ground (theme.js, 2026-11-27), in the settings under Appearance: each option carries a dot of
-   its ground before its name, ringed so that the black one shows on the dark selector. Its card stands a little
-   apart from those of the sources above it. */
-:root[data-theme="hypervibe"] #settings-appearance { margin-top: 32px; }
-:root[data-theme="hypervibe"] #settings .ground-choice button { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; font-size: 12.5px; white-space: nowrap; }
-:root[data-theme="hypervibe"] .ground-dot { flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 1px solid var(--hv-border-strong); border-radius: 50%; }
-:root[data-theme="hypervibe"] [data-ground-choice="black"] .ground-dot { background: var(--ground-black); }
-:root[data-theme="hypervibe"] [data-ground-choice="blue"] .ground-dot { background: var(--ground-blue); }
-:root[data-theme="hypervibe"] [data-ground-choice="hypervibe"] .ground-dot { background: var(--ground-hypervibe); }
-/* On a narrow window the three grounds stand closer, to stay on one line; narrower still they wrap, and the selector
-   is then a rounded box, not a pill whose corners would cut its options. */
-@media (max-width: 480px) {
-  :root[data-theme="hypervibe"] #settings .ground-choice { border-radius: 20px; }
-  :root[data-theme="hypervibe"] #settings .ground-choice button { gap: 6px; padding: 0 8px 0 6px; }
-  :root[data-theme="hypervibe"] #settings .ground-dot { width: 12px; height: 12px; }
-}
+:root[data-theme="hypervibe"] #settings .model-choice button { min-height: 28px; }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, .ground-choice, #usage-periods, .history-page .sources) button { transition: none; }
+  :root[data-theme="hypervibe"] :is(.group, .period-choices, .model-choice, #usage-periods, .history-page .sources) button { transition: none; }
 }
 /* The fields: the design system's Champ in its app density, a strong border, a radius of 8, 40 px high (38 in the bar
    at the top, the height of the views beside it); a search carries its magnifier, a list its arrow, a number no
@@ -633,9 +605,9 @@
 /* The disc of a tool, as on the map: the ground itself (2026-11-27). */
 :root[data-theme="hypervibe"] .source-pick .ring { background: var(--hv-disc); }
 :root[data-theme="hypervibe"] .source-pick:hover { color: var(--hv-cream); }
-/* The tool chosen in the settings: a choice, so in blue (2026-11-24), its ring and its name. */
-:root[data-theme="hypervibe"] .source-pick.active { color: var(--hv-blue-light); }
-:root[data-theme="hypervibe"] .source-pick.active .ring { box-shadow: 0 0 0 2px var(--hv-blue-light); }
+/* The source that is open in the settings: a choice, so in blue (2026-11-24), its line in the blue's tint. */
+:root[data-theme="hypervibe"] .source-pick:hover { background: var(--hv-hover); }
+:root[data-theme="hypervibe"] .source-pick.active { background: rgba(75, 123, 255, 0.14); color: var(--hv-blue-light); font-weight: 600; }
 :root[data-theme="hypervibe"] #legend-body kbd,
 :root[data-theme="hypervibe"] #legend-body .button-like { border-color: var(--hv-border-strong); border-radius: 8px; }
 :root[data-theme="hypervibe"] #index-list li { border-radius: 8px; border-bottom-color: rgba(250, 248, 245, 0.06); }

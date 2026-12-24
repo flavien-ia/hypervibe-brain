@@ -7,9 +7,8 @@
 // an app in full screen), a notice goes to the notification centre without a
 // word, and the person still learned that something waited when a command of
 // their AI was refused. This window does not go through the notices: it shows
-// whatever their setting. It is the default way the brain says that something
-// waits (accord-notice.mjs); the person chooses another, or none, in the
-// Settings of the live view.
+// whatever their setting. It is the way the brain says that something waits
+// (accord-notice.mjs).
 //
 // WHAT IT IS. Small, above the other windows, silent, and it never takes the
 // keyboard from what the person is typing (on Windows it is a window that is

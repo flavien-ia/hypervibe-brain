@@ -15,10 +15,8 @@
     <link rel="stylesheet" href="base.css" />
     <link rel="stylesheet" href="style.css" />
     <!-- The design of the page (theme.js), a layer over the two sheets above: its rules are written under the root's
-         data-theme, which never changes. The ground it stands on is chosen in the settings, and set on the root
-         (data-ground) before the first paint by theme-early.js. -->
+         data-theme, which never changes. -->
     <link rel="stylesheet" href="theme-hypervibe.css" />
-    <script src="theme-early.js"></script>
   </head>
   <body>
     <!-- The veil's text is the only one left empty: it is the first thing seen, and it must never show in the wrong language. -->
@@ -41,23 +39,12 @@
         <button id="settings-close" data-i18n="back" data-i18n-tip="backTip">← Back to the brain</button>
         <h2 data-i18n="settings">Settings</h2>
       </div>
-      <p class="meta" data-i18n="settingsIntro">Choose a source to see and set how it works. A setting is taken at the next run.</p>
       <!-- What the brain lacks to have anything to set: no source, the hub off (setup.js). -->
       <div id="settings-notices"></div>
-      <div id="settings-sources"></div>
-      <div id="settings-detail"></div>
-      <!-- The appearance of the view (theme.js, 2026-11-27): the ground the page and the map stand on. Written here,
-           not by settings.js: it is there whatever the brain has to set. -->
-      <div class="setting-card" id="settings-appearance">
-        <h3 data-i18n="appearance">Appearance</h3>
-        <div class="row">
-          <span><span data-i18n="groundTitle">Background</span> <span class="help-mark" tabindex="0" data-i18n-tip="groundTip">?</span></span>
-          <div class="ground-choice" role="radiogroup" data-i18n-label="groundLabel" aria-label="Background of the page">
-            <button type="button" role="radio" data-ground-choice="black" aria-checked="false" data-i18n-tip="groundBlackTip"><span class="ground-dot" aria-hidden="true"></span><span data-i18n="groundBlack">Black</span></button>
-            <button type="button" role="radio" data-ground-choice="blue" aria-checked="false" data-i18n-tip="groundBlueTip"><span class="ground-dot" aria-hidden="true"></span><span data-i18n="groundBlue">Night blue</span></button>
-            <button type="button" role="radio" data-ground-choice="hypervibe" class="active" aria-checked="true" data-i18n-tip="groundHypervibeTip"><span class="ground-dot" aria-hidden="true"></span><span data-i18n="groundHypervibe">Hypervibe night</span></button>
-          </div>
-        </div>
+      <!-- The sources on the left, the one that is open on the right (settings.js, 2026-12-24). -->
+      <div id="settings-browse">
+        <nav id="settings-sources" data-i18n-label="settingsSources" aria-label="Sources"></nav>
+        <div id="settings-detail"></div>
       </div>
       <!-- What works on the brain itself (settings.js, 2026-12-24): it reads no tool, so no circle shows it. Hidden when there is none. -->
       <div class="setting-card" id="settings-inner" hidden>
@@ -65,23 +52,12 @@
         <div id="inner-list"></div>
       </div>
       <!-- What runs (running.js, 2026-12-11): this view and the hub, and the button that starts both again. Written
-           here like the appearance: it is there whatever the brain has to set. -->
+           here, not by settings.js: it is there whatever the brain has to set. -->
       <div class="setting-card" id="settings-running">
         <h3><span data-i18n="runningTitle">What runs</span> <span class="help-mark" tabindex="0" data-i18n-tip="runningTip">?</span></h3>
         <div class="row"><span data-i18n="runningViewLabel">The view</span><span id="running-view"></span></div>
         <div class="row"><span data-i18n="runningHubLabel">The program of the sources</span><span id="running-hub"></span></div>
         <div class="row"><button type="button" class="restart-button" data-restart data-i18n="restartButton" data-i18n-tip="restartTip">Restart the brain</button></div>
-      </div>
-      <!-- How the person is told that something waits for their accord (running.js, 2026-12-12): the hub does the telling. -->
-      <div class="setting-card" id="settings-notice">
-        <h3><span data-i18n="noticeTitle">When something waits for your accord</span> <span class="help-mark" tabindex="0" data-i18n-tip="noticeTip">?</span></h3>
-        <div class="row">
-          <span data-i18n="noticeLabel">Tell me with</span>
-          <div class="model-choice" id="notice-choice" role="radiogroup" data-i18n-label="noticeTitle" aria-label="When something waits for your accord">
-            <button type="button" role="radio" data-notice="window" aria-checked="false" data-i18n="noticeWindow" data-i18n-tip="noticeWindowTip">A window of the brain</button><button type="button" role="radio" data-notice="system" aria-checked="false" data-i18n="noticeSystem" data-i18n-tip="noticeSystemTip">A notice of the computer</button><button type="button" role="radio" data-notice="off" aria-checked="false" data-i18n="noticeOff" data-i18n-tip="noticeOffTip">Nothing</button>
-          </div>
-        </div>
-        <p class="desc" id="notice-note"></p>
       </div>
     </section>
     <section id="legend" hidden>
