@@ -24,11 +24,17 @@
 // those showed them as sources. They stay in the list of the sources
 // (sources.mjs list) and in the alerts.
 //
+// WHAT IS ONLY FOUND AGAIN IS NOT A SOURCE (2026-12-24). A source that has only
+// ever filled the catalogue (a registry of works, a press review) brings no
+// note: its tool is data the brain can go and look at. When the registry of
+// brain.json also reads that tool on demand, it sits among the data alone, and
+// not in both sectors. It goes back among the sources with its first note.
+//
 // Gives the page's shape ({ families, tools }, contract.d.ts) and, for the
 // server alone, the logos, the tools of each source and where each watched
 // address comes from.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { NAMES, SCHEMES } from "../scripts/readers/names.mjs";
@@ -200,6 +206,23 @@ export function sourcesNotDrawn(brain) {
     const named = Array.isArray(d.tools) && d.tools.length > 0;
     return (named && !own.length) || own.some((id) => !ids.has(id)) || aiReadBy(brain, n).some((s) => !own.includes(s));
   });
+}
+
+/**
+ * Whether a source has only ever filled the catalogue: entries there, no note
+ * in what it wrote (seen.json), no zone it keeps up to date in a note. A judge
+ * and a step are never in that case: what they write is not told there.
+ * @param {string} brain @param {string} n
+ */
+function onlyCatalogue(brain, n) {
+  const d = readJson(join(brain, "sources", n, "source.json"));
+  if (d?.kind !== "script" || (Array.isArray(d.zones) && d.zones.length)) return false;
+  if (Object.keys(readJson(join(brain, "sources", n, "seen.json")) ?? {}).length) return false;
+  try {
+    return statSync(join(brain, "catalogue", `${n}.jsonl`)).size > 0;
+  } catch {
+    return false; // it has not filled anything yet
+  }
 }
 
 /** @param {string} brain @returns {ConnectedTools} */
@@ -437,10 +460,14 @@ function computeTools(brain) {
     const d = entry.appearance;
     // The same service as a tool already there (the registry says so:
     // appearance.id): one more role, not one more circle. Folders of the
-    // computer (the "files" adapter) are those of the Folders circle.
+    // computer (the "files" adapter) are those of the Folders circle, which
+    // stays among the sources alone (2026-12-24): it shows the folders the
+    // brain follows, when a file can be opened on demand anywhere under a root.
     const same = tools.find((o) => o.id === d?.id) ?? (entry.adapter === "files" ? tools.find((o) => o.id === "folders") : undefined);
     if (same) {
-      if (!same.roles.includes("base")) same.roles.push("base");
+      const feeding = [...bySource].filter(([, ids]) => ids.includes(same.id)).map(([n]) => n);
+      if (same.id !== "folders" && !same.roles.includes("base")) same.roles.push("base");
+      if (same.id !== "folders" && feeding.length && feeding.every((n) => onlyCatalogue(brain, n))) same.roles = ["base"];
       (same.prefixes ??= []).push(`${scheme}://`);
       continue;
     }

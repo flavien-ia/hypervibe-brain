@@ -7,6 +7,7 @@
 - **A note removed is always saved as removed.** When it looked much like a note just written, its removal could be left out of every save.
 - **Codex, OpenCode and Antigravity have their logo on the map**, in place of their initials.
 - **The map shows only what feeds your brain.** The "Inner workings" circle is gone: the tasks it held work on the brain itself and read no tool. They still run, and `/brain:sources` still lists them.
+- **Each tool sits where it belongs on the map.** One whose content is only listed, never turned into notes, is now among the data your brain can look up, and no longer among its sources too. The folders your brain follows are among the sources alone.
 - **A new source gets its logo.** When your AI adds a source that reads a service, it now looks for its logo in two free libraries, then on the service's own site. Only the name of the service is sent. When there is none, the circle keeps its initials.
 
 ## 0.27.3 (2026-12-24)

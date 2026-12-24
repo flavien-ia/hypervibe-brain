@@ -801,6 +801,33 @@ try {
     check("a source switched off has none", !x.by.off && !x.tools.some((t) => t.id === "source-off"), JSON.stringify(x.by));
     check("and no enabled source that reads a tool is ever missing, whatever it declares", Array.isArray(x.missing) && x.missing.length === 0 && ["conversations", "odd-tool"].every((n) => x.by[n]?.length), JSON.stringify([x.missing, x.by]));
 
+    // WHERE EACH ONE SITS (2026-12-24): what feeds the brain, what it only finds again, or both.
+    {
+      const cfgFile = join(BRAIN9, "brain.json");
+      const before = readFileSync(cfgFile, "utf8");
+      const cfg9 = JSON.parse(before);
+      cfg9.data = { ...cfg9.data, works: { adapter: "http", appearance: { id: "museum" } }, books: { adapter: "http", appearance: { id: "accounts" } }, press: { adapter: "http", appearance: { id: "press" } }, disk: { adapter: "files" } };
+      writeFileSync(cfgFile, JSON.stringify(cfg9), "utf8");
+      mkdirSync(join(BRAIN9, "catalogue"), { recursive: true });
+      const listed = (n) => writeFileSync(join(BRAIN9, "catalogue", `${n}.jsonl`), '{"address":"works://1","title":"A"}\n', "utf8");
+      source("works", { tools: [{ id: "museum", name: "Museum" }] }, []);
+      listed("works");
+      source("accounts", { tools: [{ id: "accounts", name: "Accounts" }], zones: ["billing"] }, []);
+      listed("accounts");
+      source("press", { tools: [{ id: "press", name: "Press" }] }, []);
+      source("papers", { tools: ["folders"] }, []);
+      const roles = () => json(mod(`import { connectedTools } from ${JSON.stringify(pathToFileURL(join(SCRIPTS, "..", "live", "tools.mjs")).href)}; console.log(JSON.stringify(Object.fromEntries(connectedTools(process.argv[1], { fresh: true }).tools.map((t) => [t.id, t.sector + ":" + t.roles.join("+")]))))`, [BRAIN9]).out);
+      let r9 = roles();
+      check("a tool whose source only fills the catalogue is among the data alone; one that keeps zones, or has brought nothing yet, stays in both", r9.museum === "base:base" && r9.accounts === "source:source+base" && r9.press === "source:source+base", JSON.stringify(r9));
+      check("the folders the brain follows are among the sources alone, even when a file can be opened on demand", r9.folders === "source:source", JSON.stringify(r9));
+      source("works", { tools: [{ id: "museum", name: "Museum" }] }, ["works://1"]);
+      r9 = roles();
+      check("with its first note, it is a source again", r9.museum === "source:source+base", JSON.stringify(r9));
+      for (const n of ["works", "accounts", "press", "papers"]) rmSync(join(BRAIN9, "sources", n), { recursive: true, force: true });
+      rmSync(join(BRAIN9, "catalogue"), { recursive: true, force: true });
+      writeFileSync(cfgFile, before, "utf8");
+    }
+
     // THE LOGO OF WHAT A SOURCE READS (logo.mjs, 2026-12-24). The libraries are a folder here: nothing goes online.
     const LOGOS = join(BASE, "logos");
     for (const [lib, n, svg] of [
