@@ -101,7 +101,12 @@ function plugin(root = ROOT) {
 
 const folder = () => join(HOME, ".hypervibe", "auto-update");
 const stateFile = (id) => join(folder(), `${id}.json`);
-const readState = (id) => readJson(stateFile(id)) ?? {};
+/** The state of a plugin here. Who had turned off the daily look of before (update.mjs, `notices off`) stays without it. */
+function readState(id) {
+  const state = readJson(stateFile(id)) ?? {};
+  if (!state.choice && readJson(join(HOME, ".harness-updates", id, "check.json"))?.notices === "off") state.choice = "silent";
+  return state;
+}
 /** Written aside then renamed: two conversations opened together never leave half a file. */
 function writeState(id, change) {
   const file = stateFile(id);
