@@ -1930,7 +1930,7 @@ async function translateSkill(file, lang) {
  * @returns {{ id: string, re: RegExp }[]}
  */
 function toolWords() {
-  const ASIDE = new Set(["folders", "depots", "claude-code", "codex", "opencode", "antigravity", "inner-workings", "x", "blog", "podcasts"]);
+  const ASIDE = new Set(["folders", "depots", "claude-code", "codex", "opencode", "antigravity", "x", "blog", "podcasts"]);
   // The other names a tool goes by: the agenda's common ones, and those a
   // tool declares itself (`aliases` in its definition). No person's own
   // tools are written here (2026-11-24): this code is published.

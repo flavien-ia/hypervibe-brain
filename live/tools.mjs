@@ -6,18 +6,23 @@
 // families and their colours are the brain's (brain.json, viz.families). What
 // is not connected is not drawn.
 //
-// EVERY SOURCE THE BRAIN READS IS DRAWN (2026-12-23). The ring showed what the
+// EVERYTHING A SOURCE READS IS DRAWN (2026-12-23). The ring showed what the
 // sources declare, and nothing checked that it was all they read: conversations
 // with Codex were read for days without a circle, since their source only
-// declares Claude Code; a source with no tool of its own, or naming one nobody
-// described, was nowhere. The ring now follows what is READ:
+// declares Claude Code; a source naming a tool nobody described was nowhere.
+// The ring now follows what is READ:
 //   - an AI whose conversations a source has read, or is about to (their
 //     addresses, in what it has judged and on its pile), has its circle;
-//   - a tool that is named and never described has one, with its name alone;
-//   - a source with no tool at all is in the "inner workings" circle, which
-//     opens on a click.
-// So a source that is enabled always has a circle (sourcesNotDrawn is the
-// check, and the test bench holds the ring to it), and one that is not has none.
+//   - a tool that is named and never described has one, with its name alone.
+// So a source that is enabled and reads a tool always has a circle
+// (sourcesNotDrawn is the check, and the test bench holds the ring to it), and
+// one that is switched off has none.
+//
+// WHAT READS NO TOOL IS NOT ON THE RING (2026-12-24). A step that works on the
+// brain itself (a check of its links, a copy sent elsewhere) lives in sources/
+// because the hub runs it, but it feeds the brain with nothing: a circle for
+// those showed them as sources. They stay in the list of the sources
+// (sources.mjs list) and in the alerts.
 //
 // Gives the page's shape ({ families, tools }, contract.d.ts) and, for the
 // server alone, the logos, the tools of each source and where each watched
@@ -79,9 +84,6 @@ const defaultFamilies = (say) => ({ code: { name: say.familyCode, color: "#4aa3f
 // THE OTHER AI (readers/names.mjs), each under the name of its scheme.
 /** @param {Dictionary} say @param {string} scheme @returns {Declaration} */
 const aiCircle = (say, scheme) => ({ id: scheme, name: NAMES[scheme] ?? scheme, family: "code", in: true, out: false, logo: AI_LOGOS[scheme], targets: [{ domain: "tech", type: "project" }, { domain: "tech", type: "note" }], role: say.otherAiRole(NAMES[scheme] ?? scheme), access: say.otherAiAccess, prefixes: [`${scheme}://`] });
-/** The circle of the sources that have no tool of their own. */
-const WORKINGS = "inner-workings";
-const WORKINGS_LOGO = { path: "M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z", hex: "9AA0B8" };
 /** A name a person can read, from the id of a tool or the folder of a source. @param {string} id */
 const readable = (id) => { const s = id.replace(/[-_]+/g, " ").trim() || id; return s.charAt(0).toUpperCase() + s.slice(1); };
 // The other AI whose conversations each file names: a list of what was judged
@@ -180,9 +182,10 @@ export function connectedTools(brain, { fresh = false } = {}) {
 }
 
 /**
- * THE CHECK OF THE RING: the enabled sources of the brain that no circle
- * shows. Always empty: the ring is made from what is read. It is what the
- * test bench holds it to, whatever a source declares.
+ * THE CHECK OF THE RING: the enabled sources of the brain that read a tool and
+ * that no circle shows (one that reads none has no circle to have). Always
+ * empty: the ring is made from what is read. It is what the test bench holds it
+ * to, whatever a source declares.
  * @param {string} brain
  * @returns {string[]}
  */
@@ -194,7 +197,8 @@ export function sourcesNotDrawn(brain) {
     const d = readJson(join(brain, "sources", n, "source.json"));
     if (!d || typeof d !== "object" || Array.isArray(d) || d.enabled === false) return false;
     const own = bySource.get(n) ?? [];
-    return !own.length || own.some((id) => !ids.has(id)) || aiReadBy(brain, n).some((s) => !own.includes(s));
+    const named = Array.isArray(d.tools) && d.tools.length > 0;
+    return (named && !own.length) || own.some((id) => !ids.has(id)) || aiReadBy(brain, n).some((s) => !own.includes(s));
   });
 }
 
@@ -465,19 +469,6 @@ function computeTools(brain) {
   const drawn = (id) => tools.some((o) => o.id === id);
   if (!families.other) families.other = { name: say.familyOther, color: "#9aa0b8" };
   for (const ids of bySource.values()) for (const id of ids) if (!drawn(id)) add({ id, name: readable(id), family: "other" }, "live", null);
-  // A source with no tool: one circle for all of them, each inside it.
-  const toolless = [...bySource].filter(([, ids]) => !ids.length).map(([n]) => n).sort();
-  if (toolless.length) {
-    const parent = add({ id: WORKINGS, name: say.workingsName, family: "other", logo: WORKINGS_LOGO, role: say.workingsRole, access: "" }, "live", null);
-    const children = (parent.children = /** @type {string[]} */ ([]));
-    for (const n of toolless) {
-      const d = readJson(join(brain, "sources", n, "source.json")) ?? {};
-      const child = add({ id: `source-${n}`, name: readable(n), family: "other", logo: WORKINGS_LOGO, role: String(d.description ?? ""), access: "" }, "live", null);
-      child.parent = parent.id;
-      children.push(child.id);
-      bySource.set(n, [child.id]);
-    }
-  }
   if (!tools.some((o) => o.family === "other")) delete families.other;
   for (const o of tools) o.sector = ROLE_ORDER.find((r) => o.roles.includes(r)) ?? "source";
   for (const o of tools) {

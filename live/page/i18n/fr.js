@@ -397,7 +397,6 @@ const fr = {
   openInExplorer: "Ouvrir dans l’explorateur",
   itsFolders: "Ses dossiers",
   itsDatabases: "Ses bases",
-  itsSources: "Ses sources",
   couldNotBeRead: (n) => (n > 1 ? `${n} éléments n’ont pas pu être lus, nouvel essai à venir` : "1 élément n’a pas pu être lu, nouvel essai à venir"),
   childDisconnected: "débranchée",
   childToCheck: "à vérifier",

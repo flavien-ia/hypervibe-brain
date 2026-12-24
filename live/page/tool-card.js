@@ -164,7 +164,7 @@ function drawTool(tool, answer) {
   }
   const paths = tool.paths ?? [];
   const children = tool.children ? state.tools.filter((x) => x.parent === tool.id) : [];
-  const childList = children.length ? `<h3>${tool.id === "folders" ? t("itsFolders") : tool.id === "inner-workings" ? t("itsSources") : t("itsDatabases")}</h3><ul class="links">${children.map((x) => `<li><a href="#" class="go-tool" data-tool="${escapeHtml(x.id)}">${escapeHtml(t("shortDatabaseName", x.name))}</a>${x.disconnected ? ` · ${t("childDisconnected")}` : x.problems?.length ? ` · ${t("childToCheck")}` : ""}</li>`).join("")}</ul>` : "";
+  const childList = children.length ? `<h3>${tool.id === "folders" ? t("itsFolders") : t("itsDatabases")}</h3><ul class="links">${children.map((x) => `<li><a href="#" class="go-tool" data-tool="${escapeHtml(x.id)}">${escapeHtml(t("shortDatabaseName", x.name))}</a>${x.disconnected ? ` · ${t("childDisconnected")}` : x.problems?.length ? ` · ${t("childToCheck")}` : ""}</li>`).join("")}</ul>` : "";
   const sources = (detail?.sources ?? []).map(sourceLine).join("");
   const week = detail?.week;
   const kinds = week ? Object.entries(week.byKind).map(([kind, n]) => t("countByKind", kind, n)).join(", ") : "";

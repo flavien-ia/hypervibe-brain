@@ -796,11 +796,10 @@ try {
     source("strange", { tools: "not a list" });
     source("off", { enabled: false });
     x = ring();
-    const inner = x.tools.find((t) => t.id === "inner-workings");
-    check("a source with no tool is inside the circle of the inner workings", ["alone", "empty-tools"].every((n) => inner?.children?.includes(`source-${n}`) && x.by[n]?.join() === `source-${n}`), JSON.stringify(x));
+    check("a source with no tool works on the brain itself: it is not on the ring", ["alone", "empty-tools", "strange"].every((n) => !x.by[n]?.length) && !x.tools.some((t) => /^source-|inner-workings/.test(t.id)), JSON.stringify(x));
     check("a tool that is named and never described has a circle with its name", x.tools.some((t) => t.id === "some-unknown_tool" && t.name === "Some unknown tool"), JSON.stringify(x.tools));
     check("a source switched off has none", !x.by.off && !x.tools.some((t) => t.id === "source-off"), JSON.stringify(x.by));
-    check("and no enabled source is ever missing, whatever it declares", Array.isArray(x.missing) && x.missing.length === 0 && ["conversations", "alone", "odd-tool", "empty-tools", "strange"].every((n) => x.by[n]?.length), JSON.stringify([x.missing, x.by]));
+    check("and no enabled source that reads a tool is ever missing, whatever it declares", Array.isArray(x.missing) && x.missing.length === 0 && ["conversations", "odd-tool"].every((n) => x.by[n]?.length), JSON.stringify([x.missing, x.by]));
 
     // THE LOGO OF WHAT A SOURCE READS (logo.mjs, 2026-12-24). The libraries are a folder here: nothing goes online.
     const LOGOS = join(BASE, "logos");

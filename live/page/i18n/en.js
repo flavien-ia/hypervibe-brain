@@ -398,7 +398,6 @@ const en = {
   openInExplorer: "Open in the file manager",
   itsFolders: "Its folders",
   itsDatabases: "Its databases",
-  itsSources: "Its sources",
   /** @param {number} n */
   couldNotBeRead: (n) => (n > 1 ? `${n} items could not be read, to be tried again` : "1 item could not be read, to be tried again"),
   childDisconnected: "disconnected",

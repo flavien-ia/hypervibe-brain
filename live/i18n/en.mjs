@@ -51,8 +51,6 @@ const en = {
   /** @param {string} name */
   otherAiRole: (name) => `Your conversations with ${name}: the brain takes in what is decided and learnt there.`,
   otherAiAccess: "The conversations this computer keeps, read in place.",
-  workingsName: "Inner workings",
-  workingsRole: "The sources that read no tool: they work on the brain itself.",
   afterSkillOrSource: "after a skill or another source",
   /** One source that reads a tool: its name, when it runs, what it does. */
   reader: (name, when, description) => `${name} (${when}): ${description}`,

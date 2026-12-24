@@ -52,8 +52,6 @@ const fr = {
   claudeCodeToday: "Dans les deux sens : Claude lit le brain par le serveur MCP, et le brain reçoit les titres des sessions, les captures /brain et les faits que la machine ajoute.",
   otherAiRole: (name) => `Vos conversations avec ${name} : le brain y relève ce qui s'y décide et s'y apprend.`,
   otherAiAccess: "Les conversations que cet ordinateur garde, lues sur place.",
-  workingsName: "Rouages du brain",
-  workingsRole: "Les sources qui ne lisent aucun outil : elles travaillent sur le brain lui-même.",
   afterSkillOrSource: "après une skill ou une autre source",
   reader: (name, when, description) => `${name} (${when}) : ${description}`,
   readerSeparator: " ; ",
