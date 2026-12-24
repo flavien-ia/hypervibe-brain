@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The start offers the view its own icon.** The view could already be installed as an app, but nothing told you. Right after it opens, your AI now gives you the two gestures of your computer, for the taskbar or the Dock, with Chrome, Edge or Safari.
+- **On a Mac, the view opens through its own icon.** Once installed as an app, it still opened in a window of the browser when your AI opened it.
+
 ## 0.28.0 (2026-12-24)
 
 - **One refused note no longer holds back the whole save.** A brain may have a check of its own before each commit. When it refused a note, nothing was saved at all, evening after evening. The files it names are now set aside, you are told which and why, and everything else is saved.

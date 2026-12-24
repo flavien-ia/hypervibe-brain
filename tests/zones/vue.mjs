@@ -10,7 +10,7 @@
 //   node tests/zones/vue.mjs [--keep]
 
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -359,6 +359,37 @@ async function main() {
   check("audit 16: a note that cannot be read says so without a path of the machine", typeof unknownNote.body?.error === "string" && !/[A-Z]:\\|\/Users\//.test(unknownNote.body.error), unknownNote.text);
 
   // ---------------------------------------------------------------- the launcher starts the copy that runs (2026-12-10)
+  // The view installed as an app, found again on Windows and on a Mac (scripts/live-app.mjs).
+  {
+    const { installedApp, browserOf } = await import(pathToFileURL(join(PLUGIN, "scripts", "live-app.mjs")).href);
+    const base = mkdtempSync(join(tmpdir(), "hvb-icone-"));
+    const names = ["Second Brain", "Brain live"];
+    const mac = join(base, "mac");
+    const at = (home) => installedApp("mac", { home, names });
+    check("no app installed: none found, a home without an Applications folder included", at(mac) === null && installedApp("windows", { menu: join(base, "none"), names }) === null);
+    mkdirSync(join(mac, "Applications", "Chrome Apps.localized", "Autre.app"), { recursive: true });
+    mkdirSync(join(mac, "Applications", "Autre.app", "Second Brain.app"), { recursive: true });
+    check("another app is not the view's, and an application is never looked into", at(mac) === null);
+    mkdirSync(join(mac, "Applications", "Chrome Apps.localized", "Second Brain.app"));
+    check("on a Mac, the app Chrome or Edge made is found in the browser's folder", at(mac)?.by === "browser" && at(mac).path.endsWith("Second Brain.app") && at(mac).path.includes("Chrome Apps.localized"), JSON.stringify(at(mac)));
+    const safari = join(base, "safari");
+    mkdirSync(join(safari, "Applications", "Second Brain.app"), { recursive: true });
+    check("on a Mac, the app Safari made is found in the Applications folder, and said to be Safari's", at(safari)?.by === "safari", JSON.stringify(at(safari)));
+    const menu = join(base, "menu");
+    mkdirSync(join(menu, "Applications Chrome"), { recursive: true });
+    writeFileSync(join(menu, "Applications Chrome", "Brain live.lnk"), "");
+    const lnk = installedApp("windows", { menu, names });
+    check("on Windows, the shortcut is found whatever the folder's language, under a former name too", lnk?.by === "browser" && lnk.path.endsWith("Brain live.lnk"), JSON.stringify(lnk));
+    check("elsewhere, it is not looked for", installedApp("linux", { menu, home: safari, names }) === null);
+    const win = (exe) => browserOf({ how: "app-window", cmd: exe, args: [] });
+    const onMac = (name) => browserOf({ how: "app-window", cmd: "open", args: ["-na", name, "--args"] });
+    check("the browser of the window is named, for the gestures the skill gives", win("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe") === "chrome" && win("C:\\x\\msedge.exe") === "edge" && win("/usr/bin/chromium-browser") === "chromium" && onMac("Google Chrome") === "chrome" && onMac("Microsoft Edge") === "edge" && browserOf({ how: "browser", cmd: "open", args: ["http://x"] }) === "default");
+    rmSync(base, { recursive: true, force: true });
+    const r = spawnSync(process.execPath, [join(PLUGIN, "scripts", "live.mjs"), "state"], { env: { ...process.env, HVBRAIN_HOME: join(tmpdir(), "hvb-icone-sans-rien"), BRAIN_LIVE_PORT: "1" }, encoding: "utf8", windowsHide: true });
+    const said = (() => { try { return JSON.parse(r.stdout); } catch { return null; } })();
+    check("live.mjs state says whether the view has its icon, and the browser it opens in", said !== null && said.icon?.installed === (process.platform === "linux" ? null : false) && ["chrome", "edge", "chromium", "default"].includes(said.icon.browser), r.stdout + r.stderr);
+  }
+
   // The launcher the session starts looks for the plugin by itself (scripts/live.mjs
   // writes it from a text, taken here as it is). For a plugin of a marketplace added
   // from a folder, Claude Code's registry names a copy in its cache that the platform

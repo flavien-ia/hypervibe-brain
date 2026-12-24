@@ -101,7 +101,11 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/live.mjs" on
 node "${CLAUDE_SKILL_DIR}/../../scripts/live.mjs" open
 ```
 
-Say it in one sentence: "I opened a window where you will see your brain fill up as we go; it will be there each time you open your session, and `/brain:live` turns it off whenever you want." The map is empty for now and says so. If `on` or `open` answers `ok: false`, go on without it and say nothing more: the view is a comfort, never a gate (`/brain:live` will sort it out later).
+Say it in one sentence: "I opened a window where you will see your brain fill up as we go; it will be there each time you open your session, and `/brain:live` turns it off whenever you want." The map is empty for now and says so.
+
+**Then its icon**, in the same message: `open` answers `icon`. Unless it says `installed: true`, read the section "Its own icon" of `${CLAUDE_SKILL_DIR}/../live/SKILL.md` and offer it as it says: the gestures of their computer and of their browser, once. Do not wait for it: go on with the first notes, whether they do it now, later or never.
+
+If `on` or `open` answers `ok: false`, go on without it and say nothing more: the view is a comfort, never a gate (`/brain:live` will sort it out later).
 
 ### The first twenty notes, by talking
 

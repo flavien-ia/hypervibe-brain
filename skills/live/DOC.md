@@ -43,7 +43,7 @@ The view is a page that only this computer can open, and even there it answers o
 {{/callout}}
 
 {{callout:tip|Its own icon}}
-In Chrome or Edge, the page offers to install the view as an app. It then has its own icon, which you can pin to the taskbar or the Dock, and opens like any other program.
+The view can have its own icon and open in one click, like any other program. Claude offers it the first time it opens the view. In Chrome or Edge, click "Install the app", at the top right of the view, then pin the icon: on Windows, right click on it in the taskbar, "Pin to taskbar"; on a Mac, right click on it in the Dock, "Options", "Keep in Dock". In Safari (macOS 14 or later), choose "File", then "Add to Dock".
 {{/callout}}
 
 {{callout:tip|Starting your brain again}}

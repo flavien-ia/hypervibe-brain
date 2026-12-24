@@ -18,7 +18,8 @@
 //   node scripts/live.mjs accord [--dry-run] start it if needed, then open the page where the person gives
 //                                           their accord to what waits (see THE ACCORD PAGE)
 //   node scripts/live.mjs state             one JSON line: installed, running, port, brain, version
-//                                           (turnedOff: the person turned it off, and when)
+//                                           (turnedOff: the person turned it off, and when; icon: whether
+//                                           the view is installed as an app, and the browser it opens in)
 //   node scripts/live.mjs start | stop      the server alone, the session's startup untouched
 //   node scripts/live.mjs restart           the server stopped, then started again from this copy of the plugin
 //                                           (the person does it themselves from the view: its Settings, the menu
@@ -56,12 +57,13 @@
 // person's own start.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, setUserConfig, userConfig, writeHiddenStarter } from "./lib.mjs";
 import { readFolder } from "./plugin-folder.mjs";
 import { notePage } from "./accord-notice.mjs";
+import { browserOf, installedApp } from "./live-app.mjs";
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -437,6 +439,7 @@ async function state() {
     brain: hasBrain() ? BRAIN : null,
     version: VERSION,
     os: OS,
+    icon: await icon(),
     // The person turned it off themselves, and when.
     ...(userConfig().routines?.liveOff && !installed() ? { turnedOff: userConfig().routines.liveOff } : {}),
     // What answers on the port when it is not this copy's view.
@@ -463,29 +466,19 @@ async function appNames() {
   }
 }
 
+/** The view's installed app on this computer, or null (live-app.mjs). It opens the usual address: on another port it is not this view. */
+async function appHere() {
+  if (PORT !== DEFAULT_PORT) return null;
+  return installedApp(OS, { menu: join(process.env.APPDATA ?? "", "Microsoft", "Windows", "Start Menu", "Programs"), home: HOME, names: await appNames() });
+}
+
 /**
- * The shortcut of the installed app in the Start menu, or null. The browser
- * puts it in a folder it names in its own language ("Chrome Apps",
- * "Applications Chrome", "Edge Apps"...): every folder of the menu is looked
- * at, one level deep, rather than a list of names that misses a language.
- * @param {string} menu the Start menu's Programs folder
- * @param {string[]} names
- * @returns {string | null}
+ * The icon of the view, for the skill that offers it: whether the app is
+ * installed (null where it is not looked for), and the browser its window
+ * opens in, which decides how the person installs it.
  */
-function installedShortcut(menu, names) {
-  let folders = [""];
-  try {
-    folders = ["", ...readdirSync(menu, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)];
-  } catch {
-    // no menu to read: nothing is installed as far as we know
-  }
-  for (const name of names) {
-    for (const folder of folders) {
-      const lnk = join(menu, folder, `${name}.lnk`);
-      if (existsSync(lnk)) return lnk;
-    }
-  }
-  return null;
+async function icon() {
+  return { installed: OS === "linux" ? null : Boolean(await appHere()), browser: browserOf(await windowPlan(VIEW_URL, { app: false })) };
 }
 
 /**
@@ -496,21 +489,19 @@ function installedShortcut(menu, names) {
  * its cookie). `app`: false to leave the installed app aside (its shortcut
  * opens the view's plain address: it cannot carry a code).
  * @param {string} [url] @param {{ app?: boolean }} [o]
- * @returns {Promise<{ how: "installed-app" | "app-window" | "browser", cmd: string, args: string[], url: string }>}
+ * @returns {Promise<{ how: "installed-app" | "app-window" | "browser", cmd: string, args: string[], url: string, by?: "browser" | "safari" }>}
  */
 async function windowPlan(url = VIEW_URL, { app = true } = {}) {
   const byDefault = OS === "windows" ? { how: "browser", cmd: "cmd", args: ["/c", "start", "", url], url } : { how: "browser", cmd: OS === "mac" ? "open" : "xdg-open", args: [url], url };
   const options = [`--app=${url}`, "--window-size=1400,950"];
+  // The installed application, if it is: the browser then created a real
+  // shortcut (Windows) or a small application (macOS), with the view's own
+  // icon. Starting the view through it keeps this icon in the taskbar or the
+  // Dock. It carries the name the page had when it was installed (either
+  // language), and the usual port.
+  const mine = app ? await appHere() : null;
+  if (mine) return { how: "installed-app", ...(OS === "windows" ? { cmd: "cmd", args: ["/c", "start", "", mine.path] } : { cmd: "open", args: [mine.path] }), url: VIEW_URL, by: mine.by };
   if (OS === "windows") {
-    // The installed application, if it is: Chrome (or Edge) then created a real
-    // shortcut, with the view's own icon. Starting it through that shortcut
-    // keeps this icon in the taskbar. The shortcut carries the name the page
-    // had when it was installed (either language), and the usual port.
-    if (app && PORT === DEFAULT_PORT) {
-      const menu = join(process.env.APPDATA ?? "", "Microsoft", "Windows", "Start Menu", "Programs");
-      const lnk = installedShortcut(menu, await appNames());
-      if (lnk) return { how: "installed-app", cmd: "cmd", args: ["/c", "start", "", lnk], url: VIEW_URL };
-    }
     // The browser that already runs, Chrome first: a window in a browser that
     // already runs only costs its page.
     const local = process.env.LOCALAPPDATA ?? "";
@@ -572,7 +563,7 @@ async function open() {
     const w = await who();
     // A port that serves another brain is never opened in this person's place.
     if (refusal(w)) return { ok: false, error: refusal(w), port: PORT };
-    return { ok: true, dryRun: true, wouldStart: w.kind === "free", wouldOpen: plan.how, with: fwd(plan.cmd), url: VIEW_URL };
+    return { ok: true, dryRun: true, wouldStart: w.kind === "free", wouldOpen: plan.how, with: fwd(plan.cmd), url: VIEW_URL, icon: await icon() };
   }
   const started = await start();
   if (!started.ok) return started;
@@ -580,21 +571,23 @@ async function open() {
   // has. Any other window is opened on the address with a code.
   if (plan.how !== "installed-app") {
     openWindow(await windowPlan(await addressWithCode()));
-    return { ...started, opened: plan.how };
+    return { ...started, opened: plan.how, icon: await icon() };
   }
   const before = Date.now();
   openWindow(plan);
   // AN INSTALLED APP THAT LOST ITS COOKIE (its data was cleared) shows the
   // screen "not connected": the server saw a page asked for without a cookie.
   // A window of the same browser is then opened with a code: the cookie it
-  // gets is the app's too, which connects by itself a few seconds later.
+  // gets is the app's too, which connects by itself a few seconds later. An app
+  // made by Safari keeps its cookies to itself: the window shows the view, and
+  // the app stays as it is until the person makes it again (`appLost`).
   await sleep(2500);
   const now = await who();
   if (now.kind === "plugin" && now.unconnected && Date.parse(now.unconnected) >= before - 500) {
     openWindow(await windowPlan(await addressWithCode(), { app: false }));
-    return { ...started, opened: plan.how, connected: "by a window opened with a code" };
+    return { ...started, opened: plan.how, connected: "by a window opened with a code", ...(plan.by === "safari" ? { appLost: true } : {}), icon: await icon() };
   }
-  return { ...started, opened: plan.how };
+  return { ...started, opened: plan.how, icon: await icon() };
 }
 
 /**

@@ -73,7 +73,22 @@ It starts the view if it is not running, then opens it in a window of its own (C
 
 If the view was never turned on, `open` still works: the view then stops by itself a few minutes after its window is closed. Offer to turn it on so that it is always ready.
 
-In Chrome or Edge the page offers "Install the app": the view then has its own icon, which can be pinned to the taskbar or the Dock. Worth saying once.
+## Its own icon
+
+With its own icon in the taskbar or the Dock, the view opens in one click, like any other program. Two gestures of the person, never yours: the browser asks them to confirm, and no program may pin an icon in their place. `open` and `state` answer `icon`: `installed` (false: not yet; null: not looked for on this system) and `browser`, the one the view opens in.
+
+**`installed: true`**: say nothing of it. **Otherwise, right after the view opened, offer it once**, in one sentence and the two gestures of their computer (`os` in `state`), and nothing more:
+
+- **`browser` is `chrome`, `edge` or `chromium`** (Windows, Mac or Linux):
+  1. in the view's window, at the top right, click "Install the app", then confirm;
+  2. pin the icon that appears: on Windows, right click on it in the taskbar, "Pin to taskbar"; on a Mac, right click on it in the Dock, "Options", "Keep in Dock".
+  The button is not there: the app may be installed already, under the browser's own list of apps. Do not insist.
+- **`browser` is `default` on a Mac**: the view opened in their usual browser. In Safari (macOS 14 or later), with the view in front: the menu "File", "Add to Dock...", keep the name "Second Brain", "Add". The icon is then in the Dock, nothing to pin. In another browser, or on an older Mac, there is no icon to install: say nothing of it.
+- **`browser` is `default` elsewhere**: no icon to install, say nothing of it.
+
+When they say it is done, `state` tells: `installed: true`, and the view opens through its icon from now on. They would rather not: go on, the view works as well without it, and do not offer it again in this conversation.
+
+**`appLost: true`** in the answer of `open`: the app made with Safari has lost its access to the view, and Safari gives it only when the app is made. Tell them to remove the icon (in the Applications folder of their home, "Second Brain", to the bin), then to add it again from the window that has just opened, when that window is Safari's.
 
 ## Validate the seeds from the view
 

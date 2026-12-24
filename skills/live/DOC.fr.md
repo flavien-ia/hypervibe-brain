@@ -43,7 +43,7 @@ La vue est une page que seul cet ordinateur peut ouvrir, et même là elle ne r�
 {{/callout}}
 
 {{callout:tip|Sa propre icône}}
-Dans Chrome ou Edge, la page propose d'installer la vue comme une application. Elle a alors sa propre icône, que vous pouvez épingler à la barre des tâches ou au Dock, et s'ouvre comme n'importe quel programme.
+La vue peut avoir sa propre icône et s'ouvrir en un clic, comme n'importe quel programme. Claude vous le propose la première fois qu'il l'ouvre. Dans Chrome ou Edge, cliquez sur « Installer l'application », en haut à droite de la vue, puis épinglez l'icône : sous Windows, clic droit sur elle dans la barre des tâches, « Épingler à la barre des tâches » ; sur Mac, clic droit sur elle dans le Dock, « Options », « Garder dans le Dock ». Dans Safari (macOS 14 ou plus récent), choisissez « Fichier », puis « Ajouter au Dock ».
 {{/callout}}
 
 {{callout:tip|Relancer votre brain}}
