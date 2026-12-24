@@ -4,8 +4,11 @@
 # recettes of hypervibe-tests (2026-11-29).
 name: banc
 
+# One run per version: the commit is tried when it reaches main, and its tag, pushed
+# once that run is green, does not try the same bytes a second time.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
