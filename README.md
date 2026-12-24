@@ -30,7 +30,7 @@ Requirements: Claude Code (desktop app or CLI). Node 22.16+ and git are checked,
 
 **From a zip, in the Claude app (the simplest)**: take the file `hypervibe-brain-<version>.zip` from [hypervibe.fr/brain](https://hypervibe.fr/brain) (the same file comes with each [release of the repository](https://github.com/flavien-ia/hypervibe-brain/releases/latest)). Without unzipping it, open **Customize > Plugins**, choose **Upload a plugin** and give it the zip file. No command to type.
 
-**To update**, whatever the install: **`/brain:update-brain`**.
+**To update**, whatever the install: **`/brain:update-brain`**. With the zip, new versions can also install themselves, if you say yes when the start asks: only those signed by the author, and you are told each time.
 
 Then, in a new session: **`/brain:start-brain`**. It guides the whole start and resumes where you stopped; the skills below can each be run on their own afterwards.
 

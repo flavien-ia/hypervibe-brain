@@ -1,6 +1,6 @@
 ---
 name: update-brain
-description: Update the Hypervibe Brain plugin to its latest published version, whether it was installed from the public repository or uploaded as a zip, then bring the evening save in step.
+description: Update the Hypervibe Brain plugin to its latest published version, whether it was installed from the public repository or uploaded as a zip, then bring the evening save in step. Also turns the updates that install themselves on or off.
 ---
 
 # /brain:update-brain - Update the plugin
@@ -11,6 +11,21 @@ Brings **this plugin** to the latest version published on its public repository 
 
 ## Communication
 - Reply in the person's language. Plain sentences, no jargon: "I am checking whether a newer version exists", "I am replacing the plugin's files", never "unzip" or "backup directory" without saying what it is.
+
+## Updates that install themselves
+
+An uploaded plugin can keep itself up to date: about once a day, at the start of a conversation, it looks for a newer version, downloads and installs it in the background with the checks of Steps 2 and 3 (nothing without the author's signature), brings the background program, the evening save and the live view in step, and the next conversation says so in one sentence. Without that choice, it only says a version is out.
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/auto-update.mjs" state
+```
+
+- They ask what is set → `choice`: `on` (new versions install themselves), `off` (they are told, nothing is installed), `silent` (no look at all), `null` (never asked: they are told, nothing is installed).
+- They ask to change it → the same program with `set on`, `set off` or `set silent`. Only on their word.
+- After an update they said yes to, with `canInstall: true` and `choice: null` → ask once: "Shall I let the next versions install themselves? I will tell you each time." Then `set on` or `set off`.
+- `canInstall: false` → this copy is not an uploaded one (`place`): it is never replaced by itself, whatever the choice. Never offer it there.
+
+**A conversation that opened on "The plugin updated itself"**, when they want the rest: Step 1 finds the plugin up to date, then do Step 4 from this very version.
 
 ## Step 1 - Check
 

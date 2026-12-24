@@ -20,7 +20,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/uninstall.mjs" state
 
 Say it in two short lists, only what is there:
 
-- **What goes** (`goes`, the entries that are `true`): the evening save, the background program, the live view, the brain's rules in their global CLAUDE.md, the brain's folder among Claude's folders of work, the lock on Claude's own memory (Claude keeps its own notes again, as before), and the access of the background readers kept on this computer.
+- **What goes** (`goes`, the entries that are `true`): the evening save, the background program, the live view, the brain's rules in their global CLAUDE.md, the brain's folder among Claude's folders of work, the lock on Claude's own memory (Claude keeps its own notes again, as before), the look for new versions of the plugin (`updatesLook`), and the access of the background readers kept on this computer.
 - **What stays** (`stays`): the brain's folder, with its address, and its online copy (`onlineCopy`). The key vault stays too: other tools may use it.
 
 If they are leaving because something is wrong, ask what, once: it may be repaired in a minute (`/brain:status`), or only one part may be unwanted (`/brain:add-routines` stops the evening save, `/brain:live` turns the view off).

@@ -173,7 +173,14 @@ The keys (`keys`): to do while the list was never read from the vault, or a key 
 | `alert` | being told the same day when something goes wrong | invoke `/brain:_alert-channel` |
 | `routines` | the evening save, the weekly review (and the background program, when the live reading is on) | invoke `/brain:add-routines` |
 
-Then, when the state's `brain` step says `built: false`, the creation has its last two steps left (Claude reads the brain in every conversation; the modules: an online copy, the search by meaning, a map): invoke `/brain:create`, saying that the start has already settled the sources, the live reading and the routines. Then one sentence on the view: each tool of the ring now shows when it runs next.
+Then, when the state's `brain` step says `built: false`, the creation has its last two steps left (Claude reads the brain in every conversation; the modules: an online copy, the search by meaning, a map): invoke `/brain:create`, saying that the start has already settled the sources, the live reading and the routines.
+
+**The updates of the plugin.** `node "${CLAUDE_SKILL_DIR}/../../scripts/auto-update.mjs" state`: `canInstall: false`, or a `choice` that is not `null`: say nothing. Otherwise ask one question: "Shall new versions of Hypervibe Brain install themselves?"
+
+- **Yes (recommended)**: about once a day, at the start of a conversation, the plugin looks for a new version and installs it in the background, only if its author signed it, and the next conversation says so. Run `node "${CLAUDE_SKILL_DIR}/../../scripts/auto-update.mjs" set on`.
+- **No, just tell me**: one sentence tells them a version is out, and they run `/brain:update-brain` when they like. The same command with `set off`.
+
+They can change it at any time by saying so. Then one sentence on the view: each tool of the ring now shows when it runs next.
 
 ## A step they do not want
 

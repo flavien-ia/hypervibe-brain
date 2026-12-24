@@ -18,6 +18,15 @@ Met le plugin Hypervibe Brain à jour avec la dernière version publiée. Claude
 6. **La vue en direct et la copie en ligne** : si la vue en direct est allumée, elle passe d'elle-même à la nouvelle version et sa fenêtre se recharge ; Claude vérifie que c'est fait. Si votre brain a une copie en ligne (`/brain:add-cloud`), Claude remet son serveur en ligne pour qu'il tourne lui aussi avec la nouvelle version : aucune clé ni aucune donnée ne change.
 7. **La lecture en arrière-plan**, si vous l'avez : une mise à jour ne réécrit jamais ce qui a été installé dans votre brain, alors Claude regarde si ses deux lecteurs ont ce sur quoi la nouvelle version compte (la preuve que chaque élément a été lu jusqu'au bout, la lecture des PDF) et vous propose d'ajouter ce qui manque. Si leur accès à Claude n'est gardé que dans votre coffre Hypervibe, Claude vous propose de le recopier dans un fichier de votre ordinateur, sans jamais l'afficher : un coffre se referme au bout de quelques heures, et la lecture s'arrêterait avec lui.
 
+## Les mises à jour qui s'installent toutes seules
+
+Si vous avez téléversé le zip dans l'app Claude, le plugin peut se tenir à jour lui-même. La question vous est posée une fois, à la fin de `/brain:start-brain`.
+
+- **Oui** : environ une fois par jour, au début d'une conversation, il cherche une nouvelle version et l'installe en arrière-plan, sans vous faire attendre. Elle n'est installée que si l'auteur l'a signée. La conversation suivante vous le dit en une phrase.
+- **Non** : une phrase vous dit qu'une version est sortie, et vous lancez `/brain:update-brain` quand vous voulez.
+
+Pour changer d'avis, dites-le : « installe les mises à jour toutes seules », « préviens-moi seulement », ou « ne cherche plus de mises à jour ». Rien de votre ordinateur ni de votre brain n'est envoyé : le plugin demande seulement quelle est la dernière version.
+
 ## Ce que ça crée pour vous
 
 - Le plugin à jour, avec ses nouvelles skills et ses corrections

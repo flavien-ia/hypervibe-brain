@@ -1,0 +1,7 @@
+{
+  "title": "Hypervibe Brain",
+  "updater": "scripts/update.mjs",
+  "skill": "update-brain",
+  "after": "scripts/after-update.mjs",
+  "homeEnv": "HVBRAIN_HOME"
+}

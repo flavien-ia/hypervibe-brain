@@ -73,6 +73,9 @@ function run(name, args) {
   }
 }
 
+/** What the person chose for the updates (auto-update.mjs): on, off, silent, or ask when they were not asked. */
+const updatesChoice = () => run("auto-update.mjs", ["state"]).choice ?? "ask";
+
 /** What is laid here, what goes and what stays. Reads only. */
 export function facts() {
   const c = userConfig();
@@ -90,6 +93,7 @@ export function facts() {
       rulesInClaudeMd: rulesBlockThere(),
       folderOfWork: access.declared === true,
       memoryLock: c.memory?.lock === true || c.memory?.autoMemoryOwed === true,
+      updatesLook: updatesChoice() !== "silent",
       backgroundReadersAccess: existsSync(join(HOME, ".hypervibe-brain", "judge-token.json")),
     },
     // (What can become the AI's own again: the person chooses, --give.)
@@ -131,7 +135,7 @@ export function takeAway(give = []) {
   };
   const kept = userConfig().left ?? {};
   // The mark first: a conversation that opens meanwhile must not put anything back.
-  setUserConfig({ left: { at: new Date().toISOString(), access: before.goes.folderOfWork || kept.access === true, memoryLock: before.goes.memoryLock || kept.memoryLock === true } });
+  setUserConfig({ left: { at: new Date().toISOString(), access: before.goes.folderOfWork || kept.access === true, memoryLock: before.goes.memoryLock || kept.memoryLock === true, updates: before.goes.updatesLook ? updatesChoice() : kept.updates } });
   // (The scheduler is asked in every case: a task may be there with nothing in the settings.)
   step("backgroundProgram", true, () => run("routines.mjs", ["hub", "off"]));
   step("eveningSave", true, () => run("routines.mjs", ["disarm"]));
@@ -145,6 +149,8 @@ export function takeAway(give = []) {
   step("folderOfWork", before.goes.folderOfWork, () => dropAccess());
   step("backgroundReadersAccess", before.goes.backgroundReadersAccess, () => forgetToken());
   step("rulesInClaudeMd", rulesBlockThere(), () => removeRulesBlock());
+  // (Until the person removes the plugin, no conversation tells them that a version is out.)
+  step("updatesLook", before.goes.updatesLook, () => run("auto-update.mjs", ["set", "silent"]));
   return { ok: problems.length === 0, done, ...(gave ? { givenBack: gave } : {}), ...(problems.length ? { problems } : {}), stays: before.stays, withThePerson: before.withThePerson };
 }
 
@@ -164,6 +170,7 @@ export function comeBack() {
     if (grantAccess().changed) back.push("folderOfWork");
   }
   if (userConfig().brain && writeRulesBlock().changed) back.push("rulesInClaudeMd");
+  if (left.updates && run("auto-update.mjs", ["set", left.updates]).ok) back.push("updatesLook");
   const taken = takeBack();
   return { ok: true, changed: true, back, ...(taken.changed || taken.left ? { takenBack: taken } : {}), ...(left.memoryLock ? { memoryLockWas: true } : {}) };
 }

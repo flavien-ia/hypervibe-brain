@@ -18,6 +18,15 @@ Brings the Hypervibe Brain plugin up to its latest published version. Claude che
 6. **The live view and the cloud copy**: if the live view is on, it moves to the new version by itself and its window reloads; Claude checks that it did. If your brain has a copy online (`/brain:add-cloud`), Claude puts its server online again, so that it runs the new version too: no key and no data change.
 7. **The background reading**, if you have it: an update never rewrites what was installed in your brain, so Claude looks at whether its two readers have what the new version counts on (the proof that each item was read to its end, the reading of PDFs) and offers to add what is missing. If their access to Claude is kept only in your Hypervibe vault, Claude offers to copy it to a file on your computer, without ever showing it: a vault closes itself after a few hours, and the reading would stop with it.
 
+## Updates that install themselves
+
+If you uploaded the zip in the Claude app, the plugin can keep itself up to date. You are asked once, at the end of `/brain:start-brain`.
+
+- **Yes**: about once a day, at the start of a conversation, it looks for a new version and installs it in the background, without making you wait. It is installed only if its author signed it. The next conversation tells you in one sentence.
+- **No**: one sentence tells you a version is out, and you run `/brain:update-brain` when you like.
+
+To change your mind, say so: "install the updates by themselves", "just tell me", or "stop looking for updates". Nothing of your computer or your brain is sent: the plugin only asks which version is the latest.
+
 ## What it creates for you
 
 - The plugin up to date, with its new skills and fixes

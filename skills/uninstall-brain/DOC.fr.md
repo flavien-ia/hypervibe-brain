@@ -14,7 +14,7 @@ Retire proprement le plugin Hypervibe Brain de cet ordinateur. Claude enlève d'
 2. **Ce qui revient à votre IA** : Claude propose de lui rendre sa mémoire (avec ce qu'elle a appris depuis), vos skills, vos scripts, vos consignes et vos garde-fous. Vous choisissez. Tout est copié : votre brain garde tout.
 3. **Une dernière sauvegarde** : votre brain est enregistré une fois de plus, et envoyé vers sa copie en ligne si vous en avez une.
 4. **Ce qui se décide ensemble** : la tâche de la revue de la semaine est supprimée. Si vous aviez ouvert votre brain à des agents en ligne, Claude vous demande s'il faut fermer cette copie.
-5. **La fenêtre** : Claude ouvre une petite fenêtre, où vous tapez le mot qu'elle affiche. Elle arrête la sauvegarde du soir, le programme de fond et la vue en direct, retire les règles du brain des consignes de Claude, rend à Claude sa propre mémoire, et efface l'accès des lecteurs en arrière-plan.
+5. **La fenêtre** : Claude ouvre une petite fenêtre, où vous tapez le mot qu'elle affiche. Elle arrête la sauvegarde du soir, le programme de fond et la vue en direct, retire les règles du brain des consignes de Claude, rend à Claude sa propre mémoire, efface l'accès des lecteurs en arrière-plan, et ne cherche plus de nouvelle version du plugin.
 6. **Le plugin** : vous le retirez vous-même dans l'app Claude (Personnalisation > Plugins), puis vous fermez et rouvrez Claude.
 
 ## Ce que ça crée pour vous

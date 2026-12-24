@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Updates can install themselves.** If you uploaded the zip, the start now asks whether new versions should install themselves. With your yes, the plugin looks about once a day, installs a new version in the background and tells you at the next conversation. A version its author did not sign is never installed. Without your yes, one sentence tells you a version is out. Nothing of your computer or your brain is sent.
 - **The start offers the view its own icon.** The view could already be installed as an app, but nothing told you. Right after it opens, your AI now gives you the two gestures of your computer, for the taskbar or the Dock, with Chrome, Edge or Safari.
 - **On a Mac, the view opens through its own icon.** Once installed as an app, it still opened in a window of the browser when your AI opened it.
 

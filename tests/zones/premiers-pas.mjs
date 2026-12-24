@@ -203,6 +203,7 @@ try {
     node("rules-block.mjs");
     ask('import { grantAccess } from "@access.mjs"; console.log(JSON.stringify(grantAccess()));');
     node("memory.mjs", ["lock", "on"]);
+    node("auto-update.mjs", ["set", "off"]);
     const settings = () => JSON.parse(read(SETTINGS));
     check("before: the rules, the folder of work and the memory's lock are laid", read(CLAUDE_MD).includes("hypervibe-brain:rules") && settings().permissions?.additionalDirectories?.length > 0 && settings().autoMemoryEnabled === false, read(SETTINGS));
     const s = node("uninstall.mjs", ["state"]);
@@ -220,6 +221,7 @@ try {
     check("Claude has its own memory back, and its other settings as they were", !("autoMemoryEnabled" in settings()) && !settings().permissions && settings().theme === "dark", read(SETTINGS));
     check("the brain is whole", existsSync(join(BRAIN, "brain.json")) && git("ls-files", "vault").stdout === notes && !git("status", "--porcelain", "--", "vault").stdout.trim());
     const after = node("uninstall.mjs", ["state"]).out;
+    check("no conversation tells of a new version any more", node("auto-update.mjs", ["state"]).out?.choice === "silent");
     check("nothing is left to take away", after && Object.values(after.goes).every((v) => v === false), JSON.stringify(after?.goes));
 
     node("rules-block.mjs");
@@ -229,6 +231,7 @@ try {
 
     const back = node("start.mjs", ["state"]);
     check("the start brings back the rules and the access", back.out?.cameBack?.changed === true && back.out.cameBack.memoryLockWas === true && read(CLAUDE_MD).includes("hypervibe-brain:rules") && settings().permissions?.additionalDirectories?.length > 0 && config().left === undefined, back.raw.slice(0, 600));
+    check("and what they had chosen for the updates", node("auto-update.mjs", ["state"]).out?.choice === "off");
   }
 } finally {
   for (let tries = 0; tries < 5; tries++) {
