@@ -1,22 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.28.0 (2026-12-24)
 
 - **One refused note no longer holds back the whole save.** A brain may have a check of its own before each commit. When it refused a note, nothing was saved at all, evening after evening. The files it names are now set aside, you are told which and why, and everything else is saved.
 - **A save that failed no longer stops the next one.** It left its files half prepared, and the saves that followed could fail on them even once the cause was fixed. It now puts things back as they were, and a save goes through what an older version left behind.
 - **A note removed is always saved as removed.** When it looked much like a note just written, its removal could be left out of every save.
+- **A guard for Bash watches every way to run a command.** Claude can also run one with PowerShell on Windows, with its Monitor tool, or in the terminal of its app. A guard you had wired for Bash alone let through what went by the others, and nothing said so. Your guards already in place are put right by themselves, with nothing to approve again.
+- **The plugin's own programs run from its own folder.** When Claude stood in the plugin's folder, the lock that protects it refused even the commands of the start that only read. They go through now; what would change the plugin is still refused.
+- **The start asks how far back to go.** Before anything is counted, you choose one month, three months, one year, or a date, for the documents of your folders and the people of your mail. Until now the documents went back thirty days, and nothing told you that they could go further.
 - **Codex, OpenCode and Antigravity have their logo on the map**, in place of their initials.
 - **The map shows only what feeds your brain.** The "Inner workings" circle is gone: the tasks it held work on the brain itself and read no tool. They still run: the settings show them under "Inner tasks", with their last run and what stopped them.
 - **Each tool sits where it belongs on the map.** One whose content is only listed, never turned into notes, is now among the data your brain can look up, and no longer among its sources too. The folders your brain follows are among the sources alone.
 - **The settings open on your sources.** The list is on the left, the source you open is on the right. It stays in sight while you read a long one.
 - **Two settings are gone.** The view has one background, the Hypervibe night. When something waits for your accord and the view is closed, a small window of the brain tells you, always.
 - **A new source gets its logo.** When your AI adds a source that reads a service, it now looks for its logo in two free libraries, then on the service's own site. Only the name of the service is sent. When there is none, the circle keeps its initials.
-
-## 0.27.3 (2026-12-24)
-
-- **A guard for Bash watches every way to run a command.** Claude can also run one with PowerShell on Windows, with its Monitor tool, or in the terminal of its app. A guard you had wired for Bash alone let through what went by the others, and nothing said so. Your guards already in place are put right by themselves, with nothing to approve again.
-- **The plugin's own programs run from its own folder.** When Claude stood in the plugin's folder, the lock that protects it refused even the commands of the start that only read. They go through now; what would change the plugin is still refused.
-- **The start asks how far back to go.** Before anything is counted, you choose one month, three months, one year, or a date, for the documents of your folders and the people of your mail. Until now the documents went back thirty days, and nothing told you that they could go further.
 - To update: upload the new zip in Claude.
 
 ## 0.27.2 (2026-12-23)
