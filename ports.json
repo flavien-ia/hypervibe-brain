@@ -1,5 +1,6 @@
 {
-  "$comment": "What the ports of this plugin to other AI platforms need (claude-plugin-port). Claude Code ignores this file. hooks: carried by the ports only. hook-guards.mjs runs the person's own guards where no settings file wires them; in Claude Code its settings do that work, so the hook would only cost a process at every action.",
+  "$comment": "What the ports of this plugin to other AI platforms need (claude-plugin-port). Claude Code ignores this file. hooks: carried by the ports only. hook-guards.mjs runs the person's own guards where no settings file wires them; in Claude Code its settings do that work, so the hook would only cost a process at every action. keepText: the format document of a brain keeps its name whatever the AI.",
+  "keepText": ["vault/CLAUDE.md"],
   "hooks": {
     "hooks": {
       "PreToolUse": [

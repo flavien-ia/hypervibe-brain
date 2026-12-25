@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { DEFAULT_TYPES, HOME, PLUGIN_ROOT, computerName, setUserConfig, today as localToday, userConfig, writableByOthers } from "./lib.mjs";
+import { BRAIN_PAGE, DEFAULT_TYPES, HOME, PLUGIN_ROOT, computerName, setUserConfig, today as localToday, userConfig, writableByOthers } from "./lib.mjs";
 import { LANGS, osLang, t } from "./i18n.mjs";
 const args = process.argv.slice(2);
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
@@ -129,7 +129,7 @@ const RULES = "WRITING_RULES.md";
 const NO_SOURCE_YET = lang === "fr"
   ? "*Rien n'est encore listé. `/brain:sources` y inscrit vos écrits, une ligne à cocher par source.*"
   : "*Nothing is listed yet. `/brain:sources` writes your writings here, one line to tick per source.*";
-for (const f of ["CLAUDE.md", "BRAIN.md", "SOURCES.md", RULES, "vault/CLAUDE.md"]) {
+for (const f of [BRAIN_PAGE, "AGENTS.md", "BRAIN.md", "SOURCES.md", RULES, `vault/${BRAIN_PAGE}`]) {
   const p = join(dir, f);
   writeFileSync(p, readFileSync(p, "utf8").replaceAll("{{NAME}}", name).replaceAll("{{DATE}}", today).replaceAll("{{DIR}}", dir.replace(/\\/g, "/")).replaceAll("{{TYPES}}", table)
     .replaceAll("{{SOURCES}}", NO_SOURCE_YET).replace(/\r?\n\{\{EXCLUSIONS\}\}/g, ""), "utf8");
@@ -141,7 +141,7 @@ writeFileSync(join(dir, "brain.json"), `${JSON.stringify({
   domains,
   types,
   // The natures a note can have, by default: a decision, a feedback, a lesson
-  // (vault/CLAUDE.md says what each one is for). The person may add others.
+  // (the format document says what each one is for). The person may add others.
   ...(types.note ? { natures: { note: format === "fr" ? ["decision", "retour", "lecon"] : ["decision", "feedback", "lesson"] } } : {}),
   components: {},
   autoPush: args.includes("--auto-push"),
@@ -179,7 +179,7 @@ if (!args.includes("--no-git")) {
     } catch {
       result.identity = null;
     }
-    git(["add", "--", ".gitignore", ".gitattributes", "CLAUDE.md", "BRAIN.md", "SOURCES.md", RULES, "brain.json", "vault/CLAUDE.md"]);
+    git(["add", "--", ".gitignore", ".gitattributes", BRAIN_PAGE, "AGENTS.md", "BRAIN.md", "SOURCES.md", RULES, "brain.json", `vault/${BRAIN_PAGE}`]);
     if (result.identity) {
       git(["commit", "-q", "-m", t(lang).commitCreate(name)]);
       result.commit = true;

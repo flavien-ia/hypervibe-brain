@@ -69,6 +69,24 @@ try {
     check("each command ends well whatever happens to its program", commands.length > 0 && commands.every((c) => /; exit 0$/.test(c)), commands.filter((c) => !/; exit 0$/.test(c)).join("\n"));
   }
 
+  console.log("\nThe same brain, whatever the AI the plugin was made for");
+  {
+    // A version for another AI is this plugin with the name of its host's rules
+    // file written in place of Claude Code's, in the scripts, never in templates/.
+    const other = join(BASE, "made for another");
+    for (const d of ["scripts", "templates", ".claude-plugin"]) cpSync(join(PLUGIN, d), join(other, d), { recursive: true });
+    for (const f of ["init.mjs", "lib.mjs"]) writeFileSync(join(other, "scripts", f), read(join(other, "scripts", f)).replaceAll(["CLAUDE", "md"].join("."), "AGENTS.md"), "utf8");
+    const home = join(BASE, "other home");
+    const its = join(home, "brain");
+    mkdirSync(home, { recursive: true });
+    const run = (/** @type {string[]} */ ...a) => spawnSync(process.execPath, a, { env: { ...env, HVBRAIN_HOME: home, HVBRAIN_HOST: "codex" }, encoding: "utf8", windowsHide: true });
+    const made = run(join(other, "scripts", "init.mjs"), "--dir", its, "--name", "Camille", "--domains", "work,home", "--lang", "fr");
+    const has = (/** @type {string} */ f) => existsSync(join(its, f));
+    check("the brain is created there too, with the same files", made.status === 0 && has("CLAUDE.md") && has("vault/CLAUDE.md") && has("AGENTS.md") && read(join(its, "AGENTS.md")).includes("(CLAUDE.md)") && !read(join(its, "AGENTS.md")).includes("{{"), made.stdout + made.stderr);
+    const seen = run("--input-type=module", "-e", `import { listFiches } from ${JSON.stringify(pathToFileURL(join(other, "scripts", "lib.mjs")).href)}; console.log(JSON.stringify(listFiches()));`);
+    check("and its format document is not taken for a note", seen.status === 0 && !/CLAUDE|AGENTS/.test(seen.stdout), seen.stdout + seen.stderr);
+  }
+
   console.log("\nClaude, wherever it was installed");
   {
     const npm = join(BASE, "npm");

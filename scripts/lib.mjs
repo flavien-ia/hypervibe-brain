@@ -446,7 +446,16 @@ export const DEFAULT_ACTIVITY_DATE = ["event_date", "date_evenement", "date"];
 
 /** Never read, never indexed, never copied anywhere: the last resort. */
 const SKIPPED_DIRS = new Set(["danger-zone"]);
-const SKIPPED_FILES = new Set(["CLAUDE.md", "README.md"]);
+/**
+ * The name of the brain's own page (at its root) and of its format document (in
+ * vault/). A BRAIN HAS THE SAME FILES WHATEVER THE AI (2026-12-25): it is the
+ * person's, and may be read by several. A version of this plugin made for another
+ * AI has the name of its host's own rules file written in place of this one: built
+ * from two pieces, it is left alone. (Seen in a real Codex: the creation stopped on
+ * a file that did not exist, and the format document was taken for a note.)
+ */
+export const BRAIN_PAGE = ["CLAUDE", "md"].join(".");
+const SKIPPED_FILES = new Set([BRAIN_PAGE, "AGENTS.md", "README.md"]);
 
 // READ ONCE FOR ONE STATE OF THE FILE (2026-12-20). brain.json was read and parsed again at
 // every call, and an answer calls this many times (the words of the format for each line, the

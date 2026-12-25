@@ -262,7 +262,7 @@ async function main() {
     const b = begun.body;
     check(
       "a start under way: the parts in their order, the part in progress, the blocks of the knowledge with their progress, and what is being done",
-      b?.underway === true && b.parts.map((/** @type {any} */ x) => x.id).join() === "preflight,computer,container,tools,knowledge,executive,life" && b.part === "container" && b.next === "brain" && b.doing === "Counting the <b>writings</b>" && b.blocks.find((/** @type {any} */ x) => x.id === "writings")?.progress?.unit === "files" && b.blocks.find((/** @type {any} */ x) => x.id === "memory")?.state === "na" && "began" in b && (await ask("/api/start", { noToken: true })).status === 401,
+      b?.underway === true && b.parts.map((/** @type {any} */ x) => x.id).join() === "preflight,computer,container,tools,knowledge,executive,life" && b.part === "container" && b.next === "brain" && b.doing === "Counting the <b>writings</b>" && b.blocks.find((/** @type {any} */ x) => x.id === "writings")?.progress?.unit === "files" && b.blocks.find((/** @type {any} */ x) => x.id === "memory")?.state === "todo" && "began" in b && (await ask("/api/start", { noToken: true })).status === 401,
       begun.text.slice(0, 700),
     );
     writeFileSync(cfgFile, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");

@@ -808,7 +808,7 @@ if (isMain) {
     const step = STEPS.includes(id);
     if (!step && !BLOCKS.includes(id)) fail(`mark <${[...STEPS, ...BLOCKS].join("|")}> <state>`);
     const states = step ? STEP_MARKS[id] ?? [] : MARKS_OF(id);
-    if (id === "memory" && state !== "todo") fail(`"memory" is not an option: what their AI remembers comes in with the brain. It may be spread over several sessions (its ledgers keep the place, \`start.mjs pause\` stops for today)`);
+    if (id === "memory" && state !== "todo") fail(`"memory" is not an option: what their AI remembers comes in with the brain. It is read in one go; stopped on the way, the next conversation takes it up (its ledgers keep the place, \`start.mjs pause\` stops for today)`);
     // (A step that is done when the facts say so cannot be SAID done: only declined, or kept for later.)
     if (state !== "todo" && !states.includes(state)) fail(!states.length ? `"${id}" is read from the facts: nothing to mark` : state === "done" ? `"${id}" is read from the facts: it is done when they say so, and can only be marked ${[...states, "todo"].join(", ")}` : `"${id}" can be marked: ${[...states, "todo"].join(", ")}`);
     const rec = record();
