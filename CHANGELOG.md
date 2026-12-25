@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.29.0 (2026-12-25)
 
 - **Your skills move into your brain only if you say yes.** The start now explains what the move changes, then asks one question: all of them, or none. Until now, the evening save could move them all the same, even after a no. Those already in your brain stay there.
 - **Your AI's memory comes with the brain.** It is said at the very start, with one agreement for the whole, and it is no longer an option on the way: what your AI remembers becomes notes of your brain, and what it learns afterwards is written there. All of it is read in one go, and you are told beforehand that this can use a good part of the credits of your plan. If the limit stops it, the reading goes on by itself in your next conversation, and meanwhile your AI knows where to look for what is not read yet. An AI that had kept nothing yet now writes in the brain from the first day. Uninstalling the plugin gives its memory back, with what it learnt meanwhile.
@@ -10,8 +10,10 @@
 - **A note whose accents were lost is refused.** On Windows, an AI that works in PowerShell could write "ferm?e" for "fermée". The note is now refused, and the AI is told how to write it whole.
 - **Updates can install themselves.** If you uploaded the zip, the start now asks whether new versions should install themselves. With your yes, the plugin looks about once a day, installs a new version in the background and tells you at the next conversation. A version its author did not sign is never installed. Without your yes, one sentence tells you a version is out. Nothing of your computer or your brain is sent.
 - **An update in Codex, OpenCode, Antigravity and Mistral Vibe too.** `/brain:update-brain` there told you to upload the zip in the Claude app, which does nothing for them. It now downloads the version made for your AI, checks the author's signature, puts it in place, and keeps the previous one if anything goes wrong.
+- **Uninstalling says the right gestures for your AI.** The last step only told where to click in Claude. It now names what to remove in Codex, OpenCode, Antigravity or Mistral Vibe.
 - **The start offers the view its own icon.** The view could already be installed as an app, but nothing told you. Right after it opens, your AI now gives you the two gestures of your computer, for the taskbar or the Dock, with Chrome, Edge or Safari.
 - **On a Mac, the view opens through its own icon.** Once installed as an app, it still opened in a window of the browser when your AI opened it.
+- To update: upload the new zip in Claude. If you then say yes to the updates that install themselves, it is the last time. In another AI, follow the `INSTALL.md` of its archive.
 
 ## 0.28.0 (2026-12-24)
 
