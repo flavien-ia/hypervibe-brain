@@ -846,7 +846,14 @@ try {
     start("mark", "view", "declined");
     s = st();
     check("the routines can be kept for later too, and phase 1 ends with nothing left to do", r.ok && step(s, "routines").state === "later" && s.phase === 2 && !s.steps.some((x) => x.state === "todo"), JSON.stringify(s.steps));
-    for (const b of ["writings", "memory", "conversations", "contacts"]) start("mark", b, b === "writings" ? "done" : "never");
+    for (const b of ["writings", "conversations", "contacts"]) start("mark", b, b === "writings" ? "done" : "never");
+    // (2026-12-25) The memory of their AI is not an option: closed here, as a start does, once what an earlier scene left of it (on this throwaway home) is in.
+    rmSync(join(HOME, ".claude", "projects"), { recursive: true, force: true });
+    for (const l of json(node("ledger.mjs", ["state"]).out).ledgers.filter((x) => x.name.startsWith("memory-") && !x.closed)) {
+      for (const i of json(node("ledger.mjs", ["next", l.name, "--n", "50"]).out).next) node("ledger.mjs", ["skip", l.name, String(i.n), "--why", "bench"]);
+      node("ledger.mjs", ["close", l.name, "--agreed"]);
+    }
+    node("memory.mjs", ["lock", "on"]);
     s = st();
     check("once no block is left, a step kept for later comes back: the start is not said done while it waits", s.phase === 2 && s.next === "token" && s.session.finished === true, JSON.stringify({ phase: s.phase, next: s.next, blocks: s.session.blocks.map((b) => `${b.id}:${b.state}`) }));
     start("page");

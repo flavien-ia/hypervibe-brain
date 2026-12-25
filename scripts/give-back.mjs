@@ -28,7 +28,7 @@ import { host, hostPath } from "./hosts.mjs";
 import { brainLang } from "./i18n.mjs";
 import { AGENTS_FILE, COMPUTER_FILE, instructionsState, link as linkInstructions, unlink as unlinkInstructions } from "./instructions.mjs";
 import { HOME, ROOT, hasBrain, readJsonFile, readVault, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
-import { archivedFiles, pages, restore } from "./memory.mjs";
+import { archivedFiles, fromThisMemory, memoryDir, memoryKnown, pages, restore } from "./memory.mjs";
 import { natureOf } from "./pure.mjs";
 import { guardPending, keptApproval } from "./trust.mjs";
 
@@ -36,7 +36,7 @@ import { guardPending, keptApproval } from "./trust.mjs";
 export const PARTS = ["skills", "scripts", "instructions", "guards", "memory"];
 const RECORD = join(HOME, ".hypervibe-brain", "given-back.json");
 /** Where the AI finds what it learnt while the brain held its memory. */
-const LEARNT = join(HOME, ".claude", "brain-memory");
+const LEARNT = join(hostPath("home") ?? join(HOME, ".claude"), "brain-memory");
 /** The lines an AI reads at each conversation: enough to know what there is, not the whole of it. */
 const INDEX_LINES = 150;
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -121,7 +121,7 @@ function wiredGuards(settings) {
 }
 /** The notes the AI wrote of what it learnt, that did not come from its own memory. */
 function learntNotes() {
-  return readVault().fiches.filter((f) => natureOf(f.fm.nature) && f.fm.status !== "archived" && ![f.fm.source].flat().some((s) => /^ai-memory:/i.test(String(s ?? ""))));
+  return readVault().fiches.filter((f) => natureOf(f.fm.nature) && f.fm.status !== "archived" && ![f.fm.source].flat().some(fromThisMemory));
 }
 
 /** What could be given back, counted. Reads only, and never fails. */
@@ -135,9 +135,9 @@ export function giveable() {
       return otherwise;
     }
   };
-  const claude = host().id === "claude";
   return {
-    memory: { files: claude ? safe(() => archivedFiles().length, 0) : 0, learnt: claude ? safe(() => learntNotes().length, 0) : 0 },
+    // (Of an AI whose memory is not known, nothing was taken: what it learnt is given all the same.)
+    memory: { files: safe(() => archivedFiles().length, 0), learnt: safe(() => learntNotes().length, 0) },
     skills: safe(() => linkedSkills().length, 0),
     scripts: safe(() => placementOf(PLATFORM_SCRIPTS, SCRIPTS) === "linked", false),
     instructions: safe(() => instructionsState().linked === true, false),
@@ -260,7 +260,6 @@ const GIVE = {
     return given.size;
   },
   memory(rec, left) {
-    if (host().id !== "claude") return 0;
     const files = archivedFiles().map((f) => ({ ...f, hash: sha(readFileSync(join(f.folder, f.rel))) }));
     const before = pages();
     const earlier = rec.memory?.files ?? [];
@@ -268,7 +267,7 @@ const GIVE = {
     // (Written before anything moves: a run cut short can still be taken back.)
     writeJsonAtomic(RECORD, rec);
     /** @type {any} */
-    const r = files.length || Object.keys(before).length ? restore({ fromBackup: !files.length }) : { ok: true, restored: 0 };
+    const r = memoryKnown() && (files.length || Object.keys(before).length) ? restore({ fromBackup: !files.length }) : { ok: true, restored: 0 };
     // What came back, and only that: a version that stayed in its archive is not to be put back there.
     if (files.length) rec.memory.files = [...earlier, ...files.filter((f) => (r.moved ?? []).some((m) => m.folder === f.folder && m.rel === f.rel))];
     if (r.leftInPlace?.length) left.push({ what: `memory: ${r.leftInPlace.length} file(s)`, why: "a more recent file of that name is there: the older version stays in its archive, beside" });
@@ -307,7 +306,9 @@ function learn(rec) {
     ...list(short),
   ].join("\n"));
   if (more) write("ALL.md", [fr ? "# Toutes les notes" : "# Every note", "", ...list(notes)].join("\n"));
-  setBlock("given-memory", host().instructions?.imports === true ? importLineOf(join(LEARNT, "MEMORY.md")) : fwd(join(LEARNT, "MEMORY.md")));
+  const page = fwd(join(LEARNT, "MEMORY.md"));
+  // (Where no line is followed, a bare path would say nothing to the AI: it is told what it is.)
+  setBlock("given-memory", host().instructions?.imports === true ? importLineOf(join(LEARNT, "MEMORY.md")) : fr ? `Ce que tu as appris de cette personne est listé dans \`${page}\`. Avant une tâche, lis cette page et ouvre les notes qui la concernent.` : `What you learnt of this person is listed in \`${page}\`. Before a task, read that page and open the notes that matter.`);
   rec.learnt = { ...(rec.learnt ?? {}), ...kept };
   return notes.length;
 }
@@ -416,7 +417,7 @@ export function takeBack() {
   if (rec.memory?.files?.length) step("memory", () => {
     let n = 0;
     for (const f of rec.memory.files) {
-      const now = join(HOME, ".claude", "projects", f.project, "memory", f.rel);
+      const now = join(memoryDir(f.project), f.rel);
       const then = join(f.folder, f.rel);
       if (existsSync(then) || !existsSync(now) || sha(readFileSync(now)) !== f.hash) continue;
       mkdirSync(dirname(then), { recursive: true });
@@ -424,13 +425,13 @@ export function takeBack() {
       n++;
     }
     for (const [project, text] of Object.entries(rec.memory.pages ?? {})) {
-      const page = join(HOME, ".claude", "projects", project, "memory", "MEMORY.md");
+      const page = join(memoryDir(project), "MEMORY.md");
       if (!existsSync(page)) {
         mkdirSync(dirname(page), { recursive: true });
         writeFileSync(page, String(text), "utf8");
       }
     }
-    return n < rec.memory.files.length ? `${rec.memory.files.length - n} file(s) changed since: Claude's memory holds something new for the brain (/brain:start-brain)` : null;
+    return n < rec.memory.files.length ? `${rec.memory.files.length - n} file(s) changed since: the AI's memory holds something new for the brain (/brain:start-brain)` : null;
   }, () => { again.memory = rec.memory; });
   if (rec.learnt) step("what the AI had learnt", () => {
     let changed = 0;

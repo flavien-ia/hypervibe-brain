@@ -76,6 +76,7 @@ import { tokenOutsideVault, tokenState } from "./judge-token.mjs";
 import { conversationsBacklog, documentsBacklog } from "./watch.mjs";
 import { readDirectory } from "./directory.mjs";
 import { ledgers, namedSources, notesNaming, written } from "./ledger.mjs";
+import { memoryOf } from "./hosts.mjs";
 import { LEDGER as MEMORY_LEDGER, PER_FILE, archivePending, find as findMemory } from "./memory.mjs";
 import { candidates as executiveLeft, state as executiveFloor } from "./executive.mjs";
 import { instructionsState } from "./instructions.mjs";
@@ -115,6 +116,12 @@ const STEP_MARKS = { vault: ["later"], sources: ["done", "declined"], live: ["de
 // it by itself once nothing else is left to do. (Its mark is kept in this computer's settings,
 // beside what the vault answered: it may be said before there is a brain.)
 const BLOCK_MARKS = ["done", "later", "never"];
+// THE MEMORY OF THEIR AI IS NOT AN OPTION (2026-12-25, decision of the author).
+// A brain beside an AI that keeps its own memory is two memories, and the one
+// that changes AI loses the other: it comes in with the brain, once the person
+// said yes to the whole at the welcome. It may take several sessions (its
+// ledgers keep the place), it is never set aside.
+const MARKS_OF = (/** @type {string} */ id) => (id === "memory" ? [] : BLOCK_MARKS);
 // What leaves a part done: nothing in it is left to do now.
 const SETTLED = ["done", "declined", "na", "never"];
 const fwd = (p) => String(p).replace(/\\/g, "/");
@@ -440,8 +447,9 @@ export function startState() {
   // THE MEMORY OF THEIR AI: read from the facts. Files still in a memory
   // folder, or a ledger still open, are to do; nothing found and nothing ever
   // brought in, the block does not apply; everything archived and every ledger
-  // closed, it is done. What the person said of it (later, never, done: a
-  // memory brought in before this block existed) is kept over the facts.
+  // closed, it is done. What was said of it before it came with the brain
+  // (never, or done: a memory brought in before this block existed) is kept
+  // over the facts; it can no longer be said (MARKS_OF).
   const memoryLedgers = allLedgers.filter((l) => l.name.startsWith(MEMORY_LEDGER));
   const memoryOpen = memoryLedgers.filter((l) => !l.closed);
   const memoryLeft = memoryOpen.reduce((n, l) => n + l.left, 0);
@@ -458,11 +466,15 @@ export function startState() {
   } catch {
     memoryCut = false;
   }
-  const memoryToDo = memoryFiles > 0 || memoryOpen.length > 0 || memoryCut;
+  // (An AI that kept nothing yet has its memory closed all the same: what it learns from today goes into the brain.
+  // A lock the person lifted by themselves is their gesture: it is not asked again.)
+  const memoryOwn = memoryOf(userConfig()).lock === undefined;
+  const memoryToDo = memoryFiles > 0 || memoryOpen.length > 0 || memoryCut || memoryOwn;
+  const memorySaid = ["done", "never"].includes(kept("memory").state) ? kept("memory").state : null;
   const blockFacts = {
     // A source whose ledger still holds items is not in, ticked or not (ledger.mjs).
     writings: { state: list.length && list.every((w) => w.done) && !leftInLedgers ? "done" : said("writings") ?? "todo", listed: list.length, ingested: list.filter((w) => w.done).length, ...(openLedgers.length ? { left: leftInLedgers, ledgers: openLedgers } : {}) },
-    memory: { state: said("memory") ?? (memoryToDo ? "todo" : memoryLedgers.length ? "done" : "na"), files: memoryFiles, ...(memoryOpen.length ? { left: memoryLeft, ledgers: memoryOpen } : {}), ...(memoryCut ? { pending: true } : {}) },
+    memory: { state: memorySaid ?? (memoryToDo ? "todo" : memoryLedgers.length ? "done" : "na"), files: memoryFiles, ...(memoryOwn ? { ownMemoryOn: true } : {}), ...(memoryOpen.length ? { left: memoryLeft, ledgers: memoryOpen } : {}), ...(memoryCut ? { pending: true } : {}) },
     conversations: judged("conversations"),
     documents: judged("documents"),
     // (The directory is computed by the computer that runs the brain: elsewhere, it comes with the brain or does not apply.)
@@ -795,7 +807,8 @@ if (isMain) {
     const [, id, state] = a;
     const step = STEPS.includes(id);
     if (!step && !BLOCKS.includes(id)) fail(`mark <${[...STEPS, ...BLOCKS].join("|")}> <state>`);
-    const states = step ? STEP_MARKS[id] ?? [] : BLOCK_MARKS;
+    const states = step ? STEP_MARKS[id] ?? [] : MARKS_OF(id);
+    if (id === "memory" && state !== "todo") fail(`"memory" is not an option: what their AI remembers comes in with the brain. It may be spread over several sessions (its ledgers keep the place, \`start.mjs pause\` stops for today)`);
     // (A step that is done when the facts say so cannot be SAID done: only declined, or kept for later.)
     if (state !== "todo" && !states.includes(state)) fail(!states.length ? `"${id}" is read from the facts: nothing to mark` : state === "done" ? `"${id}" is read from the facts: it is done when they say so, and can only be marked ${[...states, "todo"].join(", ")}` : `"${id}" can be marked: ${[...states, "todo"].join(", ")}`);
     const rec = record();

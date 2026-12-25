@@ -15,7 +15,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 ## How it works
 
 1. **Where it stands**: Claude tells you how many skills and guards already live in your brain, what is left in Claude Code's folders, and what is not in place.
-2. **The choice**: Claude offers to bring in what is left, and you choose what (all, some, none). Nothing moves without your yes, and what you leave where it is stays there.
+2. **The choice**: Claude offers to bring in what is left, and you answer yes or no: everything comes in, or nothing moves.
 3. **Bringing in**: each skill chosen moves into your brain, a copy is kept first, and a link stays in its place: you call it by its /command as before.
 4. **The guards**: Claude asks them a few harmless cases before and after the move, to check they answer the same. A guard that calls a file beside it (a confirmation window) moves with that file.
 5. **Your scripts**: the programs your skills call move into your brain in one go, and stay reachable where they were. You are asked nothing when a script runs; only once, on another computer that receives them.

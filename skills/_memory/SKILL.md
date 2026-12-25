@@ -1,12 +1,16 @@
 ---
 name: _memory
-description: Internal - brings what the person's AI remembers of them into their second brain. Counts the files of Claude Code's own memory, makes a whole backup a program checks, moves them aside, brings each one in as notes that name it as their source (one ledger per lot, several readers side by side), shows what was set aside and what contradicts the brain, then offers to lock the AI's own memory so that what it learns is written in the brain from now on. Called by /brain:_catch-up. Not meant to be invoked directly by users.
+description: Internal - brings what the person's AI remembers of them into their second brain, in Claude Code and in Codex. Counts the files of that AI's own memory, makes a whole backup a program checks, moves them aside, brings each one in as notes that name it as their source (one ledger per lot, several readers side by side), shows what was set aside and what contradicts the brain, and locks the AI's own memory so that what it learns is written in the brain from now on. Called by /brain:_catch-up. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
 # What their AI remembers of them
 
-Claude Code keeps a memory of its own: files it writes by itself, one folder per working folder, with what it learnt of the person, of their projects, of their decisions and of its own mistakes. None of it is in the brain: another AI plugged into the brain tomorrow would know nothing of it. This skill brings it in, then asks whether the AI should go on keeping a memory beside the brain.
+Claude Code keeps a memory of its own: files it writes by itself, one folder per working folder, with what it learnt of the person, of their projects, of their decisions and of its own mistakes. None of it is in the brain: another AI plugged into the brain tomorrow would know nothing of it. This skill brings it in, and from then on the AI keeps its memory in the brain.
+
+**It is part of the brain, not an option.** The person agreed to it with the whole, at the welcome of `/brain:start-brain`: do not ask them again whether they want it, and never offer to leave it out. What is theirs to choose is the pace: everything today, or lot by lot over several sessions.
+
+**In Codex**, everything below is the same but for three things: its memory is one folder (`~/.codex/memories`, or `memories_v2`) instead of one per working folder, its files go to `~/.codex/memory-archive/`, and the lock turns off the memory in its settings (no page is left in its folder: it would read none). Say "Codex" where the text says "Claude". Many people never turned that memory on: there is then nothing to bring in, only the lock to set. **In another AI** (`known: false` in the state), where it keeps its memory is not known: nothing is counted nor moved, say so in one sentence, and set the lock, which gives it the rule to write in the brain.
 
 ## Communication
 - Reply in the person's language. Plain words: "what Claude remembers of you", never "the auto memory".
@@ -19,20 +23,22 @@ Claude Code keeps a memory of its own: files it writes by itself, one folder per
 node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" state
 ```
 
-`found` (the files still in Claude's memory folders, per working folder), `estimate`, `backedUp` (true when a checked backup holds every one of them as it is now), `ledgers` and `left` (the lots already opened, and how many files they still hold), `lock`. **Take up what is open before anything else**: ledgers with something `left` go straight to "Bring them in".
+`found` (the files still in Claude's memory folders, per working folder), `estimate`, `backedUp` (true when a checked backup holds every one of them as it is now), `ledgers` and `left` (the lots already opened, and how many files they still hold), `lock`, `ai` (whose memory it is), `known`. **Take up what is open before anything else**: ledgers with something `left` go straight to "Bring them in".
 
-`elsewhere` in `memory.mjs find` means Claude Code was told to keep its memory in another folder: say so, and bring that folder in as a writing instead (`/brain:ingest`).
+**Nothing found, and the lock is off**: the AI has kept nothing yet. Set the lock (step 4), say in one sentence that what it learns from today goes into the brain, and hand back.
+
+`elsewhere` in `memory.mjs find` means the AI was told to keep its memory in another folder: say so, and bring that folder in as a writing instead (`/brain:ingest`).
 
 ## 1. Say what it is and what it costs
 
-**First, what will change**, before anything moves, in their words:
+**First, a reminder of what they agreed to**, before anything moves, in two or three sentences:
 
 - what Claude remembers of them becomes notes of their brain, which they can read, correct and find again;
 - it no longer depends on one AI: another one plugged into their brain, or another computer, knows the same things;
-- from then on, if they agree (step 4), what Claude learns is written in the brain only;
+- from then on, what Claude learns is written in the brain only;
 - nothing is lost: the files are kept, and uninstalling the plugin gives Claude its memory back, with what it learnt meanwhile.
 
-Then what it costs, in one short paragraph, with the figures of `found`: how many files, in how many working folders, and the estimate (about fifteen thousand tokens a file, the order measured on a real memory of 157 files; a file gives two notes on average, a long one many more). It is read here, in this conversation, by Claude and by helpers working side by side. Then their choice: **now, later, never** (`start.mjs mark memory later|never`). Never push.
+Then what it costs, in one short paragraph, with the figures of `found`: how many files, in how many working folders, and the estimate (about fifteen thousand tokens a file, the order measured on a real memory of 157 files; a file gives two notes on average, a long one many more). It is read here, in this conversation, by Claude and by helpers working side by side. Then the one thing they decide: **all of it today, or some lots now and the rest in the next sessions** (a large memory can weigh on the limits of their plan). The files move and the lock is set today in both cases: the ledgers keep the place, and `/brain:start-brain` goes on from there.
 
 ## 2. The whole backup, before anything moves
 
@@ -50,19 +56,15 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" archive
 
 Each file moves to a folder named `memory-archive-<day>` beside its memory folder, a short page takes its place (it says the memory now lives in the brain, and where the old files are), and every file is listed in a ledger: lots of twenty-five files at most (`ledgers`). The command refuses to move a file that no checked backup holds.
 
-## 4. The lock, asked now
+## 4. The lock, set now
 
-While the files come in, Claude would go on writing new ones. Ask, as a real question, before bringing anything in:
-
-> From now on, should Claude write what it learns in your brain, and stop keeping a memory of its own beside it?
-
-Say what the yes does, in their words: Claude's own memory is switched off in its settings (the former setting is kept, to be given back), a guard refuses any write into those folders, and a rule in their global instructions says where to write instead. It can be lifted at any time.
+While the files come in, Claude would go on writing new ones. Set the lock before bringing anything in, and say what it does, in their words: Claude's own memory is switched off in its settings (the former setting is kept, to be given back), a guard refuses any write into those folders, and a rule in their global instructions says where to write instead. It can be lifted at any time, by them.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" lock on
 ```
 
-A no is theirs: say in one sentence that Claude will then keep two memories, and that `/brain:start-brain` will offer the new files again. The guard only acts in conversations opened after this one.
+`ok: false` says why, and what the person does by hand (a settings file written in a way the plugin does not touch). The guard only acts in conversations opened after this one.
 
 ## 5. Bring them in, one lot after the other
 

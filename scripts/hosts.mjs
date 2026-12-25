@@ -78,6 +78,15 @@ export function hostPath(what, id = hostId()) {
   return Array.isArray(v) && v.length ? join(HOME, ...v) : null;
 }
 
+/**
+ * What this computer's settings say of the memory of one AI (memory.mjs): its
+ * lock, and its own setting as it was before. Claude Code's stands where it
+ * always did ("memory"), another AI's beside it ("memoryOf"): two AI of one
+ * computer may share a brain, and each is locked on its own.
+ * @param {any} settings @param {string} [id]
+ */
+export const memoryOf = (settings, id = hostId()) => (id === "claude" ? settings?.memory : settings?.memoryOf?.[id]) ?? {};
+
 /** The program that starts this host with nobody in front of it, or null. @param {string} [id] */
 export function headless(id = hostId()) {
   const h = host(id).headless;

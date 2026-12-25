@@ -2863,6 +2863,10 @@ try {
         writeFileSync(join(hb, "judge", "documents.json"), JSON.stringify({ items: [] }), "utf8");
         start(["mark", "writings", "later"]);
         start(["mark", "contacts", "later"]);
+        // (The memory of their AI is not an option: closed, as a start does.)
+        s = st();
+        check("while the AI still keeps a memory of its own, the start does not rest", !s.session.resting && s.next === "memory", JSON.stringify(s.session));
+        node("memory.mjs", ["lock", "on"]);
         s = st();
         r = node("status.mjs", ["--json"], { env: quiet });
         const resting = s.phase === 2 && s.session.resting === true && s.session.finished === false && block(s, "documents").state === "done" && json(r.out).start?.phase === 2 && json(r.out).start.resting === true && json(r.out).start.blocks.writings === "later";
@@ -2878,7 +2882,8 @@ try {
         rmSync(projStart, { recursive: true, force: true });
         rmSync(articles, { recursive: true, force: true });
         rmSync(tokenFile, { force: true });
-        const { start: _start, ...rest } = readJ(userFile, {});
+        node("memory.mjs", ["lock", "off"]);
+        const { start: _start, memory: _memory, ...rest } = readJ(userFile, {});
         rmSync(join(hb, "start"), { recursive: true, force: true });
         writeFileSync(userFile, `${JSON.stringify(rest, null, 2)}\n`, "utf8");
       }
@@ -3165,7 +3170,9 @@ try {
       writeFileSync(join(projects, rel), text, "utf8");
     };
     const block = () => json(node("start.mjs", ["state"]).out).session.blocks.find((b) => b.id === "memory") ?? {};
-    check("a computer whose AI kept no memory has nothing to bring in: the block does not apply", json(mem("find").out).files === 0 && block().state === "na", JSON.stringify(block()));
+    check("an AI that kept no memory has nothing to bring in, only its own memory to close: the block is to do", json(mem("find").out).files === 0 && block().state === "todo" && block().ownMemoryOn === true, JSON.stringify(block()));
+    r = node("start.mjs", ["mark", "memory", "never"]);
+    check("the memory is not an option: it cannot be set aside", !r.ok && /not an option/.test(r.out + (r.err ?? "")) && block().state === "todo", r.out);
 
     put("proj-a/memory/MEMORY.md", "- [Tests](feedback_tests.md) - never mock the database\n- [State](project_state.md)\n");
     put("proj-a/memory/feedback_tests.md", "Never mock the database in a test: a mocked test passed while the migration failed.\n");
@@ -3218,7 +3225,12 @@ try {
     r = node("ledger.mjs", ["close", lot]);
     check("what was set aside is the person's to see before the lot closes", !r.ok && json(r.out).skipped === 2, r.out);
     r = node("ledger.mjs", ["close", lot, "--agreed"]);
-    check("every file covered and every lot closed, the block is done", r.ok && block().state === "done" && json(mem("state").out).left === 0, `${r.out} ${JSON.stringify(block())}`);
+    check("every file in, the AI's own memory still open: not done yet", block().state === "todo" && block().ownMemoryOn === true, JSON.stringify(block()));
+    mem("lock", "on");
+    check("every file covered, every lot closed and the lock on, the block is done", r.ok && block().state === "done" && json(mem("state").out).left === 0, `${r.out} ${JSON.stringify(block())}`);
+
+    mem("lock", "off");
+    check("a lock the person lifted is not asked again", block().state === "done", JSON.stringify(block()));
 
     // The lock: Claude Code's setting, the plugin's hook, the rule in the global CLAUDE.md.
     const hook = (input) => run("node", [join(SCRIPTS, "hook-memory.mjs")], { input: JSON.stringify(input) });

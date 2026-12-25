@@ -16,7 +16,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hostPath } from "./hosts.mjs";
+import { hostId, hostPath, memoryOf } from "./hosts.mjs";
 import { HOME, PLUGIN_ROOT, userConfig, writeFileAtomic } from "./lib.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
 
@@ -46,6 +46,21 @@ const TEXT = {
 const MEMORY = {
   fr: "- **La mémoire vit dans le brain.** Ce que tu apprends de la personne, de ses projets, de ses décisions et de tes propres erreurs ne s'écrit plus dans les dossiers de mémoire de Claude (`~/.claude/projects/<projet>/memory/`), que le plugin garde fermés : écris-le dans le brain avec `/brain:capture` (une règle ou un piège appris est une leçon, un choix de la personne une décision, ce qu'un client ou un lecteur a dit de son travail un retour). Avant une tâche, cherche dans le brain les leçons qui la concernent.",
   en: "- **The memory lives in the brain.** What you learn of the person, of their projects, of their decisions and of your own mistakes is no longer written in Claude's memory folders (`~/.claude/projects/<project>/memory/`), which the plugin keeps closed: write it in the brain with `/brain:capture` (a rule or a trap learnt is a lesson, a choice of theirs a decision, what a client or a reader said of their work a feedback). Before a task, look in the brain for the lessons that apply to it.",
+};
+// (Each AI is told of its own memory: Codex's is one folder, switched off whole;
+// of one whose memory the plugin does not know, nothing is named.)
+const MEMORY_CODEX = {
+  fr: "- **La mémoire vit dans le brain.** Ce que tu apprends de la personne, de ses projets, de ses décisions et de tes propres erreurs ne s'écrit plus dans la mémoire de Codex (`~/.codex/memories`), que le plugin garde éteinte : écris-le dans le brain avec `/brain:capture` (une règle ou un piège appris est une leçon, un choix de la personne une décision, ce qu'un client ou un lecteur a dit de son travail un retour). Avant une tâche, cherche dans le brain les leçons qui la concernent.",
+  en: "- **The memory lives in the brain.** What you learn of the person, of their projects, of their decisions and of your own mistakes is no longer written in Codex's own memory (`~/.codex/memories`), which the plugin keeps switched off: write it in the brain with `/brain:capture` (a rule or a trap learnt is a lesson, a choice of theirs a decision, what a client or a reader said of their work a feedback). Before a task, look in the brain for the lessons that apply to it.",
+};
+const MEMORY_OTHER = {
+  fr: "- **La mémoire vit dans le brain.** Ce que tu apprends de la personne, de ses projets, de ses décisions et de tes propres erreurs ne s'écrit plus dans ta propre mémoire : écris-le dans le brain avec `/brain:capture` (une règle ou un piège appris est une leçon, un choix de la personne une décision, ce qu'un client ou un lecteur a dit de son travail un retour). Avant une tâche, cherche dans le brain les leçons qui la concernent.",
+  en: "- **The memory lives in the brain.** What you learn of the person, of their projects, of their decisions and of your own mistakes is no longer written in a memory of your own: write it in the brain with `/brain:capture` (a rule or a trap learnt is a lesson, a choice of theirs a decision, what a client or a reader said of their work a feedback). Before a task, look in the brain for the lessons that apply to it.",
+};
+const memoryLines = (/** @type {string} */ l) => {
+  if (memoryOf(userConfig()).lock !== true) return [];
+  const text = hostId() === "claude" ? MEMORY : hostId() === "codex" ? MEMORY_CODEX : MEMORY_OTHER;
+  return [l === "fr" ? text.fr : text.en];
 };
 
 // THE KEYS ARE LISTED IN THE BRAIN (2026-11-28): said once the brain holds a
@@ -128,7 +143,7 @@ export function writeRulesBlock({ lang, file = hostPath("instructions") ?? join(
   // (The person uninstalled: nothing is put back until they come back, uninstall.mjs.)
   if (userConfig().left) return { ok: true, file, changed: false, left: true };
   const l = lang ?? (userConfig().brain ? brainLang(userConfig().brain) : osLang());
-  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...(userConfig().memory?.lock === true ? [MEMORY[l] ?? MEMORY.en] : []), ...skillsLines(l), approvalRule(l), ...keysLines(l), CLOSE].join("\n");
+  const block = [OPEN, ...(TEXT[l] ?? TEXT.en), ...memoryLines(l), ...skillsLines(l), approvalRule(l), ...keysLines(l), CLOSE].join("\n");
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";
   const nl = before.includes("\r\n") ? "\r\n" : "\n";
   const t = before.replace(/\r\n/g, "\n");
@@ -138,7 +153,7 @@ export function writeRulesBlock({ lang, file = hostPath("instructions") ?? join(
   // taken for the block and deleted: the person's own rules, without a copy.
   // Such a mark is now taken away with the lines after it that are the block's
   // own, and nothing else: what the plugin did not write is never removed.
-  const own = new Set([...Object.values(TEXT).flat(), ...Object.values(MEMORY), ...skillsLines("fr"), ...skillsLines("en"), ...keysLines("fr"), ...keysLines("en"), keysRule("fr"), keysRule("en"), approvalRule("fr"), approvalRule("en")]);
+  const own = new Set([...Object.values(TEXT).flat(), ...[MEMORY, MEMORY_CODEX, MEMORY_OTHER].flatMap((o) => Object.values(o)), ...skillsLines("fr"), ...skillsLines("en"), ...keysLines("fr"), ...keysLines("en"), keysRule("fr"), keysRule("en"), approvalRule("fr"), approvalRule("en")]);
   let text = t;
   for (;;) {
     const i = text.indexOf(OPEN);

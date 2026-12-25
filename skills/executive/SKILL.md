@@ -89,13 +89,13 @@ Run it alone on its line, nothing chained to it: the platform shows them what wa
 
 ## Bring in what is left
 
-**The move is their choice, all of it.** Before the first skill moves, say what moves, what does not change (each skill is called as before, a copy is kept, an uninstall gives everything back) and that a no costs nothing; then wait for their yes. Their answer is written down, for the evening save reads it: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark executive done` once what they chose is in (the skills left where they are stay there from then on), `later` or `declined` when they want none moved. Someone who had said no and now wants it: bring in what they choose, then `mark executive done`.
+**The move is their choice, all of it.** Before the first skill moves, say what moves, what does not change (each skill is called as before, a copy is kept, an uninstall gives everything back) and that a no costs nothing; then wait for their yes. It is **all or none**: one question, yes or no, never a list to tick. (When `/brain:start-brain` calls you with their yes, do not ask again.) Their answer is written down, for the evening save reads it: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark executive done` once everything is in, `declined` when they say no. Someone who had said no and now wants it: bring everything in, then `mark executive done`. A person who asks by themselves for one skill gets that one (`adopt-skill`): it is no yes for the others.
 
-**A skill made since comes in by itself**, once they agreed to the floor. Then a skill you (or they) make in Claude Code's skills folder is moved into their brain at the next save and linked back, as soon as it has rested five minutes: nothing to do, and nothing to ask. So make a new skill where Claude Code looks for it, as usual. What the save leaves alone, and what this part is still for: a skill they chose to leave where it is, a folder without a `SKILL.md` (a folder other skills use: `--shared`, a judgement), a skill whose name the brain holds already (the save says so: choose with them which one stays), and the hooks.
+**A skill made since comes in by itself**, once they agreed to the floor. Then a skill you (or they) make in Claude Code's skills folder is moved into their brain at the next save and linked back, as soon as it has rested five minutes: nothing to do, and nothing to ask. So make a new skill where Claude Code looks for it, as usual. What the save leaves alone, and what this part is still for: a folder without a `SKILL.md` (a folder other skills use: `--shared`, a judgement), a skill whose name the brain holds already (the save says so: choose with them which one stays), and the hooks.
 
-Offer to bring in the skills and the hooks that are left, the person choosing (all of them, some, none). Say what it changes: the skill moves into their brain (a copy is kept first), Claude Code finds it as before, and from now on an improvement of the skill is an improvement in their brain. For a guard: it moves too, the settings run it from the brain, and **no change of it runs before they approve it** (see "What waits for their approval"): you may improve it when they ask, never change what it does without them. That is the point of a guard. Bringing one in from this computer is its approval here.
+Offer to bring in the skills, the scripts and the hooks that are left, all together. Say what it changes: the skill moves into their brain (a copy is kept first), Claude Code finds it as before, and from now on an improvement of the skill is an improvement in their brain. For a guard: it moves too, the settings run it from the brain, and **no change of it runs before they approve it** (see "What waits for their approval"): you may improve it when they ask, never change what it does without them. That is the point of a guard. Bringing one in from this computer is its approval here.
 
-For each skill agreed:
+On their yes, for each skill:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" adopt-skill <folder>
@@ -103,7 +103,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" adopt-skill <folder>
 
 A folder other skills use (`hasSkill: false`): add `--shared`. When the answer carries a `warning` (the skill seems to hold a secret, with the file, the line and the kind), tell the person as said in "Tell" above: the skill is in and works, it is only a warning.
 
-For each hook agreed, first check what it calls beside it: read its file, and look for another file of the hooks' folder it names (a window, a list). If it names one by a full path in the hooks' folder, tell the person the guard must find it beside itself wherever it lives, and with their agreement change that one line so the path is worked out from the guard's own place. Then:
+For each hook, first check what it calls beside it: read its file, and look for another file of the hooks' folder it names (a window, a list). If it names one by a full path in the hooks' folder, tell the person the guard must find it beside itself wherever it lives, and with their agreement change that one line so the path is worked out from the guard's own place. Then:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/executive.mjs" adopt-guard <file> [--with <file it uses>]

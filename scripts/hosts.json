@@ -59,7 +59,10 @@
       "conversations": [
         ".claude",
         "projects"
-      ]
+      ],
+      "memory": {
+        "kind": "projects"
+      }
     },
     "codex": {
       "name": "Codex",
@@ -111,7 +114,21 @@
         ],
         "install": null
       },
-      "conversations": null
+      "conversations": null,
+      "memory": {
+        "kind": "stores",
+        "stores": [
+          "memories",
+          "memories_v2"
+        ],
+        "config": [
+          ".codex",
+          "config.toml"
+        ],
+        "table": "features",
+        "key": "memories",
+        "oldKey": "memory_tool"
+      }
     },
     "opencode": {
       "name": "OpenCode",
@@ -155,7 +172,8 @@
         "add": null
       },
       "plugins": null,
-      "conversations": null
+      "conversations": null,
+      "memory": null
     },
     "antigravity": {
       "name": "Antigravity",
@@ -199,7 +217,8 @@
         "list": null,
         "install": null
       },
-      "conversations": null
+      "conversations": null,
+      "memory": null
     },
     "vibe": {
       "name": "Mistral Vibe",
@@ -234,7 +253,8 @@
         "list": null,
         "install": null
       },
-      "conversations": null
+      "conversations": null,
+      "memory": null
     }
   }
 }

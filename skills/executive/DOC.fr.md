@@ -15,7 +15,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 ## Comment ça se passe
 
 1. **Le point** : Claude vous dit combien de skills et de garde-fous vivent déjà dans votre brain, ce qui reste dans les dossiers de Claude Code, et ce qui n'est pas en place.
-2. **Le choix** : Claude vous propose de ranger ce qui reste, et vous choisissez quoi (tout, une partie, rien). Rien ne bouge sans votre oui, et ce que vous laissez à sa place y reste.
+2. **Le choix** : Claude vous propose de ranger ce qui reste, et vous répondez oui ou non : tout vient, ou rien ne bouge.
 3. **Le rangement** : chaque skill choisie part dans votre brain, une copie est gardée avant, et un lien reste à sa place : vous l'appelez par sa /commande comme avant.
 4. **Les garde-fous** : Claude les interroge sur quelques cas sans risque avant et après le déplacement, pour vérifier qu'ils répondent pareil. Un garde-fou qui appelle un fichier à côté de lui (une fenêtre de confirmation) part avec ce fichier.
 5. **Vos scripts** : les programmes que vos skills appellent partent dans votre brain d'un seul geste, et restent joignables là où ils étaient. Rien ne vous est demandé quand un script tourne ; une seule fois, sur un autre ordinateur qui les reçoit.

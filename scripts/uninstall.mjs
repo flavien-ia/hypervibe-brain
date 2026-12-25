@@ -41,6 +41,7 @@ import { PARTS, giveBack, giveable, stillGiven, takeBack } from "./give-back.mjs
 import { brainLang, osLang } from "./i18n.mjs";
 import { readBrainJson } from "./uninstall-facts.mjs";
 import { forgetToken } from "./judge-token.mjs";
+import { host, memoryOf } from "./hosts.mjs";
 import { lock } from "./memory.mjs";
 import { removeRulesBlock, rulesBlockThere, writeRulesBlock } from "./rules-block.mjs";
 import { NOT_THE_PERSON, WORD_NOT_TYPED, keyboardWord, openTerminal, personAsks } from "./trust.mjs";
@@ -92,7 +93,7 @@ export function facts() {
       liveView: Boolean(routines.live),
       rulesInClaudeMd: rulesBlockThere(),
       folderOfWork: access.declared === true,
-      memoryLock: c.memory?.lock === true || c.memory?.autoMemoryOwed === true,
+      memoryLock: memoryOf(c).lock === true || memoryOf(c).autoMemoryOwed === true || Boolean(host().id !== "claude" && memoryOf(c).before),
       updatesLook: updatesChoice() !== "silent",
       backgroundReadersAccess: existsSync(join(HOME, ".hypervibe-brain", "judge-token.json")),
     },

@@ -36,15 +36,28 @@
 // to be given back), the plugin's hook that refuses a write into a memory
 // folder (hook-memory.mjs, inert until then), and a rule in the plugin's block
 // of the global CLAUDE.md (rules-block.mjs) that says where to write instead.
+//
+// CODEX TOO (2026-12-25). Each AI has a memory of its own, and this program
+// deals with the one of the AI it runs in (hosts.json, "memory"). Codex keeps
+// its files in ~/.codex/memories (memories_v2 for the newer form): the same
+// backup, the same archive (~/.codex/memory-archive/<day>/), the same ledgers
+// and the same way back. Its lock is the switch of its own settings
+// ([features] memories, in config.toml), which stops both what it reads of
+// that memory and what it writes in it: no page is left in its folders. The
+// form of these folders is read in Codex's public source; the history it keeps
+// for itself (.git) and its working file stay where they are. An AI whose
+// memory is not known has none here (null): nothing is guessed.
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { HOME, ROOT, hasBrain, readJsonFile, setUserConfig, today, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
+import { host, hostPath, memoryOf } from "./hosts.mjs";
 import { brainLang } from "./i18n.mjs";
 import { ledgers, listed, open } from "./ledger.mjs";
 import { addressOf, ensureRoot } from "./roots.mjs";
 import { writeRulesBlock } from "./rules-block.mjs";
+import { readSwitch, writeSwitch } from "./toml-switch.mjs";
 import { NOT_THE_PERSON, WORD_NOT_TYPED, keyboardWord, personAsks } from "./trust.mjs";
 
 /** The mark of the page the plugin leaves in a memory folder: not a memory, a signpost. */
@@ -53,8 +66,15 @@ export const POINTER = "<!-- hypervibe-brain:memory -->";
 export const LEDGER = "memory-";
 /** The order of size of one file brought in, in tokens (157 files, 2.4 million tokens, 2026-11-20). */
 export const PER_FILE = 15_000;
+/** This AI's own memory, as hosts.json describes it, or null. */
+const OWN = host().memory ?? null;
+const STORES = OWN?.kind === "stores";
+/** Whether the plugin knows where the AI it runs in keeps its memory. */
+export const memoryKnown = () => Boolean(OWN);
 /** The name these folders have on this computer, in the address of each file. */
-const ROOT_NAME = "ai-memory";
+const ROOT_NAME = STORES ? `${host().id}-memory` : "ai-memory";
+/** Whether an address is that of a file of this AI's own memory. @param {unknown} ref */
+export const fromThisMemory = (ref) => Boolean(OWN) && String(ref ?? "").toLowerCase().startsWith(`${ROOT_NAME}:`);
 const LOT = 25;
 const GIANT = 100_000;
 const ARCHIVE = /^memory-archive-\d{4}-\d{2}-\d{2}$/;
@@ -63,6 +83,25 @@ const PROJECTS = () => join(HOME, ".claude", "projects");
 const BACKUPS = () => join(HOME, ".hypervibe-brain", "memory-backup");
 const SETTINGS = () => join(HOME, ".claude", "settings.json");
 const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+
+// WHERE EACH MEMORY STANDS. A "project" is one memory folder: a working folder
+// of Claude Code, or a store of Codex ("codex-memories"). Its name alone says
+// where it is, whatever AI this runs in: what one AI's uninstall wrote down is
+// read back by any.
+const CODEX_STORE = /^codex-(memories(?:_v2)?)$/;
+const codexHome = () => /** @type {string} */ (hostPath("home", "codex"));
+const codexArchives = () => join(codexHome(), "memory-archive");
+/** The memory folder of a project. @param {string} project */
+export const memoryDir = (project) => {
+  const store = CODEX_STORE.exec(project)?.[1];
+  return store ? join(codexHome(), store) : join(PROJECTS(), project, "memory");
+};
+const archiveDir = (/** @type {string} */ project, /** @type {string} */ day) => {
+  const store = CODEX_STORE.exec(project)?.[1];
+  return store ? join(codexArchives(), day, store) : join(PROJECTS(), project, `memory-archive-${day}`);
+};
+/** What Codex keeps in these folders for its own work, and is no memory of the person. */
+const itsOwn = (/** @type {string} */ project, /** @type {string} */ rel) => CODEX_STORE.test(project) && (/(^|\/)\.git(\/|$)/.test(rel) || rel === "phase2_workspace_diff.md");
 
 /** Every file under a folder, as paths relative to it ("/" between names). */
 function walk(dir, under = "") {
@@ -109,6 +148,8 @@ const isPointer = (file) => {
   });
 };
 const projectNames = () => {
+  if (!OWN) return [];
+  if (STORES) return OWN.stores.map((/** @type {string} */ s) => `codex-${s}`);
   try {
     return readdirSync(PROJECTS(), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
   } catch {
@@ -124,8 +165,9 @@ const projectNames = () => {
 export function find() {
   const projects = [];
   for (const project of projectNames()) {
-    const dir = join(PROJECTS(), project, "memory");
+    const dir = memoryDir(project);
     const list = walk(dir)
+      .filter((rel) => !itsOwn(project, rel))
       .filter((rel) => !(rel === "MEMORY.md" && isPointer(join(dir, rel))))
       .map((rel) => ({ rel, bytes: statSync(join(dir, rel)).size }));
     if (list.length) projects.push({ project, folder: fwd(dir), files: list.length, bytes: list.reduce((n, f) => n + f.bytes, 0), list });
@@ -135,7 +177,10 @@ export function find() {
   // That folder is not looked at here; it is named, for the person to decide.)
   let elsewhere = null;
   try {
-    elsewhere = JSON.parse(readFileSync(SETTINGS(), "utf8")).autoMemoryDirectory ?? null;
+    // (Codex can be told to live in another folder: CODEX_HOME. Said the same way.)
+    const moved = String(process.env.CODEX_HOME ?? "").trim();
+    if (STORES) elsewhere = moved && fwd(moved).replace(/\/+$/, "").toLowerCase() !== fwd(codexHome()).toLowerCase() ? moved : null;
+    else elsewhere = OWN ? JSON.parse(readFileSync(SETTINGS(), "utf8")).autoMemoryDirectory ?? null : null;
   } catch {
     elsewhere = null;
   }
@@ -166,7 +211,7 @@ function backups() {
 function notBackedUp(found = find()) {
   const held = new Set(backups().flatMap((b) => b.files.map((f) => `${f.project}|${f.rel}|${f.sha256}`)));
   const missing = [];
-  for (const p of found.projects) for (const f of p.list) if (!held.has(`${p.project}|${f.rel}|${sha(join(PROJECTS(), p.project, "memory", f.rel))}`)) missing.push(`${p.project}/${f.rel}`);
+  for (const p of found.projects) for (const f of p.list) if (!held.has(`${p.project}|${f.rel}|${sha(join(memoryDir(p.project), f.rel))}`)) missing.push(`${p.project}/${f.rel}`);
   return missing;
 }
 
@@ -188,7 +233,7 @@ export function backup() {
   const files = [];
   for (const p of found.projects) {
     for (const f of p.list) {
-      const from = join(PROJECTS(), p.project, "memory", f.rel);
+      const from = join(memoryDir(p.project), f.rel);
       const to = join(dest, p.project, "memory", f.rel);
       mkdirSync(dirname(to), { recursive: true });
       copyFileSync(from, to);
@@ -252,7 +297,7 @@ function freePlace(to) {
 // in this computer's settings); a file moved is listed in a ledger whatever
 // happens to the others; and the next run finishes a plan left behind before
 // anything else.
-const PLAN = () => join(HOME, ".hypervibe-brain", "memory-archive-plan.json");
+const PLAN = () => join(HOME, ".hypervibe-brain", STORES ? `memory-archive-plan.${host().id}.json` : "memory-archive-plan.json");
 /** A pass of `archive` that did not reach its end is waiting to be finished. */
 export const archivePending = () => existsSync(PLAN());
 const moveFile = (from, to) => {
@@ -288,12 +333,13 @@ function carryOut(plan, { resumed = false } = {}) {
       moveFile(f.from, f.to);
       moved.push(f);
     } catch (e) {
-      failed = `${f.project}/${fwd(f.from).split("/memory/").pop()} could not be moved (${e.code ?? e.message})`;
+      failed = `${f.project}/${fwd(f.from).slice(fwd(memoryDir(f.project)).length + 1)} could not be moved (${e.code ?? e.message})`;
     }
   }
   // The page, where the memory's own index has left (never over a file still there).
-  for (const project of new Set(moved.map((f) => f.project))) {
-    const page = join(PROJECTS(), project, "memory", "MEMORY.md");
+  // (None for Codex: its memory is switched off whole, it would read no page, and would take it for its own the day it is switched on again.)
+  for (const project of STORES ? [] : new Set(moved.map((f) => f.project))) {
+    const page = join(memoryDir(project), "MEMORY.md");
     try {
       if (!existsSync(page) || isPointer(page)) writeFileAtomic(page, PAGE[lang](fwd(ROOT), plan.day));
     } catch {
@@ -333,7 +379,7 @@ function carryOut(plan, { resumed = false } = {}) {
     }
     opened.push({ name, counted: r.counted ?? items.length });
   }
-  if (moved.length) setUserConfig((c) => ({ memory: { ...(c.memory ?? {}), archived: plan.day } }));
+  if (moved.length) keepOf((m) => ({ ...m, archived: plan.day }));
   // The plan leaves only once everything it named is moved and listed.
   if (!failed) rmSync(PLAN(), { force: true });
   return { moved, listed: fresh.length, opened, failed };
@@ -364,14 +410,17 @@ export function archive() {
   // (A name of its own: "claude" is the form of a conversation's address, and a
   // root made from the folder's name would be "claude-2". A computer where a
   // root already holds these folders keeps its own.)
-  if (!addressOf(PROJECTS())) {
-    if ((userConfig().sourceRoots ?? {})[ROOT_NAME]) ensureRoot(PROJECTS());
-    else setUserConfig((c) => ({ sourceRoots: { ...(c.sourceRoots ?? {}), [ROOT_NAME]: fwd(PROJECTS()) } }));
+  // (Of Codex, the folder of the archives alone: its home also holds its keys.)
+  const root = STORES ? codexArchives() : PROJECTS();
+  if (!addressOf(root)) {
+    if (STORES) mkdirSync(root, { recursive: true });
+    if ((userConfig().sourceRoots ?? {})[ROOT_NAME]) ensureRoot(root);
+    else setUserConfig((c) => ({ sourceRoots: { ...(c.sourceRoots ?? {}), [ROOT_NAME]: fwd(root) } }));
   }
   const plan = { day, at: new Date().toISOString(), files: [] };
   for (const p of found.projects) {
-    const dir = join(PROJECTS(), p.project, "memory");
-    const target = join(PROJECTS(), p.project, `memory-archive-${day}`);
+    const dir = memoryDir(p.project);
+    const target = archiveDir(p.project, day);
     for (const f of p.list) plan.files.push({ project: p.project, from: join(dir, f.rel), to: freePlace(join(target, f.rel)), bytes: f.bytes });
   }
   writeJsonAtomic(PLAN(), plan);
@@ -386,6 +435,18 @@ function archives() {
   const out = [];
   for (const project of projectNames()) {
     let names = [];
+    if (STORES) {
+      try {
+        names = readdirSync(codexArchives()).filter((n) => /^\d{4}-\d{2}-\d{2}$/.test(n)).sort();
+      } catch {
+        names = [];
+      }
+      for (const day of names) {
+        const folder = archiveDir(project, day);
+        if (existsSync(folder)) out.push({ project, folder, files: walk(folder) });
+      }
+      continue;
+    }
     try {
       names = readdirSync(join(PROJECTS(), project)).filter((n) => ARCHIVE.test(n)).sort();
     } catch {
@@ -399,7 +460,7 @@ function archives() {
 /** The files put aside in the archives, each with its project and its folder (give-back.mjs). */
 export const archivedFiles = () => archives().flatMap((a) => a.files.map((rel) => ({ project: a.project, folder: a.folder, rel })));
 /** The plugin's pages that stand in the memory folders, by project. @returns {Record<string, string>} */
-export const pages = () => Object.fromEntries(projectNames().map((p) => [p, join(PROJECTS(), p, "memory", "MEMORY.md")]).filter(([, page]) => isPointer(page)).map(([p, page]) => [p, readFileSync(page, "utf8")]));
+export const pages = () => Object.fromEntries(projectNames().map((p) => [p, join(memoryDir(p), "MEMORY.md")]).filter(([, page]) => isPointer(page)).map(([p, page]) => [p, readFileSync(page, "utf8")]));
 
 /**
  * EVERYTHING BACK WHERE IT WAS. `moved` names what came back from the archives. From the archives (each file returns to its
@@ -419,12 +480,13 @@ export function restore({ fromBackup = false } = {}) {
     // one on 3 new files, the last backup held those 3 alone, and "restored: 3"
     // left 157 files in a backup nobody looked at. Each file is taken from the
     // latest backup that holds it.
-    const all = backups();
+    // (The backups of every AI of the computer stand together: only this one's files come back.)
+    const all = OWN ? backups().map((b) => ({ ...b, files: b.files.filter((/** @type {any} */ f) => CODEX_STORE.test(f.project) === STORES) })).filter((b) => b.files.length) : [];
     if (!all.length) return { ok: false, error: "no backup of the memory on this computer" };
     const latest = new Map();
     for (const b of all) for (const f of b.files) latest.set(`${f.project}|${f.rel}`, { folder: b.folder, f });
     for (const { folder, f } of latest.values()) {
-      const to = join(PROJECTS(), f.project, "memory", f.rel);
+      const to = join(memoryDir(f.project), f.rel);
       if (existsSync(to) && !(f.rel === "MEMORY.md" && isPointer(to))) {
         kept.push(`${f.project}/${f.rel}`);
         continue;
@@ -436,7 +498,7 @@ export function restore({ fromBackup = false } = {}) {
   } else {
     // (The latest archive first: of a file put aside twice, the last version comes back, the older one stays beside.)
     for (const a of archives().reverse()) {
-      const dir = join(PROJECTS(), a.project, "memory");
+      const dir = memoryDir(a.project);
       const page = join(dir, "MEMORY.md");
       if (isPointer(page)) unlinkSync(page);
       for (const rel of a.files) {
@@ -453,6 +515,7 @@ export function restore({ fromBackup = false } = {}) {
       try {
         // (Emptied: the folder leaves. Not empty: it holds what was left, named above.)
         for (const sub of walkDirs(a.folder).reverse()) rmdirSync(sub);
+        if (STORES) rmdirSync(dirname(a.folder));
       } catch {
         // something was left in it
       }
@@ -462,7 +525,7 @@ export function restore({ fromBackup = false } = {}) {
   rmSync(PLAN(), { force: true });
   // A lock that could not be wholly lifted is said, not answered "ok" (2026-11-21).
   const lifted = lock(false);
-  return { ok: lifted.ok !== false, restored: back, moved, ...(kept.length ? { leftInPlace: kept } : {}), lock: lifted.lock ?? userConfig().memory?.lock === true, ...(lifted.ok === false ? { error: lifted.error } : {}) };
+  return { ok: lifted.ok !== false, restored: back, moved, ...(kept.length ? { leftInPlace: kept } : {}), lock: lifted.lock ?? memoryOf(userConfig()).lock === true, ...(lifted.ok === false ? { error: lifted.error } : {}) };
 }
 /** A folder and the folders under it, the deepest last. */
 function walkDirs(dir) {
@@ -477,12 +540,62 @@ function walkDirs(dir) {
   return out;
 }
 
+/** What this computer's settings keep of this AI's memory, changed. @param {(m: any) => any} change */
+function keepOf(change) {
+  const id = host().id;
+  setUserConfig((c) => (id === "claude" ? { memory: change(c.memory ?? {}) } : { memoryOf: { ...(c.memoryOf ?? {}), [id]: change(c.memoryOf?.[id] ?? {}) } }));
+}
+
+/**
+ * THE LOCK OF AN AI OTHER THAN CLAUDE CODE: the switch of its own settings (as
+ * it was before, kept to be given back), the plugin's hook and the rule. An AI
+ * whose memory is not known only gets the rule.
+ * @param {boolean} on
+ */
+function lockStores(on) {
+  const mem = memoryOf(userConfig());
+  /** @type {{ key?: string, value: boolean | null, table: boolean } | undefined} */
+  let before = mem.before;
+  let problem = null;
+  if (STORES) {
+    const file = join(HOME, ...OWN.config);
+    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+    // (Told to live in another folder, Codex reads its settings there: writing in this one would close nothing.)
+    const elsewhere = on ? find().elsewhere : null;
+    if (elsewhere) return { ok: false, error: `${host().name} was told to live in another folder (${fwd(elsewhere)}), whose settings this program does not touch, and the lock was not changed: ask the person to turn its memory off there` };
+    // (The setting's former name, which Codex still reads, and which wins over the new one when both are written.)
+    const old = readSwitch(text, OWN.table, OWN.oldKey);
+    const key = before?.key ?? (old.ok && old.value === null ? OWN.key : OWN.oldKey);
+    const now = readSwitch(text, OWN.table, key);
+    if (now.ok === false) {
+      if (on) return { ok: false, error: `${fwd(file)} was not touched (${now.error}), and the lock was not changed: ask the person to turn the memory of ${host().name} off in its own settings, then run this again` };
+      problem = `${fwd(file)} was not touched (${now.error}), so the memory setting of ${host().name} was not given back: the person turns it on in its settings if they had it`;
+    } else {
+      const want = on ? false : before ? before.value : now.value;
+      if (now.value !== want) {
+        const next = writeSwitch(text, OWN.table, key, want, { dropTable: before?.table === true });
+        if (next.ok === false) return { ok: false, error: next.error };
+        // (The file as it was, kept once beside it.)
+        if (on && text && !existsSync(`${file}.before-brain-memory`)) writeFileSync(`${file}.before-brain-memory`, text, "utf8");
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileAtomic(file, next.text);
+        if (on && !before) before = { key, value: now.value, table: next.addedTable };
+      } else if (on && !before) before = { key, value: false, table: false };
+    }
+  }
+  // (A setting that could not be given back is still owed: what it was is kept for the next time.)
+  keepOf(({ before: _b, lockedAt: _l, ...m }) => (on ? { ...m, lock: true, lockedAt: mem.lockedAt ?? new Date().toISOString(), ...(before ? { before } : {}) } : { ...m, lock: false, ...(problem && before ? { before } : {}) }));
+  const rules = writeRulesBlock();
+  return { ok: !problem, lock: on, rules: rules.file ? fwd(rules.file) : null, ...(problem ? { error: problem } : {}) };
+}
+
 /**
  * THE LOCK, on or off: Claude Code's own setting, the plugin's hook (it reads
  * this computer's settings), and the rule in the global CLAUDE.md. The setting
  * of Claude Code is given back as it was when the lock is lifted.
  */
 export function lock(on) {
+  if (host().id !== "claude") return lockStores(on);
   const file = SETTINGS();
   let raw = null;
   let settings = {};
@@ -553,7 +666,9 @@ export function state() {
     ...(last ? { backup: { folder: fwd(last.folder), at: last.at, files: last.files.length } } : {}),
     ledgers: mine,
     left: mine.filter((l) => !l.closed).reduce((n, l) => n + l.left, 0),
-    lock: userConfig().memory?.lock === true,
+    lock: memoryOf(userConfig()).lock === true,
+    ai: String(host().name),
+    known: memoryKnown(),
     // A run of `archive` that was cut short: `memory.mjs archive` finishes it.
     ...(archivePending() ? { pending: true } : {}),
   };

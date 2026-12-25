@@ -85,7 +85,7 @@ function noBrainHere() {
   }
   try {
     const o = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
-    return Boolean(o) && typeof o === "object" && !Array.isArray(o) && !o.brain && o.memory?.lock !== true;
+    return Boolean(o) && typeof o === "object" && !Array.isArray(o) && !o.brain && o.memory?.lock !== true && !o.memoryOf;
   } catch {
     return false;
   }

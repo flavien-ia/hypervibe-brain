@@ -59,7 +59,7 @@ Say in one sentence that it opened in their browser, that it follows the start b
 
 Then, **before each step and each block**, write what you are about to do, in one line and in their language: `start.mjs page --doing "<the line>"` (without `--open`). It feeds the page and the view's panel alike, and it is written before the work, not after: a session that ends without warning (the limit of their Claude plan, a closed window) then leaves there, and in the state, what was being done.
 
-**Back after an uninstall** (`cameBack` in the state): the plugin was uninstalled on this computer, and its rules and its access to the brain's folder have just been put back. Say so in one sentence. When it holds `takenBack`, what the uninstall had given to their AI is read from the brain again; read them its `left`, the things changed since, which are kept where they are. What ran by itself (the evening save, the live view, the background readers) was stopped, and shows as to do; with `memoryLockWas`, ask whether their brain keeps being the only memory of Claude (`node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" lock on` on their yes).
+**Back after an uninstall** (`cameBack` in the state): the plugin was uninstalled on this computer, and its rules and its access to the brain's folder have just been put back. Say so in one sentence. When it holds `takenBack`, what the uninstall had given to their AI is read from the brain again; read them its `left`, the things changed since, which are kept where they are. What ran by itself (the evening save, the live view, the background readers) was stopped, and shows as to do; with `memoryLockWas`, their brain becomes the memory of Claude again: say so in one sentence and run `node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" lock on`.
 
 **Taken up where it was left.** The state also carries `paused` (a pause they asked for, with their words) and `doing` (the last line written). On arriving: with a `paused`, say when they stopped and what they said, and ask whether to go on from there; with a `doing` whose step or block is still to do, the last session ended in the middle of it: say so in one sentence and take that step up again, reading the facts first (a skill never redoes what is done).
 
@@ -74,6 +74,13 @@ The welcome, for someone who arrives:
 > **Welcome to Hypervibe Brain.**
 >
 > You are going to build your **second brain**: your ideas, your projects, the people who matter to you, what you have written and decided, as linked notes that Claude can consult in every conversation, and where it knows how to write properly.
+>
+> **What will change on this computer:**
+> - your brain is a folder of yours, on your computer: nothing goes online unless you ask for it;
+> - **what I remember of you moves into it.** Today I keep a memory of my own, tied to me. It becomes notes of your brain, and from then on what I learn is written there: you can read it, correct it, and another AI plugged into your brain finds it. The files are kept, and uninstalling gives me my memory back;
+> - your own skills can live in your brain too, if you want: I will ask you when we get there.
+
+Then **one question for the whole**, and nothing is created nor moved before their yes: "Shall we build your brain?" The yes covers the memory: it is what makes a brain, not an option, and it is not asked again. A person who does not want their AI's memory to move does not want this plugin as it is: say so plainly, without pushing, and stop there. (Name the AI this runs in when it is not Claude. When a brain already exists somewhere and this computer only receives it, say the same thing and ask the same yes before the knowledge part, in one or two sentences.)
 
 ## Part 0 - Is there a brain already?
 
@@ -153,15 +160,17 @@ What their AI knows how to do: their own skills and the guards (hooks) that fram
 
 **It is optional, and nothing moves before their yes.** When `executive` is to do, explain it first, with the figures of the state (`left`: how many skills, guards and scripts), then ask one real question. Say, in their words:
 
-- what moves: their skills, their scripts and their guards leave Claude's own folder and live in their brain, with a copy kept first;
+- what moves: their skills, their scripts, their guards and what they told Claude about themselves (their global instructions) leave Claude's own folder and live in their brain, with a copy kept first;
 - what it brings: they are saved with the brain, follow them to another computer, and another AI plugged into the brain finds them;
 - what does not change: each skill is called as before, and uninstalling the plugin gives everything back to Claude;
 - what a no costs: nothing. The rest of the brain works the same, and they can change their mind any day with `/brain:executive`.
 
-> Do you want your skills to live in your brain? **All of them**, **I choose which ones**, **not now**, or **no**.
+> Do you want your skills to live in your brain? **Yes** or **no**.
 
-- **All, or some**: `start.mjs mark executive later` first (a session cut short then moves nothing by itself), invoke `/brain:executive`, and once what they chose is in, `start.mjs mark executive done`: it writes down the skills they left where they are, and the evening save leaves them there. From then on, a skill made later comes into the brain by itself: say so.
-- **Not now**: `start.mjs mark executive later`. **No**: `start.mjs mark executive declined`. Either way no skill of theirs moves, neither now nor at an evening save.
+Two answers, no third: all of what the state counts, or none of it. Never offer to choose among them. The one answer also holds for their instructions (`instructions`): do not ask a second time.
+
+- **Yes**: `start.mjs mark executive later` first (a session cut short then moves nothing by itself), invoke `/brain:executive`, saying that the yes is given for all of it, with their instructions too, and once everything is in, `start.mjs mark executive done`. From then on, a skill made later comes into the brain by itself: say so.
+- **No**: `start.mjs mark executive declined`, then `start.mjs mark instructions declined`. No skill of theirs moves, neither now nor at an evening save.
 
 | `next` | What it is, in the person's words | Hand over to |
 |---|---|---|
@@ -170,7 +179,7 @@ What their AI knows how to do: their own skills and the guards (hooks) that fram
 | `belongings` | what their other computer had and this one does not: scheduled tasks, plugins. They choose what comes back | invoke `/brain:executive` (its part "What their other computer had") |
 | `keys` | the keys of their vault, listed in the brain with what each is for and the skills that use it, never a value | invoke `/brain:_keys` |
 
-The step is read from the facts: to do while skills, hooks or their folder of scripts are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). A person who brings in some and leaves the rest where it is has settled it (`mark executive done`). Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
+The step is read from the facts: to do while skills, hooks or their folder of scripts are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). Something that could not come in (its name is taken in the brain, a file held open) is said, and stays where it is: `mark executive done` settles it all the same. Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
 
 Their instructions (`instructions`): to do while the brain holds no `executive/AGENTS.md`, or while this computer's CLAUDE.md does not read it; done when both are in place; `na` when there is nothing to bring in (no instructions in the brain, and nothing of their own in their CLAUDE.md beside the blocks the plugins keep there: say nothing of it then). It can be kept for later (`start.mjs mark instructions later`) or declined (`mark instructions declined`).
 

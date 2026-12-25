@@ -34,11 +34,12 @@ export { deny, readInput, readSettings };
 // ~/.claude/projects/<project>/memory and what it holds, on a path already
 // resolved (forward slashes, no "." nor ".." left in it).
 const MEMORY = /\/\.claude\/projects\/[^/]+\/memory(\/|$)/i;
-/** @param {string[]} list the spellings of one path */
-const isMemory = (list) => list.some((p) => MEMORY.test(p));
+// Codex's own (2026-12-25), when its memory lives in the brain.
+const CODEX = /\/\.codex\/memories(_v2)?(\/|$)/i;
 // The same named in a command by pieces (a variable holds the start of the
 // path): the three names are there, "memory" as a folder of its own.
-const NAMED = (command) => /\.claude/i.test(command) && /projects/i.test(command) && /(^|[\\/"'\s=])memory([\\/"'\s]|$)/i.test(command);
+const NAMED_CODEX = (command) => /\.codex/i.test(command) && /(^|[\\/"'\s=])memories(_v2)?([\\/"'\s]|$)/i.test(command);
+const NAMED_CLAUDE = (command) => /\.claude/i.test(command) && /projects/i.test(command) && /(^|[\\/"'\s=])memory([\\/"'\s]|$)/i.test(command);
 
 /**
  * The refusal for a write into a memory folder of Claude Code, or null.
@@ -47,7 +48,12 @@ const NAMED = (command) => /\.claude/i.test(command) && /projects/i.test(command
  * @returns {string | null}
  */
 export function memoryRefusal(input, settings) {
-  if (settings?.memory?.lock !== true) return null;
+  const claude = settings?.memory?.lock === true;
+  const codex = settings?.memoryOf?.codex?.lock === true;
+  if (!claude && !codex) return null;
+  /** @param {string[]} list the spellings of one path */
+  const isMemory = (list) => list.some((p) => (claude && MEMORY.test(p)) || (codex && CODEX.test(p)));
+  const NAMED = (/** @type {string} */ c) => (claude && NAMED_CLAUDE(c)) || (codex && NAMED_CODEX(c));
   const tool = String(input?.tool_name ?? "");
   const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
   const command = commandOf(input);
@@ -59,7 +65,7 @@ export function memoryRefusal(input, settings) {
   }
   if (!aimed) return null;
   return (
-    "Refused: this person's memory lives in their second brain, no longer in Claude's own memory folders. " +
+    "Refused: this person's memory lives in their second brain, no longer in the AI's own memory folders. " +
     "Write it in the brain with /brain:capture: a rule or a trap learnt is a note of nature lesson, a choice of theirs a decision, what a client or a reader said of their work a feedback. " +
     "Do not look for another way to write this file."
   );
@@ -68,7 +74,7 @@ export function memoryRefusal(input, settings) {
 // Run alone (not imported by hook-locks.mjs).
 if (/hook-memory\.mjs$/i.test(process.argv[1] ?? "")) {
   const settings = readSettings();
-  if (settings?.memory?.lock === true) {
+  if (settings?.memory?.lock === true || settings?.memoryOf?.codex?.lock === true) {
     const input = readInput();
     const reason = input ? memoryRefusal(input, settings) : null;
     if (reason) process.stdout.write(deny(reason));
