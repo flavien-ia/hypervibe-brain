@@ -42,6 +42,8 @@ It answers `counted`, `notes`, `skipped`, `left`, and `next`: the coming items, 
      ```
      "Too long", "outdated" or "of little interest" are not reasons. An old state of a project is history: it becomes a note that dates its facts.
 
+**The summary of an item** (a `metadata.json` beside a folder `artifacts`, as Antigravity keeps them) is read with the texts of its item, before them. What it says beyond them (a summary, dates, where the item comes from) goes into the notes of that item, one of which takes it as a second source or is named to the ledger with `done`. It is never set aside unread.
+
 ## Writing a note
 
 The body is written in a file, with the file-writing tool, in a temporary folder of your own (never in the brain, never in the AI's memory folders), then:

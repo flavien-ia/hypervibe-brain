@@ -53,7 +53,7 @@ export function readSettings() {
   }
   // THERE AND UNREADABLE IS NOT "NO LOCK" (2026-11-27): the memory's lock is
   // taken as on until the file is repaired (it is where the lock is written).
-  return { memory: { lock: true }, memoryOf: { codex: { lock: true } }, unreadable: true };
+  return { memory: { lock: true }, memoryOf: { codex: { lock: true }, opencode: { lock: true }, antigravity: { lock: true } }, unreadable: true };
 }
 
 /** The answer of a PreToolUse hook that refuses. @param {string} reason */

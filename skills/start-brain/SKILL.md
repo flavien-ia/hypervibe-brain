@@ -77,8 +77,10 @@ The welcome, for someone who arrives:
 >
 > **What will change on this computer:**
 > - your brain is a folder of yours, on your computer: nothing goes online unless you ask for it;
-> - **what I remember of you moves into it.** Today I keep a memory of my own, tied to me. It becomes notes of your brain, and from then on what I learn is written there: you can read it, correct it, and another AI plugged into your brain finds it. The files are kept, and uninstalling gives me my memory back;
+> - **what I remember of you moves into it.** Today I keep a memory of my own, tied to me. It becomes notes of your brain, and from then on what I learn is written there: you can read it, correct it, and another AI plugged into your brain finds it. The files are kept, and uninstalling gives me my memory back. **I read all of it today, and that can use a fair amount of your plan's credits:** `<N>` files, about `<X>` tokens. If your plan's limit stops me, I go on by myself in the next conversation;
 > - your own skills can live in your brain too, if you want: I will ask you when we get there.
+
+`<N>` and `<X>` come from `node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" find` (`files`, `estimate`; it reads names and sizes, never a text), run just before the welcome. With no file (`files: 0`), leave the credits out: there is nothing to read, only what you learn from now on.
 
 Then **one question for the whole**, and nothing is created nor moved before their yes: "Shall we build your brain?" The yes covers the memory: it is what makes a brain, not an option, and it is not asked again. A person who does not want their AI's memory to move does not want this plugin as it is: say so plainly, without pushing, and stop there. (Name the AI this runs in when it is not Claude. When a brain already exists somewhere and this computer only receives it, say the same thing and ask the same yes before the knowledge part, in one or two sentences.)
 

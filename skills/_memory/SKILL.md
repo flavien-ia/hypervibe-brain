@@ -1,6 +1,6 @@
 ---
 name: _memory
-description: Internal - brings what the person's AI remembers of them into their second brain, in Claude Code and in Codex. Counts the files of that AI's own memory, makes a whole backup a program checks, moves them aside, brings each one in as notes that name it as their source (one ledger per lot, several readers side by side), shows what was set aside and what contradicts the brain, and locks the AI's own memory so that what it learns is written in the brain from now on. Called by /brain:_catch-up. Not meant to be invoked directly by users.
+description: Internal - brings what the person's AI remembers of them into their second brain, in Claude Code, Codex, OpenCode and Antigravity. Counts the files of that AI's own memory, makes a whole backup a program checks, moves them aside, brings each one in as notes that name it as their source (one ledger per lot, several readers side by side), shows what was set aside and what contradicts the brain, and locks the AI's own memory so that what it learns is written in the brain from now on. Called by /brain:_catch-up. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
@@ -8,9 +8,15 @@ user-invocable: false
 
 Claude Code keeps a memory of its own: files it writes by itself, one folder per working folder, with what it learnt of the person, of their projects, of their decisions and of its own mistakes. None of it is in the brain: another AI plugged into the brain tomorrow would know nothing of it. This skill brings it in, and from then on the AI keeps its memory in the brain.
 
-**It is part of the brain, not an option.** The person agreed to it with the whole, at the welcome of `/brain:start-brain`: do not ask them again whether they want it, and never offer to leave it out. What is theirs to choose is the pace: everything today, or lot by lot over several sessions.
+**It is part of the brain, not an option.** The person agreed to it with the whole, at the welcome of `/brain:start-brain`: do not ask them again whether they want it, and never offer to leave it out. **The pace is not a question either**: everything is read in one go. When something stops it on the way (the limit of their plan, a closed window), nothing is lost: the ledgers keep the place, each conversation is told where the files not read yet are, and the first one to open takes the reading up by itself. They can always tell you to wait: `start.mjs pause --note "<their words>"` keeps it, and nothing is taken up before they come back.
 
-**In Codex**, everything below is the same but for three things: its memory is one folder (`~/.codex/memories`, or `memories_v2`) instead of one per working folder, its files go to `~/.codex/memory-archive/`, and the lock turns off the memory in its settings (no page is left in its folder: it would read none). Say "Codex" where the text says "Claude". Many people never turned that memory on: there is then nothing to bring in, only the lock to set. **In another AI** (`known: false` in the state), where it keeps its memory is not known: nothing is counted nor moved, say so in one sentence, and set the lock, which gives it the rule to write in the brain.
+**In Codex**, everything below is the same but for three things: its memory is one folder (`~/.codex/memories`, or `memories_v2`) instead of one per working folder, its files go to `~/.codex/memory-archive/`, and the lock turns off the memory in its settings (no page is left in its folder: it would read none). Say "Codex" where the text says "Claude". Many people never turned that memory on: there is then nothing to bring in, only the lock to set.
+
+**In OpenCode**, it is the same as in Codex: one folder shared by all projects (`~/.local/share/opencode/files/memory`), files put aside in `~/.local/share/opencode/memory-archive/`, a switch in its settings. It is a recent and experimental memory: most people have none. The `docs` and `scripts` folders beside it are documents of theirs, not a memory: they stay where they are, say so if they are not empty.
+
+**In Antigravity**, its memory is its Knowledge Items (`~/.gemini/antigravity/knowledge`, and `antigravity-cli/knowledge`): one folder per item, with a `metadata.json` that sums it up and its texts under `artifacts`. They go to `~/.gemini/memory-archive/`. **It has no switch the plugin knows** (`keepsWriting: true` in the state): the guard and the rule are set, but the app may still write new items by itself. Say it in one sentence, without alarm: what it writes is brought in as it comes, at the start of a next conversation. The lock being on and new files being found is then an ordinary case: go through the steps below for them, without the reminder of step 1.
+
+**In another AI** (`known: false` in the state), where it keeps its memory is not known: nothing is counted nor moved, say so in one sentence, and set the lock, which gives it the rule to write in the brain.
 
 ## Communication
 - Reply in the person's language. Plain words: "what Claude remembers of you", never "the auto memory".
@@ -38,7 +44,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" state
 - from then on, what Claude learns is written in the brain only;
 - nothing is lost: the files are kept, and uninstalling the plugin gives Claude its memory back, with what it learnt meanwhile.
 
-Then what it costs, in one short paragraph, with the figures of `found`: how many files, in how many working folders, and the estimate (about fifteen thousand tokens a file, the order measured on a real memory of 157 files; a file gives two notes on average, a long one many more). It is read here, in this conversation, by Claude and by helpers working side by side. Then the one thing they decide: **all of it today, or some lots now and the rest in the next sessions** (a large memory can weigh on the limits of their plan). The files move and the lock is set today in both cases: the ledgers keep the place, and `/brain:start-brain` goes on from there.
+Then what it costs, in one short paragraph, with the figures of `found`: how many files, in how many working folders, and the estimate (about fifteen thousand tokens a file, the order measured on a real memory of 157 files; a file gives two notes on average, a long one many more). It is read here, in this conversation, by Claude and by helpers working side by side. **Warn them plainly that this is going to be done now, and that it may use a good part of the credits of their plan**: with many files, the limit of the plan can be reached before the end, and they then wait for it to open again. Say in the same breath that nothing is lost if that happens: the reading goes on by itself in their next conversation, and what is not read yet stays within the AI's reach meanwhile. It is a warning, not a question: do not offer to spread it out, and go on. Someone who answers that they want to wait is heard (the pause above).
 
 ## 2. The whole backup, before anything moves
 
@@ -66,9 +72,9 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" lock on
 
 `ok: false` says why, and what the person does by hand (a settings file written in a way the plugin does not touch). The guard only acts in conversations opened after this one.
 
-## 5. Bring them in, one lot after the other
+## 5. Bring them in, all the lots
 
-The rules of the work are in `brief.md`, beside this file: read it. A lot is brought in by whoever holds the brief and the lot's name, so **several lots can be read side by side**: hand each lot to a helper (a subagent), with the whole text of `brief.md`, the lot's name and the person's language, and at most eight at once. With one or two lots, do them yourself.
+The rules of the work are in `brief.md`, beside this file: read it. A lot is brought in by whoever holds the brief and the lot's name, so **several lots can be read side by side**: hand each lot to a helper (a subagent), with the whole text of `brief.md`, the lot's name and the person's language, and at most eight at once. With one or two lots, do them yourself. Go on until no lot is left: never stop between two lots to ask whether to continue. A helper stopped by a limit leaves its lot open: hand it again.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/ledger.mjs" next <lot> --n 10

@@ -180,9 +180,9 @@ try {
   {
     const v = world("three");
     put(join(v.home, ".claude", "projects", "p", "memory", "a.md"), "Claude's.\n");
-    check("nothing is counted, and Claude's memory is not taken for its own", v.run("opencode", "memory.mjs", ["find"]).out?.files === 0);
-    const l = v.run("opencode", "memory.mjs", ["lock", "on"]);
-    check("it gets the rule, and Claude's settings are left alone", l.out?.ok === true && v.config().memoryOf.opencode.lock === true && v.config().memory === undefined && existsSync(join(v.home, ".claude", "projects", "p", "memory", "a.md")), l.raw);
+    check("nothing is counted, and Claude's memory is not taken for its own", v.run("vibe", "memory.mjs", ["find"]).out?.files === 0);
+    const l = v.run("vibe", "memory.mjs", ["lock", "on"]);
+    check("it gets the rule, and Claude's settings are left alone", l.out?.ok === true && v.config().memoryOf.vibe.lock === true && v.config().memory === undefined && existsSync(join(v.home, ".claude", "projects", "p", "memory", "a.md")), l.raw);
   }
 } finally {
   for (let tries = 0; tries < 5; tries++) {

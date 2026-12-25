@@ -34,11 +34,29 @@ export { deny, readInput, readSettings };
 // ~/.claude/projects/<project>/memory and what it holds, on a path already
 // resolved (forward slashes, no "." nor ".." left in it).
 const MEMORY = /\/\.claude\/projects\/[^/]+\/memory(\/|$)/i;
-// Codex's own (2026-12-25), when its memory lives in the brain.
-const CODEX = /\/\.codex\/memories(_v2)?(\/|$)/i;
-// The same named in a command by pieces (a variable holds the start of the
-// path): the three names are there, "memory" as a folder of its own.
-const NAMED_CODEX = (command) => /\.codex/i.test(command) && /(^|[\\/"'\s=])memories(_v2)?([\\/"'\s]|$)/i.test(command);
+// The other AIs' own (2026-12-25), each when its memory lives in the brain:
+// the folder on a resolved path, and the same named in a command by pieces (a
+// variable holds the start of the path). The folders are those of hosts.json
+// (a bench holds the two together): written here, this file reads nothing.
+/** @type {Record<string, { folder: RegExp, named: (command: string) => boolean }>} */
+export const OTHERS = {
+  codex: {
+    folder: /\/\.codex\/memories(_v2)?(\/|$)/i,
+    named: (c) => /\.codex/i.test(c) && /(^|[\\/"'\s=])memories(_v2)?([\\/"'\s]|$)/i.test(c),
+  },
+  opencode: {
+    folder: /\/\.local\/share\/opencode\/files\/memory(\/|$)/i,
+    named: (c) => /opencode/i.test(c) && /files[\\/]+memory([\\/"'\s]|$)/i.test(c),
+  },
+  antigravity: {
+    folder: /\/\.gemini\/antigravity(-cli)?\/knowledge(\/|$)/i,
+    named: (c) => /\.gemini/i.test(c) && /antigravity/i.test(c) && /(^|[\\/"'\s=])knowledge([\\/"'\s]|$)/i.test(c),
+  },
+};
+/** The AIs, Claude Code apart, whose memory is closed on this computer. @param {any} settings */
+const closed = (settings) => Object.entries(OTHERS).filter(([id]) => settings?.memoryOf?.[id]?.lock === true).map(([, o]) => o);
+// The same named in a command by pieces: the three names are there, "memory" as
+// a folder of its own.
 const NAMED_CLAUDE = (command) => /\.claude/i.test(command) && /projects/i.test(command) && /(^|[\\/"'\s=])memory([\\/"'\s]|$)/i.test(command);
 
 /**
@@ -49,11 +67,11 @@ const NAMED_CLAUDE = (command) => /\.claude/i.test(command) && /projects/i.test(
  */
 export function memoryRefusal(input, settings) {
   const claude = settings?.memory?.lock === true;
-  const codex = settings?.memoryOf?.codex?.lock === true;
-  if (!claude && !codex) return null;
+  const others = closed(settings);
+  if (!claude && !others.length) return null;
   /** @param {string[]} list the spellings of one path */
-  const isMemory = (list) => list.some((p) => (claude && MEMORY.test(p)) || (codex && CODEX.test(p)));
-  const NAMED = (/** @type {string} */ c) => (claude && NAMED_CLAUDE(c)) || (codex && NAMED_CODEX(c));
+  const isMemory = (list) => list.some((p) => (claude && MEMORY.test(p)) || others.some((o) => o.folder.test(p)));
+  const NAMED = (/** @type {string} */ c) => (claude && NAMED_CLAUDE(c)) || others.some((o) => o.named(c));
   const tool = String(input?.tool_name ?? "");
   const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : undefined;
   const command = commandOf(input);
@@ -74,7 +92,7 @@ export function memoryRefusal(input, settings) {
 // Run alone (not imported by hook-locks.mjs).
 if (/hook-memory\.mjs$/i.test(process.argv[1] ?? "")) {
   const settings = readSettings();
-  if (settings?.memory?.lock === true || settings?.memoryOf?.codex?.lock === true) {
+  if (settings?.memory?.lock === true || closed(settings).length) {
     const input = readInput();
     const reason = input ? memoryRefusal(input, settings) : null;
     if (reason) process.stdout.write(deny(reason));

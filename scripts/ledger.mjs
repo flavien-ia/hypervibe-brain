@@ -235,12 +235,23 @@ export function ledgers() {
   }).filter((l) => l && Array.isArray(l.items)).map((l) => figures(l, named()));
 }
 
+/** When a ledger whose name starts with `prefix` was last written, in milliseconds (0: none). @param {string} prefix */
+export function touched(prefix) {
+  try {
+    return Math.max(0, ...readdirSync(DIR()).filter((f) => f.startsWith(prefix) && f.endsWith(".json")).map((f) => statSync(join(DIR(), f)).mtimeMs));
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Every item of the ledgers whose name starts with `prefix`, as each ledger
  * holds it (memory.mjs: a file archived that no ledger lists is found there).
+ * (`open`: those of the ledgers not closed yet.)
+ * @param {string} [prefix] @param {{ open?: boolean }} [o]
  * @returns {{ ledger: string, ref: string, path?: string, state: string }[]}
  */
-export function listed(prefix = "") {
+export function listed(prefix = "", o = {}) {
   let names = [];
   try {
     names = readdirSync(DIR()).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
@@ -255,6 +266,7 @@ export function listed(prefix = "") {
     } catch {
       l = null;
     }
+    if (o.open && l?.closed) continue;
     for (const i of l?.items ?? []) out.push({ ledger: n, ref: i.ref, ...(i.path ? { path: i.path } : {}), state: i.state });
   }
   return out;

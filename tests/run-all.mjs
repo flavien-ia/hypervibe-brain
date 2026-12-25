@@ -65,6 +65,7 @@ const SUITES = [
   ["zone: nothing of theirs moves without their yes", join(ROOT, "tests", "zones", "consentement.mjs")],
   ["zone: the updates that install themselves", join(ROOT, "tests", "zones", "maj-auto.mjs")],
   ["zone: the memory of Codex, brought in and given back", join(ROOT, "tests", "zones", "memoire-codex.mjs")],
+  ["zone: the memory of OpenCode and Antigravity, and what is not read yet", join(ROOT, "tests", "zones", "memoire-ia.mjs")],
   ["zone: what the uninstall gives back to the AI, and takes back", join(ROOT, "tests", "zones", "restitution.mjs")],
   ["zone: the MCP server and the skills", join(ROOT, "tests", "zones", "mcp-skills.mjs")],
 ];

@@ -95,7 +95,7 @@ What to say with it:
 - **Writings, the AI's memory and contacts** are read here, in this conversation, with them: they see each step and can stop between two.
 - **Conversations and documents** are read in the background, by the same Claude that reads live, under its cap for the day. `daysAtCap` says over how many days the cap spreads a block: forty conversations at about six million tokens, under a cap of five million a day, take two days. They may raise the cap for those days, or keep it and let the block take its time.
 
-Then **they choose, for each block: now, later, or never.** Never push. One block is not in that choice: **what their AI remembers of them** comes in with the brain, as they agreed at the welcome. Say its cost like the others, and ask only whether all of it is read today or lot by lot over the next sessions. A person who takes only their writings today has a brain that speaks with their words tonight, and that is a good first session.
+Then **they choose, for each block: now, later, or never.** Never push. One block is not in that choice: **what their AI remembers of them** comes in with the brain, as they agreed at the welcome. Say its cost like the others, and warn them that it is read in one go, right now, and may use a good part of the credits of their plan; if the limit stops it, it goes on by itself in their next conversation. It is not a question. A person who takes only their writings today has a brain that speaks with their words tonight, and that is a good first session.
 
 Record what is not for now:
 

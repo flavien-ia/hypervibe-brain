@@ -53,13 +53,22 @@ const MEMORY_CODEX = {
   fr: "- **La mémoire vit dans le brain.** Ce que tu apprends de la personne, de ses projets, de ses décisions et de tes propres erreurs ne s'écrit plus dans la mémoire de Codex (`~/.codex/memories`), que le plugin garde éteinte : écris-le dans le brain avec `/brain:capture` (une règle ou un piège appris est une leçon, un choix de la personne une décision, ce qu'un client ou un lecteur a dit de son travail un retour). Avant une tâche, cherche dans le brain les leçons qui la concernent.",
   en: "- **The memory lives in the brain.** What you learn of the person, of their projects, of their decisions and of your own mistakes is no longer written in Codex's own memory (`~/.codex/memories`), which the plugin keeps switched off: write it in the brain with `/brain:capture` (a rule or a trap learnt is a lesson, a choice of theirs a decision, what a client or a reader said of their work a feedback). Before a task, look in the brain for the lessons that apply to it.",
 };
+const MEMORY_OPENCODE = {
+  fr: MEMORY_CODEX.fr.replace("la mémoire de Codex (`~/.codex/memories`)", "la mémoire d'OpenCode (`~/.local/share/opencode/files/memory`)"),
+  en: MEMORY_CODEX.en.replace("Codex's own memory (`~/.codex/memories`)", "OpenCode's own memory (`~/.local/share/opencode/files/memory`)"),
+};
+// (Antigravity has no switch: what the app writes there by itself is brought in as it comes.)
+const MEMORY_ANTIGRAVITY = {
+  fr: MEMORY_CODEX.fr.replace("la mémoire de Codex (`~/.codex/memories`), que le plugin garde éteinte :", "les Knowledge Items d'Antigravity (`~/.gemini/antigravity/knowledge`) :"),
+  en: MEMORY_CODEX.en.replace("Codex's own memory (`~/.codex/memories`), which the plugin keeps switched off:", "Antigravity's Knowledge Items (`~/.gemini/antigravity/knowledge`):"),
+};
 const MEMORY_OTHER = {
   fr: "- **La mémoire vit dans le brain.** Ce que tu apprends de la personne, de ses projets, de ses décisions et de tes propres erreurs ne s'écrit plus dans ta propre mémoire : écris-le dans le brain avec `/brain:capture` (une règle ou un piège appris est une leçon, un choix de la personne une décision, ce qu'un client ou un lecteur a dit de son travail un retour). Avant une tâche, cherche dans le brain les leçons qui la concernent.",
   en: "- **The memory lives in the brain.** What you learn of the person, of their projects, of their decisions and of your own mistakes is no longer written in a memory of your own: write it in the brain with `/brain:capture` (a rule or a trap learnt is a lesson, a choice of theirs a decision, what a client or a reader said of their work a feedback). Before a task, look in the brain for the lessons that apply to it.",
 };
 const memoryLines = (/** @type {string} */ l) => {
   if (memoryOf(userConfig()).lock !== true) return [];
-  const text = hostId() === "claude" ? MEMORY : hostId() === "codex" ? MEMORY_CODEX : MEMORY_OTHER;
+  const text = { claude: MEMORY, codex: MEMORY_CODEX, opencode: MEMORY_OPENCODE, antigravity: MEMORY_ANTIGRAVITY }[hostId()] ?? MEMORY_OTHER;
   return [l === "fr" ? text.fr : text.en];
 };
 

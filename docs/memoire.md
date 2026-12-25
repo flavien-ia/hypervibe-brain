@@ -58,20 +58,46 @@ Trois choses, posées et levées ensemble par `memory.mjs lock on|off`. Lever le
 
 Une règle seule ne suffisait pas. Sur le premier brain, elle nommait un seul dossier alors que Claude Code en tient un par dossier de travail : en deux semaines, une session ouverte ailleurs a encore écrit vingt fichiers. Une règle est un contexte qu'un modèle peut ne pas suivre, un garde-fou tient.
 
+### La mémoire des autres IA
+
+Depuis le 25 décembre 2026, le plugin s'occupe de la mémoire de l'IA dans laquelle il tourne. `scripts/hosts.json` (`memory`) dit où elle est, où vont ses fichiers et comment elle s'éteint.
+
+| IA | Ses dossiers | Les fichiers mis de côté | L'interrupteur |
+|---|---|---|---|
+| Codex | `~/.codex/memories`, `memories_v2` | `~/.codex/memory-archive/<jour>/` | `[features] memories` dans `config.toml` (ou son ancien nom, `memory_tool`) |
+| OpenCode | `~/.local/share/opencode/files/memory` | `~/.local/share/opencode/memory-archive/<jour>/` | `experimental.home_memory` dans `opencode.json` ou `opencode.jsonc`, éteint d'office dans les versions publiées |
+| Antigravity | `~/.gemini/antigravity/knowledge`, `antigravity-cli/knowledge` | `~/.gemini/memory-archive/<jour>/` | aucun connu |
+| Mistral Vibe | aucune mémoire connue | | |
+
+Le réglage est écrit sans toucher au reste du fichier (`toml-switch.mjs`, `jsonc-switch.mjs`), et rendu tel qu'il était. Aucune page n'est laissée dans ces dossiers.
+
+Antigravity écrit ses Knowledge Items par une étape de fond de l'application, qui ne passe par aucun outil : aucun garde-fou ne la voit. La règle et le garde-fou sont posés quand même, et ce qui apparaît malgré eux entre dans le brain au fil des conversations (`keepsWriting`).
+
+## Entre la mise de côté et la dernière fiche
+
+Tout est lu à la suite, sans demander le rythme : la personne est prévenue du coût, et c'est tout. Une limite de forfait ou une fenêtre fermée peuvent pourtant couper la lecture. Ce qui n'est pas lu n'est alors dans aucune mémoire. `scripts/hook-memory-left.mjs`, au début de chaque conversation :
+
+- dit à l'IA combien de fichiers restent et où ils sont, pour qu'elle y cherche en attendant ;
+- fait reprendre la lecture par la première conversation ouverte. Une seule à la fois : si un registre a bougé depuis moins d'une demi-heure, ou si une autre conversation a déjà reçu la consigne, celle-ci ne la reçoit pas ;
+- respecte une pause demandée par la personne (`start.mjs pause`) ;
+- ne compte que les fichiers présents sur cet ordinateur, et se tait quand tout est entré.
+
 Sans verrou, l'IA garde deux mémoires. Le bloc de la première grande session repasse alors à faire dès qu'un nouveau fichier apparaît, avec les seuls fichiers nouveaux.
 
 ## Ce que le programme ne fait pas
 
 - Il ne regarde que les dossiers de Claude Code. Si le réglage `autoMemoryDirectory` range la mémoire ailleurs, `find` le signale et ce dossier entre comme un écrit.
-- Il ne lit pas la mémoire d'une autre IA. Le bloc n'existe que pour Claude Code.
+- Il ne lit pas la mémoire d'une autre IA que celle où il tourne : avec deux IA sur l'ordinateur, chacune apporte la sienne depuis chez elle.
 
 ## Les fichiers
 
 - `scripts/memory.mjs` : compter, sauvegarder, mettre de côté, verrouiller, revenir en arrière.
 - `scripts/hook-memory.mjs` : le garde-fou ; `scripts/hook-locks.mjs` le lance avec celui de l'étage exécutif.
+- `scripts/hook-memory-left.mjs` : ce qui reste à lire, dit au début d'une conversation.
+- `scripts/toml-switch.mjs`, `scripts/jsonc-switch.mjs` : l'interrupteur des autres IA.
 - `scripts/rules-block.mjs` : la règle du `CLAUDE.md` global.
 - `scripts/ledger.mjs` : les registres (les lots de la mémoire s'ouvrent avec leurs fichiers).
 - `scripts/start.mjs` : le bloc `memory` de la première grande session.
 - `skills/_memory/SKILL.md` et `skills/_memory/brief.md` : la conduite, et la consigne d'un lecteur.
 
-Le banc couvre le tout dans la scène `memory` (24 vérifications) : `node tests/banc.mjs --only memory`.
+Les zones `tests/zones/memoire-codex.mjs` et `tests/zones/memoire-ia.mjs` couvrent les autres IA et la reprise. Le banc couvre le reste dans la scène `memory` (24 vérifications) : `node tests/banc.mjs --only memory`.

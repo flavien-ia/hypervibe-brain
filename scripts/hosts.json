@@ -118,16 +118,50 @@
       "memory": {
         "kind": "stores",
         "stores": [
-          "memories",
-          "memories_v2"
+          {
+            "name": "codex-memories",
+            "folder": [
+              ".codex",
+              "memories"
+            ],
+            "own": [
+              "(^|/)\\.git(/|$)",
+              "^phase2_workspace_diff\\.md$"
+            ]
+          },
+          {
+            "name": "codex-memories_v2",
+            "folder": [
+              ".codex",
+              "memories_v2"
+            ],
+            "own": [
+              "(^|/)\\.git(/|$)",
+              "^phase2_workspace_diff\\.md$"
+            ]
+          }
         ],
-        "config": [
+        "archive": [
           ".codex",
-          "config.toml"
+          "memory-archive"
         ],
-        "table": "features",
-        "key": "memories",
-        "oldKey": "memory_tool"
+        "moved": {
+          "CODEX_HOME": [
+            ".codex"
+          ]
+        },
+        "switch": {
+          "format": "toml",
+          "files": [
+            [
+              ".codex",
+              "config.toml"
+            ]
+          ],
+          "table": "features",
+          "key": "memories",
+          "oldKey": "memory_tool"
+        }
       }
     },
     "opencode": {
@@ -173,7 +207,54 @@
       },
       "plugins": null,
       "conversations": null,
-      "memory": null
+      "memory": {
+        "kind": "stores",
+        "stores": [
+          {
+            "name": "opencode-memory",
+            "folder": [
+              ".local",
+              "share",
+              "opencode",
+              "files",
+              "memory"
+            ],
+            "own": []
+          }
+        ],
+        "archive": [
+          ".local",
+          "share",
+          "opencode",
+          "memory-archive"
+        ],
+        "moved": {
+          "XDG_DATA_HOME": [
+            ".local",
+            "share"
+          ],
+          "XDG_CONFIG_HOME": [
+            ".config"
+          ]
+        },
+        "switch": {
+          "format": "jsonc",
+          "files": [
+            [
+              ".config",
+              "opencode",
+              "opencode.json"
+            ],
+            [
+              ".config",
+              "opencode",
+              "opencode.jsonc"
+            ]
+          ],
+          "table": "experimental",
+          "key": "home_memory"
+        }
+      }
     },
     "antigravity": {
       "name": "Antigravity",
@@ -218,7 +299,39 @@
         "install": null
       },
       "conversations": null,
-      "memory": null
+      "memory": {
+        "kind": "stores",
+        "stores": [
+          {
+            "name": "antigravity-knowledge",
+            "folder": [
+              ".gemini",
+              "antigravity",
+              "knowledge"
+            ],
+            "own": [
+              "^knowledge\\.lock$"
+            ]
+          },
+          {
+            "name": "antigravity-cli-knowledge",
+            "folder": [
+              ".gemini",
+              "antigravity-cli",
+              "knowledge"
+            ],
+            "own": [
+              "^knowledge\\.lock$"
+            ]
+          }
+        ],
+        "archive": [
+          ".gemini",
+          "memory-archive"
+        ],
+        "moved": {},
+        "switch": null
+      }
     },
     "vibe": {
       "name": "Mistral Vibe",
