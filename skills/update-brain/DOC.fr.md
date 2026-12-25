@@ -11,7 +11,7 @@ Met le plugin Hypervibe Brain à jour avec la dernière version publiée. Claude
 ## Comment ça se passe
 
 1. **La vérification** : Claude compare votre version à la dernière publiée sur le dépôt public du plugin, et vous dit ce qu'il en est.
-2. **Selon votre installation** : si vous avez téléversé un zip, Claude télécharge la nouvelle version et la vérifie. Si vous l'avez installé depuis le dépôt public, Claude lance les commandes de mise à jour de Claude Code.
+2. **Selon votre installation** : si vous avez téléversé un zip, Claude télécharge la nouvelle version et la vérifie. Si vous l'avez installé depuis le dépôt public, Claude lance les commandes de mise à jour de Claude Code. Dans Codex, OpenCode, Antigravity ou Mistral Vibe, votre IA prend la version faite pour elle.
 3. **La double vérification du téléchargement** : le fichier reçu est comparé à son empreinte publiée (il est arrivé entier), puis à la signature de l'auteur. Le plugin porte la clé publique de l'auteur, et seule une version signée par lui est installée : ni le site ni GitHub ne peuvent signer à sa place. Si l'une des deux vérifications échoue, rien n'est installé.
 4. **Le remplacement** : la nouvelle version est déballée et contrôlée à part, puis elle prend la place de l'ancienne, qui est gardée de côté. Au moindre problème, l'ancienne revient. Sous Claude Desktop, cette copie ne sert que pendant le remplacement lui-même : Desktop l'efface de lui-même quelques minutes plus tard, Claude ne vous la promet donc pas.
 5. **La sauvegarde du soir** : Claude la réarme à la même heure, pour qu'elle tourne avec la nouvelle version.

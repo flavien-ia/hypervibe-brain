@@ -36,12 +36,14 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/update.mjs" check
 Read the JSON:
 
 - `offline: true` → "I cannot reach the update server right now, try again a little later." **Stop.**
+- `reason: "no-archive"` → "Version X is out, but not for this AI yet." **Stop.**
 - `ok: false` otherwise → pass on `message` in one sentence. **Stop.**
 - `updateAvailable: false` → "Your plugin is up to date (version `localVersion`)." Go to Step 4 (the evening save may still be behind), then stop.
 - `updateAvailable: true` → announce the two versions and, if useful, the `releaseNotes` link (what changed). Then, by `mode`:
   - `upload` (the zip uploaded in the Claude app) → ask: "Shall I download and install it?" Wait for the yes, then Step 2.
   - `marketplace` (installed from the public repository) → Claude Code updates it with its own commands, the ones in `commands`. Offer to run them; with the yes, run them one after the other, then Step 4.
   - `folder` (the plugin comes from a folder of this computer, `folder`) → it is the person's own copy, nothing is written in it. Say so: once that folder holds the new version (for a clone of the repository, a `git pull` in it), the two `commands` bring the installed plugin in step. Offer to run them, then Step 4.
+  - `port` (the copy made for another AI, `hostName`) → ask: "Shall I download and install it?" Wait for the yes, then Step 2. The script takes the archive made for that AI, never another one's.
   - `unknown` → say this copy was installed in a way the skill does not recognise, and that uploading the new zip in Customize > Plugins replaces it. Give the `releaseNotes` link, where the zip is. **Stop.**
 
 ## Step 2 - Download
@@ -70,6 +72,7 @@ The script checks the author's signature **again** by itself (it sits next to th
 - `ok: true` → note `version`, `oldVersion`, `backup`, `backupKept` and `desktop` (for Step 5). Step 4.
 - `reason: "signature-missing"`, `"signature-invalid"` or `"sha256-mismatch"` → nothing was replaced. Same words and same advice as at Step 2. **Stop.**
 - `reason: "not-newer"` → the archive is not above the installed version (`installed`, `offered`): an update never goes backwards. Nothing was replaced. **Stop.** Never offer `--force` yourself: it exists for the person who asks, in their own words, to go back to an older version, and even then the signature is required.
+- `reason: "not-in-place"` → this copy is not where that AI reads its plugins: nothing was replaced. Say it with `message`. **Stop.**
 - any other `ok: false` → nothing was replaced, or the previous version was put back. Say so with `message`. **Stop.**
 
 ## Step 4 - Bring the evening save in step
@@ -119,6 +122,8 @@ node "<plugin folder of the new version>/scripts/cloud.mjs" state
 ## Step 5 - Wrap up
 
 > **Hypervibe Brain is up to date (version `<version>`).** Close and reopen Claude so it loads the new version.
+
+**On another AI** (`host` in the JSON of Step 3), say in place of "Close and reopen Claude" what `next` says, in their language. If `refresh.status` is there and is not `done`, pass on `refresh.hint`: that AI keeps the old version until then. The rest of this step is not for them.
 
 After an upload install, depending on the JSON of Step 3:
 

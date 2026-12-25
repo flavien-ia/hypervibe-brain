@@ -309,6 +309,8 @@ try {
         res.end(body);
       };
       if (url.pathname === "/api/brain/current") return state.site ? send(200, JSON.stringify(state.site)) : send(503, "{}");
+      const asked = url.searchParams.get("assistant");
+      if (url.pathname === "/api/brain/download-public" && asked) return state.ports?.[asked] ? send(200, state.ports[asked], "application/zip") : send(404, "");
       if (url.pathname === "/api/brain/download-public") return state.zip ? send(200, state.zip, "application/zip") : send(404, "");
       if (/\/releases\/(latest|tags\/v[\w.]+)$/.test(url.pathname)) return state.release ? send(200, JSON.stringify(state.release)) : send(404, "{}");
       if (url.pathname.startsWith("/files/") && state.files[url.pathname.slice(7)]) return send(200, state.files[url.pathname.slice(7)], "application/octet-stream");
@@ -384,6 +386,59 @@ try {
     state.release = release("1.2.0");
     d = await runAsync(["download"], net);
     check("with its fingerprint and its signature, the public repository alone is enough", d.ok && d.from === "github" && d.signatureVerified === true && existsSync(d.file), JSON.stringify(d));
+
+    // 6 bis. The copies made for the other AIs (2026-12-25): each takes its own archive, under its own signature.
+    for (const [host, inside, place] of [
+      ["codex", "plugins/brain/", ["plugins", "brain"]],
+      ["opencode", "skills/brain/", [".config", "opencode", "skills", "brain"]],
+      ["antigravity", "plugins/brain/", [".gemini", "config", "plugins", "brain"]],
+      ["vibe", "plugins/brain/", [".vibe", "plugins", "brain"]],
+    ]) {
+      const dir = join(HOME, ...place);
+      const mark = JSON.stringify({ target: host });
+      // What the conversion leaves in each archive: a mark, and an installer that knows the place.
+      const installer = `const fs=require("fs"),p=require("path");const a=process.argv;const home=a[a.indexOf("--home")+1],from=a[a.indexOf("--from")+1];const to=p.join(home,...${JSON.stringify(place)});if(fs.existsSync(p.join(from,"${inside}","break"))){console.log(JSON.stringify({ok:false,error:"stopped"}));process.exit(1)}fs.rmSync(to,{recursive:true,force:true});fs.cpSync(p.join(from,"${inside}"),to,{recursive:true});console.log(JSON.stringify({ok:true,backup:null,refresh:null,next:"Start again."}))`;
+      const bundle = (version, extra = {}, h = host) => zip(Object.fromEntries(Object.entries(plugin(version, { ".claude-plugin-to-codex.json": JSON.stringify({ target: h }), ".claude-plugin-to-codex.install.mjs": `import { createRequire } from "node:module"; const require = createRequire(import.meta.url); ${installer}`, ...extra })).map(([k, v]) => [inside + k, v])));
+      const lay = () => {
+        installed("1.0.0", dir);
+        writeFileSync(join(dir, ".claude-plugin-to-codex.json"), mark);
+      };
+      const own = bundle("1.2.0");
+      const manifest = (b, sig = sshsig(b)) => ({ version: "1.2.0", sha256: sha(good), signature: sshsig(good), ports: { [host]: { sha256: sha(b), signature: sig } } });
+      const at = ["--plugin-dir", dir];
+      lay();
+      clean();
+      Object.assign(state, { site: manifest(own), zip: good, ports: { [host]: own }, release: null, files: {} });
+      const seen = await runAsync(["check", ...at], net);
+      check(`${host}: its copy is recognised, and the new version seen`, seen.ok && seen.mode === "port" && seen.host === host && seen.updateAvailable === true, JSON.stringify(seen));
+      const got = await runAsync(["download", ...at], net);
+      check(`${host}: it downloads its own archive, checked against its own signature`, got.ok && got.signatureVerified === true && got.file.endsWith(`-1.2.0-${host}.zip`), JSON.stringify(got));
+      const put = got.ok ? await runAsync(["install", "--zip", got.file, "--sha256", got.sha256, ...at], net) : {};
+      check(`${host}: and its installer puts it in place`, put.ok && put.host === host && put.next === "Start again." && versionThere(dir) === "1.2.0", JSON.stringify(put));
+      const put2 = got.ok ? await runAsync(["install", "--zip", got.file, ...at], net) : {};
+      check(`${host}: the same version is not installed twice`, put2.reason === "not-newer", JSON.stringify(put2));
+
+      lay();
+      check(`${host}: Claude's archive, though signed, is refused there`, install(plugin("1.2.0"), { dir }).ok === false && versionThere(dir) === "1.0.0");
+      const other = bundle("1.2.0", {}, host === "codex" ? "vibe" : "codex");
+      const crossed = install(null, { raw: other, dir });
+      check(`${host}: so is the archive of another AI`, crossed.ok === false && versionThere(dir) === "1.0.0", JSON.stringify(crossed));
+      const unsigned = install(null, { raw: own, sig: false, dir });
+      check(`${host}: and its own without a signature`, unsigned.reason === "signature-missing" && versionThere(dir) === "1.0.0", JSON.stringify(unsigned));
+      const broken = install(null, { raw: bundle("1.2.0", { break: "x" }), dir });
+      check(`${host}: an installer that stops is told as a failure`, broken.reason === "install-failed" && versionThere(dir) === "1.0.0", JSON.stringify(broken));
+      const aside = join(BASE, "aside", host);
+      installed("1.0.0", aside);
+      writeFileSync(join(aside, ".claude-plugin-to-codex.json"), mark);
+      const away = install(null, { raw: own, dir: aside });
+      check(`${host}: a copy kept elsewhere is left alone, and nothing is laid beside the real one`, away.reason === "not-in-place" && versionThere(aside) === "1.0.0" && versionThere(dir) === "1.0.0", JSON.stringify(away));
+      state.site = { version: "1.2.0", sha256: sha(good), signature: sshsig(good) };
+      const none = await runAsync(["check", ...at], net);
+      const noneThere = await runAsync(["download", ...at], net);
+      check(`${host}: a version not published for it is not offered`, none.ok === false && none.reason === "no-archive" && noneThere.reason === "no-archive", JSON.stringify([none, noneThere]));
+    }
+    installed("1.0.0");
+    check("Claude's own copy refuses the archive of another AI", install(null, { raw: zip({ ...plugin("1.2.0"), "plugins/brain/.claude-plugin-to-codex.json": JSON.stringify({ target: "codex" }) }) }).ok === false && versionThere(PLUGIN) === "1.0.0");
 
     // 7. A version that would name a file elsewhere.
     const sly = zip(plugin("9.9.9/../../../escaped"));

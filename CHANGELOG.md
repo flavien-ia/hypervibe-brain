@@ -9,6 +9,7 @@
 - **When your AI may not touch its own memory, you do it with one yes.** Codex tells its AI never to edit its memory files. Where that is so, a small window opens, says what will be copied, set aside and turned off, and waits for your yes.
 - **A note whose accents were lost is refused.** On Windows, an AI that works in PowerShell could write "ferm?e" for "fermée". The note is now refused, and the AI is told how to write it whole.
 - **Updates can install themselves.** If you uploaded the zip, the start now asks whether new versions should install themselves. With your yes, the plugin looks about once a day, installs a new version in the background and tells you at the next conversation. A version its author did not sign is never installed. Without your yes, one sentence tells you a version is out. Nothing of your computer or your brain is sent.
+- **An update in Codex, OpenCode, Antigravity and Mistral Vibe too.** `/brain:update-brain` there told you to upload the zip in the Claude app, which does nothing for them. It now downloads the version made for your AI, checks the author's signature, puts it in place, and keeps the previous one if anything goes wrong.
 - **The start offers the view its own icon.** The view could already be installed as an app, but nothing told you. Right after it opens, your AI now gives you the two gestures of your computer, for the taskbar or the Dock, with Chrome, Edge or Safari.
 - **On a Mac, the view opens through its own icon.** Once installed as an app, it still opened in a window of the browser when your AI opened it.
 

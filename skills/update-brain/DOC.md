@@ -11,7 +11,7 @@ Brings the Hypervibe Brain plugin up to its latest published version. Claude che
 ## How it works
 
 1. **The check**: Claude compares your version with the latest one published on the plugin's public repository, and tells you where you stand.
-2. **Depending on your install**: if you uploaded a zip, Claude downloads the new version and checks it. If you installed it from the public repository, Claude runs Claude Code's own update commands.
+2. **Depending on your install**: if you uploaded a zip, Claude downloads the new version and checks it. If you installed it from the public repository, Claude runs Claude Code's own update commands. In Codex, OpenCode, Antigravity or Mistral Vibe, your AI takes the version made for it.
 3. **The download is checked, twice**: against its published fingerprint (the file arrived whole), and against the author's signature. The plugin carries the author's public key, and only a version signed by the author is installed: neither the site nor GitHub can sign in their place. If either check fails, nothing is installed.
 4. **The swap**: the new version is unpacked and checked aside, then takes the place of the old one, which is kept aside. At the slightest problem, the old one comes back. On Claude Desktop, that copy only serves during the swap itself: Desktop deletes it on its own a few minutes later, so Claude never promises it there.
 5. **The evening save**: Claude arms it again at the same time, so that it runs the new version.

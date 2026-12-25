@@ -75,8 +75,12 @@ You cannot do this one: the plugin keeps the AI from switching it off. Tell them
 
 - **In the Claude app**: Customize > Plugins, Hypervibe Brain, then remove it.
 - **In a terminal**: `claude plugin uninstall brain`, typed by them.
+- **In Codex**: `/plugins`, "Personal", brain, then uninstall it; then they delete the folder `plugins/brain` of their home folder.
+- **In OpenCode**: they delete, in `.config/opencode` of their home folder, the folder `skills/brain` and the file `plugins/brain-guard.js`.
+- **In Antigravity**: they delete the folder `.gemini/config/plugins/brain` of their home folder.
+- **In Mistral Vibe**: they delete the folder `.vibe/plugins/brain` of their home folder.
 
-Then they close Claude completely and open it again.
+Give only the line of the AI they are talking to. Then they close it completely and open it again.
 
 ## If they change their mind
 
