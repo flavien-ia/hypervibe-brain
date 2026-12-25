@@ -15,7 +15,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 ## Comment ça se passe
 
 1. **Le point** : Claude vous dit combien de skills et de garde-fous vivent déjà dans votre brain, ce qui reste dans les dossiers de Claude Code, et ce qui n'est pas en place.
-2. **Le choix** : Claude vous propose de ranger ce qui reste, et vous choisissez quoi (tout, une partie, rien).
+2. **Le choix** : Claude vous propose de ranger ce qui reste, et vous choisissez quoi (tout, une partie, rien). Rien ne bouge sans votre oui, et ce que vous laissez à sa place y reste.
 3. **Le rangement** : chaque skill choisie part dans votre brain, une copie est gardée avant, et un lien reste à sa place : vous l'appelez par sa /commande comme avant.
 4. **Les garde-fous** : Claude les interroge sur quelques cas sans risque avant et après le déplacement, pour vérifier qu'ils répondent pareil. Un garde-fou qui appelle un fichier à côté de lui (une fenêtre de confirmation) part avec ce fichier.
 5. **Vos scripts** : les programmes que vos skills appellent partent dans votre brain d'un seul geste, et restent joignables là où ils étaient. Rien ne vous est demandé quand un script tourne ; une seule fois, sur un autre ordinateur qui les reçoit.
@@ -44,7 +44,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 ## Astuces
 
 - Les plugins que vous installez ne sont pas déplacés : chacun est un produit, avec son propre dépôt. La vue les montre à côté de vos skills.
-- Une skill que votre IA crée plus tard entre toute seule dans votre brain, à la sauvegarde suivante : vous n'avez jamais à penser à la ranger.
+- Une fois que vous avez accepté que vos skills vivent dans votre brain, celle que votre IA crée plus tard y entre d'elle-même, à la sauvegarde suivante. Si vous avez dit non, aucune ne bouge.
 - Pour changer un garde-fou, demandez-le à votre IA ou ouvrez son fichier vous-même : dans les deux cas, la nouvelle version attend votre accord.
 - Un garde-fou que vous avez modifié attend votre accord, mais ne bloque rien : en attendant, c'est la version que vous aviez autorisée qui tourne. Un garde-fou arrivé avec le brain et jamais autorisé sur cet ordinateur ne tourne pas, et ne bloque rien non plus.
 - Une fois vos consignes dans votre brain, votre IA n'écrit plus dans les instructions générales de Claude Code : une nouvelle règle va dans votre brain, où elle vous suit. Les plugins y tiennent toujours leurs propres blocs.

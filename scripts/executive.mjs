@@ -1101,6 +1101,28 @@ function lastChange(dir, depth = 0) {
   return latest;
 }
 
+/** What the person said of the executive floor on this computer (start.mjs mark executive): its state, and the skills they left where they are. */
+const floorChoice = () => userConfig().start?.steps?.executive ?? {};
+
+/**
+ * Whether the person agreed that their skills live in the brain. A no, or a
+ * "later", is kept. With nothing said, it is read from the facts: a floor that
+ * holds skills, scripts or guards of theirs was agreed to when they came in.
+ */
+export function skillsAgreed() {
+  const said = floorChoice().state;
+  if (said === "declined" || said === "later") return false;
+  if (said === "done") return true;
+  const holds = (dir) => {
+    try {
+      return readdirSync(dir).some((n) => !n.startsWith("."));
+    } catch {
+      return false;
+    }
+  };
+  return holds(SKILLS) || holds(SCRIPTS) || holds(GUARDS);
+}
+
 /**
  * A SKILL MADE IN THE PLATFORM'S FOLDER COMES INTO THE BRAIN BY ITSELF
  * (2026-12-05, the person's decision). Once the floor exists, the person's
@@ -1117,18 +1139,27 @@ function lastChange(dir, depth = 0) {
  * being written (something in it changed in the last five minutes: the next
  * save takes it), and a skill whose name the brain holds already (said).
  * `"adoptSkills": false` in brain.json turns it off.
+ *
+ * NOTHING COMES IN WITHOUT THEIR YES (2026-12-25). The floor's folder is also
+ * made by their instructions or by the list of their keys: someone who had
+ * refused the move of their skills, or was never asked, had all of them moved
+ * at the next evening save. A skill now comes in by itself only once they
+ * agreed to it (skillsAgreed), and one they chose to leave where it is stays
+ * there (`leftOut`, written down with their choice: start.mjs mark).
  * @param {{ restMs?: number }} [o]
  */
 export function adoptNewSkills({ restMs = 5 * 60_000 } = {}) {
   const adopted = [];
   const left = [];
+  if (!skillsAgreed()) return { ok: true, adopted, left, agreed: false };
+  const leftOut = new Set(floorChoice().leftOut ?? []);
   if (!hasBrain() || !existsSync(FLOOR) || !existsSync(PLATFORM_SKILLS)) return { ok: true, adopted, left };
   // (The plugin is being uninstalled: a skill just given back to the AI is not taken in again, give-back.mjs.)
   if (userConfig().left) return { ok: true, adopted, left };
   for (const d of readdirSync(PLATFORM_SKILLS, { withFileTypes: true })) {
     const name = d.name;
     const at = join(PLATFORM_SKILLS, name);
-    if (name.startsWith(".") || !/^[\w.-]+$/.test(name)) continue;
+    if (name.startsWith(".") || !/^[\w.-]+$/.test(name) || leftOut.has(name)) continue;
     let st;
     try {
       st = lstatSync(at);

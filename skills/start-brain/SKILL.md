@@ -21,7 +21,7 @@ The brain is built **part after part**: each part is set up, then filled, before
 > 2. **the brain itself**: where it lives, its domains, its types; then its live view opens, and stays open beside us for the rest;
 > 3. **the tools**: what will feed it, before anything comes in, so that you always know where what it knows comes from;
 > 4. **the knowledge**: what you have already written and done comes in, one block at a time; everything is counted first, and I tell you what each block costs before it starts;
-> 5. **the executive floor**: your own skills and the guards that frame them, kept in your brain;
+> 5. **the executive floor**, if you want it: your own skills and the guards that frame them, kept in your brain;
 > 6. **the life of the brain**: what keeps it alive without you.
 >
 > You can stop at any moment. I pick up where we left off.
@@ -151,6 +151,18 @@ After each block, one sentence on the view: the notes arrive on the map as they 
 
 What their AI knows how to do: their own skills and the guards (hooks) that frame them, kept in the brain next to what it knows.
 
+**It is optional, and nothing moves before their yes.** When `executive` is to do, explain it first, with the figures of the state (`left`: how many skills, guards and scripts), then ask one real question. Say, in their words:
+
+- what moves: their skills, their scripts and their guards leave Claude's own folder and live in their brain, with a copy kept first;
+- what it brings: they are saved with the brain, follow them to another computer, and another AI plugged into the brain finds them;
+- what does not change: each skill is called as before, and uninstalling the plugin gives everything back to Claude;
+- what a no costs: nothing. The rest of the brain works the same, and they can change their mind any day with `/brain:executive`.
+
+> Do you want your skills to live in your brain? **All of them**, **I choose which ones**, **not now**, or **no**.
+
+- **All, or some**: `start.mjs mark executive later` first (a session cut short then moves nothing by itself), invoke `/brain:executive`, and once what they chose is in, `start.mjs mark executive done`: it writes down the skills they left where they are, and the evening save leaves them there. From then on, a skill made later comes into the brain by itself: say so.
+- **Not now**: `start.mjs mark executive later`. **No**: `start.mjs mark executive declined`. Either way no skill of theirs moves, neither now nor at an evening save.
+
 | `next` | What it is, in the person's words | Hand over to |
 |---|---|---|
 | `executive` | their skills and guards left in Claude Code's own folders, brought into the brain, where Claude still finds them | invoke `/brain:executive` |
@@ -158,7 +170,7 @@ What their AI knows how to do: their own skills and the guards (hooks) that fram
 | `belongings` | what their other computer had and this one does not: scheduled tasks, plugins. They choose what comes back | invoke `/brain:executive` (its part "What their other computer had") |
 | `keys` | the keys of their vault, listed in the brain with what each is for and the skills that use it, never a value | invoke `/brain:_keys` |
 
-The step is read from the facts: to do while skills, hooks or their folder of scripts are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). A person who brings in some and leaves the rest where it is has settled it: `start.mjs mark executive done` (`mark executive later` to decide another day). Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
+The step is read from the facts: to do while skills, hooks or their folder of scripts are left in Claude Code's folders (or a piece of the floor is not in place on this computer), done when nothing is left, `na` when there is nothing at all (say nothing of it then). A person who brings in some and leaves the rest where it is has settled it (`mark executive done`). Then one sentence on the view: the crown of the harnesses (the Executive view), their skills beside the plugins.
 
 Their instructions (`instructions`): to do while the brain holds no `executive/AGENTS.md`, or while this computer's CLAUDE.md does not read it; done when both are in place; `na` when there is nothing to bring in (no instructions in the brain, and nothing of their own in their CLAUDE.md beside the blocks the plugins keep there: say nothing of it then). It can be kept for later (`start.mjs mark instructions later`) or declined (`mark instructions declined`).
 

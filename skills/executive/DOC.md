@@ -15,7 +15,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 ## How it works
 
 1. **Where it stands**: Claude tells you how many skills and guards already live in your brain, what is left in Claude Code's folders, and what is not in place.
-2. **The choice**: Claude offers to bring in what is left, and you choose what (all, some, none).
+2. **The choice**: Claude offers to bring in what is left, and you choose what (all, some, none). Nothing moves without your yes, and what you leave where it is stays there.
 3. **Bringing in**: each skill chosen moves into your brain, a copy is kept first, and a link stays in its place: you call it by its /command as before.
 4. **The guards**: Claude asks them a few harmless cases before and after the move, to check they answer the same. A guard that calls a file beside it (a confirmation window) moves with that file.
 5. **Your scripts**: the programs your skills call move into your brain in one go, and stay reachable where they were. You are asked nothing when a script runs; only once, on another computer that receives them.
@@ -44,7 +44,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 ## Tips
 
 - The plugins you install are not moved: each is a product, with its own repository. The view shows them beside your skills.
-- A skill your AI makes later comes into your brain by itself, at the next save: you never have to think of bringing it in.
+- Once you agreed that your skills live in your brain, one your AI makes later comes in by itself, at the next save. If you said no, none moves.
 - To change a guard, ask your AI or open its file yourself: either way the new version waits for your approval.
 - A guard you changed waits for your approval, but blocks nothing: meanwhile, the version you approved runs. A guard that came with the brain and was never approved on this computer does not run, and blocks nothing either.
 - Once your instructions live in your brain, your AI no longer writes in Claude Code's global instructions: a new rule goes into your brain, where it follows you. The plugins still keep their own blocks there.

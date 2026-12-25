@@ -801,7 +801,9 @@ if (isMain) {
     const rec = record();
     const key = step ? "steps" : "blocks";
     const { [id]: _before, ...rest } = rec[key] ?? {};
-    keep({ [key]: state === "todo" ? rest : { ...rest, [id]: { state, at: new Date().toISOString(), ...(opt("--note") ? { note: String(opt("--note")).slice(0, 300) } : {}) } } });
+    // (The skills still in the AI's own folder when they settle the floor: they chose to leave them there, and the evening save leaves them too, executive.mjs adoptNewSkills.)
+    const leftOut = id === "executive" && state === "done" ? { leftOut: executiveLeft().skills.filter((s) => s.hasSkill).map((s) => s.folder) } : {};
+    keep({ [key]: state === "todo" ? rest : { ...rest, [id]: { state, at: new Date().toISOString(), ...leftOut, ...(opt("--note") ? { note: String(opt("--note")).slice(0, 300) } : {}) } } });
     const now = startState();
     out({ ok: true, marked: id, state, part: now.part, next: now.next });
   } else if (a[0] === "count") out(count({ days: days() }));

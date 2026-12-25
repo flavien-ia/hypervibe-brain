@@ -62,6 +62,7 @@ const SUITES = [
   ["zone: what one computer holds (scripts, its file, settings, tasks, plugins)", join(ROOT, "tests", "zones", "poste.mjs")],
   ["zone: what the locks let through, ask and refuse", join(ROOT, "tests", "zones", "verrous.mjs")],
   ["zone: the first steps (a new person, an accented home, the uninstall)", join(ROOT, "tests", "zones", "premiers-pas.mjs")],
+  ["zone: nothing of theirs moves without their yes", join(ROOT, "tests", "zones", "consentement.mjs")],
   ["zone: the updates that install themselves", join(ROOT, "tests", "zones", "maj-auto.mjs")],
   ["zone: what the uninstall gives back to the AI, and takes back", join(ROOT, "tests", "zones", "restitution.mjs")],
   ["zone: the MCP server and the skills", join(ROOT, "tests", "zones", "mcp-skills.mjs")],

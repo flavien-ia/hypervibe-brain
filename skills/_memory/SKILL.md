@@ -25,7 +25,14 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" state
 
 ## 1. Say what it is and what it costs
 
-One short paragraph, with the figures of `found`: how many files, in how many working folders, and the estimate (about fifteen thousand tokens a file, the order measured on a real memory of 157 files; a file gives two notes on average, a long one many more). It is read here, in this conversation, by Claude and by helpers working side by side. Then their choice: **now, later, never** (`start.mjs mark memory later|never`). Never push.
+**First, what will change**, before anything moves, in their words:
+
+- what Claude remembers of them becomes notes of their brain, which they can read, correct and find again;
+- it no longer depends on one AI: another one plugged into their brain, or another computer, knows the same things;
+- from then on, if they agree (step 4), what Claude learns is written in the brain only;
+- nothing is lost: the files are kept, and uninstalling the plugin gives Claude its memory back, with what it learnt meanwhile.
+
+Then what it costs, in one short paragraph, with the figures of `found`: how many files, in how many working folders, and the estimate (about fifteen thousand tokens a file, the order measured on a real memory of 157 files; a file gives two notes on average, a long one many more). It is read here, in this conversation, by Claude and by helpers working side by side. Then their choice: **now, later, never** (`start.mjs mark memory later|never`). Never push.
 
 ## 2. The whole backup, before anything moves
 
