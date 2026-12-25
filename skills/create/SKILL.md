@@ -124,6 +124,8 @@ cat <<'NOTE' | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<ti
 NOTE
 ```
 
+**In PowerShell (an AI that runs its commands there on Windows), nothing is piped**: the accents would be lost. Write the text in a temporary file, in UTF-8, with your file tool, and give it with `--body-file "<that file>"`.
+
 The text goes between the two `NOTE` lines as it is, with its `$`, its quotes and its backticks: between quotes, the shell would replace them.
 
 `--status trusted` here because the person has just validated the content. Link notes together (`--links`, or `[[slug]]` in the body): a brain without links is just a folder. Write first the notes the others will point to (a link to a note that does not exist yet is refused).

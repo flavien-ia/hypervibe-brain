@@ -60,6 +60,8 @@ cat <<'NOTE' | node "${CLAUDE_SKILL_DIR}/../../scripts/capture.mjs" --title "<ti
 NOTE
 ```
 
+**In PowerShell (an AI that runs its commands there on Windows), nothing is piped**: the accents would be lost. Write the text in a temporary file, in UTF-8, with your file tool, and give it with `--body-file "<that file>"`.
+
    The text goes between the two `NOTE` lines as it is, with its `$`, its quotes and its backticks: between quotes, the shell would replace them.
 
 3. Every twenty to fifty notes, save (`node "${CLAUDE_SKILL_DIR}/../../scripts/save.mjs" --now`), and tell the person where things stand in one line, from the ledger: "40 of 120 in, 6 set aside, 74 left".

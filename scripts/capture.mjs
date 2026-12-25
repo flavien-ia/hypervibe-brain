@@ -78,6 +78,13 @@ if (byJudge) {
   }
 }
 let body = args.includes("--body") ? String(opt("--body") ?? "") : opt("--body-file") ? readFileSync(opt("--body-file"), "utf8") : readFileSync(0, "utf8");
+// THE ACCENTS LOST ON THE WAY (2026-12-25). PowerShell gives a text to a program with a
+// "?" in place of each accent ("ferm?e"): seen in a real Codex on Windows. What was lost
+// cannot be found again here, so the note is refused, and the way that keeps them is said.
+body = body.replace(/^\uFEFF/, "");
+if (`${title}\n${body}`.split(/\s+/).some((w) => !/[/=&@]/.test(w) && /\p{L}\?\p{L}|^\?\p{L}|\uFFFD/u.test(w))) {
+  fail("the accents of this text were lost on the way (a \"?\" inside a word): nothing was written. Write the text in a file, in UTF-8, with your own file tool, then run the same command with --body-file <that file> and nothing piped to it");
+}
 let source = opt("--source", `claude://chat/${today()}`);
 let nature = opt("--nature");
 /** The nature a judge asked for and may only propose: "lesson" or "decision", or null. */

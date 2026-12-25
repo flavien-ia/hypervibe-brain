@@ -46,6 +46,14 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" state
 
 Then what it costs, in one short paragraph, with the figures of `found`: how many files, in how many working folders, and the estimate (about fifteen thousand tokens a file, the order measured on a real memory of 157 files; a file gives two notes on average, a long one many more). It is read here, in this conversation, by Claude and by helpers working side by side. **Warn them plainly that this is going to be done now, and that it may use a good part of the credits of their plan**: with many files, the limit of the plan can be reached before the end, and they then wait for it to open again. Say in the same breath that nothing is lost if that happens: the reading goes on by itself in their next conversation, and what is not read yet stays within the AI's reach meanwhile. It is a warning, not a question: do not offer to spread it out, and go on. Someone who answers that they want to wait is heard (the pause above).
 
+**An AI that is told not to touch its own memory files** (Codex is: its instructions say so) does not do steps 2 to 4 itself, and never looks for a way around: the files are the person's, and so is the gesture. Say it in one sentence, then open them a window, where one yes does the three at once:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" window
+```
+
+`opened: false`: give them the line of `byHand`, to paste in a terminal of their own. When they say it is done, read `memory.mjs state` (`lock: true`, and the files in `ledgers`) and go on at step 5: reading the files set aside and writing notes in the brain is yours to do.
+
 ## 2. The whole backup, before anything moves
 
 ```bash

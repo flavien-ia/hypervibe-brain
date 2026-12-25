@@ -201,6 +201,15 @@ const SAY = {
   },
 };
 
+// In another AI than Claude, the window speaks of that one (2026-12-25).
+if (host().id !== "claude") {
+  const ai = String(host().name);
+  SAY.en.intro[1] = `takes the brain's rules out of the instructions of ${ai}, gives it its own memory back,`;
+  SAY.en.done = `Done. Last step: remove the plugin Hypervibe Brain from ${ai}, the way it was installed.`;
+  SAY.fr.intro[1] = `retire les règles du brain des consignes de ${ai}, lui rend sa propre mémoire,`;
+  SAY.fr.done = `C’est fait. Dernière étape : retire le plugin Hypervibe Brain de ${ai}, comme il a été installé.`;
+}
+
 const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/uninstall.mjs");
 if (isMain) {
   const verb = process.argv.slice(2).filter((x, i, all) => x !== "--brain" && all[i - 1] !== "--brain")[0] ?? "state";

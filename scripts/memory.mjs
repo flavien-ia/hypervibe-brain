@@ -13,6 +13,8 @@
 //   node scripts/memory.mjs backup              a whole copy, checked file by file, before anything moves
 //   node scripts/memory.mjs archive             the files leave for memory-archive-<day>/ beside, a page says
 //                                               where the memory lives now, and ledgers list every file
+//   node scripts/memory.mjs window              opens a terminal of the person's on `bring`
+//   node scripts/memory.mjs bring               the three gestures in one: backup, archive, lock on
 //   node scripts/memory.mjs state               found, backed up, the ledgers and what they still hold, the lock
 //   node scripts/memory.mjs lock on|off         the AI stops (or starts again) writing in its own memory
 //   node scripts/memory.mjs restore [--backup]  everything back where it was (from the archives, or from the backup)
@@ -47,19 +49,25 @@
 // form of these folders is read in Codex's public source; the history it keeps
 // for itself (.git) and its working file stay where they are. An AI whose
 // memory is not known has none here (null): nothing is guessed.
+//
+// WHEN THE AI MAY NOT TOUCH ITS OWN MEMORY (2026-12-25). Codex tells its AI never to
+// edit its memory files itself: in a real start, it copied them and stopped there, and it
+// was right to. The files are the person's: they do it, with one yes in a window of their
+// own (`window`, which runs `bring`).
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
-import { HOME, ROOT, hasBrain, readJsonFile, setUserConfig, today, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
+import { createInterface } from "node:readline";
+import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, setUserConfig, today, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
 import { host, hosts, memoryOf } from "./hosts.mjs";
-import { brainLang } from "./i18n.mjs";
+import { brainLang, osLang } from "./i18n.mjs";
 import * as jsonc from "./jsonc-switch.mjs";
 import { ledgers, listed, open, touched } from "./ledger.mjs";
 import { addressOf, ensureRoot } from "./roots.mjs";
 import { writeRulesBlock } from "./rules-block.mjs";
 import * as toml from "./toml-switch.mjs";
-import { NOT_THE_PERSON, WORD_NOT_TYPED, keyboardWord, personAsks } from "./trust.mjs";
+import { NOT_THE_PERSON, WORD_NOT_TYPED, keyboardWord, openTerminal, personAsks } from "./trust.mjs";
 
 /** The mark of the page the plugin leaves in a memory folder: not a memory, a signpost. */
 export const POINTER = "<!-- hypervibe-brain:memory -->";
@@ -689,6 +697,42 @@ export function claimReading() {
   writeFileSync(CLAIM(), `${new Date().toISOString()}\n`, "utf8");
 }
 
+/** Backup, archive and lock, one after the other: the first that fails stops there, and says so. */
+export function bring() {
+  const found = find();
+  if (!memoryKnown()) return { ok: false, error: `the memory of ${host().name} is not known here` };
+  if (found.files) {
+    const kept = backup();
+    if (!kept.ok) return { ...kept, step: "backup" };
+    const moved = archive();
+    if (!moved.ok) return { ...moved, step: "archive" };
+  }
+  const locked = lock(true);
+  return locked.ok === false ? { ...locked, step: "lock", files: found.files } : { ok: true, files: found.files, lock: true };
+}
+
+/** What the person reads in the window of `bring`. */
+const SAY = {
+  en: {
+    title: (/** @type {string} */ ai) => `The memory of ${ai} comes into your brain`,
+    intro: (/** @type {string} */ ai, /** @type {number} */ n) => [n ? `${n} file(s) are copied, the copy is checked, then they are set aside on this computer.` : "It has kept nothing yet.", `The memory of ${ai} is then turned off: what it learns goes into your brain.`, "Nothing is deleted, and uninstalling the plugin gives it all back."],
+    ask: "Go ahead? (yes / no) ",
+    done: (/** @type {string} */ ai) => `Done. Go back to ${ai} and say: it is done.`,
+    no: "Nothing was changed.",
+    failed: "It stopped there: ",
+    close: "Press Enter to close this window.",
+  },
+  fr: {
+    title: (/** @type {string} */ ai) => `La mémoire de ${ai} entre dans ton brain`,
+    intro: (/** @type {string} */ ai, /** @type {number} */ n) => [n ? `${n} fichier(s) sont copiés, la copie est vérifiée, puis ils sont mis de côté sur cet ordinateur.` : "Elle n’a encore rien gardé.", `La mémoire de ${ai} est ensuite coupée : ce qu’il apprend va dans ton brain.`, "Rien n’est supprimé, et désinstaller le plugin rend tout."],
+    ask: "On y va ? (oui / non) ",
+    done: (/** @type {string} */ ai) => `C’est fait. Retourne dans ${ai} et dis-lui : c’est fait.`,
+    no: "Rien n’a changé.",
+    failed: "Arrêté là : ",
+    close: "Appuie sur Entrée pour fermer cette fenêtre.",
+  },
+};
+
 /** Where the memory stands: what is still in its folders, what the ledgers hold, the backup, the lock. */
 export function state() {
   const found = find();
@@ -725,6 +769,24 @@ if (isMain) {
   } else if (a[0] === "backup") out(backup());
   else if (a[0] === "archive") out(archive());
   else if (a[0] === "state" || a[0] === undefined) out(state());
+  else if (a[0] === "window") out({ ok: true, ...openTerminal(join(PLUGIN_ROOT, "scripts", "memory.mjs"), ["bring", "--brain", ROOT]), byHand: `node "${fwd(process.argv[1])}" bring` });
+  else if (a[0] === "bring") {
+    if (!(process.stdin.isTTY && process.stdout.isTTY)) out(bring());
+    else {
+      const W = SAY[(hasBrain() ? brainLang(ROOT) : osLang()) === "fr" ? "fr" : "en"];
+      const ai = String(host().name);
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      const question = (/** @type {string} */ q) => new Promise((resolve) => rl.question(q, resolve));
+      console.log(`\n${W.title(ai)}\n\n${W.intro(ai, find().files).join("\n")}\n`);
+      if (/^\s*(oui|o|yes|y)\s*$/i.test(String(await question(W.ask)))) {
+        const r = bring();
+        console.log(`\n${r.ok ? W.done(ai) : `${W.failed}${/** @type {any} */ (r).error}`}\n`);
+        if (!r.ok) process.exitCode = 1;
+      } else console.log(`\n${W.no}\n`);
+      await question(W.close);
+      rl.close();
+    }
+  }
   // LIFTING THE LOCK IS THE PERSON'S OWN GESTURE (2026-11-27): `lock off` and
   // `restore` (which lifts it) run in a terminal of theirs, never for them
   // (trust.mjs, personAsks; the plugin's lock refuses the AI these commands).
@@ -736,7 +798,7 @@ if (isMain) {
     else out(a[0] === "restore" ? restore({ fromBackup: a.includes("--backup") }) : lock(false));
   }
   else {
-    console.log("usage: memory.mjs find | backup | archive | state | lock on|off | restore [--backup] (see the top of scripts/memory.mjs)");
+    console.log("usage: memory.mjs find | backup | archive | window | bring | state | lock on|off | restore [--backup] (see the top of scripts/memory.mjs)");
     process.exitCode = 2;
   }
 }

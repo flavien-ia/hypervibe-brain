@@ -180,6 +180,25 @@ try {
     check("Codex living in another folder: nothing is written in this one, and it is said", l.out?.ok === false && /another folder/.test(l.raw), l.raw);
   }
 
+  console.log("\nThe three gestures in one, for the person's window");
+  {
+    const v = world("four");
+    put(join(v.x, "config.toml"), CONFIG);
+    put(join(v.x, "memories", "MEMORY.md"), "One thing.\n");
+    const line = v.codex("memory.mjs", "window");
+    check("without a screen, no window opens and the line to paste is given", line.out?.opened === false && /memory\.mjs" bring$/.test(line.out.byHand) && existsSync(join(v.x, "memories", "MEMORY.md")), line.raw);
+    const b = v.codex("memory.mjs", "bring");
+    const after = v.codex("memory.mjs", "state").out;
+    check("the files are copied, set aside and listed, and the memory is off", b.out?.ok === true && b.out.files === 1 && after.lock === true && after.found.files === 0 && after.left === 1 && read(join(v.x, "config.toml")).includes("memories = false"), b.raw);
+    check("run again, it finds nothing to do", v.codex("memory.mjs", "bring").out?.files === 0);
+
+    const note = (/** @type {string} */ title, /** @type {string} */ text) => v.run("codex", "capture.mjs", ["--title", title, "--type", "note", "--domains", "work", "--no-commit"], text);
+    const lost = note("Closed on Mondays", "La librairie est ferm?e le lundi.");
+    check("a text whose accents were lost in PowerShell is refused, with the way that keeps them", lost.code !== 0 && /--body-file/.test(lost.raw) && !existsSync(join(v.brain, "vault", "notes", "closed-on-mondays.md")), lost.raw);
+    const fine = note("Opening hours", "Est-elle ouverte ? Oui, dès 9 h. Why?\nhttps://example.test/a?b=c");
+    check("a question and an address with a question mark pass", fine.code === 0, fine.raw);
+  }
+
   console.log("\nAn AI whose memory is not known");
   {
     const v = world("three");
