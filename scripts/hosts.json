@@ -125,6 +125,7 @@
               "memories"
             ],
             "own": [
+              "^extensions/[^/]+/instructions\\.md$",
               "(^|/)\\.git(/|$)",
               "^phase2_workspace_diff\\.md$"
             ]
@@ -136,6 +137,7 @@
               "memories_v2"
             ],
             "own": [
+              "^extensions/[^/]+/instructions\\.md$",
               "(^|/)\\.git(/|$)",
               "^phase2_workspace_diff\\.md$"
             ]

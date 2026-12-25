@@ -95,6 +95,8 @@ try {
   put(join(w.x, "memories", ".git", "HEAD"), "ref: refs/heads/main\n");
   put(join(w.x, "memories", "phase2_workspace_diff.md"), "a working file\n");
   put(join(w.x, "memories_v2", "MEMORY.md"), "The newer form.\n");
+  // What Codex lays there by itself: its instructions, never a memory.
+  put(join(w.x, "memories", "extensions", "ad_hoc", "instructions.md"), "# Ad-hoc notes\n");
   // Claude has a memory of its own on this computer, and settings of its own.
   const hers = join(w.home, ".claude", "projects", "C--work", "memory", "tone.md");
   put(hers, "Claude's own note.\n");
@@ -130,6 +132,8 @@ try {
   check("its own setting is off, the rest of its file untouched, a copy kept beside", r.out?.ok === true && read(join(w.x, "config.toml")) === CONFIG.replace("true", "false") && read(join(w.x, "config.toml.before-brain-memory")) === CONFIG, r.raw);
   check("the block is done", w.block().state === "done", JSON.stringify(w.block()));
   check("a write into its folders is refused, in both", w.refused("codex", "Write", { file_path: join(w.x, "memories", "new.md") }) && w.refused("codex", "Bash", { command: `echo x > "${fwd(join(w.x, "memories_v2", "new.md"))}"` }));
+  const patch = (/** @type {string} */ what) => ({ command: `*** Begin Patch\n*** ${what}\n+x\n*** End Patch` });
+  check("Codex's own way to change a file is refused there too, and only there", w.refused("codex", "apply_patch", patch(`Add File: ${fwd(join(w.x, "memories", "new.md"))}`)) && w.refused("codex", "apply_patch", patch(`Update File: ${fwd(join(w.home, "a.md"))}\n*** Move to: ${fwd(join(w.x, "memories", "a.md"))}`)) && !w.refused("codex", "apply_patch", patch(`Add File: ${fwd(join(w.home, "a.md"))}`)));
   check("its settings, its archives and a folder of that name elsewhere are not concerned", !w.refused("codex", "Write", { file_path: join(w.x, "config.toml") }) && !w.refused("codex", "Write", { file_path: join(w.x, "memory-archive", "x.md") }) && !w.refused("codex", "Write", { file_path: join(w.home, "work", "memories", "x.md") }));
   const agents = () => (existsSync(join(w.x, "AGENTS.md")) ? read(join(w.x, "AGENTS.md")) : "");
   check("its instructions say where to write instead, and name its own folder", agents().includes("~/.codex/memories") && !agents().includes("~/.claude/projects"), agents());
