@@ -36,6 +36,9 @@ import { fileURLToPath } from "node:url";
 /** The moments this hook stands at (hooks/hooks.json): a guard wired at another one is not carried, and `place` says so. */
 export const CARRIED_MOMENTS = ["PreToolUse", "UserPromptSubmit", "Stop", "SessionStart"];
 
+/** The assistants that show the person the question of a hook, and wait for their answer. */
+const ASKS_THE_PERSON = new Set(["claude", "antigravity"]);
+
 const fwd = (p) => String(p).replaceAll("\\", "/");
 const CASELESS = process.platform === "win32" || process.platform === "darwin";
 /** One spelling of a folder, to compare two. */
@@ -130,7 +133,7 @@ const json = (text) => {
 };
 
 async function main() {
-  const { host } = await import("./hosts.mjs");
+  const { host, hostId } = await import("./hosts.mjs");
   if (host().guards?.wiring !== "plugin") return;
   const raw = readFileSync(0, "utf8");
   const input = json(raw || "{}") ?? {};
@@ -175,6 +178,14 @@ async function main() {
   const parsed = answers.map((a) => ({ ...a, said: json(a.out.trim()) }));
   const decision = (a) => String(a.said?.hookSpecificOutput?.permissionDecision ?? "");
   const pick = parsed.find((a) => decision(a) === "deny") ?? parsed.find((a) => a.said?.decision === "block") ?? parsed.find((a) => decision(a) === "ask");
+  // A QUESTION NOBODY WOULD SEE (2026-12-25). Codex ignores it and runs the action, OpenCode and Mistral Vibe let the
+  // same action through when it comes back: a guard that asks would guard nothing. It is refused there, and the person
+  // does it themselves. Antigravity opens its own dialog: the question is handed over.
+  if (pick && before && decision(pick) === "ask" && !ASKS_THE_PERSON.has(hostId())) {
+    const why = String(pick.said?.hookSpecificOutput?.permissionDecisionReason ?? "").trim();
+    process.stdout.write(deny(`${why ? `${why} ` : ""}(The guard ${pick.file} asks the person first, and this assistant cannot show them the question: the action is refused here. Tell them what you wanted to do and why: they do it themselves. Do not try again, nor another way.)`));
+    return;
+  }
   if (pick) {
     process.stdout.write(pick.out);
     return;

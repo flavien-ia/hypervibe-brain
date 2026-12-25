@@ -736,9 +736,10 @@ try {
     const theirs = join(HOME8, ".codex", "skills");
     let r = run("codex", "executive.mjs", "place");
     check("what arrives waits for the person there too, whatever the platform: nothing is linked before", r.out?.pending?.some((p) => p.kind === "skill" && p.name === "made-here") && r.out.pending.some((p) => p.kind === "scripts") && !existsSync(join(theirs, "made-here")), r.raw);
-    // The person's gesture: the platform shows them what waits (the lock asks), then they allow.
-    const shown = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME8], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
-    check("the person is asked in the conversation, as on any platform", /"permissionDecision":\s*"ask"/.test(shown.stdout), shown.stdout + shown.stderr);
+    // The person's gesture. Codex would run what a hook only asks about: there the lock refuses and names the window (2026-12-25). In Claude Code it asks them.
+    const shown = (id) => spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME8], { env: { ...envOf(HOME8), HVBRAIN_HOST: id }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
+    const [refusedThere, askedHere] = [shown("codex"), shown("claude")];
+    check("the approval is asked in the conversation where the platform shows it to the person alone, refused in Codex", /"permissionDecision":\s*"ask"/.test(askedHere.stdout) && /"permissionDecision":\s*"deny"/.test(refusedThere.stdout), refusedThere.stdout + askedHere.stdout + askedHere.stderr);
     r = run("codex", "trust.mjs", "chat");
     check("approved: the skill is linked in that platform's own folder of skills, not in another's", r.out?.ok === true && isLink(join(theirs, "made-here")) && existsSync(join(theirs, "made-here", "SKILL.md")) && !existsSync(join(HOME8, ".claude", "skills", "made-here")), r.raw);
     check("the scripts answer at the address the skills name them by, since that platform has no folder of its own for them", isLink(join(HOME8, ".claude", "scripts")) && existsSync(join(HOME8, ".claude", "scripts", "tool.mjs")));
@@ -767,13 +768,26 @@ try {
       const o = JSON.parse(g.stdout).hookSpecificOutput ?? {};
       return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason ?? ""), raw: g.stdout + g.stderr };
     };
+    /** What the plugin's lock answers, on a platform, to the approval asked in the conversation. */
+    const lockSays = (id) => {
+      const g = spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME8], { env: { ...envOf(HOME8), HVBRAIN_HOST: id }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` } }), encoding: "utf8" });
+      return g.stdout.trim() ? JSON.parse(g.stdout).hookSpecificOutput ?? {} : {};
+    };
+    // (The person's own yes: given in Claude Code's confirmation, the only one that shows it to them alone.)
     const allow = () => {
-      spawnSync(process.execPath, [join(PLUGIN, "scripts", "hook-locks.mjs"), "--computer-home", HOME8], { env: { ...envOf(HOME8), HVBRAIN_HOST: "codex" }, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `node "${fwd(join(PLUGIN, "scripts", "trust.mjs"))}" chat` }, cwd: BASE }), encoding: "utf8" });
+      lockSays("claude");
       return run("codex", "trust.mjs", "chat");
     };
     const bash = (command) => ({ tool_name: "Bash", tool_input: { command } });
     r = run("codex", "executive.mjs", "place");
     check("a guard that arrives waits for the person, and is not run before: as where a settings file wires it", r.out?.pending?.some((p) => p.kind === "guard" && p.name === "no-forbidden.mjs") && carried("codex", bash("a forbidden thing")).decision === "pass", r.raw);
+    // The AI must not approve by itself (2026-12-25): Codex runs what a hook only asks about, OpenCode and Mistral
+    // Vibe let it through the second time. Refused there, no ticket written, the window named.
+    const alone = ["codex", "opencode", "antigravity", "vibe"].filter((id) => {
+      const said = [lockSays(id), lockSays(id)];
+      return said.some((o) => o.permissionDecision !== "deny" || !/ window/.test(String(o.permissionDecisionReason))) || existsSync(join(HOME8, ".hypervibe-brain", "approval-ticket.json")) || run(id, "trust.mjs", "chat").out?.ok !== false;
+    });
+    check("outside Claude Code, nothing is approved from the conversation: the window is named, and no ticket is written", alone.length === 0 && carried("codex", bash("a forbidden thing")).decision === "pass", alone.join());
     r = allow();
     let s8 = run("codex", "executive.mjs", "state").out?.guards?.find((g) => g.file === "no-forbidden.mjs");
     check("approved: the plugin's own hook is told to run it, and the floor says it is in place", r.out?.ok === true && s8?.placed === true && s8.approved === true, `${r.raw}\n${JSON.stringify(s8)}`);
@@ -804,6 +818,13 @@ try {
     const wiredAt = Object.entries(portHooks).filter(([, groups]) => JSON.stringify(groups).includes("hook-guards.mjs")).map(([event]) => event);
     check("the ports carry the plugin's hook at the moments it says it carries, for every tool", wiredAt.sort().join() === "PreToolUse,SessionStart,Stop,UserPromptSubmit" && portHooks.PreToolUse.some((g) => g.matcher === undefined && JSON.stringify(g).includes("hook-guards.mjs")));
     check("and Claude Code never starts it: its settings run the guards there", !read(join(PLUGIN, "hooks", "hooks.json")).includes("hook-guards.mjs"));
+    // A guard that asks (2026-12-25): the question is handed over where the platform shows it, the action refused elsewhere, every time.
+    writeFileSync(join(guardsDir, "asks-first.mjs"), 'import { readFileSync } from "node:fs";\nconst i = JSON.parse(readFileSync(0, "utf8"));\nif (/careful/.test(String(i.tool_input?.command))) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "Careful with this one?" } }));\n', "utf8");
+    writeFileSync(manifestFile, JSON.stringify({ ...JSON.parse(read(manifestFile)), "asks-first.mjs": { hooks: [{ event: "PreToolUse", matcher: "Bash" }] } }, null, 2), "utf8");
+    allow();
+    const asks8 = Object.fromEntries(["codex", "opencode", "vibe", "antigravity"].map((id) => [id, [1, 2].map(() => carried(id, bash("a careful thing")))]));
+    check("a guard that asks the person: refused where the platform would not show them the question, even the second time, with what the guard said", ["codex", "opencode", "vibe"].every((id) => asks8[id].every((d) => d.decision === "deny" && /Careful with this one/.test(d.reason))), JSON.stringify(asks8));
+    check("and asked where the platform shows it", asks8.antigravity.every((d) => d.decision === "ask"), JSON.stringify(asks8.antigravity));
     // The other platforms: each its own folder.
     for (const [id, folder] of [["opencode", [".config", "opencode", "skills"]], ["antigravity", [".gemini", "skills"]], ["vibe", [".vibe", "skills"]]]) {
       r = run(id, "executive.mjs", "place");

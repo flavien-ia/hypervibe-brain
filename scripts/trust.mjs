@@ -48,6 +48,7 @@ import { randomInt } from "node:crypto";
 import { createInterface } from "node:readline";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, setUserConfig, sha256, userConfig } from "./lib.mjs";
 import { accordProblem, approvalOf, guardPlan, presenceOf, printFiles, printText, pruneCopies, sealGuard } from "./hook-guard.mjs";
+import { hostId } from "./hosts.mjs";
 import { logEvent } from "./journal.mjs";
 
 const fwd = (p) => String(p).replaceAll("\\", "/");
@@ -1096,6 +1097,11 @@ export async function chatAsk(input) {
   const L = SAY[lang()];
   const answer = (decision, reason) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason } });
   if (!hasBrain()) return answer("deny", "No brain is set up on this computer: nothing waits for an approval.");
+  // ONLY WHERE THE PERSON ALONE ANSWERS (2026-12-25). Codex runs the command as if nothing had been asked, OpenCode
+  // and Mistral Vibe let it through when it comes back: there the AI would approve by itself. No ticket is written.
+  if (hostId() !== "claude") {
+    return answer("deny", `This assistant cannot show the person a confirmation that only they answer, so nothing is approved from the conversation here. Open the window instead, where they answer in a terminal of their own: node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window. Tell them to type "oui" (or "yes") to each question they agree to. Do not run this command again.`);
+  }
   const mode = String(input?.permission_mode ?? "");
   if (NO_CONFIRMATION.has(mode)) {
     return answer("deny", `This session skips the confirmations (${mode}), so the person cannot be asked here. Open the window instead, where they answer in a terminal of their own: node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window. Tell them to type "oui" (or "yes") to each question they agree to: what waits for the same reason is asked at once.`);
