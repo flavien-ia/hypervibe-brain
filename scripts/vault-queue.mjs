@@ -18,8 +18,9 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { HOME, hypervibeVaultScripts, readJsonFile, writeFileAtomic } from "./lib.mjs";
+import { journalFile, read as readVaultJournal } from "./vault/journal.mjs";
 
 const QUEUE = join(HOME, ".hypervibe-brain", "queue.json");
 
@@ -64,6 +65,32 @@ export function vaultState() {
 }
 
 /**
+ * DID THE VAULT REFUSE A KEY TO THIS PROGRAM WHILE IT RAN? (2026-12-28). The
+ * state above is asked before a source starts; its own program reads its key a
+ * moment later, and on a busy computer the vault, open, may then say nothing for
+ * a minute: the source failed, and the evening sent an alert for a key that was
+ * there. The vault's journal names the folder of whoever asked and what came of
+ * it, never a value; a source runs in its own folder, so what is read here is
+ * that source's, whether or not it declares its keys ("needs").
+ * Null when nothing was refused to it.
+ * @param {string} folder the folder the program ran in  @param {number} since when it started (ms)
+ * @returns {{ unresponsive: boolean } | null}
+ */
+export function vaultRefused(folder, since) {
+  const same = (p) => (process.platform === "win32" ? resolve(String(p)).toLowerCase() : resolve(String(p)));
+  const own = same(folder);
+  const lines = readVaultJournal(journalFile(HOME)).filter((l) => {
+    if (!(Date.parse(l?.at) >= since) || !l.cwd) return false;
+    const at = same(l.cwd);
+    return (at === own || at.startsWith(own + sep)) && ((l.event === "verdict" && l.verdict === "closed") || (l.event === "read" && l.verdict === "failed"));
+  });
+  return lines.length ? { unresponsive: lines.at(-1).why !== "refused" } : null;
+}
+
+/** How long a source the vault did not answer waits before its second try: the computer has time to breathe. */
+export const TRY_AGAIN_MS = 10 * 60_000;
+
+/**
  * Is an account of the vault connected on this computer? Without one there is
  * nothing to open: the password window would ask for a password that does not
  * exist, at every hour (2026-12-22; the evening save already asked).
@@ -83,7 +110,8 @@ export function vaultSignedIn() {
 /**
  * The queue as it is on the disk: {} when there is none, null when the file is
  * there and cannot be read (it is then never written over).
- * @returns {Record<string, { at: string, needs?: string[], why?: string }> | null}
+ * ("tried": the source ran once and the vault did not answer it; "notBefore": its second try waits until then.)
+ * @returns {Record<string, { at: string, needs?: string[], why?: string, tried?: boolean, notBefore?: string }> | null}
  */
 export function readQueue() {
   const r = readJsonFile(QUEUE, {});

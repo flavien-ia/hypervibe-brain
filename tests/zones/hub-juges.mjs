@@ -242,6 +242,62 @@ try {
     h = hub({ HVBRAIN_HUB_VAULT: "unlocked" });
     check("the vault open, the hub runs the source of the evening's rhythm at once, and the queue empties", ran(h, "cle").some((x) => x.ok) && !readJ(QUEUE, {}).cle && Boolean(state("cle").lastSuccess), JSON.stringify(h));
 
+    // THE VAULT, OPEN, DOES NOT ANSWER THE SOURCE'S OWN PROGRAM (2026-12-28): a wait
+    // too, tried again once in the background, and told only if that fails as well.
+    // (The program writes in the vault's journal what the vault would have written.)
+    const silent = (n, extra) => {
+      scriptSource(n, [], extra);
+      writeFileSync(join(SRC(n), "run.mjs"), [
+        'import { appendFileSync, existsSync, mkdirSync } from "node:fs";',
+        'import { join } from "node:path";',
+        'const dir = join(process.env.HVBRAIN_HOME, ".hypervibe");',
+        "mkdirSync(dir, { recursive: true });",
+        'if (existsSync("silent")) appendFileSync(join(dir, "vault-journal.jsonl"), JSON.stringify({ at: new Date().toISOString(), cwd: process.cwd(), event: "verdict", verdict: "closed", why: "no-answer" }) + "\\n");',
+        'if (existsSync("silent") || existsSync("broken")) { console.error("the key could not be read"); process.exit(1); }',
+        "",
+      ].join("\n"), "utf8");
+      node("sources.mjs", ["trust", n]);
+    };
+    const open = { HVBRAIN_HUB_VAULT: "unlocked" };
+    const early = () => {
+      const all = readJ(QUEUE, {});
+      for (const e of Object.values(all)) delete e.notBefore;
+      writeFileSync(QUEUE, JSON.stringify(all), "utf8");
+    };
+    silent("muet", []);
+    writeFileSync(join(SRC("muet"), "silent"), "", "utf8");
+    const evening = new Date().toISOString();
+    r = node("sources.mjs", ["run", "muet"], { env: open });
+    check(
+      "a source the open vault did not answer waits instead of failing, even when it does not declare its key",
+      json(r.out).runs[0]?.waiting === "vault" && json(r.out).runs[0].unresponsive === true && readJ(QUEUE, {}).muet?.tried === true && Date.parse(readJ(QUEUE, {}).muet.notBefore) > Date.now() && !state("muet").lastError,
+      r.out + read(QUEUE),
+    );
+    r = node("letter.mjs", ["alert", "--since", evening], { input: JSON.stringify({ failed: [] }) });
+    check("the evening's alert says nothing of it", r.ok && json(r.out).alert === false, r.out);
+    h = hub(open);
+    check("the hub leaves the computer time to breathe before the second try", !ran(h, "muet").length && Boolean(readJ(QUEUE, {}).muet), JSON.stringify(h));
+    early();
+    rmSync(join(SRC("muet"), "silent"));
+    h = hub(open);
+    check("then runs it, and it is as if nothing had happened", ran(h, "muet").some((x) => x.ok) && !readJ(QUEUE, {}).muet && Boolean(state("muet").lastSuccess) && !/failed again/.test(hubLog()), JSON.stringify(h));
+
+    writeFileSync(join(SRC("muet"), "silent"), "", "utf8");
+    node("sources.mjs", ["run", "muet"], { env: open });
+    early();
+    h = hub(open);
+    check(
+      "a second try that fails is told: the error in its state, an alert, and no third try on its own",
+      ran(h, "muet").some((x) => !x.ok) && !readJ(QUEUE, {}).muet && /could not be read/.test(state("muet").lastError ?? "") && /muet: failed again/.test(hubLog()) && /muet/.test(JSON.stringify(readJ(join(HB, "alert.json"), {}).problems ?? [])),
+      JSON.stringify(h) + hubLog().slice(-500),
+    );
+    rmSync(join(SRC("muet"), "silent"));
+    writeFileSync(join(SRC("muet"), "broken"), "", "utf8");
+    r = node("sources.mjs", ["run", "muet"], { env: open });
+    check("a source that fails while the vault answers is a failure at once, whatever the vault did before", json(r.out).runs[0]?.ok === false && !readJ(QUEUE, {}).muet, r.out);
+    rmSync(SRC("muet"), { recursive: true, force: true });
+    rmSync(join(HB, "alert.json"), { force: true });
+
     writeFileSync(QUEUE, JSON.stringify({ ghost: { at: new Date().toISOString() }, cle: { at: new Date().toISOString() } }), "utf8");
     node("sources.mjs", ["disable", "cle"]);
     h = hub({ HVBRAIN_HUB_VAULT: "unlocked" });
@@ -369,7 +425,8 @@ try {
       'console.log("Read them.");',
       "",
     ].join("\n"), "utf8");
-    judge("lent", { proof: true, batch: 4, timeoutMin: 0.05, allowedTools: ["Bash(node {plugin}/scripts/readers/conversation.mjs:*)"] });
+    // (Fifteen seconds: three were not enough for a program to start on a busy computer.)
+    judge("lent", { proof: true, batch: 4, timeoutMin: 0.25, allowedTools: ["Bash(node {plugin}/scripts/readers/conversation.mjs:*)"] });
     toPile("lent", ["s1", "s2", "s3", "s4"].map((s) => `claude://session/${s}#2026-11-20T10:00:00.000Z`));
     r = node("judge.mjs", ["run", "lent"], { env: { HVBRAIN_CLAUDE: slow, FAUX_CLAUDE_SLOW: "1" } });
     const left = pile("lent").map((i) => i.ref.slice(17, 19));

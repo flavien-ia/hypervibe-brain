@@ -17,7 +17,7 @@
 // remove it, and the weekly letter lists it. One that answers again is
 // connected again by itself.
 //
-//   node scripts/health.mjs [--only <key>] [--json]
+//   node scripts/health.mjs [--only <key>] [--minutes <how long it may take, 12>] [--json]
 //   node scripts/health.mjs remove <key>     take a connection out of the brain
 
 import { existsSync, readdirSync, readFileSync, renameSync } from "node:fs";
@@ -31,6 +31,12 @@ requireBrain();
 const args = process.argv.slice(2);
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 const FILE = join(INDEX, "health.json");
+// A read of the vault that gives nothing after this long is a silence, not an answer (a missing item is said at once).
+const SILENCE_MS = Number(process.env.HVBRAIN_HEALTH_SILENCE_MS) || 30_000;
+// THE CHECK KEEPS ITS OWN TIME: past it, what is left keeps what was known of it, and comes
+// first at the next check. (Under the quarter of an hour an evening armed before this gives it.)
+const minutes = Number(opt("--minutes") ?? 12);
+const DEADLINE = Date.now() + (Number.isFinite(minutes) ? minutes : 12) * 60_000;
 const readJson = (f, d) => {
   try {
     return JSON.parse(readFileSync(f, "utf8"));
@@ -51,11 +57,28 @@ function readEnv(file, key) {
   const m = new RegExp(`^${key}=["']?([^"'\\r\\n]+)`, "m").exec(readFileSync(p, "utf8"));
   return m ? { value: m[1] } : { missing: say(`${key} is no longer in ${file}`, `${key} n’est plus dans ${file}`) };
 }
+// A VAULT THAT IS SLOW IS NOT ASKED FORTY TIMES (2026-12-28). Each key is one call to
+// the vault's program: a second on a quiet computer, a minute without an answer on a
+// busy one. Forty-nine connections then took more than a quarter of an hour, the
+// evening stopped the check, and told the person that something had broken. A key is
+// asked once; after two silences in a row the vault is left alone for this check.
+const vaultRead = new Map();
+let silences = 0;
+function vaultKey(item, field) {
+  const k = `${item}\n${field}`;
+  if (vaultRead.has(k)) return vaultRead.get(k);
+  if (silences >= 2) return null;
+  const at = Date.now();
+  const v = hypervibeVault(item, field);
+  silences = v || Date.now() - at < SILENCE_MS ? 0 : silences + 1;
+  vaultRead.set(k, v);
+  return v;
+}
 function readSecret(spec) {
   if (!spec) return { missing: say("no key declared", "aucune clé déclarée") };
   if (spec.env) return readEnv(spec.env.file, spec.env.key);
   if (spec.vault) {
-    const v = hypervibeVault(spec.vault[0], spec.vault[1]);
+    const v = vaultKey(spec.vault[0], spec.vault[1]);
     return v ? { value: v } : { missing: say(`the vault item ${spec.vault.join(" / ")} could not be read (vault locked, or the item is gone)`, `l’élément ${spec.vault.join(" / ")} du coffre n’a pas pu être lu (coffre fermé, ou élément disparu)`), vault: true };
   }
   return { missing: say("a key of an unknown kind", "une clé d’un genre inconnu") };
@@ -177,12 +200,19 @@ function previous() {
   return r.value && typeof r.value === "object" && !Array.isArray(r.value) ? r.value : {};
 }
 
+let unfinished = 0;
 async function check(only) {
   const prev = previous();
   const now = new Date().toISOString();
   const next = { ...prev };
-  for (const [key, label, fn] of connections()) {
+  // The one checked the longest ago first (never checked: before all).
+  const age = (k) => Date.parse(prev[k]?.checkedAt ?? "") || 0;
+  for (const [key, label, fn] of connections().sort((a, b) => age(a[0]) - age(b[0]))) {
     if (only && key !== only) continue;
+    if (!only && Date.now() >= DEADLINE) {
+      unfinished++;
+      continue;
+    }
     let r;
     try {
       r = await fn();
@@ -248,5 +278,5 @@ else {
   const r = await check(opt("--only"));
   const down = Object.entries(r).filter(([, v]) => v.disconnected).map(([k, v]) => ({ key: k, label: v.label, reason: v.reason }));
   const failing = Object.entries(r).filter(([, v]) => v.ok === false && !v.disconnected).map(([k, v]) => ({ key: k, reason: v.reason }));
-  console.log(JSON.stringify(args.includes("--json") ? { ok: true, disconnected: down, failing, checked: Object.keys(r).length } : { ok: true, disconnected: down.length, failing: failing.length, checked: Object.keys(r).length }));
+  console.log(JSON.stringify(args.includes("--json") ? { ok: true, disconnected: down, failing, checked: Object.keys(r).length - unfinished, unfinished } : { ok: true, disconnected: down.length, failing: failing.length, checked: Object.keys(r).length - unfinished, unfinished }));
 }

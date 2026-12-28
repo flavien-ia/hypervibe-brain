@@ -95,7 +95,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PLUGIN_ROOT, ROOT, config, isFrench, isRunner, noteWritten, readJsonFile, readVault, requireBrain, requireRunner, setUserConfig, today, userConfig, writeFileAtomic } from "./lib.mjs";
-import { dequeue, enqueue, readQueue, vaultState } from "./vault-queue.mjs";
+import { TRY_AGAIN_MS, dequeue, enqueue, readQueue, vaultRefused, vaultState } from "./vault-queue.mjs";
 import { checkNote, createNote, fileHash, refreshOwn, refreshSeed, slugIndex, writeZone } from "./notes.mjs";
 import { readDirectory, upsert, writeDirectory } from "./directory.mjs";
 import { logEvent } from "./journal.mjs";
@@ -265,9 +265,10 @@ const noteOf = (n, item) => {
 };
 
 /** A step: its program runs, its exit code says whether it worked, its last lines are its report. */
-function runStep(n, st) {
+function runStep(n, st, again) {
   const d = def(n);
-  const now = new Date().toISOString();
+  const started = Date.now();
+  const now = new Date(started).toISOString();
   const r = spawnSync(process.execPath, [join(DIR, n, "run.mjs")], {
     cwd: join(DIR, n),
     encoding: "utf8",
@@ -280,6 +281,8 @@ function runStep(n, st) {
   const report = lines(r.stdout).slice(-3).join(" | ").slice(0, 400);
   if (r.error || r.status !== 0) {
     const error = r.error?.code === "ETIMEDOUT" ? `stopped after ${d.timeoutMin ?? 5} min` : `exit ${r.status}: ${whyFailed(r.stderr)}`.slice(0, 400);
+    const kept = waitsAfterAll(n, d, started, again);
+    if (kept) return kept;
     writeJson(join(DIR, n, "state.json"), { ...st, lastRun: now, lastError: error });
     return { name: n, ok: false, error };
   }
@@ -287,7 +290,30 @@ function runStep(n, st) {
   return { name: n, ok: true, step: true, report };
 }
 
-function runOne(n) {
+/**
+ * IT FAILED BECAUSE THE VAULT DID NOT ANSWER (2026-12-28): a wait, not a failure,
+ * as when the vault is found closed before the source starts. It goes in the
+ * queue, nothing is written in its state (so nothing in the evening's alert),
+ * and the hub runs it again ten minutes later at the earliest. ONCE: the second
+ * time, what went wrong is told like any failure, whatever the reason.
+ * Null when the vault has nothing to do with it.
+ */
+function waitsAfterAll(n, d, started, again) {
+  if (again) return null;
+  const needs = [].concat(d.needs ?? []).map(String).filter(Boolean);
+  let seen = vaultRefused(join(DIR, n), started);
+  // A vault whose module keeps no journal, or whose session ended meanwhile: asked where it stands.
+  if (!seen && needs.length) {
+    const s = vaultState();
+    if (s === "locked" || s === "unresponsive") seen = { unresponsive: s === "unresponsive" };
+  }
+  if (!seen) return null;
+  dequeue(n);
+  enqueue(n, needs, { tried: true, notBefore: new Date(Date.now() + TRY_AGAIN_MS).toISOString() });
+  return { name: n, waiting: "vault", tried: true, ...(seen.unresponsive ? { unresponsive: true } : {}) };
+}
+
+function runOne(n, again = false) {
   const d = def(n);
   if (!["script", "step"].includes(d.kind)) return { name: n, skipped: "done by Claude during the weekly review" };
   // Its state and what it has already written are read to be written again:
@@ -304,8 +330,8 @@ function runOne(n) {
       return { name: n, skipped: "not approved on this computer" };
     }
     logEvent({ act: "signal", who: `source:${n}`, what: "running", ...(process.env.HVBRAIN_RUN_WHY ? { why: process.env.HVBRAIN_RUN_WHY } : {}) });
-    const r = runStep(n, st);
-    logEvent({ act: "run", who: `source:${n}`, step: true, ok: r.ok !== false });
+    const r = runStep(n, st, again);
+    logEvent({ act: "run", who: `source:${n}`, step: true, ok: r.ok === true });
     return r;
   }
   if (!trusted(n)) {
@@ -314,8 +340,11 @@ function runOne(n) {
   }
   // The live view lights the flow of this source while it runs (the brain's journal).
   logEvent({ act: "signal", who: `source:${n}`, what: "running", ...(process.env.HVBRAIN_RUN_WHY ? { why: process.env.HVBRAIN_RUN_WHY } : {}) });
+  const started = Date.now();
   const x = execute(n);
   if (!x.ok) {
+    const kept = waitsAfterAll(n, d, started, again);
+    if (kept) return kept;
     // A failed run writes nothing: partial output cannot be trusted. The next
     // run starts again from the last success.
     writeJson(join(DIR, n, "state.json"), { ...st, lastRun: now, lastError: x.error });
@@ -618,17 +647,20 @@ if (command === "list") {
   for (const n of names) {
     const d = def(n);
     const needs = [].concat(d.needs ?? []).map(String).filter(Boolean);
+    // Its second try, after a vault that did not answer (the hub takes it out of the queue first, and says so).
+    const again = queued[n]?.tried === true || process.env.HVBRAIN_VAULT_TRIED === "1";
     if (needs.length && ["script", "step"].includes(d.kind)) {
       vault ??= seenOpen ? "unlocked" : (vaultState() ?? "none");
       if (vault === "locked" || vault === "unresponsive") {
-        enqueue(n, needs);
+        enqueue(n, needs, again ? { tried: true } : {});
         runs.push({ name: n, waiting: "vault", ...(vault === "unresponsive" ? { unresponsive: true } : {}) });
         continue;
       }
     }
-    runs.push(runOne(n));
+    const r = runOne(n, again);
+    runs.push(r);
     // It ran: it no longer waits (the evening ran a source the hub had queued).
-    if (queued[n]) dequeue(n);
+    if (queued[n] && !r.waiting) dequeue(n);
   }
   // Without the hub (a brain that only has its evening), nobody else empties
   // the queue of a source that is gone or was disabled.

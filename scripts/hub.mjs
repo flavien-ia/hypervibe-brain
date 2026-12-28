@@ -280,8 +280,8 @@ function askVault() {
 }
 
 // -------------------------------------------------------------------- one beat
-function node(script, extra = [], timeoutMin = 15, env = {}) {
-  const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", script), ...extra], { encoding: "utf8", windowsHide: true, timeout: timeoutMin * 60_000, env: { ...process.env, ...env } });
+function node(script, extra = [], timeoutMin = 15, env = {}, input = undefined) {
+  const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", script), ...extra], { encoding: "utf8", windowsHide: true, timeout: timeoutMin * 60_000, env: { ...process.env, ...env }, ...(input === undefined ? {} : { input }) });
   // (What it says went wrong, without the lines Node 22 writes whenever SQLite is loaded: they took the place of the reason in the hub's log.)
   return { ok: r.status === 0, out: String(r.stdout ?? ""), err: saidWrong(r.stderr) };
 }
@@ -295,13 +295,13 @@ function node(script, extra = [], timeoutMin = 15, env = {}) {
 // real brain): stopped from outside it writes no state, so it was due again at
 // the next beat, and its program went on alone. The limit here is the
 // source's own plus five minutes for what sources.mjs does around it.
-function runSource(n, why = "", timeoutMin = 5) {
+function runSource(n, why = "", timeoutMin = 5, again = false) {
   attempted.set(n, Date.now());
   const own = Number(timeoutMin) > 0 ? Number(timeoutMin) : 5;
   // When this hub has just seen the vault open, it says so: sources.mjs then
   // does not ask the vault a second time for the same source.
   const seenOpen = vaultSeen.state === "unlocked" ? { HVBRAIN_VAULT_OPEN_AT: String(vaultSeen.at) } : {};
-  const r = node("sources.mjs", ["run", n], Math.max(15, own + 5), { HVBRAIN_RUN_WHY: String(why).slice(0, 200), ...seenOpen });
+  const r = node("sources.mjs", ["run", n], Math.max(15, own + 5), { HVBRAIN_RUN_WHY: String(why).slice(0, 200), ...seenOpen, HVBRAIN_VAULT_TRIED: again ? "1" : "" });
   let res = null;
   try {
     res = JSON.parse(r.out.trim().split("\n").pop()).runs?.[0] ?? null;
@@ -588,7 +588,10 @@ function work({ sleptSince } = {}) {
   // "now"), which runs it once.
   const flagWhy = (name) => readJson(join(DUE, name), null)?.why;
   const held = (name) => byName.get(name)?.def.paused === true && flagWhy(name) !== "now" && queue[name]?.why !== "now";
-  const due = inOrder([...new Set([...Object.keys(queue), ...flagged(), ...dueByTime(defs)])].filter((x) => byName.has(x) && !held(x)), byName);
+  // A SECOND TRY WAITS ITS TIME (2026-12-28, vault-queue.mjs "notBefore"): the vault did not
+  // answer this source a moment ago, on a busy computer. The person's own "now" does not wait.
+  const tooSoon = (name) => Date.parse(queue[name]?.notBefore ?? "") > Date.now() && flagWhy(name) !== "now";
+  const due = inOrder([...new Set([...Object.keys(queue), ...flagged(), ...dueByTime(defs)])].filter((x) => byName.has(x) && !held(x) && !tooSoon(x)), byName);
   if (DRY) return { due, queued: Object.keys(queue) };
   // THE QUEUE EMPTIES (2026-11-21): a source that is gone or was disabled left
   // its name in the queue for ever, and the view drew it a key for ever. (A
@@ -623,10 +626,12 @@ function work({ sleptSince } = {}) {
       }
     }
     const why = queue[name] ? "vault" : readJson(join(DUE, name), null)?.why ?? (byFollower.get(name) ? `source:${byFollower.get(name)}` : "time");
+    const again = queue[name]?.tried === true;
     if (queue[name]) dequeue(name);
     delete queue[name];
     unflag(name);
-    const r = runSource(name, why, byName.get(name).def.timeoutMin);
+    const startedAt = new Date().toISOString();
+    const r = runSource(name, why, byName.get(name).def.timeoutMin, again);
     // sources.mjs found the vault locked after all, and queued the source itself.
     if (r.waiting) {
       vault = r.waiting;
@@ -635,6 +640,12 @@ function work({ sleptSince } = {}) {
       continue;
     }
     runs.push(r);
+    // Its second try failed too: the evening said nothing of the first, so it is told now
+    // (letter.mjs reads what the source has just written in its state).
+    if (again && !r.ok) {
+      const a = node("letter.mjs", ["alert", "--since", startedAt], 2, {}, JSON.stringify({ failed: [], hub: true }));
+      log(`${name}: failed again after a vault that did not answer; alert ${a.ok ? a.out.trim().slice(0, 200) : a.err.slice(0, 200)}`);
+    }
     // The sources that follow this one run in the same beat.
     if (r.ok) for (const f of followers(name, defs)) if (!due.includes(f)) { due.push(f); byFollower.set(f, name); }
   }

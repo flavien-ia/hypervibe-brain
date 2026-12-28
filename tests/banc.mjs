@@ -2900,6 +2900,11 @@ try {
     for (let i = 0; i < 3; i++) r = node("health.mjs", ["--only", "data:essai/x", "--json"], { env: { HVBRAIN_VAULT: "off" } });
     const state = JSON.parse(readFileSync(join(BRAIN, "index", "health.json"), "utf8"))["data:essai/x"];
     check("three checks with the vault locked: the service waits for its keys, it is not disconnected", r.ok && Boolean(state?.pending) && !state.fails && !state.disconnected && !json(r.out).disconnected?.some((d) => d.key === "data:essai/x"), JSON.stringify(state) + r.out.slice(0, 300));
+    // A CHECK THAT RUNS OUT OF TIME IS NOT A FAILURE (2026-12-28): what is left keeps
+    // what was known of it, and is the first of the next check.
+    const healthFile = join(BRAIN, "index", "health.json");
+    r = node("health.mjs", ["--minutes", "0", "--json"], { env: { HVBRAIN_VAULT: "off" } });
+    check("a check out of time ends well, says what it left, and forgets nothing of it", r.ok && json(r.out).checked === 0 && json(r.out).unfinished > 0 && Boolean(JSON.parse(readFileSync(healthFile, "utf8"))["data:essai/x"]?.pending), r.out.slice(0, 300));
     writeFileSync(brainJson, keptBrain, "utf8");
   }
 

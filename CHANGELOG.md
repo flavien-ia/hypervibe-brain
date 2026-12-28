@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A vault that is slow to answer no longer fails a source.** On a busy computer, an open vault can stay silent for a minute. The source that asked it for a key failed, and the evening's alert said so. It now waits, and runs again in the background ten minutes later at the earliest. You are told only if that second try fails too.
+- **Checking your connections no longer counts as a breakdown when it is only slow.** With many connections, the evening's check could run past its time and be reported as broken. It now has more time, stops asking a vault that does not answer, and keeps what it knew of the connections it had no time to check: they come first the next evening.
+
 ## 0.29.1 (2026-12-28)
 
 - **On a Mac, the conversations held before the brain can be read.** With several hundred of them, their list arrived cut and none was handed to the judge; only the new ones were. The list of a great many keys could be cut the same way.

@@ -445,11 +445,14 @@ if (command === "setup") {
   // unreadable ("settings" on stdin: { error, file }). The hub then runs
   // nothing at all; said once, in words of its own.
   let settings = null;
+  // Or, from the hub (2026-12-28), a source whose second try failed: its log is the hub's.
+  let fromHub = false;
   try {
     const input = JSON.parse(readFileSync(0, "utf8") || "{}");
     // (A launcher armed before 2026-12-27 still asks for the old map, viz.mjs, which left the plugin: not a failure.)
     failed = (input.failed ?? []).filter((f) => !/^viz\.mjs\b/.test(String(f?.step ?? "")));
     vaultLocked = input.vaultLocked === true;
+    fromHub = input.hub === true;
     judge = input.judge?.name ? input.judge : null;
     covered = judge && typeof input.covered === "string" ? input.covered : null;
     settings = !judge && input.settings?.error ? input.settings : null;
@@ -509,7 +512,7 @@ if (command === "setup") {
     process.exit(0);
   }
   // The hub names its log by the UTC day, the evening save by the local one.
-  const logFile = judge || settings ? `hub-${new Date().toISOString().slice(0, 10)}.log` : `nightly-${today()}.log`;
+  const logFile = judge || settings || fromHub ? `hub-${new Date().toISOString().slice(0, 10)}.log` : `nightly-${today()}.log`;
   // A judge down: which one, since when, what waits, the likely cause in
   // plain words, the sentence that has it repaired; the raw error last.
   const cause = judge ? judgeErrorClass(judge.error) : null;

@@ -328,7 +328,7 @@ if (!runner) log("not the runner (" + brainCfg.runner + "): its sources and cold
 const steps = [
   ...(runner ? [["sources.mjs", ["run", "--due"]]] : []),
   // Is everything connected still there? (health.mjs: marked, never removed by itself)
-  ...(runner ? [["health.mjs", []]] : []),
+  ...(runner ? [["health.mjs", ["--minutes", "25"]]] : []),
   ["build.mjs", ["--quiet"]],
   ["save.mjs", cfg.sync === true ? ["--no-push"] : []],
   ...(cfg.sync === true ? [["sync.mjs", ["--quiet", "--json"]]] : []),
@@ -449,10 +449,12 @@ const failed = [];
 for (const [script, extra] of steps) {
   // The command first (the scripts read it as their first argument), the brain after.
   // The scripts read the same settings as this launcher (approvals of sources included).
-  const r = spawnSync(process.execPath, [join(root, "scripts", script), ...extra, "--brain", cfg.brain], { encoding: "utf8", windowsHide: true, timeout: (script === "sources.mjs" ? sourcesMin : 15) * 60_000, env: { ...process.env, HVBRAIN_HOME: HOME } });
+  const r = spawnSync(process.execPath, [join(root, "scripts", script), ...extra, "--brain", cfg.brain], { encoding: "utf8", windowsHide: true, timeout: (script === "sources.mjs" ? sourcesMin : script === "health.mjs" ? 35 : 15) * 60_000, env: { ...process.env, HVBRAIN_HOME: HOME } });
+  // (A check of the connections that is only too slow has broken nothing: it is in the log, not in the alert.)
+  const tooSlow = script === "health.mjs" && r.error?.code === "ETIMEDOUT";
   const text = ((r.stdout ?? "") + (r.stderr ?? "")).split("\\n").filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l)).join(" | ");
   log(script + " exit " + r.status + (text ? ": " + text.slice(0, 600) : ""));
-  if (r.status !== 0) failed.push({ step: script + (extra[0] && !extra[0].startsWith("--") ? " " + extra[0] : ""), message: text.slice(0, 300) || "exit " + r.status });
+  if (r.status !== 0 && !tooSlow) failed.push({ step: script + (extra[0] && !extra[0].startsWith("--") ? " " + extra[0] : ""), message: text.slice(0, 300) || "exit " + r.status });
 }
 // THE ALERT. A step that failed, or a source that ended in an error this
 // evening: a short email by the letter's channel, the same evening, rather
