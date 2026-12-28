@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.29.2 (2026-12-29)
 
 - **A vault that is slow to answer no longer fails a source.** On a busy computer, an open vault can stay silent for a minute. The source that asked it for a key failed, and the evening's alert said so. It now waits, and runs again in the background ten minutes later at the earliest. You are told only if that second try fails too.
 - **Checking your connections no longer counts as a breakdown when it is only slow.** With many connections, the evening's check could run past its time and be reported as broken. It now has more time, stops asking a vault that does not answer, and keeps what it knew of the connections it had no time to check: they come first the next evening.
