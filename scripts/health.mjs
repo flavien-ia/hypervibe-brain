@@ -200,7 +200,9 @@ function previous() {
   return r.value && typeof r.value === "object" && !Array.isArray(r.value) ? r.value : {};
 }
 
+// (Counted as they come: one never seen before is not in the file yet, and a subtraction went below zero.)
 let unfinished = 0;
+let checked = 0;
 async function check(only) {
   const prev = previous();
   const now = new Date().toISOString();
@@ -213,6 +215,7 @@ async function check(only) {
       unfinished++;
       continue;
     }
+    checked++;
     let r;
     try {
       r = await fn();
@@ -278,5 +281,5 @@ else {
   const r = await check(opt("--only"));
   const down = Object.entries(r).filter(([, v]) => v.disconnected).map(([k, v]) => ({ key: k, label: v.label, reason: v.reason }));
   const failing = Object.entries(r).filter(([, v]) => v.ok === false && !v.disconnected).map(([k, v]) => ({ key: k, reason: v.reason }));
-  console.log(JSON.stringify(args.includes("--json") ? { ok: true, disconnected: down, failing, checked: Object.keys(r).length - unfinished, unfinished } : { ok: true, disconnected: down.length, failing: failing.length, checked: Object.keys(r).length - unfinished, unfinished }));
+  console.log(JSON.stringify(args.includes("--json") ? { ok: true, disconnected: down, failing, checked, unfinished } : { ok: true, disconnected: down.length, failing: failing.length, checked, unfinished }));
 }

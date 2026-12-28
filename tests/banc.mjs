@@ -3312,7 +3312,15 @@ try {
   if (bad.length) console.log(`\n  To replay: ${bad.map((s) => `node tests/banc.mjs --only ${s.name}`).join("  |  ")}\n  To go on from the first one: node tests/banc.mjs --failed`);
   fake.kill();
   if (process.argv.includes("--keep")) console.log(`\n  (--keep: ${BASE} left in place)`);
-  else rmSync(BASE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  else {
+    // (On a busy Windows, a program just stopped holds its folder for some seconds: a folder
+    // left behind is said, and never takes the place of what the checks found.)
+    try {
+      rmSync(BASE, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
+    } catch (e) {
+      console.log(`\n  (${BASE} could not be removed: ${e.code ?? e.message})`);
+    }
+  }
 }
 // A chapter also says that every scene of the story belongs to a chapter: a
 // scene added here and to no file of tests/parcours/ would never be played by
