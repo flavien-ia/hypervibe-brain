@@ -13,6 +13,7 @@ import { FULL_DAY, clock, compact, dayKey, dollars, duration, escapeHtml, format
 import { t } from "./i18n.js";
 import { drawHeld, heldSlot, onJudgesDrawn } from "./judges.js";
 import { noJudgeNotice, notice } from "./setup.js";
+import { judgeTitle } from "./source-names.js";
 import { state } from "./state.js";
 import { USAGE_JUDGE as JUDGE, USAGE_JUDGE_REREAD as JUDGE_REREAD, USAGE_WARNING as WARNING, USAGE_YOU as YOU } from "./theme.js";
 
@@ -227,7 +228,7 @@ function drawJudges(start, now) {
   const widest = Math.max(...totals.map(({ o }) => o.fresh + o.reread), 0);
   $("#usage-judges-meta").innerHTML = judgeKey();
   $("#usage-judges").innerHTML = `<thead><tr><th>${t("thJudge")}</th><th class="num">${t("thRuns")}</th><th class="num">${t("thJudgedHtml")}</th><th class="num">${t("thTokens")}</th><th class="share">${t("thNewAndReread")}</th><th class="num">${t("thPerItemHtml")}</th><th class="num">${t("thNothingHtml")}</th><th class="num">${t("thApiHtml")}</th></tr></thead><tbody>`
-    + totals.map(({ judge, o }) => judgeRow(`${escapeHtml(judge.name)}${judge.removed ? `<small class="mode">${t("judgeRemoved")}</small>` : ""}`, o, widest)).join("")
+    + totals.map(({ judge, o }) => judgeRow(`${escapeHtml(judgeTitle(judge.name))}${judge.removed ? `<small class="mode">${t("judgeRemoved")}</small>` : ""}`, o, widest)).join("")
     + (totals.length > 1 ? judgeRow(`<b>${t("allJudges")}</b>`, all, 0) : "") + `</tbody>`;
   $("#usage-judges-note").textContent = [t("judgesNote"), all.uncounted ? t("judgesUncounted", all.uncounted) : ""].filter(Boolean).join(" ");
   // One card per judge the brain declares (a judge removed since keeps its line of the table).
@@ -235,7 +236,7 @@ function drawJudges(start, now) {
   const first = Math.min(...shown.flatMap(({ runs }) => (runs.length ? [Date.parse(runs[0].at)] : [])), now);
   const charts = shown.filter(({ judge }) => !judge.removed).map(({ judge, runs }) => ({ judge, columns: judgeColumns(runs, start || first, now) }));
   const scale = Math.max(...charts.flatMap(({ columns }) => columns.map((c) => c.value)), 0);
-  $("#usage-judge-cards").innerHTML = charts.map(({ judge }, i) => `<div class="judge-card"><h4>${escapeHtml(judge.name)}</h4><div class="judge-today" data-judge="${escapeHtml(judge.name)}"></div>${heldSlot(judge.name)}<p class="judge-chart-title">${usage.days === 1 ? t("judgeTokensByHour") : t("judgeTokensByDay")}</p><div class="chart compact" data-chart="${i}"></div></div>`).join("");
+  $("#usage-judge-cards").innerHTML = charts.map(({ judge }, i) => `<div class="judge-card"><h4>${escapeHtml(judgeTitle(judge.name))}</h4><div class="judge-today" data-judge="${escapeHtml(judge.name)}"></div>${heldSlot(judge.name)}<p class="judge-chart-title">${usage.days === 1 ? t("judgeTokensByHour") : t("judgeTokensByDay")}</p><div class="chart compact" data-chart="${i}"></div></div>`).join("");
   charts.forEach(({ columns }, i) => drawColumns($(`#usage-judge-cards [data-chart="${i}"]`), columns, { labels: 5, scale }));
   // The slots just written are filled (a judge that waits for an answer), then the state of today.
   drawHeld();

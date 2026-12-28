@@ -70,7 +70,11 @@ const JUDGE_REFUSALS = {
 };
 // What waits in the pile of a judge, by the judge's name (the plugin's two
 // standard judges); "items" for any other.
-const HELD_NOUNS = { conversations: ["conversation", "conversations"], documents: ["document", "documents"] };
+const HELD_NOUNS = { conversations: ["conversation", "conversations"], documents: ["document", "documents"], hypermic: ["meeting", "meetings"], mail: ["exchange", "exchanges"] };
+/** The plugin's own sources, in words: what each one collects. @type {Record<string, string | undefined>} */
+const SOURCE_TITLES = { "conversations-watch": "Conversations over", "documents-watch": "Documents changed", "hypermic-watch": "Meetings transcribed", "mail-watch": "Mail exchanges" };
+/** The plugin's own judges, by what they read. @type {Record<string, string | undefined>} */
+const JUDGE_TITLES = { conversations: "conversations", documents: "documents", hypermic: "meetings", mail: "mail" };
 const heldNoun = (name) => /** @type {Record<string, string[] | undefined>} */ (HELD_NOUNS)[name] ?? ["item", "items"];
 
 /** A number with one decimal at most ("3.2"). */
@@ -337,6 +341,7 @@ const en = {
   keys: "Keys",
   keysTip: "The AI's keys: what each is for and the skills that use it, never a value",
   install: "Install the app",
+  movedToApp: "Your brain now has a window of its own, with its icon. You can close this one.",
   installTip: "Install Second Brain as an app: its icon stays its own, even pinned to the taskbar",
   settingsTip: "Settings of the brain",
   recenter: "Recentre the brain",
@@ -358,6 +363,18 @@ const en = {
   validateNoServer: "The brain's server does not answer: the note was not changed.",
   validateNotAvailable: "The plugin installed cannot validate a note yet: update it.",
   openNoteFile: "Open the file",
+  editNote: "Edit the note",
+  editTitleField: "Title of the note",
+  editBodyField: "Text of the note",
+  editSave: "Save",
+  editSaving: "Saving…",
+  editEmpty: "A title and a text are needed.",
+  editLeave: "Your changes are not saved.",
+  editDrop: "Drop them",
+  editGoOn: "Go on writing",
+  editChanged: "This note changed since you opened it. Nothing was written over: copy your text, close this window and open the note again.",
+  editNotAvailable: "The plugin installed cannot edit a note from here yet: update it.",
+  editRefused: (why) => `The brain refused this change${why ? `: ${why}` : "."}`,
   displayTitle: "Display",
   justNow: "just now",
   secondsAgo: (n) => `${n} s ago`,
@@ -600,7 +617,7 @@ const en = {
   // ---- a judge that holds its pile until the person answers (activity panel, settings, usage page)
   /** How much waits, and about how many tokens reading it all would take (0: not said). */
   heldLine: (name, items, estimate) => `${countOf(items, ...heldNoun(name))} ${items === 1 ? "is" : "are"} waiting${estimate ? `, about ${tokensWords(estimate)}` : ""}`,
-  heldAsks: (name) => `The ${name} judge waits for your answer before reading.`,
+  heldAsks: (name) => `The ${JUDGE_TITLES[name] ?? name} judge waits for your answer before reading.`,
   /** On the folded activity panel: one judge waits, or several. */
   heldShort: (name, items) => `${countOf(items, ...heldNoun(name))} ${items === 1 ? "waits" : "wait"} for your answer`,
   heldShortMany: (judges) => `${judges} judges wait for your answer`,
@@ -634,6 +651,8 @@ const en = {
   emptyBrainSay: "note this in my brain",
   noSource: "No source feeds your brain yet. A source brings in by itself what you do elsewhere, such as your conversations with your AI.",
   noSourceSay: "turn on the reading of my conversations",
+  conversationsOff: "The reading of your conversations is off. Until it is on, only what you ask to note in them enters your brain during the day.",
+  readingOff: "reading off",
   noJudgeYet: "No judge reads for your brain yet. A judge is an AI that reads in the background what arrives and writes what matters into your brain.",
   hubOff: "The program that runs your sources is off. Until it is on, nothing enters your brain during the day.",
   hubOffSay: "turn on the program that runs my sources",
@@ -663,7 +682,7 @@ const en = {
   restartYes: "Restart",
   restartFailed: "The restart could not be asked.",
   restartHubFailed: "The view starts again, but the program of the sources did not.",
-  noToken: (judge) => `The ${judge} judge cannot read. It lacks the key that lets it call the AI without you.`,
+  noToken: (judge) => `The ${JUDGE_TITLES[judge] ?? judge} judge cannot read. It lacks the key that lets it call the AI without you.`,
   noTokenSay: "repair my judge",
   journalEmptySay: "what does my brain say about my projects?",
   indexEmpty: "The index is empty. It will list your notes, your catalogue and your contacts as they come in.",
@@ -676,7 +695,9 @@ const en = {
   settingsUnreadable: "The settings could not be read.",
   rhythm: (every) => /** @type {Record<string, string | undefined>} */ (RHYTHMS)[every] ?? every,
   rhythmOf: (name) => `Rhythm of ${name}`,
-  collectorsIntro: "What collects it, and at what rhythm.",
+  atTheReview: "every week, at the review",
+  atTheReviewTip: (name) => `Claude reads this source itself, during the weekly review. To have it read the same day, say to your AI: "Have my source ${name} read during the day."`,
+  collectorsIntro: "What the brain collects there, and at what rhythm.",
   pause: "Pause",
   resume: "Resume",
   pauseTip: "Stop it without removing anything: no run at all for as long as the pause lasts.",
@@ -686,7 +707,10 @@ const en = {
   saved: "Saved",
   savedNextRun: "Saved: taken at the next run",
   notSaved: (reason) => `Not saved${reason ? `: ${reason}` : ""}`,
-  itsJudge: "Its judge",
+  sourceTitle: (name) => SOURCE_TITLES[name],
+  judgeTitle: (name) => (JUDGE_TITLES[name] ? `Judge of the ${JUDGE_TITLES[name]}` : undefined),
+  judgeNamed: (title) => `Judge ${title}`,
+  nameInBrain: (name) => `Its name in the brain: ${name}`,
   judgeTip: "The judge is the AI that reads in the background what this source brings, and writes it into the brain when it matters. A lighter model costs less, at the price of a rougher judgement.",
   judgeAlso: (names) => `It also judges: ${names}. A setting here holds for them too.`,
   model: "Model",

@@ -12,7 +12,8 @@ import { t } from "./i18n.js";
 import { confirmDialog } from "./modal.js";
 import { paint, paintLive } from "./paint-live.js";
 import { panel, panelContent, whenToolCardCloses } from "./panel.js";
-import { hubNotice, tokenNotice } from "./setup.js";
+import { CONVERSATIONS, conversationsOffNotice, hubNotice, tokenNotice } from "./setup.js";
+import { sourceTitle } from "./source-names.js";
 import { SECTORS, state, toolById } from "./state.js";
 import { colors, dataColor } from "./theme.js";
 
@@ -51,7 +52,7 @@ function sourceLine(source) {
   const last = lastAt || !running ? `${t("lastRun", shortDate(lastAt))}${done && lastAt ? `, ${done}` : ""}` : "";
   // A source that needs a key while the vault is closed waits: it is not broken.
   const vault = source.waitsForVault ? ` · <span class="waits-vault">${keyIcon()} ${escapeHtml(t("waitsForVault"))}</span>` : "";
-  return `<li>${t("colon", `<strong>${escapeHtml(source.name)}</strong>`, escapeHtml(source.description))}<br><small>${escapeHtml(source.when.join(", "))}${source.key ? ` · ${escapeHtml(source.key)}` : ""}${vault}${source.unread ? ` · ${escapeHtml(t("couldNotBeRead", source.unread))}` : ""}</small><br><small>${escapeHtml([running, last].filter(Boolean).join(" · "))}${source.lastError ? ` · <span class="error">${escapeHtml(String(source.lastError).slice(0, 160))}</span>` : ""} · ${escapeHtml(t("runsThisWeek", source.runs))}</small></li>`;
+  return `<li>${t("colon", `<strong data-tip="${escapeHtml(t("nameInBrain", source.name))}">${escapeHtml(sourceTitle(source.name))}</strong>`, escapeHtml(source.description))}<br><small>${escapeHtml(source.when.join(", "))}${source.key ? ` · ${escapeHtml(source.key)}` : ""}${vault}${source.unread ? ` · ${escapeHtml(t("couldNotBeRead", source.unread))}` : ""}</small><br><small>${escapeHtml([running, last].filter(Boolean).join(" · "))}${source.lastError ? ` · <span class="error">${escapeHtml(String(source.lastError).slice(0, 160))}</span>` : ""} · ${escapeHtml(t("runsThisWeek", source.runs))}</small></li>`;
 }
 
 /** The small key drawn beside what waits for the vault (the same shape as on the ring). */
@@ -173,6 +174,7 @@ function drawTool(tool, answer) {
   panelContent.innerHTML = `
       <div class="tool-head"><h2>${escapeHtml(tool.name)}</h2>${detail?.sources?.length ? `<button class="now" type="button" data-tool="${escapeHtml(tool.id)}" aria-label="${escapeHtml(t("refresh"))}" data-tip="${escapeHtml(t("refreshTip"))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3" /><path d="M16 3.5v3.2h-3.2" /></svg></button><span class="now-status" aria-live="polite"></span>` : ""}</div>
       <p class="meta"><span class="dot" style="background:${dataColor(family.color, "family")}"></span> ${escapeHtml(family.name)}</p>
+      ${tool.id === CONVERSATIONS && state.setup?.conversations === false ? conversationsOffNotice() : ""}
       ${detail?.sources?.length ? hubNotice() + detail.sources.map((source) => tokenNotice(source.name)).join("") : ""}
       ${next ? `<p class="next-run">${escapeHtml(t("colon", next.catchUp ? t("catchingUp", Math.round((100 * next.catchUp.done) / Math.max(1, next.catchUp.total))) : next.due ? t("nextRunIn", untilThen(next.due)) : t("waiting"), next.reason))}</p>` : ""}
       ${next?.vault && next.vaultSources?.length ? `<p class="waits-vault">${keyIcon()} ${escapeHtml(t("vaultWaiting", next.vaultSources))}</p>` : ""}

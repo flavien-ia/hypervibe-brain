@@ -61,7 +61,11 @@ const JUDGE_REFUSALS = {
 };
 // What waits in the pile of a judge, by the judge's name: singular, plural,
 // and the feminine mark of what agrees with it ("récentes").
-const HELD_NOUNS = { conversations: ["conversation", "conversations", "e"], documents: ["document", "documents", ""] };
+const HELD_NOUNS = { conversations: ["conversation", "conversations", "e"], documents: ["document", "documents", ""], hypermic: ["réunion", "réunions", "e"], mail: ["échange", "échanges", ""] };
+/** Les sources du plugin, en mots : ce que chacune relève. @type {Record<string, string | undefined>} */
+const SOURCE_TITLES = { "conversations-watch": "Conversations terminées", "documents-watch": "Documents modifiés", "hypermic-watch": "Réunions transcrites", "mail-watch": "Échanges de mails" };
+/** Les juges du plugin, par ce qu'ils lisent. @type {Record<string, string | undefined>} */
+const JUDGE_TITLES = { conversations: "des conversations", documents: "des documents", hypermic: "des réunions", mail: "des mails" };
 const heldNoun = (name) => /** @type {Record<string, string[] | undefined>} */ (HELD_NOUNS)[name] ?? ["élément", "éléments", ""];
 const heldCount = (name, items) => `${number(items)} ${heldNoun(name)[items > 1 ? 1 : 0]}`;
 
@@ -338,6 +342,7 @@ const fr = {
   keys: "Clés",
   keysTip: "Les clés de l’IA : à quoi sert chacune et les skills qui s’en servent, jamais une valeur",
   install: "Installer l’application",
+  movedToApp: "Ton brain a maintenant sa propre fenêtre, avec son icône. Tu peux fermer celle-ci.",
   installTip: "Installer Second Brain comme une application : son icône reste la sienne, même épinglée dans la barre des tâches",
   settingsTip: "Réglages du brain",
   recenter: "Recentrer le brain",
@@ -358,6 +363,18 @@ const fr = {
   validateNoServer: "Le serveur du brain ne répond pas : la fiche n’a pas changé.",
   validateNotAvailable: "Le plugin installé ne sait pas encore valider une fiche : mets-le à jour.",
   openNoteFile: "Ouvrir le fichier",
+  editNote: "Modifier la fiche",
+  editTitleField: "Titre de la fiche",
+  editBodyField: "Texte de la fiche",
+  editSave: "Enregistrer",
+  editSaving: "Enregistrement…",
+  editEmpty: "Il faut un titre et un texte.",
+  editLeave: "Tes modifications ne sont pas enregistrées.",
+  editDrop: "Les abandonner",
+  editGoOn: "Continuer à écrire",
+  editChanged: "Cette fiche a changé depuis que tu l’as ouverte. Rien n’a été écrasé : copie ton texte, ferme cette fenêtre et rouvre la fiche.",
+  editNotAvailable: "Le plugin installé ne sait pas encore modifier une fiche d’ici : mets-le à jour.",
+  editRefused: (why) => `Le brain a refusé cette modification${why ? ` : ${why}` : "."}`,
   justNow: "à l’instant",
   secondsAgo: (n) => `il y a ${n} s`,
   minutesAgo: (n) => `il y a ${n} min`,
@@ -585,7 +602,7 @@ const fr = {
 
   // ---- a judge that holds its pile until the person answers
   heldLine: (name, items, estimate) => `${heldCount(name, items)} ${items > 1 ? "attendent" : "attend"}${estimate ? `, environ ${tokensWords(estimate)}` : ""}`,
-  heldAsks: (name) => `Le juge ${name} attend ta réponse avant de lire.`,
+  heldAsks: (name) => `Le juge ${JUDGE_TITLES[name] ?? name} attend ta réponse avant de lire.`,
   heldShort: (name, items) => `${heldCount(name, items)} ${items > 1 ? "attendent" : "attend"} ta réponse`,
   heldShortMany: (judges) => `${judges} juges attendent ta réponse`,
   heldAll: "Tout lire",
@@ -614,6 +631,8 @@ const fr = {
   emptyBrainSay: "note ça dans mon brain",
   noSource: "Aucune source ne nourrit encore ton brain. Une source y fait entrer toute seule ce que tu fais ailleurs, par exemple tes conversations avec ton IA.",
   noSourceSay: "allume la lecture de mes conversations",
+  conversationsOff: "La lecture de tes conversations est désactivée. Tant qu’elle l’est, seul ce que tu y demandes de noter entre dans ton brain en journée.",
+  readingOff: "lecture désactivée",
   noJudgeYet: "Aucun juge ne lit encore pour ton brain. Un juge est une IA qui lit en arrière-plan ce qui arrive et écrit dans ton brain ce qui compte.",
   hubOff: "Le programme qui fait tourner tes sources est éteint. Tant qu’il l’est, rien n’entre dans ton brain en journée.",
   hubOffSay: "allume le programme qui fait tourner mes sources",
@@ -643,7 +662,7 @@ const fr = {
   restartYes: "Relancer",
   restartFailed: "La relance n’a pas pu être demandée.",
   restartHubFailed: "La vue redémarre, mais le programme des sources n’est pas reparti.",
-  noToken: (judge) => `Le juge ${judge} ne peut pas lire. Il lui manque la clé qui lui permet d’appeler l’IA sans toi.`,
+  noToken: (judge) => `Le juge ${JUDGE_TITLES[judge] ?? judge} ne peut pas lire. Il lui manque la clé qui lui permet d’appeler l’IA sans toi.`,
   noTokenSay: "répare mon juge",
   journalEmptySay: "que dit mon brain sur mes projets ?",
   indexEmpty: "L’index est vide. Il listera tes fiches, ton catalogue et tes contacts à mesure qu’ils arrivent.",
@@ -656,7 +675,9 @@ const fr = {
   settingsUnreadable: "Les réglages n'ont pas pu être lus.",
   rhythm: (every) => /** @type {Record<string, string | undefined>} */ (RHYTHMS)[every] ?? every,
   rhythmOf: (name) => `Rythme de ${name}`,
-  collectorsIntro: "Ce qui la relève, et à quel rythme.",
+  atTheReview: "chaque semaine, à la revue",
+  atTheReviewTip: (name) => `Claude lit cette source lui-même, pendant la revue de la semaine. Pour qu'elle soit lue le jour même, dis à ton IA : « Fais lire ma source ${name} dans la journée. »`,
+  collectorsIntro: "Ce que le brain y relève, et à quel rythme.",
   pause: "Mettre en pause",
   resume: "Reprendre",
   pauseTip: "Arrêter sans rien retirer : plus aucun passage tant que la pause dure.",
@@ -665,7 +686,10 @@ const fr = {
   saved: "Enregistré",
   savedNextRun: "Enregistré : pris au prochain passage",
   notSaved: (reason) => `Non enregistré${reason ? ` : ${reason}` : ""}`,
-  itsJudge: "Son juge",
+  sourceTitle: (name) => SOURCE_TITLES[name],
+  judgeTitle: (name) => (JUDGE_TITLES[name] ? `Juge ${JUDGE_TITLES[name]}` : undefined),
+  judgeNamed: (title) => `Juge ${title}`,
+  nameInBrain: (name) => `Son nom dans le brain : ${name}`,
   judgeTip: "Le juge est l'IA qui lit en arrière-plan ce que cette source apporte, et l'écrit dans le brain quand ça compte. Un modèle plus léger coûte moins, au prix d'un jugement moins fin.",
   judgeAlso: (names) => `Il juge aussi : ${names}. Un réglage ici vaut pour elles aussi.`,
   model: "Modèle",

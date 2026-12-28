@@ -221,7 +221,7 @@ try {
   on(BETA, "routines.mjs", ["run-now"]);
   const logDir = join(BASE, "home-beta", ".hypervibe-brain", "logs");
   const log = existsSync(logDir) ? readFileSync(join(logDir, readdirSync(logDir).filter((n) => n.startsWith("nightly-")).sort().at(-1)), "utf8") : "";
-  check("10. beta's evening: save and sync; sources, cold copy and app left to the runner", log.includes("not the runner (alpha)") && log.includes("sync.mjs exit 0") && !log.includes("sources.mjs") && !log.includes("cold-copy.mjs"), log);
+  check("10. beta's evening: save and sync; sources and cold copy left to the runner", log.includes("not the runner (alpha)") && log.includes("sync.mjs exit 0") && !log.includes("sources.mjs") && !log.includes("cold-copy.mjs"), log);
 } finally {
   fake.kill();
   if (process.argv.includes("--keep")) console.log(`\n  (--keep: ${BASE} left in place)`);

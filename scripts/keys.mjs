@@ -267,5 +267,5 @@ if (process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/
     }
   } else out = { ok: false, error: "keys.mjs sync | state [--name X] | forget <NAME>... | describe <NAME> --what ... [--how ...] | describe --from <file.json>" };
   process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
-  process.exit(out.ok ? 0 : out.why === "locked" ? 2 : 1);
+  process.exitCode = out.ok ? 0 : out.why === "locked" ? 2 : 1; // never process.exit() here: it cuts a long answer on a Mac (readers/leave.mjs)
 }

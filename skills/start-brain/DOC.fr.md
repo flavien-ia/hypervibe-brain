@@ -33,9 +33,10 @@ Avant tout, Claude vous dit ce qui va changer sur votre ordinateur, notamment qu
   - Ce que Claude retient de vous vient toujours avec le brain : vous l'avez accepté au tout début. Ces souvenirs deviennent des fiches, que toute IA branchée sur votre brain peut lire, et ce que Claude apprend ensuite s'y écrit. Tout est lu à la suite, le jour même, et Claude vous prévient avant : s'il y a beaucoup de souvenirs, cela peut consommer une bonne part des crédits de votre forfait. Si la limite est atteinte en route, rien n'est perdu : la lecture reprend toute seule à la conversation suivante, et en attendant votre IA sait où retrouver ce qui n'est pas encore lu. La désinstallation rend sa mémoire à Claude. Dans Codex, OpenCode et Antigravity, c'est la même chose avec leur propre mémoire. Celle d'Antigravity n'a pas d'interrupteur connu : ce qu'il y écrit encore de lui-même entre dans votre brain au fur et à mesure.
   - Pour chaque bloc, il donne une estimation de ce que sa lecture consommerait de votre forfait Claude et du temps qu'elle prendrait, et vous choisissez : maintenant, plus tard, ou jamais (la mémoire de Claude mise à part, comme dit plus haut).
   - Vos écrits passent en premier, pour que votre brain contienne vos propres mots dans l'heure. Chaque bloc est suivi élément par élément : combien sont entrés, combien restent, combien de fiches ils ont ajoutées. Un bloc n'est dit entré que lorsqu'un programme l'a compté.
+  - Ce qui est long à lire (vos écrits, ce que Claude retient de vous, les mois de vos mails) est confié à des sous-agents. La conversation du démarrage garde ainsi toute sa place pour vous guider, et vous avancez sur la suite pendant qu'ils lisent. Gardez-la ouverte ; si elle se ferme, rien n'est perdu et la lecture reprend où elle en était. Si votre IA n'a pas de sous-agents, elle lit elle-même.
   - Les conversations et les documents sont lus en arrière-plan, quelques-uns à la fois, sur autant de jours qu'il le faut : le démarrage continue pendant ce temps, et les fiches arrivent sur la carte à mesure qu'elles s'écrivent.
 6. **L'exécutif**, la seule partie facultative : vos propres skills et les garde-fous qui les encadrent quittent les dossiers de Claude Code pour vivre dans votre brain, avec `/brain:executive`. Claude vous explique d'abord ce qui change, puis vous pose une question : oui, et toutes vos skills viennent ; non, et aucune ne bouge. Dans les deux cas, elles s'appellent comme avant. Si vous n'en avez pas, Claude n'en parle pas. Dans la vue, la couronne des harnais apparaît.
-7. **La vie du brain** : l'alerte, qui vous prévient le jour même quand quelque chose ne va pas (avec un email d'essai pour que vous voyiez où il arrive), puis la sauvegarde du soir et la revue de la semaine, mises en place avec `/brain:add-routines`. Les derniers modules de la création vous sont ensuite proposés, comme la copie en ligne ou la recherche par le sens. Une question vous demande aussi si les nouvelles versions du plugin doivent s'installer toutes seules. Sur l'anneau de la vue, chaque outil montre alors son prochain passage.
+7. **La vie du brain** : l'alerte, qui vous prévient le jour même quand quelque chose ne va pas (avec un email d'essai pour que vous voyiez où il arrive), puis ce qui se fait sans vous, mis en place avec `/brain:add-routines` : la sauvegarde du soir, **la revue de la semaine**, et la lettre qui vous l'apporte par email, dont une première part tout de suite. Les derniers modules de la création vous sont ensuite proposés, comme la copie en ligne ou la recherche par le sens. Une question vous demande aussi si les nouvelles versions du plugin doivent s'installer toutes seules. Sur l'anneau de la vue, chaque outil montre alors son prochain passage.
 8. **S'arrêter et revenir** : vous pouvez vous arrêter à tout moment. Ce qui est fait reste fait, ce que vous avez gardé pour plus tard attend, et `/brain:start-brain` reprend à partir de là.
 
 ## Ce que ça crée pour vous
@@ -57,7 +58,7 @@ Avant tout, Claude vous dit ce qui va changer sur votre ordinateur, notamment qu
 - Sous Windows : l'installateur d'applications de Windows (« App Installer », gratuit dans le Microsoft Store). S'il manque, Claude vous le dit, vous l'installez, puis vous relancez `/brain:start-brain`.
 - Sur Mac : le mot de passe de votre Mac, que les installeurs vous demanderont
 - Pour retrouver un brain sur GitHub : le programme GitHub en ligne de commande, connecté à votre compte (facultatif : sans lui, Claude vous pose la question)
-- Pour la lecture en direct seulement : un abonnement Claude, et le programme Claude en ligne de commande, que Claude vous aide à installer s'il manque
+- Pour la lecture en direct seulement : un abonnement Claude. Il faut aussi le programme Claude en ligne de commande, que Claude installe tout seul s'il manque
 
 ## Astuces
 
@@ -69,8 +70,12 @@ L'application Claude ne cherche Node qu'à son démarrage. Si Claude n'arrive pa
 L'installeur officiel place Node là où l'application Claude le trouve. Avec Homebrew, il arrive que l'application ne le voie pas, même après un redémarrage : passer par l'installeur officiel règle en général le problème.
 {{/callout}}
 
-{{callout:warning|Ne collez jamais le jeton d'accès dans la conversation}}
-Le Claude d'arrière-plan travaille avec un jeton, c'est-à-dire un accès durable à votre compte Claude. Vous le créez et le rangez vous-même, dans une fenêtre que Claude ouvre : il reste sur votre ordinateur, dans un fichier que votre compte est seul à pouvoir lire, et Claude ne le voit jamais. Il n'est pas rangé dans un coffre, à dessein : un coffre se referme au bout de quelques heures, et la lecture en arrière-plan s'arrêterait avec lui. S'il se retrouve un jour dans une conversation, Claude vous dit de le révoquer et d'en créer un autre.
+{{callout:info|Pourquoi le démarrage vous demande un laissez-passer}}
+Si vous voulez que vos conversations et vos documents soient lus le jour même, c'est un autre Claude qui s'en charge : il démarre tout seul, plusieurs fois par jour, même quand aucune conversation n'est ouverte. Votre connexion habituelle finit par expirer, et personne n'est là pour la refaire à sa place : il lui faut donc son propre laissez-passer vers votre compte Claude, valable un an. Il utilise le forfait que vous payez déjà, sans rien de plus à payer. Sans lui, votre brain fonctionne quand même, mais rien n'est lu pendant la journée. Vous pouvez le créer plus tard.
+{{/callout}}
+
+{{callout:warning|Ne collez jamais ce laissez-passer dans la conversation}}
+Vous le créez (Claude l'appelle un « jeton ») et le rangez vous-même, dans une fenêtre que Claude ouvre, qui dit chaque geste et montre des étoiles quand vous collez : il reste sur votre ordinateur, dans un fichier que votre compte est seul à pouvoir lire, et Claude ne le voit jamais. Il n'est pas rangé dans un coffre, à dessein : un coffre se referme au bout de quelques heures, et la lecture en arrière-plan s'arrêterait avec lui. S'il se retrouve un jour dans une conversation, Claude vous dit de le révoquer et d'en créer un autre.
 {{/callout}}
 
 {{callout:info|Les coûts annoncés sont des estimations}}

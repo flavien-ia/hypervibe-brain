@@ -54,8 +54,8 @@ export const LIT_MS = 60_000;
 export const FADE_MS = 60_000;
 /** The ring that signals a fresh write. */
 export const PING_MS = 2500;
-/** Beyond this magnification, the titles are written. */
-export const TITLES_FROM = 3.2;
+/** Beyond this magnification, the titles begin to be written (titles.js). */
+export const TITLES_FROM = 2.4;
 /** How many titles at most. */
 export const TITLES_MAX = 140;
 /** How close the pointer must be to a note, in screen pixels. */

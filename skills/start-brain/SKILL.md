@@ -10,6 +10,8 @@ You welcome someone at the start of their second brain, or someone who comes bac
 ## Communication
 - Detect the user's language from the conversation (the user's own messages, anywhere in the session, not just this invocation: a bare slash command carries no language signal by itself). If nothing gives a signal, fall back to the computer's language: on a Mac `defaults read -g AppleLocale` (Node does not see the Mac's language setting), elsewhere `node -e "console.log(Intl.DateTimeFormat().resolvedOptions().locale)"`; English if nothing answers. ALWAYS reply in that language, including any example text quoted in this skill, which is illustrative and must be translated.
 - Plain, non-technical language. The person may never have used a terminal: you run every command, they never type one. Never name a script; describe what you do.
+- **When something is to be created on a site** (an account, a key, an app password, a pass), read `${CLAUDE_SKILL_DIR}/KEYS.md` once and follow it, whichever skill does the step: where to look on the screen before what to do, one gesture at a time, the window announced before it opens.
+- **What is long to read goes to helpers** (their writings, what their AI remembers, the months of their mail): read `${CLAUDE_SKILL_DIR}/HELPERS.md` once, before part 4, and follow it. This conversation guides; it does not read eighty documents itself, or it would forget what is left.
 - Show progress as a short checklist.
 
 ## The method
@@ -135,13 +137,13 @@ What will feed the brain, set up before any knowledge comes in, so that they alw
 |---|---|---|
 | `sources` | what feeds it every week: mail and calendar, folders, the work with Claude, their own sources | invoke `/brain:sources` |
 | `live` | reading their conversations and documents the same day, by a Claude in the background | invoke `/brain:_live-sources` |
-| `token` | the access that lets this background Claude work without them, kept in a file of this computer (not in a vault, which closes itself after a few hours and would stop the reading with it) | invoke `/brain:_judge-token` |
+| `token` | a pass for this background Claude: it reads several times a day with nobody in front of it, so it cannot use the sign-in of their conversations; without the pass nothing is read during the day. **Say why before asking for it**: that skill has the words | invoke `/brain:_judge-token` |
 | `cap` | how much of their Claude plan the background reading may use in a day | invoke `/brain:_limits` (the standard readers come with a cap of their own, and the step is then done: say it in one line, and invoke `/brain:_limits` only if they want another figure; `uncapped` names a reader without one, which reads with no cap) |
 
 - After each hand-over, **read the state again** before going on: a skill often settles more than its own step.
 - `/brain:sources` records their choices. When they chose no source that runs by itself (only their writings, listed for the knowledge), the state may still show `sources` to do: `start.mjs mark sources done` (`mark sources declined` if they want none at all).
 - **`token` and `cap` only exist with the live reading**: without it they are `na`, and you say nothing of them. The token can wait: a person who cannot create it now has it postponed by `/brain:_judge-token` (`start.mjs mark token later`, the readers paused meanwhile), and the start goes on. A step kept for `later` never holds the start back: the state brings it back by itself (`next`) once nothing else is left to do. When it shows `token` as `later`, say in one line that the reading during the day waits for it, and do not press at every step.
-- **The keys of their own sources stay in their vault, if they have one.** A source that needs a key waits while the vault is closed and runs by itself once it is open: it is a wait, not a breakdown, and the live view shows a small key beside a source that waits. Only the background Claude's token lives outside the vault.
+- **The keys of their own sources stay in their vault, if they have one.** A source that needs a key waits while the vault is closed and runs by itself once it is open: it is a wait, not a breakdown, and the live view shows a small key beside a source that waits. Only the background Claude's pass lives outside the vault, in a file of this computer (and the key of their mailbox, when their mail is read during the day): a vault closes itself after a few hours, and the reading would stop with it.
 - Then one sentence on what appeared in the view: the ring of the tools around their brain, each source that feeds it with what it is doing.
 
 ## Part 4 - The knowledge
@@ -152,7 +154,7 @@ Invoke `/brain:_catch-up`. It first asks how far back to go (one month, three mo
 
 **Exhaustive, and said in figures.** Each block is followed element by element (`progress` in the state: `total`, `done`, `left`, and `notes`, the notes of the brain that name one of its elements as their source). Say where a block stands with these figures ("62 of 80 are in, 18 left, 140 notes added"), never on an impression; where `notes` is null, the count is not measured: say so rather than guess. A program says that a source is in, never you.
 
-The blocks read in the background (conversations, documents) take days under their cap: they do not hold the start back. While they read (`running`), go on to part 5; the state brings them back at the end. When the state shows `resting` (nothing left to decide in the knowledge, something kept for later), say what waits in one line and ask whether now is the time.
+The blocks read in the background (conversations, documents) take days under their cap: they do not hold the start back. While they read (`running`), go on to part 5; the state brings them back at the end. The same goes for what your helpers are reading: tell the person, go on to part 5 with them, and close each source when its helpers have handed back. When the state shows `resting` (nothing left to decide in the knowledge, something kept for later), say what waits in one line and ask whether now is the time.
 
 After each block, one sentence on the view: the notes arrive on the map as they are written, in the bubbles of their domains.
 
@@ -194,9 +196,11 @@ The keys (`keys`): to do while the list was never read from the vault, or a key 
 | `next` | What it is, in the person's words | Hand over to |
 |---|---|---|
 | `alert` | being told the same day when something goes wrong | invoke `/brain:_alert-channel` |
-| `routines` | the evening save, the weekly review (and the background program, when the live reading is on) | invoke `/brain:add-routines` |
+| `routines` | the evening save, **the weekly review and the letter that brings it by email** (and the background program, when the live reading is on) | invoke `/brain:add-routines` |
 
-Then, when the state's `brain` step says `built: false`, the creation has its last two steps left (Claude reads the brain in every conversation; the modules: an online copy, the search by meaning, a map): invoke `/brain:create`, saying that the start has already settled the sources, the live reading and the routines.
+**The weekly review is what makes the brain live, and it is easy to miss**: the evening save is often there already (the creation sets it up), and the step looks settled. It is not while `reviewIs` is `missing` in the state of `routines`. Say what it is, in their words: "every week, on the day you choose, I reread your brain, I validate what has proven itself, I propose links, and you get a short letter by email." It ends with three things in place: the task scheduled in their app, its day recorded, and the letter tried (a first one sent now, which they find in their inbox). Without a mail channel (`alert`), the letter is the reason to choose one.
+
+Then, when the state's `brain` step says `built: false`, the creation has its last two steps left (Claude reads the brain in every conversation; the modules: an online copy, the search by meaning): invoke `/brain:create`, saying that the start has already settled the sources, the live reading and the routines.
 
 **The updates of the plugin.** `node "${CLAUDE_SKILL_DIR}/../../scripts/auto-update.mjs" state`: `canInstall: false`, or a `choice` that is not `null`: say nothing. Otherwise ask one question: "Shall new versions of Hypervibe Brain install themselves?"
 
@@ -226,4 +230,4 @@ What this computer needs beyond that (its own tools, its logins) is written in t
 
 ## End
 
-Whenever you stop, three lines: what is in place, what comes next, and that `/brain:start-brain` picks up from there. When it is the person who stops (they have to leave, their plan is nearly used up for the day), keep their words: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" pause --note "<where they stop, in their words>"`. The page and the view's panel then say the start is paused, and the next run begins from it. When every part is done, the panel leaves the view by itself; end with the reflex to keep: whenever they say "note this", "keep this idea", it is `/brain:capture`; and `/brain:status` tells them where their brain stands at any time.
+Whenever you stop, three lines: what is in place, what comes next, and that `/brain:start-brain` picks up from there. When it is the person who stops (they have to leave, their plan is nearly used up for the day), keep their words: `node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" pause --note "<where they stop, in their words>"`. The page and the view's panel then say the start is paused, and the next run begins from it. **Before saying that the start is finished, read the state one last time**: it is finished when `next` is null, and what is kept for later is named to the person. When every part is done, the panel leaves the view by itself; end with the reflex to keep: whenever they say "note this", "keep this idea", it is `/brain:capture`; and `/brain:status` tells them where their brain stands at any time.

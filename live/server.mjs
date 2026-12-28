@@ -58,8 +58,8 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, watch, watchFile } from "node:fs";
-import { homedir, hostname } from "node:os";
+import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, watch, watchFile, writeFileSync } from "node:fs";
+import { homedir, hostname, tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { connectedTools } from "./tools.mjs";
@@ -72,6 +72,7 @@ import { askPlugin, catchUp, exclude, judgeCosts, judgeState } from "./judges.mj
 import { claudeAsker, rename, territories } from "./territories.mjs";
 import { readFolder } from "../scripts/plugin-folder.mjs";
 import { SCHEMES } from "../scripts/readers/names.mjs";
+import { floorShown } from "../scripts/floor-choice.mjs";
 
 /** @typedef {import("node:http").IncomingMessage} Request */
 /** @typedef {import("node:http").ServerResponse} Response */
@@ -2089,7 +2090,8 @@ function readSetup() {
   // A judge whose last run stopped for lack of Claude's lasting token says so
   // in its state, in the plugin's own words (scripts/judge.mjs).
   const noToken = judges.filter(({ n }) => /no lasting token/i.test(String(read(join(folder, n, "state.json"))?.lastError ?? ""))).map(({ n }) => n);
-  return { sources: declared.length - judges.length, judges: judges.length, hub: { on: Boolean(mine.routines?.hub), running, needed, here }, noToken };
+  const conversations = judges.some(({ d }) => Array.isArray(d.tools) && d.tools.some((/** @type {any} */ x) => (x?.id ?? x) === "claude-code"));
+  return { conversations, sources: declared.length - judges.length, judges: judges.length, hub: { on: Boolean(mine.routines?.hub), running, needed, here }, noToken };
 }
 
 // ---------------------------------------------------------------- the building of the brain
@@ -2165,6 +2167,49 @@ async function validateNote(slug, to) {
 
 /** @param {unknown} slug @returns {slug is string} a note's name: never empty, never something that reads as an option */
 const isNoteName = (slug) => typeof slug === "string" && /^[\p{L}\p{N}._-]+$/u.test(slug) && !slug.startsWith("-") && slug.length <= 200;
+/**
+ * WHAT THE PERSON MAY CHANGE IN A NOTE (2026-12-27), read from its file: its
+ * title, its text without the zones the machine keeps, and the mark that says
+ * later whether the note changed meanwhile (the plugin's rewrite.mjs --read).
+ * @param {unknown} slug
+ * @returns {Promise<import("./contract.d.ts").EditReadResponse>}
+ */
+async function readForEdit(slug) {
+  if (!isNoteName(slug)) return { ok: false, code: "invalid", error: "a note's name" };
+  const answer = await askPlugin(PLUGIN, BRAIN, "rewrite.mjs", ["--note", slug, "--read"]);
+  if (!answer.ok) return { ok: false, code: editCode(answer), error: answer.error };
+  return { ok: true, title: String(answer.said.title ?? ""), body: String(answer.said.body ?? ""), mark: String(answer.said.mark ?? "") };
+}
+
+/** @param {{ code: string, error: string, said?: Record<string, any> }} answer @returns {"not-available" | "no-answer" | "changed" | "refused"} */
+const editCode = (answer) =>
+  answer.code === "not-available" || (answer.code === "refused" && /^usage:/i.test(answer.error)) ? "not-available" : answer.code !== "refused" ? "no-answer" : answer.said?.changed === true ? "changed" : "refused";
+
+/**
+ * A NOTE CHANGED BY THE PERSON (2026-12-27), in the window of the view. The
+ * plugin writes it (rewrite.mjs): the front matter and the machine's zones
+ * stay, the write is journaled and can be undone, and a note that changed
+ * since it was opened is not written over.
+ * @param {unknown} asked an EditBody
+ * @returns {Promise<import("./contract.d.ts").EditResponse>}
+ */
+async function editNote(asked) {
+  const { note, title, body, mark } = /** @type {Record<string, unknown>} */ (asked && typeof asked === "object" ? asked : {});
+  const name = typeof title === "string" ? title.replace(/\s+/g, " ").trim() : "";
+  if (!isNoteName(note) || !name || name.length > 300 || typeof body !== "string" || !body.trim() || typeof mark !== "string" || !/^[0-9a-f]{16}$/.test(mark)) return { ok: false, code: "invalid", error: "a note's name, its title, its text and its mark" };
+  const room = mkdtempSync(join(tmpdir(), "brain-edit-"));
+  try {
+    const file = join(room, "body.md");
+    writeFileSync(file, body, "utf8");
+    const answer = await askPlugin(PLUGIN, BRAIN, "rewrite.mjs", ["--note", note, "--file", file, "--if", mark, "--who", "person", "--why", words().editedInTheView, "--title", name], { HVBRAIN_WHO: "person" });
+    if (!answer.ok) return { ok: false, code: editCode(answer), error: answer.error };
+    refreshIndexApart();
+    return { ok: true, note, title: name, event: String(answer.said.event ?? "") };
+  } finally {
+    rmSync(room, { recursive: true, force: true });
+  }
+}
+
 /** How many notes one request validates at most (the page sends a longer list in several). */
 const BATCH_MAX = 300;
 
@@ -2416,7 +2461,7 @@ function refusal(req, path) {
   return null;
 }
 /** Everything that writes, starts a process or calls a tool: never by a GET. (POST /api/settings is told apart from its GET in the route.) */
-const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/restart", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
+const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/edit", "/api/edit/read", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/restart", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
 
 // WHAT EVERY ANSWER CARRIES (2026-11-21, audit 2). The page could be shown in
 // an invisible frame of another site, whose clicks then fell on its buttons
@@ -2521,13 +2566,14 @@ const server = createServer(async (req, res) => {
       if (answer.ok) setTimeout(() => restartSelf("asked by the person"), 300);
       return;
     }
-    if (p === "/api/start") return sendJson(res, await readStart(), { noStore: true });
+    // (`floor`: the page draws the crown of the harnesses as soon as the person says yes to the executive floor.)
+    if (p === "/api/start") return sendJson(res, { ...(await readStart()), floor: floorShown(BRAIN, userSettings()) }, { noStore: true });
     // The words of this brain, for a page that does not draw the map (the
     // history, the help): its language above all.
     if (p === "/api/vocabulary") return sendJson(res, vocabulary(BRAIN), { noStore: true });
     if (p === "/api/map") return sendJson(res, readMap(), { noStore: true });
     if (p === "/api/contacts") return sendJson(res, readContacts(), { noStore: true });
-    if (p === "/api/executive") return sendJson(res, await executiveFor(query.get("fresh") === "1"), { noStore: true });
+    if (p === "/api/executive") return sendJson(res, { ...(await executiveFor(query.get("fresh") === "1")), shown: floorShown(BRAIN, userSettings()) }, { noStore: true });
     if (p === "/api/executive/skill") return sendJson(res, readSkill(query.get("file") ?? ""), { noStore: true });
     // The keys of the AI (2026-11-28): names, fields and what each is for, never a value (readAiKeys).
     if (p === "/api/keys") return sendJson(res, await aiKeys(), { noStore: true });
@@ -2612,13 +2658,13 @@ const server = createServer(async (req, res) => {
       /** @returns {{ n: string, d: Record<string, any> }[]} every source that declares itself, with its declaration */
       const declared = () => readdirSync(folder).flatMap((n) => { try { const d = JSON.parse(readFileSync(join(folder, n, "source.json"), "utf8")); return d && typeof d === "object" && !Array.isArray(d) ? [{ n, d }] : []; } catch { return []; } });
       const judges = declared().filter((x) => x.d.kind === "claude" && x.d.live === true && x.d.enabled !== false);
-      // The rhythms a source may take: a source read by an AI (kind claude)
-      // costs at every run, it stays at the evening or the week.
-      /** @param {Record<string, any>} d */
+      // The rhythms a source may take: one that Claude reads itself (kind claude)
+      // is read by the weekly review, whatever its file says (2026-12-27:
+      // "every evening" was offered, and nothing kept it).
       // (The brain's clock beats at the half hour: a quarter of an hour is no
       // longer offered. A source already set so keeps its own choice shown.)
       /** @param {Record<string, any>} d */
-      const choices = (d) => (d.kind === "claude" ? ["day", "week"] : [...(d.every === "15m" ? ["15m"] : []), "30m", "hour", "day", "week"]);
+      const choices = (d) => (d.kind === "claude" ? ["week"] : [...(d.every === "15m" ? ["15m"] : []), "30m", "hour", "day", "week"]);
       // THE PAUSE (2026-11-10): a source or a judge that is paused no longer
       // runs by itself, and stays visible. The plugin writes it (sources.mjs
       // pause | resume): it notes the event in its journal.
@@ -2715,7 +2761,7 @@ const server = createServer(async (req, res) => {
       const { bySource } = connectedTools(BRAIN);
       const sources = declared()
         .filter((x) => x.d.enabled !== false && Array.isArray(x.d.tools) && x.d.tools.length && !(x.d.kind === "claude" && x.d.live))
-        .map(({ n, d }) => ({ name: n, tools: bySource.get(n) ?? [], paused: d.paused === true, every: d.every ?? "week", choices: choices(d), description: String(d.description ?? "").replace(/\s*\([^)]*:\/\/[^)]*\)/g, ""), rhythm: rhythm(say, d.every) ?? "" }));
+        .map(({ n, d }) => ({ name: n, tools: bySource.get(n) ?? [], paused: d.paused === true, every: d.kind === "claude" ? "week" : d.every ?? "week", choices: choices(d), description: String(d.description ?? "").replace(/\s*\([^)]*:\/\/[^)]*\)/g, ""), rhythm: rhythm(say, d.every) ?? "" }));
       // WHAT WORKS ON THE BRAIN ITSELF (2026-12-24): it reads no tool, no circle
       // shows it (tools.mjs). Its last run and what stopped it are said here.
       const inner = declared()
@@ -2839,6 +2885,29 @@ const server = createServer(async (req, res) => {
       }
       const answer = await validateNote(query.get("note") ?? "", query.get("to") ?? "trusted");
       return sendJson(res, answer, { noStore: true });
+    }
+    // CHANGING A NOTE BY HAND (2026-12-27): what may be changed, then the change.
+    if (p === "/api/edit/read" && req.method === "POST") return sendJson(res, await readForEdit(query.get("note") ?? ""), { noStore: true });
+    if (p === "/api/edit" && req.method === "POST") {
+      /** @type {Buffer[]} */
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        chunks.push(chunk);
+        size += chunk.length;
+        if (size > 2_000_000) {
+          res.writeHead(413);
+          return void res.end();
+        }
+      }
+      /** @type {unknown} */
+      let asked = null;
+      try {
+        asked = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } catch {
+        asked = null;
+      }
+      return sendJson(res, await editNote(asked), { noStore: true });
     }
     if (p === "/api/tool") {
       const id = query.get("id") ?? "";

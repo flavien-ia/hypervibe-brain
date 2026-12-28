@@ -9,9 +9,21 @@ Le brain a deux horloges et deux événements. Cette page dit quand chaque sourc
 | **À chaque tic de l'horloge** (la demi-heure par défaut) | Les programmes qui regardent ce qui a bougé : agenda, courrier, dossiers, conversations | `"every": "30m"` dans le `source.json` de la source |
 | **Le soir**, à la sauvegarde | Les programmes coûteux ou dont la donnée bouge peu : veille, vidéos, miroirs, vérifications | `"every": "day"` |
 | **Quand sa pile reçoit quelque chose** | Un juge : une IA qui lit ce qu'un programme a déposé pour elle | `"gather"` |
-| **À la revue de la semaine** | Les sources que Claude lit avec la personne, le jour choisi pour la revue | `"kind": "claude"`, sans `"live"` |
+| **À la revue de la semaine** | Les sources que Claude lit avec les connecteurs de la personne, le jour choisi pour la revue | `"kind": "claude"`, sans `"live"` |
 
 Une source du soir peut aussi se réveiller en journée, après une skill ou une autre source (`"after": ["skill:devis", "source:contacts"]`).
+
+## Lire dans la journée une source qui demande une IA
+
+Une seule façon, la même pour toutes : **un petit programme regarde, un juge lit.** Le programme (une étape, à la demi-heure) a sa propre clé, ne coûte rien et dépose ce qui est nouveau sur la pile du juge ; le juge ne se réveille que s'il y a quelque chose à lire. Les conversations, les documents, les réunions d'HyperMic et les mails passent par là, et une source de la personne aussi (`/brain:_own-source`).
+
+- **Pourquoi pas une tâche planifiée de l'application Claude** : une conversation à chaque passage, donc du forfait même quand rien n'est arrivé, et l'application doit être ouverte.
+- **Pourquoi pas les connecteurs de claude.ai** (Gmail, Google Agenda) : le juge se connecte avec son jeton d'un an, qui ne les ouvre pas. Ils ne servent que là où une conversation Claude tourne : la revue de la semaine.
+- **Une source que Claude lit lui-même** (`"kind": "claude"`, sans `"live"`) n'a donc qu'un rythme, la semaine. Jusqu'au 27 décembre 2026 les réglages proposaient « chaque soir », que rien ne tenait.
+
+### Les mails
+
+`scripts/mailbox.mjs` ouvre la boîte par IMAP, en lecture seule (`EXAMINE`, `BODY.PEEK` : le serveur refuse alors toute modification), avec un mot de passe d'application que la personne crée et colle dans sa propre fenêtre. La clé vit dans un fichier de l'ordinateur, comme le jeton des juges et pour la même raison. La veille (`watchMail`) ne regarde que les en-têtes et garde les échanges où la personne a écrit, ou qui lui sont adressés par une vraie personne. Le juge lit l'échange par `scripts/readers/mail.mjs`, qui n'ouvre que ce qui lui a été confié. Outlook.com et Microsoft 365 refusent ces mots de passe : leurs mails restent à la semaine, comme l'agenda.
 
 ## Le tic
 
@@ -68,6 +80,7 @@ L'accès des juges à Claude est le seul secret qui ne vit pas dans le coffre : 
 ## Dans le code
 
 - `scripts/pure.mjs` : les tics (`tickPassed`, `nextTick`, `clockOrigin`) et la lecture d'un rythme (`interval`).
+- `scripts/watch.mjs` : les veilles des sources standard ; `scripts/mailbox.mjs` : la boîte mail.
 - `scripts/hub.mjs` : le battement, ce qui est dû (`dueByTime`), l'ordre d'un tic.
 - `scripts/judge.mjs` : la pile d'un juge et son rassemblement (`duePiles`).
 - `scripts/vault-queue.mjs` : la file d'attente du coffre, pour le battement comme pour le soir ; `scripts/judge-token.mjs` : le jeton des juges, hors du coffre.

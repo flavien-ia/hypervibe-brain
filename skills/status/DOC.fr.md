@@ -18,7 +18,7 @@ Fait le point sur votre brain en quelques chiffres : combien de fiches, dans que
 3. **Sa santé** : les erreurs (il doit y en avoir zéro), les avertissements, et si la recherche par le sens est active ou non.
 4. **Sa sécurité** : s'il est sauvegardé en ligne ou seulement sur cet ordinateur, la date de la dernière sauvegarde, et les fichiers pas encore sauvegardés.
 5. **Sa vie** : la sauvegarde du soir (en place ou non, son dernier passage et son résultat) et la revue de la semaine (en place ou non, son dernier rapport).
-6. **Ce qui le nourrit et ce qu'il fait** : les sources actives (mails et agenda, travail avec Claude, dossiers suivis) et les modules en place (copie en ligne, copie froide, recherche par le sens, carte), dits en mots simples.
+6. **Ce qui le nourrit et ce qu'il fait** : les sources actives (mails et agenda, travail avec Claude, dossiers suivis) et les modules en place (copie en ligne, copie froide, recherche par le sens), dits en mots simples.
 7. **Son démarrage** : si le démarrage n'a pas été mené jusqu'au bout, Claude vous dit dans quelle partie il en est (le brain lui-même, les outils qui le nourrissent, le savoir qui entre, vos skills et vos garde-fous, les routines) et quelle étape vient ensuite. `/brain:start-brain` reprend à partir de là.
 8. **La recommandation** : une phrase, une seule action, et la proposition de la faire maintenant.
 

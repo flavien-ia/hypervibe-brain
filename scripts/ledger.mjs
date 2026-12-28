@@ -4,7 +4,8 @@
 //   node scripts/ledger.mjs open <name> --from <folder or file> [--since YYYY-MM-DD]
 //   node scripts/ledger.mjs open <name> --list <file>      one item per line (web addresses, titles)
 //   node scripts/ledger.mjs state [<name>]                 counted, with a note, set aside, left
-//   node scripts/ledger.mjs next <name> [--n 10]           the next items to bring in
+//   node scripts/ledger.mjs next <name> [--n 10] [--within <from>-<to>]   the next items to bring in
+//   node scripts/ledger.mjs share <name> [--by 15]         what is left, cut in ranges: one per helper
 //   node scripts/ledger.mjs done <name> <item> --note <slug>
 //   node scripts/ledger.mjs skip <name> <item> --why "<the reason>"
 //   node scripts/ledger.mjs close <name> [--agreed] [--leave "<the person's words>"]
@@ -337,15 +338,44 @@ function markHeld(name, item, patch) {
   return { ok: true, item: i.n, ...figures(ledger) };
 }
 
-/** The next items to bring in, in the ledger's order. */
-export function next(name, n = 10) {
-  return held(name, () => nextHeld(name, n));
+/**
+ * The next items to bring in, in the ledger's order. `within` ("16-30"): only
+ * those of one share, and `left` is then what that share still holds.
+ */
+export function next(name, n = 10, within = null) {
+  return held(name, () => nextHeld(name, n, within));
 }
-function nextHeld(name, n) {
+function nextHeld(name, n, within) {
   const ledger = read(name);
   if (!ledger) return { ok: false, error: `no ledger named ${slugOf(name)} (ledger.mjs open)` };
+  const range = within === null ? null : /^(\d+)-(\d+)$/.exec(String(within));
+  if (within !== null && (!range || Number(range[1]) > Number(range[2]))) return { ok: false, error: '--within <from>-<to>: a range of item numbers, as `ledger.mjs share` gives them (--within 16-30)' };
   if (settle(ledger)) write(ledger);
-  return { ok: true, ...figures(ledger), next: ledger.items.filter((i) => i.state === "todo").slice(0, Math.max(1, n)).map((i) => ({ n: i.n, ref: i.ref, ...(i.path ? { path: i.path } : {}) })) };
+  const todo = ledger.items.filter((i) => i.state === "todo" && (!range || (i.n >= Number(range[1]) && i.n <= Number(range[2]))));
+  return { ok: true, ...figures(ledger), ...(range ? { within: range[0], left: todo.length } : {}), next: todo.slice(0, Math.max(1, n)).map((i) => ({ n: i.n, ref: i.ref, ...(i.path ? { path: i.path } : {}) })) };
+}
+
+/**
+ * WHAT IS LEFT, CUT IN SHARES (2026-12-28). A long source is read by helpers,
+ * each with a memory of its own (skills/start-brain/HELPERS.md), and two
+ * readers asking for the next items were given the same ones. A share is a
+ * range of item numbers: nothing is written, nothing is reserved, so a helper
+ * that stops leaves nothing locked, and what it left is cut again.
+ */
+export function share(name, by = 15) {
+  return held(name, () => {
+    const ledger = read(name);
+    if (!ledger) return { ok: false, error: `no ledger named ${slugOf(name)} (ledger.mjs open)` };
+    if (settle(ledger)) write(ledger);
+    const size = Math.max(1, Math.floor(by) || 15);
+    const todo = ledger.items.filter((i) => i.state === "todo").map((i) => i.n);
+    const shares = [];
+    for (let k = 0; k < todo.length; k += size) {
+      const part = todo.slice(k, k + size);
+      shares.push({ within: `${part[0]}-${part[part.length - 1]}`, items: part.length });
+    }
+    return { ok: true, ...figures(ledger), shares };
+  });
 }
 
 /**
@@ -385,16 +415,17 @@ if (isMain) {
   const opt = (flag) => (a.includes(flag) ? a[a.indexOf(flag) + 1] : undefined);
   const out = (o) => {
     console.log(JSON.stringify(o));
-    process.exit(o.ok === false ? 1 : 0);
+    process.exitCode = o.ok === false ? 1 : 0; // never process.exit() here: it cuts a long answer on a Mac (readers/leave.mjs)
   };
   if (a[0] === "open" && a[1]) out(open(a[1], { from: opt("--from"), list: opt("--list"), since: opt("--since") }));
   else if (a[0] === "state") out(a[1] && !a[1].startsWith("--") ? next(a[1], 1) : { ok: true, ledgers: ledgers() });
-  else if (a[0] === "next" && a[1]) out(next(a[1], Number(opt("--n")) || 10));
+  else if (a[0] === "next" && a[1]) out(next(a[1], Number(opt("--n")) || 10, a.includes("--within") ? (opt("--within") ?? "") : null));
+  else if (a[0] === "share" && a[1]) out(share(a[1], Number(opt("--by")) || 15));
   else if (a[0] === "done" && a[1] && a[2]) out(mark(a[1], a[2], { state: "note", note: opt("--note") }));
   else if (a[0] === "skip" && a[1] && a[2]) out(mark(a[1], a[2], { state: "skipped", why: opt("--why") }));
   else if (a[0] === "close" && a[1]) out(close(a[1], { agreed: a.includes("--agreed"), leave: opt("--leave") ?? "" }));
   else {
-    console.log("usage: ledger.mjs open <name> --from <folder> | --list <file> | state [<name>] | next <name> [--n 10] | done <name> <item> --note <slug> | skip <name> <item> --why <reason> | close <name> [--agreed] [--leave <words>] (see the top of scripts/ledger.mjs)");
+    console.log("usage: ledger.mjs open <name> --from <folder> | --list <file> | state [<name>] | next <name> [--n 10] [--within <from>-<to>] | share <name> [--by 15] | done <name> <item> --note <slug> | skip <name> <item> --why <reason> | close <name> [--agreed] [--leave <words>] (see the top of scripts/ledger.mjs)");
     process.exit(1);
   }
 }

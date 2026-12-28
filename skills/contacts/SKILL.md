@@ -31,7 +31,11 @@ The period first: **this month and the three before it**, or the one they alread
 node "${CLAUDE_SKILL_DIR}/../../scripts/contacts.mjs" months --back 3
 ```
 
-`--back 3` is this month and the three before it (four months in all). It answers the months of the period, which are in, and the `next` one. For each month, from the sent messages first (the people they write to are the ones that count): for each person, their address, name, how many messages were sent to them and received from them over the period, the first and last dates, and a few subjects. Never the text of the messages. Leave out newsletters, notifications, automatic senders, and mass mailings.
+`--back 3` is this month and the three before it (four months in all). It answers the months of the period, which are in, and the `next` one.
+
+**Each month is read by a helper**, one after the other, so that this conversation stays free for the person: follow `${CLAUDE_SKILL_DIR}/../start-brain/HELPERS.md`, with the brief beside this file, `${CLAUDE_SKILL_DIR}/brief.md`, the month and the person's own addresses. When it hands back, `contacts.mjs months` says whether the month is in, and which is `next`. A helper that cannot reach the mail connector says so: then read the months yourself, as follows.
+
+For each month, from the sent messages first (the people they write to are the ones that count): for each person, their address, name, how many messages were sent to them and received from them over the period, the first and last dates, and a few subjects. Never the text of the messages. Leave out newsletters, notifications, automatic senders, and mass mailings.
 
 Write the month in, one JSON line per person, with the counts of that month alone:
 

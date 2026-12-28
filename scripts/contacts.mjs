@@ -18,7 +18,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, config, requireBrain, requireRunner } from "./lib.mjs";
+import { HOME, ROOT, config, requireBrain, requireRunner, withFileLock } from "./lib.mjs";
 import { directoryPath, readDirectory, rules, searchDirectory, upsert, writeDirectory } from "./directory.mjs";
 import { createNote } from "./notes.mjs";
 
@@ -32,6 +32,10 @@ const fail = (error) => {
   process.exit(1);
 };
 const cfg = config();
+// (One at a time on the directory: a helper may write its month in while the
+// conversation makes a note of someone, 2026-12-28. A refusal ends the
+// program: the lock names it, and the next one takes it over.)
+const alone = (fn) => withFileLock(join(HOME, ".hypervibe-brain", "contacts.lock"), fn, { wait: 15_000, anyway: true }).value;
 
 // THE FIRST FILL, MONTH BY MONTH (2026-11-17). Read in one go, three months of
 // mail were "done" when the model had had enough, and nothing said what was
@@ -92,6 +96,7 @@ if (command === "search") {
       // an unreadable line is skipped, and counted
     }
   }
+  alone(() => {
   const dir = readDirectory(cfg);
   const month = opt("--month");
   if (month !== undefined) {
@@ -102,6 +107,7 @@ if (command === "search") {
   if (month !== undefined) dir.extra = { ...dir.extra, covered: [...new Set([...(dir.extra?.covered ?? []), month])].sort() };
   writeDirectory(dir, cfg);
   out({ ok: true, ...r, total: dir.contacts.length, ...(month !== undefined ? { month, fill: fillOf(dir) } : {}) });
+  });
 } else if (command === "months") {
   const dir = readDirectory(cfg);
   if (opt("--back") !== undefined) {
@@ -118,6 +124,7 @@ if (command === "search") {
   }
   out({ ok: true, ...fillOf(dir) });
 } else if (command === "promote") {
+  alone(() => {
   const dir = readDirectory(cfg);
   const c = dir.contacts.find((x) => String(x.address).toLowerCase() === String(arg ?? "").toLowerCase());
   if (!c) fail(`no contact ${arg} in the directory`);
@@ -136,6 +143,7 @@ if (command === "search") {
   } catch (e) {
     fail(e.message);
   }
+  });
 } else if (command === "stats") {
   const dir = readDirectory(cfg);
   const byTier = {};

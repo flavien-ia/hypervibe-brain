@@ -9,14 +9,19 @@
 // the AI made again the mistake it had been told not to make. The hook does
 // not search itself: it does not know the subject, the AI does.
 //
-// Fast and light: it reads the brain's brain.json and nothing else
-// (reminders.mjs), says nothing when there is no brain, when the session did
+// THE START, TOO (2026-12-28). The start of a brain is the longest
+// conversation of all: gone over a summary, it forgot parts that were left.
+// While a start is under way, the AI is also told to ask the program where it
+// stands, not its summary.
+//
+// Fast and light: it reads the brain's brain.json and this computer's
+// settings (reminders.mjs), says nothing when there is no brain, when the session did
 // not start over a summary, when the brain turned it off (brain.json,
 // reminders.resume: false) or for a background reader of the brain. It never
 // fails and never blocks.
 
 import { readFileSync } from "node:fs";
-import { brainSettings, resumeText } from "./reminders.mjs";
+import { brainSettings, resumeText, startAgainText, startUnderway } from "./reminders.mjs";
 
 const quiet = () => process.exit(0);
 try {
@@ -33,7 +38,7 @@ try {
   if (/^ai:/.test(process.env.HVBRAIN_WHO ?? "")) quiet();
   const b = brainSettings();
   if (!b?.resume) quiet();
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: resumeText(b) } }));
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: [resumeText(b), ...(startUnderway() ? [startAgainText(b)] : [])].join("\n") } }));
 } catch {
   // a comfort, never a failure
 }

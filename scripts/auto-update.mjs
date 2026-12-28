@@ -77,8 +77,9 @@ export function placeOf(root, { home = HOME } = {}) {
   if (existsSync(join(root, ".claude-plugin-to-codex.json"))) return "port";
   const parts = resolve(root).split(/[\\/]+/).filter(Boolean);
   const last = parts.at(-1) ?? "";
-  // The Claude app: .../rpm/<account>/<organisation>/plugin_<id>
-  if (/^plugin_[a-z0-9]+$/i.test(last) && parts.at(-4)?.toLowerCase() === "rpm") return "upload";
+  // The Claude app: .../rpm/<account>/<organisation>/plugin_<id> (seen on Windows),
+  // or .../<account>/<organisation>/rpm/plugin_<id> (seen on a Mac)
+  if (/^plugin_[a-z0-9]+$/i.test(last) && [parts.at(-4), parts.at(-2)].some((p) => p?.toLowerCase() === "rpm")) return "upload";
   // Claude's plugins folder: cache/<marketplace>/<plugin>/<version>, marketplaces/<marketplace>/<plugin>
   if (parts.at(-5) === "plugins" && parts.at(-4) === "cache") return "marketplace";
   if (parts.at(-4) === "plugins" && parts.at(-3) === "marketplaces") {

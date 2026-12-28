@@ -169,6 +169,117 @@ export function readDialog({ title, html }) {
   opened = { backdrop, close };
 }
 
+/**
+ * A WINDOW TO WRITE IN (2026-12-27): the title and the text of a note. It
+ * closes once `save` has said yes; a refusal is written in it, and the text
+ * stays there. Closed with a text that changed, it asks first: what the person
+ * wrote never goes away on a stray click.
+ * @param {{ heading: string, title: string, body: string, save: (written: { title: string, body: string }) => Promise<string | null> }} options `save` answers null, or why it was not kept
+ */
+export function editDialog({ heading: said, title, body, save }) {
+  if (opened) opened.close(null);
+  const previous = /** @type {HTMLElement | null} */ (document.activeElement);
+  const make = (/** @type {string} */ tag, /** @type {string} */ className, text = "") => {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    return el;
+  };
+  const backdrop = make("div", "modal-backdrop");
+  const box = make("form", "modal modal-edit");
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  const heading = make("h3", "", said);
+  heading.id = `modal-title-${Date.now()}`;
+  box.setAttribute("aria-labelledby", heading.id);
+  const name = /** @type {HTMLInputElement} */ (make("input", "modal-input"));
+  name.type = "text";
+  name.maxLength = 300;
+  name.autocomplete = "off";
+  name.value = title;
+  name.setAttribute("aria-label", t("editTitleField"));
+  const text = /** @type {HTMLTextAreaElement} */ (make("textarea", "modal-input modal-text"));
+  text.value = body;
+  text.spellcheck = true;
+  text.setAttribute("aria-label", t("editBodyField"));
+  const says = make("p", "modal-says");
+  says.setAttribute("role", "status");
+  const actions = make("div", "modal-actions");
+  const noButton = /** @type {HTMLButtonElement} */ (make("button", "modal-no", t("cancel")));
+  noButton.type = "button";
+  const yesButton = /** @type {HTMLButtonElement} */ (make("button", "modal-yes", t("editSave")));
+  yesButton.type = "submit";
+  actions.append(noButton, yesButton);
+  box.append(heading, name, text, says, actions);
+  backdrop.append(box);
+  document.body.append(backdrop);
+  setTimeout(() => backdrop.classList.add("visible"), 10);
+  setTimeout(() => { text.focus(); text.setSelectionRange(0, 0); text.scrollTop = 0; }, 0);
+
+  // (A field gives its lines back with "\n" alone: compared with what it holds, not with what it was given.)
+  const first = { title: name.value, body: text.value };
+  const changed = () => name.value !== first.title || text.value !== first.body;
+  let saving = false;
+  let leaving = false;
+  function close() {
+    if (opened?.backdrop !== backdrop) return;
+    opened = null;
+    removeEventListener("keydown", onKey, true);
+    backdrop.remove();
+    previous?.focus?.();
+  }
+  /** The two buttons say what they do now: save or cancel, or leave a text that changed. @param {boolean} asked */
+  function askToLeave(asked) {
+    leaving = asked;
+    says.textContent = asked ? t("editLeave") : "";
+    noButton.textContent = asked ? t("editDrop") : t("cancel");
+    yesButton.textContent = asked ? t("editGoOn") : t("editSave");
+    (asked ? yesButton : text).focus();
+  }
+  const leave = () => {
+    if (saving) return;
+    if (!changed()) close();
+    else askToLeave(true);
+  };
+  async function accept() {
+    if (saving) return;
+    if (leaving) return askToLeave(false);
+    if (!changed()) return close();
+    if (!name.value.trim() || !text.value.trim()) { says.textContent = t("editEmpty"); return; }
+    saving = true;
+    says.textContent = "";
+    yesButton.disabled = true;
+    yesButton.textContent = t("editSaving");
+    let why;
+    try { why = await save({ title: name.value, body: text.value }); }
+    finally {
+      // (Whatever happens, the window can be left, with the text still in it.)
+      saving = false;
+      yesButton.disabled = false;
+      yesButton.textContent = t("editSave");
+    }
+    if (why) says.textContent = why;
+    else close();
+  }
+  const order = [name, text, noButton, yesButton];
+  /** @param {KeyboardEvent} ev */
+  function onKey(ev) {
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); if (leaving) askToLeave(false); else leave(); }
+    else if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S" || ev.key === "Enter")) { ev.preventDefault(); ev.stopImmediatePropagation(); if (!leaving) accept(); }
+    else if (ev.key === "Enter" && document.activeElement === name) { ev.preventDefault(); text.focus(); }
+    else if (ev.key === "Tab") {
+      ev.preventDefault();
+      const i = order.indexOf(/** @type {HTMLInputElement} */ (document.activeElement));
+      order[(i + (ev.shiftKey ? order.length - 1 : 1)) % order.length].focus();
+    }
+  }
+  addEventListener("keydown", onKey, true);
+  box.addEventListener("submit", (ev) => { ev.preventDefault(); accept(); });
+  noButton.addEventListener("click", () => (leaving ? close() : leave()));
+  backdrop.addEventListener("mousedown", (ev) => { if (ev.target === backdrop && !leaving) leave(); });
+  opened = { backdrop, close };
+}
+
 /** @type {HTMLElement | null} */
 let toastBox = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */

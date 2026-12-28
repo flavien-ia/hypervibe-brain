@@ -31,7 +31,7 @@ Range dans votre brain **ce que votre IA sait faire** : vos propres skills, les 
 - Vos consignes à votre IA dans `executive/AGENTS.md`, et ce qui est propre à chaque ordinateur dans `executive/computers/`, que vous et votre IA modifiez librement, comme avant
 - Vos scripts dans `executive/scripts/`, sauvegardés avec votre brain
 - À chaque sauvegarde, une copie de ce qui ne peut pas être déplacé : les réglages de Claude Code sur cet ordinateur (pour référence), les consignes de vos tâches planifiées, et la liste de vos plugins avec l'endroit d'où vient chacun
-- Dans la vue en direct, le calque **Harnais** : vos skills et vos plugins en couronne autour des outils, une skill qui s'allume quand l'IA s'en sert
+- Dans la vue en direct, le calque **Harnais** : vos skills et vos plugins en couronne autour des outils, une skill qui s'allume quand l'IA s'en sert. Il apparaît une fois que vous avez dit oui à cet étage ; la case des filtres le montre ou le cache à tout moment
 - Une copie de tout ce qui a été déplacé, dans les sauvegardes de votre ordinateur
 - La liste de ce que vous avez éteint, gardée dans votre brain : elle vous suit sur un autre ordinateur, et une autre IA branchée sur votre brain laisse aussi ces skills de côté
 - Un avertissement quand une de vos skills semble contenir une clé ou un mot de passe (où il se trouve, jamais sa valeur), pour que vous puissiez le ranger ailleurs

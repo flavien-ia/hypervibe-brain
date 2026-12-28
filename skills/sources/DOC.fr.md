@@ -1,6 +1,6 @@
 # /sources
 
-Vous choisissez ce qui nourrit votre second brain : vos mails et votre agenda, les dossiers où vous travaillez, votre travail avec Claude, vos écrits existants, et des sources bien à vous. Chaque source est présentée avec ce qu'elle apporte et ce qu'elle implique avant que vous décidiez. Vous pouvez en ajouter ou en retirer à tout moment.
+Vous choisissez ce qui nourrit votre second brain : vos mails et votre agenda, les dossiers où vous travaillez, votre travail avec Claude, vos réunions si vous utilisez HyperMic, vos écrits existants, et des sources bien à vous. Chaque source est présentée avec ce qu'elle apporte et ce qu'elle implique avant que vous décidiez. Vous pouvez en ajouter ou en retirer à tout moment.
 
 ## Quand l'utiliser
 
@@ -19,11 +19,12 @@ Vous choisissez ce qui nourrit votre second brain : vos mails et votre agenda, l
   - Mails et agenda : les nouvelles personnes qui comptent, les réunions à retenir et les décisions prises deviennent des fiches. Claude les lit par les connecteurs de votre Claude (Gmail, Google Agenda, Outlook) ; le texte d'un email n'est jamais copié, au plus une phrase de résumé ; newsletters et notifications sont ignorées.
   - Dossiers suivis : les fichiers nouveaux ou modifiés dans les dossiers que vous choisissez sont regardés, et ce qui le mérite devient une fiche. Un dossier est lu avec tout ce qu'il contient, jusqu'à son dernier sous-dossier : indiquez le plus large. Rien ne quitte l'ordinateur.
   - Travail avec Claude : les projets sur lesquels vous avez travaillé avec Claude sont résumés, et un projet sans fiche en reçoit une. Seule une ligne par session de travail est notée sur l'ordinateur (le nom du dossier du projet).
+  - Réunions d'HyperMic : si cette application, qui enregistre et transcrit vos réunions, est sur votre ordinateur, Claude vous propose d'en faire une source. Chaque nouvelle réunion est lue une fois, le jour même, et ce qui a été décidé, promis ou appris entre dans le brain. La transcription reste où elle est, et rien de privé qui s'y est dit n'est gardé.
 3. **Réglage à votre goût** : pour les mails et l'agenda, Claude regarde avec vous les réunions de la dernière semaine et vous demande quel genre de réunion mérite une fiche. Pour les dossiers, il suggère ceux que vos réponses désignent et vérifie qu'ils existent.
-4. **En direct si vous le voulez** : votre travail avec Claude et vos dossiers suivis peuvent être lus dans la journée. Un Claude en arrière-plan lit chaque conversation une fois terminée et chaque document que vous avez modifié, et garde ce qui comptera plus tard, en nouvelles graines et en faits datés ajoutés à vos fiches existantes, chacun avec sa provenance. Claude vous dit ce que cela coûte avant de l'activer, puis vous aide à donner son accès à ce Claude d'arrière-plan : vous le créez vous-même, dans une fenêtre que Claude ouvre pour vous. Les mails et l'agenda restent hebdomadaires.
-5. **Vos propres sources** : Claude vous demande s'il y a autre chose que votre brain devrait suivre tout seul. Chaque source se définit avec vous, en mots simples : ce qu'elle lit, ce qui devient une fiche (et dans quel type et quel domaine), à quel rythme (chaque jour ou chaque semaine), si une fiche peut être rafraîchie ensuite, et qui s'en charge.
+4. **En direct si vous le voulez** : votre travail avec Claude et vos dossiers suivis peuvent être lus dans la journée. Un Claude en arrière-plan lit chaque conversation une fois terminée et chaque document que vous avez modifié, et garde ce qui comptera plus tard, en nouvelles graines et en faits datés ajoutés à vos fiches existantes, chacun avec sa provenance. Claude vous dit ce que cela coûte avant de l'activer, puis vous aide à donner son accès à ce Claude d'arrière-plan : vous le créez vous-même, dans une fenêtre que Claude ouvre pour vous. Vos mails peuvent être lus de la même façon : il faut pour cela un « mot de passe d'application » de votre boîte, que vous créez en deux minutes et collez dans une fenêtre que Claude ouvre pour vous. L'agenda reste lu chaque semaine, par la revue.
+5. **Vos propres sources** : Claude vous demande s'il y a autre chose que votre brain devrait suivre tout seul. Chaque source se définit avec vous, en mots simples : ce qu'elle lit, ce qui devient une fiche (et dans quel type et quel domaine), à quel rythme (toutes les demi-heures, chaque heure, chaque soir ou chaque semaine), si une fiche peut être rafraîchie ensuite, et qui s'en charge.
   - Lue automatiquement : un petit programme, écrit avec vous, quand la source se lit sans jugement.
-  - Faite par Claude : des consignes, écrites avec vous, que Claude suit pendant la revue de la semaine, quand il faut du jugement ou un navigateur.
+  - Faite par Claude : des consignes, écrites avec vous, que Claude suit quand il faut du jugement, un connecteur ou un navigateur. Claude la lit à la revue de la semaine. Pour qu'elle soit lue dans la journée, un petit programme regarde ce qui est nouveau, et le Claude d'arrière-plan ne lit que lorsqu'il y a quelque chose : il faut pour cela que le service donne une clé.
 6. **Essai et accord** : un programme est d'abord essayé sans rien écrire. Claude vous montre le nombre de fiches et les trois premières, et ajuste jusqu'à ce que vous disiez « c'est ça ». Il ne tourne qu'après votre accord sur cet ordinateur ; ensuite, cinq fiches du premier passage sont relues ensemble. Une source faite par Claude est déroulée une première fois avec vous.
 7. **Vos écrits** : Claude vous demande ce que vous avez déjà écrit et où, le classe par intérêt avec vous, en fait une liste à cocher, puis propose de faire entrer le premier avec `/brain:ingest`.
 8. **Fin** : deux lignes, quelles sources nourrissent le brain et quand elles seront lues.
@@ -31,7 +32,7 @@ Vous choisissez ce qui nourrit votre second brain : vos mails et votre agenda, l
 ## Ce que ça crée pour vous
 
 - Vos **choix de sources vivantes** enregistrés, avec la liste des dossiers suivis
-- Si vous le voulez, la **lecture en direct** de vos conversations avec Claude et de vos dossiers suivis : pour chacune, les consignes du Claude qui lit, que vous pouvez ajuster, et le petit programme qui lui donne ce qui est terminé
+- Si vous le voulez, la **lecture en direct** de vos conversations avec Claude, de vos dossiers suivis et de vos réunions HyperMic : pour chacune, les consignes du Claude qui lit, que vous pouvez ajuster, et le petit programme qui lui donne ce qui est terminé
 - Pour chaque source à vous : son **programme** ou ses **consignes**, rangés dans le brain
 - La **liste de vos écrits**, à cocher au fil des entrées
 - Si vous le voulez, une **adresse de capture** par email
@@ -49,6 +50,14 @@ Vous choisissez ce qui nourrit votre second brain : vos mails et votre agenda, l
 
 {{callout:tip|Une adresse de capture}}
 Si la source mails est active, une pensée envoyée par email à une adresse à vous (ou marquée d'un mot convenu dans l'objet) devient une graine à la revue suivante. Le message est reformulé en fiche, jamais collé tel quel, et rien d'autre dans la boîte n'est lu.
+{{/callout}}
+
+{{callout:info|Vos mails lus le jour même}}
+Toutes les 30 minutes, un petit programme de votre ordinateur regarde votre boîte, sans IA. Un échange où vous avez écrit, ou qu'une vraie personne vous a adressé, est lu une fois calme depuis une demi-heure ; newsletters, notifications et messages de service sont laissés de côté. La boîte est ouverte en lecture seule : rien n'est envoyé, déplacé, supprimé ni marqué comme lu, et le texte d'un mail n'est jamais gardé. Cela marche avec Gmail, iCloud, Yahoo et la plupart des boîtes ; Outlook, Hotmail et Microsoft 365 n'acceptent plus ces mots de passe, leurs mails restent lus chaque semaine. Dites « lis mes mails dans la journée ».
+{{/callout}}
+
+{{callout:info|HyperMic était parmi vos dossiers suivis}}
+Faites-en une source à part : dites « fais d'HyperMic une source de mon brain ». Son dossier quitte vos dossiers suivis, donc rien n'est lu deux fois, et les fiches déjà faites à partir de lui restent. Sur la carte, vos réunions ont leur propre cercle. Vos réunions passées peuvent entrer aussi : Claude vous dit d'abord combien il y en a et ce que leur lecture coûte.
 {{/callout}}
 
 {{callout:info|Ce que coûte la lecture en direct}}

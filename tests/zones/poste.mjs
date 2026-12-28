@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = join(tmpdir(), `hvb-poste-${process.pid}`);
@@ -408,6 +408,20 @@ try {
     check("what is missing there is said: the task this computer does not have, with what it says it does", r.out?.ok && r.out.tasks.length === 1 && r.out.tasks[0].name === "monthly" && r.out.tasks[0].description === "Each month.", r.raw);
     const by = Object.fromEntries((r.out?.plugins ?? []).map((p) => [p.plugin, p]));
     check("and the plugins of the other computer, each with where it comes from and whether it was on", r.out?.plugins.length === 3 && by["tool@market"]?.from.repository === "https://github.com/acme/market" && by["tool@market"].onComputer === "poste-a" && by["mine@folder"]?.from.kind === "folder" && typeof by["mine@folder"].wasOn === "boolean" && by["local@uploads"]?.from.kind === "upload", r.raw);
+    {
+      // On that computer (a Mac), the person added one of them in the Claude app: Claude Code's registry says nothing of it.
+      const rpm = join(HOME2, "Library", "Application Support", "Claude", "local-agent-mode-sessions", "account", "organisation", "rpm");
+      mkdirSync(join(rpm, "plugin_01Local", ".claude-plugin"), { recursive: true });
+      writeFileSync(join(rpm, "plugin_01Local", ".claude-plugin", "plugin.json"), JSON.stringify({ name: "local", version: "3.2.0", repository: "https://example.test/acme/local" }), "utf8");
+      const manifest = (plugins) => writeFileSync(join(rpm, "manifest.json"), JSON.stringify({ lastUpdated: 5, plugins }), "utf8");
+      manifest([{ id: "plugin_01Local", name: "local", marketplaceName: "My Uploads", marketplaceKind: "account_uploads" }]);
+      const left = node("platform-keep.mjs", ["missing"], { home: HOME2 });
+      check("a plugin added in the Claude app there is not missing", left.out?.plugins.length === 2 && !left.out.plugins.some((p) => p.plugin === "local@uploads"), left.raw);
+      const listed = spawnSync(process.execPath, ["--input-type=module", "-e", `import { pluginsHere } from ${JSON.stringify(pathToFileURL(join(PLUGIN, "scripts", "platform-keep.mjs")).href)}; console.log(JSON.stringify(pluginsHere()));`], { env: envOf(HOME2), encoding: "utf8" });
+      const mine = JSON.parse(listed.stdout || "[]").find((p) => p.plugin === "local@my-uploads");
+      check("and it is in the list of that computer's plugins, with its version and how to install it again", mine?.version === "3.2.0" && mine.from.kind === "upload" && mine.from.repository === "https://example.test/acme/local", listed.stdout + listed.stderr);
+      manifest([]);
+    }
     r = node("platform-keep.mjs", ["missing"]);
     check("on the computer they come from, nothing is missing", r.out?.ok && r.out.tasks.length === 0 && r.out.plugins.length === 0, r.raw);
     let step = stepOf(HOME2, "belongings");

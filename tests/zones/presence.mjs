@@ -277,10 +277,36 @@ try {
   }
   r = node("trust.mjs", ["guide"], { input: "yes\nyes\nyes\n" });
   check("the terminal no longer approves on this computer: it says where the gesture is given", waiting() === "guard:send-guard.mjs,source:mail,source:notes" && /gesture/.test(r.all), r.all);
+  {
+    // THE WAY TO APPROVE IS THE ACCORD PAGE, whatever the session and the platform (2026-12-27): a session that skips
+    // confirmations was sent to a window, which opened, asked nothing and closed, while the answer said it had opened.
+    const chat = `node "${fwd(join(SCRIPTS, "trust.mjs"))}" chat`;
+    const lock = (mode, host = "claude", command = chat) => {
+      const x = spawnSync(process.execPath, [join(SCRIPTS, "hook-locks.mjs"), "--computer-home", HOME], { cwd: BASE, env: { ...base, HVBRAIN_HOST: host }, input: JSON.stringify({ ...bash(command), permission_mode: mode, cwd: BASE }), encoding: "utf8", windowsHide: true });
+      const o = json(x.stdout)?.hookSpecificOutput ?? {};
+      return { decision: o.permissionDecision ?? "pass", reason: String(o.permissionDecisionReason ?? "") };
+    };
+    const page = /live\.mjs" accord/;
+    const wrong = [["default"], ["bypassPermissions"], ["dontAsk"], ["default", "codex"]].map(([mode, host]) => [mode, host, lock(mode, host)]).filter(([, , a]) => a.decision !== "deny" || !page.test(a.reason) || /trust\.mjs" window/.test(a.reason));
+    check("asked in the conversation, a session that skips confirmations and another platform included: refused, the accord page named, never the window", wrong.length === 0, JSON.stringify(wrong));
+    const how = state()?.how;
+    check("the state says how: the accord page, and no other way", page.test(how?.open ?? "") && /open/.test(how?.do ?? "") && !how.chat && !how.window && !how.byHand, JSON.stringify(how));
+    r = node("trust.mjs", ["window", "--dry"]);
+    let w = json(r.out);
+    check("the window's command leads to the accord page, and never says a window opened that asks nothing", r.ok && w?.opened === false && w.waiting === 3 && /\/accord\.html$/.test(w.page ?? "") && page.test(w.open ?? "") && !w.byHand, r.all);
+    r = node("trust.mjs", ["chat"]);
+    check("the conversation's command, run without the lock, approves nothing and names the page", json(r.out)?.ok === false && page.test(json(r.out).open ?? "") && waiting() === "guard:send-guard.mjs,source:mail,source:notes", r.all);
+    const chained = lock("default", "claude", `${chat} && echo done`);
+    check("the lock's refusal says the one way there is: the state, then its how", chained.decision === "deny" && /trust\.mjs state/.test(chained.reason) && /`how`/.test(chained.reason) && !/trust\.mjs (chat|window)/.test(chained.reason.replace(/^Refused:[^.]*?\([^)]*\)/, "")), chained.reason);
+  }
 
   console.log("\n2. The gesture approves a lot, and each approval is checked again when the thing runs");
   r = door({ do: "accord", key: "person", save: join(BASE, "kept-answer.json") });
   check("one gesture for the three: all approved", r.result?.ok === true && r.result.approved?.length === 3 && waiting() === "", r.all);
+  {
+    const w = json(node("trust.mjs", ["window", "--dry"]).out);
+    check("nothing waits any more: no window, and it is said", w?.ok === true && w.opened === false && w.waiting === 0 && /Nothing waits/.test(w.say ?? ""), JSON.stringify(w));
+  }
   check("the guard runs again and the programs are approved", guardRuns() && trustedHere("mail") === true && trustedHere("notes") === true);
   let cfg = readJ(CONFIG);
   const accordId = recordOf("source", "mail")?.accord;

@@ -257,6 +257,14 @@ async function main() {
     const cfg = readJ(cfgFile, {});
     const none = await ask("/api/start");
     check("no start begun on this computer: the building is not shown, and the plugin is not asked", none.body?.ok === true && none.body.underway === false && none.body.parts.length === 0, none.text);
+    // THE CROWN OF THE HARNESSES FOLLOWS THE PERSON'S ANSWER (2026-12-27, floor-choice.mjs).
+    const crown = async (/** @type {string | null} */ state) => {
+      writeFileSync(cfgFile, `${JSON.stringify({ ...cfg, ...(state ? { start: { steps: { executive: { state } } } } : {}) }, null, 2)}\n`, "utf8");
+      return [(await ask("/api/start")).body?.floor, (await ask("/api/executive")).body?.shown].join();
+    };
+    const answers = { asked: await crown(null), later: await crown("later"), no: await crown("declined"), yes: await crown("done") };
+    check("the crown of the harnesses waits for the person's yes to the executive floor: not before it, nor after a no", JSON.stringify(answers) === JSON.stringify({ asked: "false,false", later: "false,false", no: "false,false", yes: "true,true" }), JSON.stringify(answers));
+    check("and the page does not tick it by itself", /<input type="checkbox" id="layer-harnesses" autocomplete="off" \/>/.test(read(join(PLUGIN, "live", "page", "index.html"))));
     writeFileSync(cfgFile, `${JSON.stringify({ ...cfg, startNow: { doing: { text: "Counting the <b>writings</b>", at: new Date().toISOString() } } }, null, 2)}\n`, "utf8");
     const begun = await ask("/api/start");
     const b = begun.body;
@@ -440,6 +448,7 @@ async function main() {
     const CLAUDE = join(HOME, ".claude");
     floorSkill(join(CLAUDE, "skills", "essai"), "essai");
     const adopted = run("node", [join(PLUGIN, "scripts", "executive.mjs"), "adopt-skill", "essai", "--brain", BRAIN]);
+    check("a floor that holds something of theirs is shown, whatever was said before", (await ask("/api/start")).body?.floor === true);
     const word = ["Tr0ub4dor", "!x"].join("");
     floorSkill(join(BRAIN, "executive", "skills", "serveur"), "serveur", ["The admin password", `: ${word}\n`].join(""));
     mkdirSync(join(BRAIN, "executive", "guards"), { recursive: true });

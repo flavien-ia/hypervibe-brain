@@ -6,7 +6,7 @@
 // that are due and check what is connected (health.mjs), rebuild the index
 // (the vectors of new notes included, if a key is set), then commit what is
 // at rest and push if the person agreed to it (or synchronise, on two
-// computers), and last the cold copy, the viewer, the cloud copy and the
+// computers), and last the cold copy, the cloud copy and the
 // brain's "after" steps, each when there is one. Only the runner runs the
 // sources, the check and what comes after the save. A step or a source that
 // failed sends an alert (letter.mjs alert). Its trace goes to
@@ -24,7 +24,7 @@
 //   node scripts/routines.mjs disarm [--dry-run]
 //   node scripts/routines.mjs state [--json]
 //   node scripts/routines.mjs run-now          (the same as the evening, right now)
-//   node scripts/routines.mjs note-review --when "Sunday 18:00" --id <task> | --off
+//   node scripts/routines.mjs note-review --when "Sunday 18:00" --id <task> | --off | --declined
 //        (the weekly review is a task of Claude: this only records it, for the status)
 //   node scripts/routines.mjs hub on|off|restart|state [--dry-run]
 //        the live hub (hub.mjs), started with the person's session by its own
@@ -319,14 +319,12 @@ if (!cfg.brain || !existsSync(join(cfg.brain, "brain.json"))) {
 }
 // Rebuild (the vectors of new notes), save what is at rest, then the weekly
 // cold copy if the person chose one (it does nothing on the other days).
-// Then the viewer, refreshed if it was built once, and the data of the
-// persistent app, if there is one (both do nothing otherwise).
-// Two computers: only the runner computes (the sources, the cold copy, the
-// app); every computer saves its notes, then synchronises if allowed there.
+// Two computers: only the runner computes (the sources, the cold
+// copy); every computer saves its notes, then synchronises if allowed there.
 const brainCfg = JSON.parse(readFileSync(join(cfg.brain, "brain.json"), "utf8"));
 const me = String(cfg.computer ?? process.env.HVBRAIN_COMPUTER ?? hostname()).trim().toLowerCase();
 const runner = !brainCfg.runner || String(brainCfg.runner).toLowerCase() === me;
-if (!runner) log("not the runner (" + brainCfg.runner + "): its sources, cold copy and app are left to it");
+if (!runner) log("not the runner (" + brainCfg.runner + "): its sources and cold copy are left to it");
 const steps = [
   ...(runner ? [["sources.mjs", ["run", "--due"]]] : []),
   // Is everything connected still there? (health.mjs: marked, never removed by itself)
@@ -334,7 +332,7 @@ const steps = [
   ["build.mjs", ["--quiet"]],
   ["save.mjs", cfg.sync === true ? ["--no-push"] : []],
   ...(cfg.sync === true ? [["sync.mjs", ["--quiet", "--json"]]] : []),
-  ...(runner ? [["cold-copy.mjs", []], ["viz.mjs", ["build", "--if-exists"]], ["viz.mjs", ["publish-app"]]] : []),
+  ...(runner ? [["cold-copy.mjs", []]] : []),
   // The cloud copy, by difference, if the person set one up.
   ...(runner && brainCfg.cloud?.database && brainCfg.cloud.paused !== true ? [["cloud.mjs", ["sync"]]] : []),
   // The brain's own steps that come after the save (a mirror, a publication...).
@@ -449,7 +447,7 @@ const sourcesMin = (() => {
 })();
 const failed = [];
 for (const [script, extra] of steps) {
-  // The command first (viz.mjs reads it as its first argument), the brain after.
+  // The command first (the scripts read it as their first argument), the brain after.
   // The scripts read the same settings as this launcher (approvals of sources included).
   const r = spawnSync(process.execPath, [join(root, "scripts", script), ...extra, "--brain", cfg.brain], { encoding: "utf8", windowsHide: true, timeout: (script === "sources.mjs" ? sourcesMin : 15) * 60_000, env: { ...process.env, HVBRAIN_HOME: HOME } });
   const text = ((r.stdout ?? "") + (r.stderr ?? "")).split("\\n").filter((l) => l.trim() && !/ExperimentalWarning|trace-warnings/.test(l)).join(" | ");
@@ -823,10 +821,15 @@ else if (command === "state") out(state());
 else if (command === "run-now") out(runNow());
 else if (command === "note-review") {
   const routinesCfg = { ...(userConfig().routines ?? {}) };
+  delete routinesCfg.noReview;
   if (args.includes("--off")) delete routinesCfg.review;
-  else routinesCfg.review = { when: args.includes("--when") ? args[args.indexOf("--when") + 1] : null, id: args.includes("--id") ? args[args.indexOf("--id") + 1] : null, armed: new Date().toISOString() };
+  // (They want none: said once, the start does not ask again.)
+  else if (args.includes("--declined")) {
+    delete routinesCfg.review;
+    routinesCfg.noReview = new Date().toISOString();
+  } else routinesCfg.review = { when: args.includes("--when") ? args[args.indexOf("--when") + 1] : null, id: args.includes("--id") ? args[args.indexOf("--id") + 1] : null, armed: new Date().toISOString() };
   setUserConfig({ routines: routinesCfg });
-  out({ ok: true, review: routinesCfg.review ?? null });
+  out({ ok: true, review: routinesCfg.review ?? null, ...(routinesCfg.noReview ? { declined: true } : {}) });
 }
 else {
   console.log("usage: routines.mjs arm [--time HH:MM] | disarm | state | run-now | hub on|off|restart|state   [--dry-run] [--json]");

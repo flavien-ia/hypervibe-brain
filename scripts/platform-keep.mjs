@@ -55,6 +55,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } fr
 import { join } from "node:path";
 import { HOME, ROOT, computerName, hasBrain, readJsonFile, writeFileAtomic } from "./lib.mjs";
 import { logEvent } from "./journal.mjs";
+import { appPlugins } from "./app-plugins.mjs";
 import { readFolder } from "./plugin-folder.mjs";
 import { connectorsElsewhere,connectorsKept, copyConnectors, forgetGone, goneHere, planningElsewhere, planningHere, planningSet, taskGone, unplanned } from "./platform-lists.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
@@ -222,6 +223,12 @@ function remoteOf(dir) {
 const manifestOf = (dir) => readJsonFile(join(dir, ".claude-plugin", "plugin.json"), null).value ?? {};
 const repositoryOf = (m) => (typeof m?.repository === "string" ? m.repository : typeof m?.repository?.url === "string" ? m.repository.url : typeof m?.homepage === "string" ? m.homepage : "");
 
+/** Where a plugin added by its file comes from: that file, and where its manifest says it is published. */
+const uploaded = (manifest) => {
+  const repository = repositoryOf(manifest);
+  return { kind: "upload", ...(repository ? { repository } : {}), how: `a file uploaded in the app (Customize > Plugins > Upload a plugin): install it again from its file${repository ? `, published at ${repository}` : ""}` };
+};
+
 /** The plugins installed on this computer, each with where to install it from. */
 export function pluginsHere() {
   const installed = readJsonFile(join(PLATFORM, "plugins", "installed_plugins.json"), null).value?.plugins ?? {};
@@ -249,17 +256,33 @@ export function pluginsHere() {
       const repository = remoteOf(source.path) || repositoryOf(manifest);
       from = { kind: "folder", path: fwd(source.path), ...(repository ? { repository } : {}), how: `a folder of the computer${repository ? `: clone ${repository} there` : ""}, then /plugin marketplace add ${fwd(source.path)} and /plugin install ${key}` };
     } else if (source.source === "directory") {
-      const repository = repositoryOf(manifest);
-      from = { kind: "upload", ...(repository ? { repository } : {}), how: `a file uploaded in the app (Customize > Plugins > Upload a plugin): install it again from its file${repository ? `, published at ${repository}` : ""}` };
+      from = uploaded(manifest);
     } else from = { kind: "unknown", how: "the platform does not say where it came from" };
     out.push({ plugin: key, name: plugin, marketplace, version: String(manifest.version ?? entry?.version ?? ""), on: enabled[key] !== false, from });
+  }
+  // Those uploaded in the Claude app, which Claude Code's registry does not name (2026-12-28).
+  for (const p of appPlugins().sort((a, b) => a.key.localeCompare(b.key))) {
+    if (out.some((o) => o.name === p.name)) continue;
+    const manifest = manifestOf(p.root);
+    out.push({ plugin: p.key, name: p.name, marketplace: p.key.split("@")[1], version: p.install.version, on: true, from: uploaded(manifest) });
   }
   return out;
 }
 
-/** The plugins installed here, by their key alone (no folder is asked anything: the start reads this every few seconds). */
-function installedKeys() {
-  return new Set(Object.keys(readJsonFile(join(PLATFORM, "plugins", "installed_plugins.json"), null).value?.plugins ?? {}));
+/**
+ * Whether a plugin the brain keeps is installed here, by the names alone (no
+ * git is asked anything: the start reads this every few seconds). One uploaded
+ * in the app, here or there, is the same plugin whatever place it is named from.
+ */
+function installedHere() {
+  const keys = Object.keys(readJsonFile(join(PLATFORM, "plugins", "installed_plugins.json"), null).value?.plugins ?? {});
+  const app = appPlugins();
+  const names = new Set([...keys.map((k) => k.split("@")[0]), ...app.map((p) => p.name)]);
+  const byApp = new Set(app.map((p) => p.name));
+  return (p) => {
+    const name = String(p.plugin).split("@")[0];
+    return keys.includes(p.plugin) || byApp.has(name) || (p.from?.kind === "upload" && names.has(name));
+  };
 }
 /** What a task says it does, at the head of its instructions. */
 function taskHead(file) {
@@ -284,14 +307,14 @@ export function missingHere() {
     const p = plans.get(n);
     return { name: n, description: taskHead(join(KEPT_TASKS(), n, "SKILL.md")), ...(p ? { planning: { ...(p.cron ? { cron: p.cron } : {}), ...(p.fireAt ? { fireAt: p.fireAt } : {}), ...(p.model ? { model: p.model } : {}), ...(p.title ? { title: p.title } : {}), enabled: p.enabled !== false, onComputer: p.onComputer } } : {}) };
   });
-  const installed = installedKeys();
+  const isHere = installedHere();
   const computers = readJsonFile(KEPT_PLUGINS(), null).value?.computers ?? {};
   const me = COMPUTER();
   /** @type {Map<string, any>} */
   const found = new Map();
   for (const [computer, list] of Object.entries(computers).filter(([c]) => c !== me).sort((a, b) => String(a[1]?.at ?? "").localeCompare(String(b[1]?.at ?? "")))) {
     for (const p of list?.plugins ?? []) {
-      if (!p?.plugin || installed.has(p.plugin)) continue;
+      if (!p?.plugin || isHere(p)) continue;
       found.set(p.plugin, { plugin: p.plugin, version: p.version ?? "", wasOn: p.on !== false, from: p.from ?? { kind: "unknown" }, onComputer: computer });
     }
   }
@@ -300,7 +323,7 @@ export function missingHere() {
 
 /** The list of this computer's plugins, kept in the brain beside the other computers'. */
 export function copyPlugins() {
-  if (!existsSync(join(PLATFORM, "plugins", "installed_plugins.json"))) return { ok: true, kept: false, why: "no plugin installed on this computer" };
+  if (!existsSync(join(PLATFORM, "plugins", "installed_plugins.json")) && !appPlugins().length) return { ok: true, kept: false, why: "no plugin installed on this computer" };
   const file = KEPT_PLUGINS();
   const was = readJsonFile(file, null);
   if (was.unreadable) return { ok: false, kept: false, error: `${fwd(file)} cannot be read (${was.error}): left as it is` };

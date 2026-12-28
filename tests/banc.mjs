@@ -187,16 +187,16 @@ async function mcpSession(extraEnv = {}) {
 // What a scene left for the later ones, beyond the disk: declared here, kept
 // and given back with the state (dump, load). `m` is a live MCP session: it
 // never crosses a scene.
-let r, m, init, call, created, idea, stats, st, cold, tested, listed, dry, now, report, page, list, before;
+let r, m, init, call, created, idea, stats, st, cold, tested, listed, dry, now, report, list, before;
 // A group of scenes that share helpers (the judges) keeps a few values of its
 // own beside the disk: it says how to take them and how to give them back,
 // before its first scene.
 /** @type {Map<string, { dump: () => object, load: (v: any) => void }>} */
 const groups = new Map();
 const keeps = (name, dump, load) => groups.set(name, { dump, load });
-const dump = () => ({ r, init, call, created, idea, stats, st, cold, tested, listed, dry, now, report, page, list, before });
+const dump = () => ({ r, init, call, created, idea, stats, st, cold, tested, listed, dry, now, report, list, before });
 const load = (v) => {
-  ({ r, init, call, created, idea, stats, st, cold, tested, listed, dry, now, report, page, list, before } = v);
+  ({ r, init, call, created, idea, stats, st, cold, tested, listed, dry, now, report, list, before } = v);
 };
 /** @type {{ name: string, checks: number, failed: number, seconds: number }[]} */
 const played = [];
@@ -773,37 +773,6 @@ try {
   check("the archive restores the whole brain", r.ok && existsSync(join(RESTORED, "vault", "ideas", "le-travail-se-deplace.md")), r.out);
 
   }
-  if (await scene("viz")) {
-  // ---- seeing the brain
-  r = node("viz.mjs", ["detect"]);
-  check("no Hypervibe in the fake home", r.ok && json(r.out).hypervibe === false, r.out);
-  const HV = join(HOME, ".claude", "plugins", "marketplaces", "x", "hypervibe", ".claude-plugin");
-  mkdirSync(HV, { recursive: true });
-  writeFileSync(join(HV, "plugin.json"), JSON.stringify({ name: "hypervibe", version: "9.9.9" }), "utf8");
-  r = node("viz.mjs", ["detect"]);
-  check("Hypervibe is detected where Claude installs plugins", r.ok && json(r.out).hypervibe === true, r.out);
-  r = node("viz.mjs", ["build"]);
-  page = existsSync(join(BRAIN, "viz", "brain.html")) ? readFileSync(join(BRAIN, "viz", "brain.html"), "utf8") : "";
-  check("the simple viewer is written", r.ok && page.includes("Projet de roman") && !page.includes("HVBRAIN_DATA*/null"), r.out);
-  check("the viewer never holds a private note's content", page.includes("Dossier santé") && !page.includes("Mes notes de santé"));
-  check("the viewer stays out of git", git("check-ignore", "viz/brain.html") === "viz/brain.html");
-  const exported = json(node("viz.mjs", ["export"]).out);
-  const privNode = exported.nodes.find((n) => n.id === "dossier-sante");
-  check("the app's data: private notes without content, no local path", privNode?.excerpt === "" && privNode.private === true && exported.nodes.every((n) => !("file" in n)) && exported.nodes.find((n) => n.id === "brouillon-perdu")?.source === "", JSON.stringify(privNode));
-  const APP = join(BASE, "app");
-  mkdirSync(APP, { recursive: true });
-  run("git", ["init", "-q", "-b", "main"], { cwd: APP });
-  writeFileSync(join(APP, "README.md"), "app\n", "utf8");
-  run("git", ["add", "README.md"], { cwd: APP });
-  run("git", ["commit", "-q", "-m", "app"], { cwd: APP });
-  r = node("components.mjs", ["viz-app", APP]);
-  check("the app is recorded, without automatic push unless asked", r.ok && json(r.out).modules.vizApp.autoPush === false, r.out);
-  r = node("viz.mjs", ["publish-app"]);
-  check("the app's data is committed in the app, not pushed", r.ok && json(r.out).committed === true && json(r.out).pushed === false && existsSync(join(APP, "data", "brain-graph.json")), r.out);
-  r = node("viz.mjs", ["publish-app"]);
-  check("unchanged data is not committed again", r.ok && json(r.out).unchanged === true, r.out);
-
-  }
   if (await scene("routines")) {
   // ---- the routines, never armed for real here
   r = node("routines.mjs", ["arm", "--time", "21:30", "--dry-run"]);
@@ -815,7 +784,7 @@ try {
   check("the weekly review is recorded", r.ok && json(r.out).review.when === "dimanche 18:00", r.out);
   r = node("routines.mjs", ["run-now"]);
   now = json(r.out);
-  check("the evening save runs through its launcher, all its steps", r.ok && ["save.mjs exit 0", "cold-copy.mjs exit 0", "viz.mjs exit 0"].every((s) => now.lastRun.some((l) => l.includes(s))), r.out);
+  check("the evening save runs through its launcher, all its steps", r.ok && ["save.mjs exit 0", "cold-copy.mjs exit 0"].every((s) => now.lastRun.some((l) => l.includes(s))), r.out);
   // Everything was saved just before the cold copy: nothing is left behind.
   check("and nothing is left unsaved in the brain", git("status", "--porcelain") === "", git("status", "--porcelain"));
   const logToday = join(HOME, ".hypervibe-brain", "logs", `nightly-${localDay()}.log`);
@@ -916,7 +885,7 @@ try {
       check("the map is empty, the only tool is Claude Code, and nothing is to set",
         body(routes.vocabulary)?.lang === "en" && body(routes.map)?.nodes.length === 0 && body(routes.tools)?.tools.map((x) => x.id).join() === "claude-code" && body(routes.settings)?.sources.length === 0 && body(routes.settings)?.judges.length === 0 && body(routes.judges)?.judges.length === 0 && body(routes.usage)?.length === 0,
         JSON.stringify([body(routes.map), body(routes.tools), body(routes.settings)]).slice(0, 600));
-      check("it says what this brain lacks: no source, no judge, the hub off", setup?.sources === 0 && setup.judges === 0 && setup.hub.on === false && setup.hub.running === false && setup.hub.needed === false && setup.hub.here === true && setup.noToken.length === 0, routes.setup.text);
+      check("it says what this brain lacks: no source, no judge, the hub off", setup?.sources === 0 && setup.judges === 0 && setup.hub.on === false && setup.hub.running === false && setup.hub.needed === false && setup.hub.here === true && setup.noToken.length === 0 && setup.conversations === false, routes.setup.text);
       const page = await get("/");
       check("it serves its page", page.status === 200 && page.text.includes('id="welcome"') && (await get("/setup.js")).status === 200 && (await get("/server.mjs")).status === 404, page.text.slice(0, 200));
       // Every module the page reaches is asked for at once (index.html, modulepreload): one added and not listed would be discovered late again.
@@ -992,7 +961,7 @@ try {
         check("the ring of a tool runs from one tick of the clock to the next, the same for every source of that rhythm", ring?.due - ring?.start === 30 * 60_000 && other?.start === ring.start && other.due === ring.due, JSON.stringify([ring, other]));
       }
       const after = body(await get("/api/setup"));
-      check("with sources that only the hub runs, the view knows the hub is needed and off", after?.sources === 2 && after.judges === 2 && after.hub.needed === true && after.hub.running === false, JSON.stringify(after));
+      check("with sources that only the hub runs, the view knows the hub is needed and off", after?.sources === 2 && after.judges === 2 && after.conversations === true && after.hub.needed === true && after.hub.running === false, JSON.stringify(after));
       writeFileSync(join(FRESH, "sources", "conversations", "state.json"), JSON.stringify({ lastRun: new Date().toISOString(), lastError: "no lasting token for Claude in the vault (item CLAUDE_CODE, field oauth_token): run `claude setup-token`, then store it", failures: 1 }), "utf8");
       check("a judge that found no token for Claude is named", body(await get("/api/setup"))?.noToken.join() === "conversations");
 
@@ -2402,7 +2371,7 @@ try {
       const plugin = PLUGIN.replace(/\\/g, "/");
 
       r = node("sources.mjs", ["install", "--list"]);
-      check("the standard sources are listed: the conversations with Claude, the documents of the watched folders", r.ok && json(r.out).standard.map((x) => x.name).join() === "conversations,documents" && json(r.out).standard.every((x) => x.installed === false && x.sources.length === 2 && x.description), r.out);
+      check("the standard sources are listed: the conversations with Claude, the documents of the watched folders, the meetings of HyperMic, the mail", r.ok && json(r.out).standard.map((x) => x.name).join() === "conversations,documents,hypermic,mail" && json(r.out).standard.every((x) => x.installed === false && x.sources.length === 2 && x.description), r.out);
       r = node("sources.mjs", ["install", "conversations"], { env: quiet });
       let done = json(r.out);
       const judgeDef = def("conversations");

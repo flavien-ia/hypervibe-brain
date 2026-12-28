@@ -249,8 +249,10 @@
 /* A close button: the design system's one of a Fenetre (2026-11-24), a square of 36 px with a radius of 12 on the
    night's veil, its icon in grey; on hover the veil thickens and the icon turns cream. */
 :root[data-theme="hypervibe"] #panel-close,
+:root[data-theme="hypervibe"] .edit-note,
 :root[data-theme="hypervibe"] .modal-read-close { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 12px; background: var(--hv-veil); color: var(--hv-grey); cursor: pointer; }
 :root[data-theme="hypervibe"] #panel-close:hover,
+:root[data-theme="hypervibe"] .edit-note:hover,
 :root[data-theme="hypervibe"] .modal-read-close:hover { background: rgba(250, 248, 245, 0.14); color: var(--hv-cream); }
 :root[data-theme="hypervibe"] #panel-close { top: 12px; right: 12px; }
 

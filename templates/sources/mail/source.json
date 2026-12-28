@@ -1,0 +1,50 @@
+{
+  "name": "mail",
+  "description": {
+    "en": "The judge of the person's mail: what an exchange decided, promised or taught enters the brain the same day, as sourced facts and seeds.",
+    "fr": "Le juge des mails de la personne : ce qu'un échange a décidé, promis ou appris entre dans le brain le jour même, en faits sourcés et en graines."
+  },
+  "kind": "claude",
+  "tools": [
+    {
+      "id": "mail",
+      "name": {
+        "en": "Mail",
+        "fr": "Mails"
+      },
+      "family": "communication",
+      "role": {
+        "en": "The mail exchanges the person takes part in.",
+        "fr": "Les échanges de mails auxquels la personne prend part."
+      },
+      "access": {
+        "en": "The mailbox itself, opened to read only: no mail is sent, moved, deleted or marked as read.",
+        "fr": "La boîte elle-même, ouverte en lecture seule : aucun mail n'est envoyé, déplacé, supprimé ni marqué comme lu."
+      },
+      "logo": {
+        "path": "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 4v2l8 5 8-5V8l-8 5z",
+        "hex": "7EC8FF",
+        "evenodd": true
+      }
+    }
+  ],
+  "live": true,
+  "gather": "0",
+  "proof": true,
+  "batch": 5,
+  "dailyTokens": 5000000,
+  "every": "week",
+  "needs": [
+    "CLAUDE_CODE"
+  ],
+  "allowedTools": [
+    "mcp__plugin_brain_brain__brain_search",
+    "mcp__plugin_brain_brain__brain_get",
+    "mcp__plugin_brain_brain__brain_neighbors",
+    "Bash(node {plugin}/scripts/readers/mail.mjs:*)",
+    "Bash(node {plugin}/scripts/fact.mjs:*)",
+    "Bash(node {plugin}/scripts/capture.mjs:*)",
+    "Bash(printf:*)"
+  ],
+  "enabled": true
+}

@@ -7,7 +7,7 @@ import { getWeights, getWritten, redoTerritories } from "./api.js";
 import { arrange } from "./arrange.js";
 import { glideTo, overview } from "./camera.js";
 import { loadContacts } from "./data.js";
-import { applyFocus, loadExecutive } from "./executive.js";
+import { applyFocus, crownSeen, floorChosen, floorWaiting, loadExecutive } from "./executive.js";
 import { $, $all, $input, $select } from "./dom.js";
 import { t } from "./i18n.js";
 import { confirmDialog, toast } from "./modal.js";
@@ -95,27 +95,11 @@ function setUpLayers() {
   // THE HARNESSES (2026-11-23): the crown of the person's skills and plugins
   // around the ring of tools, in either view (executive.js). It changes the
   // size of the map: the framing follows.
-  $input("#layer-harnesses").addEventListener("change", async (ev) => {
-    const box = /** @type {HTMLInputElement} */ (ev.target);
-    state.showHarnesses = box.checked;
-    // (A fresher floor that arrives behind, or one that came late after a
-    // failure, is placed and painted; the framing follows when the person has
-    // not moved the map meanwhile.)
-    if (state.showHarnesses) await loadExecutive(() => {
-      if (!state.showHarnesses) return;
-      arrange();
-      if (!state.moved) {
-        state.baseScale = overview().k;
-        glideTo(overview());
-      }
-      paint();
-    });
-    applyFocus();
-    arrange();
-    state.baseScale = overview().k;
+  $input("#layer-harnesses").addEventListener("change", (ev) => {
+    crownChoice = /** @type {HTMLInputElement} */ (ev.target).checked ? "shown" : "hidden";
+    remember("harnesses", crownChoice);
     state.moved = false;
-    glideTo(overview());
-    paint();
+    void drawCrown();
   });
   $input("#layer-contacts").addEventListener("change", async (ev) => {
     const box = /** @type {HTMLInputElement} */ (ev.target);
@@ -252,14 +236,61 @@ function setUpFold() {
   });
 }
 
+// ------------------------------------------------------------ the crown of the harnesses
+
+// THE CROWN FOLLOWS THE PERSON'S ANSWER (2026-12-27). The layer was ticked for
+// everyone: a new person saw their plugins around a brain just born, long
+// before the start asked whether they wanted an executive floor. It is now
+// drawn by itself for whoever has one (`shown` of GET /api/executive), at the
+// moment they say yes (`floor` of GET /api/start, build.js). Ticking or
+// unticking the box is a choice of its own, remembered, that prevails.
+/** @type {string | null} what the person chose with the box: "shown", "hidden", or nothing yet */
+let crownChoice = null;
+/** Whether they have an executive floor, before it is read: what the server said of it, else what this browser drew last time. @type {boolean | null} */
+let floorExpected = null;
+/** (While the floor is read, a skeleton holds the place of the crown, for whoever is about to see one: executive.js.) */
+const crownWanted = () => (crownChoice ? crownChoice === "shown" : floorWaiting() ? (floorExpected ?? crownSeen()) : floorChosen());
+
+/** Reads the floor when it may be drawn, then draws the crown, or takes it away. */
+async function drawCrown() {
+  const place = () => {
+    state.showHarnesses = crownWanted();
+    const box = $input("#layer-harnesses");
+    box.checked = state.showHarnesses;
+    box.setAttribute("aria-busy", String(state.showHarnesses && floorWaiting()));
+    applyFocus();
+    arrange();
+    // (The size of the map changes: the framing follows, unless the person moved it meanwhile.)
+    if (!state.moved) {
+      state.baseScale = overview().k;
+      glideTo(overview());
+    }
+    paint();
+  };
+  // (A fresher floor that arrives behind, or one that came late after a failure, is placed and painted too.)
+  if (crownChoice !== "hidden") {
+    const read = loadExecutive(place);
+    // Its place is held at once, before the first one is read (or given back, once the server says there is none).
+    if (floorWaiting() && (crownWanted() || state.showHarnesses)) place();
+    await read;
+  }
+  place();
+}
+
+/** The server says whether the person has an executive floor: the crown comes when they say yes, without a reload. @param {boolean} shown */
+export function followFloor(shown) {
+  floorExpected = shown;
+  if (!crownChoice && shown !== state.showHarnesses) void drawCrown();
+}
+
 // ------------------------------------------------------------ what is remembered
 
 // THE LAYERS AND THE FILTERS REMEMBER (2026-11-08): what was ticked, and the
 // period of the "Written" filter, come back after a reload. A convenience of
 // this browser: without local storage, the page starts from its defaults.
 
-/** The controls that are remembered: the checkboxes of the box, and the period. */
-const rememberedControls = () => /** @type {(HTMLInputElement | HTMLSelectElement)[]} */ ($all('#filters input[type="checkbox"], #filter-written')).filter((el) => el.id || el.dataset.nature);
+/** The controls that are remembered: the checkboxes of the box, and the period. (Not the harnesses, which keep their own choice: above.) */
+const rememberedControls = () => /** @type {(HTMLInputElement | HTMLSelectElement)[]} */ ($all('#filters input[type="checkbox"], #filter-written')).filter((el) => (el.id || el.dataset.nature) && el.id !== "layer-harnesses");
 /** @param {HTMLElement} el */
 const controlKey = (el) => el.id || `nature-${el.dataset.nature}`;
 /** @param {HTMLInputElement | HTMLSelectElement} el @returns {el is HTMLInputElement} */
@@ -296,6 +327,12 @@ export function restoreLayers() {
     // the former one (seen on 2026-11-08: the Bases box ticked, the bases absent).
     el.dispatchEvent(new Event("change"));
   }
+  // The harnesses: what the person chose. Kept with the others until
+  // 2026-12-27, where only an unticked box said something: ticked was how the
+  // page came.
+  crownChoice = recall("harnesses") ?? (kept["layer-harnesses"] === false ? "hidden" : null);
+  if (crownChoice) remember("harnesses", crownChoice);
+  void drawCrown();
 }
 
 /** Wires the box at the top left: views, layers, filters, its fold, and what it remembers. */

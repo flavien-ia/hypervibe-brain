@@ -16,6 +16,10 @@
 //     from the vault.
 // `set meaning off` turns it off, whatever keys are around.
 //
+// THE BRAIN'S OWN KEY COMES FIRST (2026-12-27). /brain:add-embeddings has a key made for this
+// alone, which can do nothing else and stops at a few dollars a month. A general OpenAI key left
+// in the environment used to be taken before it, and the limited one never served.
+//
 // Cost, for scale: a few thousand notes cost a few cents once; afterwards
 // only the notes whose text changed are sent again.
 
@@ -60,7 +64,7 @@ export function meaningAgreed() {
 }
 const key = () => {
   if (!meaningAgreed()) return "";
-  const env = process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY || ownKey();
+  const env = process.env.EMBEDDINGS_API_KEY || ownKey() || process.env.OPENAI_API_KEY;
   if (env) return env;
   if (fromVault) return fromVault;
   if (vaultAskedAt && Date.now() - vaultAskedAt < VAULT_RETRY_MS) return "";

@@ -13,6 +13,7 @@
 //   map.js                    where everything sits on the map (pure computation)
 //   arrange.js                the map arranged for the current view and layers
 //   canvas.js, paint-background.js, paint-live.js   the two canvases
+//   titles.js                 which titles of notes are written, so that they stay readable
 //   camera.js, pointer.js     the framing; the hand on the map
 //   data.js, stream.js        what is read at start; what arrives afterwards
 //   panel.js, note-card.js, tool-card.js            the cards on the right

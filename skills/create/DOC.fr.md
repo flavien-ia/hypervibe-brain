@@ -24,7 +24,7 @@ La construction guidée de votre second brain, une étape à la fois : les déci
 6. **Les modules** : présentés par famille, chacun en une phrase. Vous choisissez, Claude lance les skills retenues l'une après l'autre.
   - Protéger : `/brain:add-backup`.
   - Faire vivre : `/brain:add-routines`, après une première revue faite ensemble avec `/brain:review`.
-  - Mieux l'utiliser : `/brain:add-embeddings`, `/brain:viz` et `/brain:live` (déjà allumée depuis la création).
+  - Mieux l'utiliser : `/brain:add-embeddings` et `/brain:live` (déjà allumée depuis la création).
   - Étendre : `/brain:add-cloud` ; et pour le même brain sur un autre ordinateur, le plugin installé là-bas puis `/brain:start-brain`.
 
 ## Ce que ça crée pour vous
@@ -49,7 +49,7 @@ Dropbox, OneDrive, Google Drive ou iCloud Drive abîment l'historique et l'index
 {{/callout}}
 
 {{callout:info|Deux niveaux de confidentialité}}
-Tout ce qui est dans le brain est fait pour être lu par votre IA : ce qu'elle ne doit pas lire reste hors du brain. Une fiche privée se lit comme les autres ; elle est seulement tenue à l'écart de ce que vous partagez : son texte n'entre dans la copie en ligne pour vos agents que si vous le choisissez, et jamais dans la carte partagée. Un dossier « zone dangereuse » n'est même pas lu, ni sauvegardé : c'est le dernier recours.
+Tout ce qui est dans le brain est fait pour être lu par votre IA : ce qu'elle ne doit pas lire reste hors du brain. Une fiche privée se lit comme les autres ; elle est seulement tenue à l'écart de ce que vous partagez : son texte n'entre dans la copie en ligne pour vos agents que si vous le choisissez. Un dossier « zone dangereuse » n'est même pas lu, ni sauvegardé : c'est le dernier recours.
 {{/callout}}
 
 {{callout:tip|Commencer petit}}

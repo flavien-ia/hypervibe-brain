@@ -9,11 +9,11 @@
 import { liveCanvas, liveContext, writeText } from "./canvas.js";
 import { shorten } from "./format.js";
 import { OTHER } from "./map.js";
-import { paintBackground } from "./paint-background.js";
+import { paintBackground, titleOffset } from "./paint-background.js";
 import { CONTACT_COLOR, LINE_MS, NO_END_MS, PING_MS, READ_MS, SELECTION, atTool, conversationColor, familyColor, realId, setWorld, state, toScreen, toolById, toolOfAddress, toolPlace } from "./state.js";
 import { SEED_COLOR } from "./validate.js";
 import { filteredNotes, picking } from "./filtering.js";
-import { glowSkills } from "./executive.js";
+import { glowSkeleton, glowSkills } from "./executive.js";
 import { placeMiddle } from "./setup.js";
 import { colors, fadeOf } from "./theme.js";
 
@@ -399,16 +399,18 @@ export function paintLive() {
     c.font = `600 11px ${colors.font}`;
     c.globalAlpha = onTheWay.has(`${read.conv}|${read.slug}`) ? 0 : litness(read);
     if (c.globalAlpha <= 0) continue;
-    writeText(c, shorten(n.title, 46), e.x + 6, e.y + 3.5, colors.liveTitle);
+    writeText(c, shorten(n.title, 46), e.x + titleOffset(n), e.y + 3.5, colors.liveTitle);
   }
   c.globalAlpha = 1;
   if (state.selection) {
     const p = layout.at.get(state.selection), n = state.noteById.get(state.selection);
-    if (p && n) { const e = toScreen(p); c.font = `700 13px ${colors.font}`; writeText(c, shorten(n.title, 50), e.x + 11, e.y + 4.5, colors.selectionText); }
+    if (p && n) { const e = toScreen(p); c.font = `700 13px ${colors.font}`; writeText(c, shorten(n.title, 50), e.x + titleOffset(n) + 5, e.y + 4.5, colors.selectionText); }
   }
 
   // The skills in use glow in the crown of the harnesses (executive.js).
   if (glowSkills(c)) animating = true;
+  // The crown while it is read, in its place.
+  if (glowSkeleton(c)) animating = true;
 
   // The next paint: continuously for the time of a ring, then every two
   // seconds for as long as something fades, then nothing.

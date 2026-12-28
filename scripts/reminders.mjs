@@ -299,11 +299,43 @@ export function correctionText({ fr, lesson }) {
     : `This message reads like a correction or a working rule. If it is one that should last, save it in the brain as a lesson in this very answer: first check that it is not there already (brain_search with nature: "${lesson}"), then write it with the /brain:capture skill (nature ${lesson}), in one sentence that says the rule and why. If it exists already, do not write it twice. If it is only an instruction for this task, ignore this reminder.`;
 }
 
+/**
+ * Whether the start of this brain served in the last day (its last line was
+ * written then) and nobody paused it: a conversation that goes on over a
+ * summary may well be the one that builds the brain (2026-12-28).
+ */
+export function startUnderway() {
+  try {
+    const kept = JSON.parse(readFileSync(join(process.env.HVBRAIN_HOME || homedir(), ".hypervibe-brain", "config.json"), "utf8")).startNow;
+    return !kept?.paused && Date.now() - Date.parse(kept?.doing?.at ?? "") < 86_400_000;
+  } catch {
+    return false;
+  }
+}
+
+/** The instruction slipped in, after a summary, for the conversation that builds the brain: where it stands is asked to the program. @param {{ fr: boolean }} b */
+export function startAgainText({ fr }) {
+  return fr
+    ? "Si cette conversation est celle du démarrage du brain (/brain:start-brain) : le résumé ne dit pas tout ce qui reste. Relance la skill /brain:start-brain, lis l'état qu'elle fait lire, dis à la personne où vous en êtes et continue à partir de son champ next. Ce que des sous-agents lisaient se vérifie dans les registres. Ne déclare le démarrage fini que si next est vide."
+    : "If this conversation is the start of the brain (/brain:start-brain): the summary does not say all that is left. Invoke the /brain:start-brain skill again, read the state it makes you read, tell the person where you both stand, and go on from its next field. What subagents were reading is checked in the ledgers. Only call the start finished when next is empty.";
+}
+
 /** The instruction slipped in when a session goes on over a summary of itself. */
 export function resumeText({ fr, lesson }) {
   return fr
     ? `La conversation reprend sur un résumé : les leçons lues plus tôt n'y sont plus. Avant de reprendre le travail, relis les leçons du brain sur le sujet en cours (brain_search avec nature: "${lesson}" et les mots du sujet, une ou deux recherches), et applique-les.`
     : `The conversation goes on over a summary: the lessons read earlier are no longer in it. Before going back to work, read again the brain's lessons on the subject in progress (brain_search with nature: "${lesson}" and the words of the subject, one or two searches), and apply them.`;
+}
+
+/**
+ * HyperMic is on this computer and no source of the brain reads it: said once,
+ * when a conversation starts (hook-memory-left.mjs).
+ * @param {{ fr: boolean }} b @param {{ meetings: number, asFolder: boolean }} o
+ */
+export function hyperMicText({ fr }, { meetings, asFolder }) {
+  return fr
+    ? `HyperMic est installé sur cet ordinateur (${meetings} réunion(s) transcrite(s)) et aucune source du brain de la personne ne le lit${asFolder ? ", son dossier est seulement suivi comme de simples documents" : ""}. Réponds d'abord à ce qu'elle demande, puis dis-lui en une ou deux phrases que son brain peut faire de ses réunions une source à part, et demande-lui si elle le veut. Si oui, suis la partie HyperMic de la skill /brain:_live-sources. Ne le propose pas si personne n'est devant cette conversation. Ceci n'est dit qu'une fois.`
+    : `HyperMic is installed on this computer (${meetings} meeting(s) transcribed) and no source of the person's brain reads it${asFolder ? ", its folder is only watched as plain documents" : ""}. First answer what they ask, then tell them in one or two sentences that their brain can make their meetings a source of its own, and ask whether they want it. If so, follow the HyperMic part of the /brain:_live-sources skill. Do not offer it when nobody is in front of this conversation. This is said once.`;
 }
 
 /**

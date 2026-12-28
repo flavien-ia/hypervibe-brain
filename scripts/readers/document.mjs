@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // readers/document.mjs - The text of a document, for a judge.
 //
-//   node scripts/readers/document.mjs <address or path>
+//   node scripts/readers/document.mjs <address or path> [--page N]
 //
 // The address is the one of a judge's pile (`dropbox://Work/x/doc.docx#2026-...`:
 // a root of this computer, config "sourceRoots"; the version after `#` is
@@ -12,6 +12,12 @@
 //
 // Reads only. The text is cut at 60 000 characters: a judge looks for what is
 // new and lasting, it does not copy.
+//
+// A MEETING IS READ WHOLE (2026-12-27). A transcription of HyperMic
+// (hypermic.mjs) comes in pages (`--page N`), cut between two lines, up to
+// MEETING_PAGES of them: many meetings are longer than the cut above, and
+// what was agreed is said at the end. Each page a judge opens is kept, so a
+// meeting counts as read once all of them were.
 //
 // WHAT A JUDGE NEVER READS THIS WAY (2026-11-27, security audit). A root is
 // often wide (a whole synchronised folder, a folder of projects): a judge
@@ -34,14 +40,18 @@
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { inflateRawSync } from "node:zlib";
+import { sayAndLeave } from "./leave.mjs";
 import { opened } from "./opened.mjs";
 
 const LIMIT = 60_000;
+const PAGE = 40_000;
+/** Some ten hours of talk: beyond, a recording left on is not worth filling a reader's whole memory. */
+const MEETING_PAGES = 12;
 const arg = process.argv[2];
 if (!arg) {
-  console.error("usage: document.mjs <address scheme://... or path>");
+  console.error("usage: document.mjs <address scheme://... or path> [--page N]");
   process.exit(1);
 }
 
@@ -192,6 +202,24 @@ function strings(xml) {
   return decode(out).replace(/\n{2,}/g, "\n").trim();
 }
 
+/** A transcription of HyperMic: <month>/<meeting>/transcription.md. @param {string} p */
+const isMeeting = (p) => basename(p) === "transcription.md" && /^\d{4}-\d{2}$/.test(basename(dirname(dirname(p))));
+
+/** A long text in pages, cut between two lines (a line longer than a page is cut where it must). @param {string} text */
+function pagesOf(text) {
+  const pages = [];
+  for (let at = 0; at < text.length; ) {
+    let end = Math.min(text.length, at + PAGE);
+    if (end < text.length) {
+      const line = text.lastIndexOf("\n", end);
+      if (line > at) end = line + 1;
+    }
+    pages.push(text.slice(at, end));
+    at = end;
+  }
+  return pages.length ? pages : [""];
+}
+
 const number = (name) => Number(/\d+/.exec(name.split("/").pop() ?? "")?.[0] ?? 0);
 
 function read(p) {
@@ -233,6 +261,15 @@ try {
     process.exit(0);
   }
   const out = String(read(p));
+  if (isMeeting(p)) {
+    const all = pagesOf(out);
+    const pages = all.slice(0, MEETING_PAGES);
+    const asked = process.argv.indexOf("--page");
+    const n = Math.min(Math.max(1, Math.trunc(Number(asked > 0 ? process.argv[asked + 1] : 1)) || 1), pages.length);
+    opened(arg, n, pages.length);
+    const last = all.length > pages.length ? `: the last one given (the recording goes on, ${out.length} characters in all)` : ": the last one";
+    await sayAndLeave(`PAGE ${n}/${pages.length}${n < pages.length ? `: read page ${n + 1} next (--page ${n + 1})` : last}\n\n${pages[n - 1]}`);
+  }
   // A judge's opening is kept (opened.mjs): judge.mjs counts as read what was opened.
   opened(arg);
   console.log(out.length > LIMIT ? `${out.slice(0, LIMIT)}\n\n[... cut at ${LIMIT} characters out of ${out.length}]` : out);

@@ -42,7 +42,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/computers.mjs" state
    - **No** (the other computer is gone, sold, set up again; or there never was another): this computer is the brain's computer now. When `runner` names another one: `node "${CLAUDE_SKILL_DIR}/../../scripts/computers.mjs" make-runner --take-over`. Nothing more to ask: go back to the start, which goes on in full (the readers, their token, the routines are this computer's).
    - **Yes**: ask the second question, "Which one should run your brain: follow your mail and documents, make the weekly review? The one that is on most often is the best choice", naming the computers.
      - **The other one** (it stays as it is): when `runner` is `null`, write its name: `computers.mjs make-runner --computer <its name, from known>`. This computer reads, writes and synchronises.
-     - **This one**: `computers.mjs make-runner --take-over`. Say what it changes on the other one: from its next synchronisation it stops following the sources by itself; its weekly review, if it had one scheduled, is to be removed there (it is now made here).
+     - **This one**: `computers.mjs make-runner --take-over`. Say what it changes on the other one: from its next synchronisation it stops following the sources by itself; its weekly review, if it had one scheduled, is to be removed there (it is now made here). Their mail read during the day needs their mailbox connected here too: `/brain:_mail-calendar`.
 
 4. **Their agreement, on this computer**, that the brain sends and takes its changes by itself, in their words. Only when another computer still has the brain (a brain on one computer needs none: the evening save sends it). Then:
 

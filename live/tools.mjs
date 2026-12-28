@@ -274,13 +274,36 @@ function computeTools(brain) {
   const placesOf = (e) => [...new Set([e.path, ...e.addresses.map(pathOf)].filter((p) => typeof p === "string").map(samePath))];
   // A tool declared under the name of a root ("dropbox") is not a service:
   // it is folders of the computer, which the Folders circle shows.
+  // (Not a tool that has a PLACE, 2026-12-27: a source that reads one folder
+  // written by one application, "place" in its source.json, is a circle of its
+  // own, with that folder behind it, and no folder of the Folders circle. The
+  // root of that folder may bear the very name of the tool.)
+  /** @type {Map<string, string>} tool -> the address of its place */
+  const placed = new Map();
+  // (Nor a tool that is one by itself, 2026-12-28. A watched folder gives its
+  // name to a root: someone who watches a folder called "Claude Code" got a
+  // root "claude-code", and the reading of their conversations was shown, and
+  // set, among their folders. The brain's own circles are never folders, nor
+  // is a tool described by a source that collects from no folder.)
+  /** @type {Set<string>} */
+  const ofItsOwn = new Set([...internal.map((x) => String(x.id)), ...SCHEMES, "mail"]);
   /** @param {string} id */
-  const isRoot = (id) => Object.hasOwn(roots, id);
+  const isRoot = (id) => Object.hasOwn(roots, id) && !placed.has(id) && !ofItsOwn.has(id);
   /** @type {Set<string>} the other AI whose conversations are read here */
   const otherAi = new Set();
   /** @type {{ prefix: string, tool: string }[]} */
   const origins = [];
   const sourceNames = existsSync(join(brain, "sources")) ? readdirSync(join(brain, "sources")) : [];
+  for (const n of sourceNames) {
+    const d = readJson(join(brain, "sources", n, "source.json"));
+    if (!d || typeof d !== "object" || d.enabled === false || !Array.isArray(d.tools)) continue;
+    if (![d.folders, d.files].some((x) => Array.isArray(x) && x.length)) for (const x of d.tools) if (x && typeof x === "object" && typeof x.id === "string") ofItsOwn.add(x.id);
+    if (typeof d.place !== "string") continue;
+    const first = typeof d.tools[0] === "string" ? d.tools[0] : d.tools[0]?.id;
+    if (typeof first !== "string" || !first || placed.has(first)) continue;
+    placed.set(first, d.place);
+    origins.push({ prefix: d.place.replace(/\/$/, ""), tool: first });
+  }
   for (const n of sourceNames) {
     const d = readJson(join(brain, "sources", n, "source.json"));
     // A DECLARATION OF ANOTHER SHAPE STOPS NOTHING (2026-11-21, audit 5). A
@@ -408,7 +431,8 @@ function computeTools(brain) {
   const add = (d, level, folder) => {
     // (A service whose source gives no family is with the others: logo.mjs does not make one up.)
     const family = d.family || "other";
-    if (!families[family]) families[family] = { name: family === "other" ? say.familyOther : family, color: "#9aa0b8" };
+    // ("communication" is the family of a standard source, HyperMic: it has its name and its colour without the brain declaring it.)
+    if (!families[family]) families[family] = family === "communication" ? { name: say.familyCommunication, color: "#ff8a8a" } : { name: family === "other" ? say.familyOther : family, color: "#9aa0b8" };
     /** @type {Tool} */
     const tool = {
       id: d.id, name: d.name ?? d.id, family, level,
@@ -501,8 +525,9 @@ function computeTools(brain) {
   for (const o of tools) o.sector = ROLE_ORDER.find((r) => o.roles.includes(r)) ?? "source";
   for (const o of tools) {
     if (links[o.id]) o.link = links[o.id];
-    if (toolFolders[o.id] && !o.paths) {
-      const p = pathOf(toolFolders[o.id]);
+    const at = toolFolders[o.id] ?? placed.get(o.id);
+    if (at && !o.paths) {
+      const p = pathOf(at);
       if (p) o.paths = [p];
     }
   }

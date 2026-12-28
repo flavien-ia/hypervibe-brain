@@ -10,11 +10,11 @@
 - **Claude reads your brain everywhere**: the plugin's MCP server tells every session that your brain exists and when to consult it.
 - **Search by words and by meaning**: every word, anywhere, accents ignored; and, with an OpenAI key (a few cents for thousands of notes), by meaning.
 - **A trust model**: what the machine writes enters as a `seed`, and becomes `trusted` once you validate it (a button in the live view, or a word to Claude) or once it has taken root. On a note you validated, the machine never rewrites your text: it may only add a fact that says where it comes from, and keep its own machine zones up to date; on your own thinking (a validated concept, idea, decision or lesson) it adds nothing and proposes the change in the weekly letter.
-- **Everything in it is read by your AI**: what it must not read stays out of the brain. A private note is read like any other; its text is only kept out of what you share (the cloud copy, unless you chose it, and the shared map).
+- **Everything in it is read by your AI**: what it must not read stays out of the brain. A private note is read like any other; its text is only kept out of what you share (the cloud copy, unless you chose it).
 - **It lives on its own**: a save every evening (no AI, no cost), a weekly review by Claude, and, if you want it, a reading during the day: every half hour, a Claude in the background reads your settled conversations and the documents you changed, and writes what they teach.
 - **Nothing runs without your yes**: what your brain holds that runs by itself (its programs, its background readers, your guards and skills, the services your keys are sent to) runs on a computer only once you approved it there, and asks again when it changed.
 - **You choose what it does**: search by meaning, online backup, evening save, weekly review, work journal, mail and calendar, watched folders, the reading during the day, cold copy. Each one is explained with what it implies before you choose.
-- **You see it**: a map of your notes, as a page on your computer, or as a private web app if you use Hypervibe.
+- **You see it**: a map of your notes, live, in a window of its own on your computer.
 - **In your language**: Claude speaks yours, and everything the plugin writes for you (your brain's documents, the weekly report, the history, the notes' own format) is in French or English, from your computer's settings.
 - **Your own types of notes**: talks, books, clients, artworks... proposed from what your computer shows, and validated with you.
 - **Windows, macOS and Linux**.
@@ -59,7 +59,6 @@ Then, in a new session: **`/brain:start-brain`**. It guides the whole start and 
 | Protect | `/brain:add-backup` | A private copy on GitHub, a weekly cold copy in a place you choose, or both. |
 | Make it live | `/brain:add-routines` | A save every evening (no AI, no cost), a review every week by Claude, and a letter by email that sums it up. |
 | Use | `/brain:add-embeddings` | Search by meaning. |
-| | `/brain:viz` | See the brain as a map: a page on your computer, or a private web app if Hypervibe is installed. |
 | | `/brain:live` | See the brain live, in a window of its own: the notes light up as Claude reads and writes them, with what feeds the brain and what it costs. |
 | Extend | `/brain:add-cloud` | The brain readable from the cloud, read only, by the online agents you give a key to (your own Cloudflare account, in Europe). |
 

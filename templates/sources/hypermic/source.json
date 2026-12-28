@@ -1,0 +1,46 @@
+{
+  "name": "hypermic",
+  "description": {
+    "en": "The judge of the meetings and calls transcribed by HyperMic: what a meeting decided, promised or taught enters the brain the same day, as sourced facts and seeds.",
+    "fr": "Le juge des réunions et appels transcrits par HyperMic : ce qu'une réunion a décidé, promis ou appris entre dans le brain le jour même, en faits sourcés et en graines."
+  },
+  "kind": "claude",
+  "tools": [
+    {
+      "id": "hypermic",
+      "name": "HyperMic",
+      "family": "communication",
+      "role": {
+        "en": "The meetings and calls transcribed by HyperMic.",
+        "fr": "Les réunions et appels transcrits par HyperMic."
+      },
+      "access": {
+        "en": "The transcriptions HyperMic writes on this computer, read there and never changed.",
+        "fr": "Les transcriptions qu'HyperMic écrit sur cet ordinateur, lues sur place et jamais modifiées."
+      },
+      "logo": {
+        "image": "logo-hypermic.png",
+        "round": true
+      }
+    }
+  ],
+  "live": true,
+  "gather": "0",
+  "proof": true,
+  "batch": 2,
+  "dailyTokens": 5000000,
+  "every": "week",
+  "needs": [
+    "CLAUDE_CODE"
+  ],
+  "allowedTools": [
+    "mcp__plugin_brain_brain__brain_search",
+    "mcp__plugin_brain_brain__brain_get",
+    "mcp__plugin_brain_brain__brain_neighbors",
+    "Bash(node {plugin}/scripts/readers/document.mjs:*)",
+    "Bash(node {plugin}/scripts/fact.mjs:*)",
+    "Bash(node {plugin}/scripts/capture.mjs:*)",
+    "Bash(printf:*)"
+  ],
+  "enabled": true
+}

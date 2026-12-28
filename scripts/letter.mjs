@@ -91,7 +91,7 @@ const WORDS = {
     judgesAlong: (judges, n) => `${n > 1 ? `Les juges ${judges} se sont arrêtés` : `Le juge ${judges} s'est arrêté`} pour la même cause.`,
     judgesWaiting: (w) => `Rien n'est perdu. ${w === 0 ? "Leurs piles sont vides pour l'instant, et ce qui arrivera les attendra" : w === 1 ? "1 élément les attend dans leurs piles et ils le liront une fois réparés" : `${w} éléments les attendent dans leurs piles et ils les liront une fois réparés`}. En attendant, ils réessaient toutes les heures.`,
     judgeShared: "Les autres juges de votre brain en dépendent aussi : si l'un d'eux s'arrête pour la même cause dans la journée, ce mail vaut pour lui, et vous n'en recevrez pas d'autre.",
-    judgeWhat: { conversations: " (celui qui lit vos conversations avec Claude)", documents: " (celui qui lit les documents de vos dossiers suivis)" },
+    judgeWhat: { conversations: " (celui qui lit vos conversations avec Claude)", documents: " (celui qui lit les documents de vos dossiers suivis)", hypermic: " (celui qui lit vos réunions transcrites par HyperMic)", mail: " (celui qui lit vos mails)" },
     judgeIntro: (judge, what, since, n) => `Le juge « ${judge} »${what} n'arrive plus à travailler${since ? ` depuis ${since}` : ""}. Ses ${n} derniers passages ont échoué.`,
     judgeWaiting: (w) => `Rien n'est perdu. ${w === 0 ? "Sa pile est vide pour l'instant, et ce qui arrivera l'attendra" : w === 1 ? "1 élément l'attend dans sa pile et il le lira une fois réparé" : `${w} éléments l'attendent dans sa pile et il les lira une fois réparé`}. En attendant, il réessaie toutes les heures.`,
     judgeCauseTitle: "Ce qui s'est probablement passé",
@@ -152,7 +152,7 @@ const WORDS = {
     judgesAlong: (judges, n) => `${n > 1 ? `The judges ${judges} stopped` : `The judge ${judges} stopped`} for the same cause.`,
     judgesWaiting: (w) => `Nothing is lost. ${w === 0 ? "Their piles are empty for now, and what comes will wait for them" : w === 1 ? "1 item waits in their piles, and they will read it once mended" : `${w} items wait in their piles, and they will read them once mended`}. Meanwhile, they try again every hour.`,
     judgeShared: "The other judges of your brain depend on it too: if one of them stops for the same cause within the day, this mail stands for it, and you will not receive another.",
-    judgeWhat: { conversations: " (the one that reads your conversations with Claude)", documents: " (the one that reads the documents of your watched folders)" },
+    judgeWhat: { conversations: " (the one that reads your conversations with Claude)", documents: " (the one that reads the documents of your watched folders)", hypermic: " (the one that reads your meetings transcribed by HyperMic)", mail: " (the one that reads your mail)" },
     judgeIntro: (judge, what, since, n) => `The judge "${judge}"${what} has not been able to work${since ? ` since ${since}` : ""}. Its last ${n} runs failed.`,
     judgeWaiting: (w) => `Nothing is lost. ${w === 0 ? "Its pile is empty for now, and what arrives will wait for it" : w === 1 ? "1 item waits in its pile and it will read it once repaired" : `${w} items wait in its pile and it will read them once repaired`}. Meanwhile it tries again every hour.`,
     judgeCauseTitle: "What most likely happened",
@@ -447,7 +447,8 @@ if (command === "setup") {
   let settings = null;
   try {
     const input = JSON.parse(readFileSync(0, "utf8") || "{}");
-    failed = input.failed ?? [];
+    // (A launcher armed before 2026-12-27 still asks for the old map, viz.mjs, which left the plugin: not a failure.)
+    failed = (input.failed ?? []).filter((f) => !/^viz\.mjs\b/.test(String(f?.step ?? "")));
     vaultLocked = input.vaultLocked === true;
     judge = input.judge?.name ? input.judge : null;
     covered = judge && typeof input.covered === "string" ? input.covered : null;

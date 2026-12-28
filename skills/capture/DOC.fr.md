@@ -16,7 +16,7 @@ Capture une pensée, une décision ou un fait dans votre second brain, sous la f
   - Une fiche couvre déjà exactement le sujet : rien n'est créé. Claude propose de l'enrichir, vous décidez, et la modification se fait sous vos yeux.
   - Des fiches voisines existent : elles deviennent les liens de la nouvelle (deux ou trois bons liens, pas huit approximatifs).
   - Rien n'existe : Claude crée la fiche.
-4. **Classement** : Claude choisit l'un des types de votre brain (dans le doute, le type des notes), un ou deux de vos domaines, et le statut de la fiche. Si vous le demandez, la fiche est marquée privée : votre IA la lit comme les autres, mais son texte reste à l'écart de ce que vous partagez (la copie en ligne pour vos agents, sauf si vous en avez décidé autrement, et la carte partagée).
+4. **Classement** : Claude choisit l'un des types de votre brain (dans le doute, le type des notes), un ou deux de vos domaines, et le statut de la fiche. Si vous le demandez, la fiche est marquée privée : votre IA la lit comme les autres, mais son texte reste à l'écart de ce que vous partagez (la copie en ligne pour vos agents, sauf si vous en avez décidé autrement).
 5. **Écriture** : la fiche est écrite et enregistrée dans l'historique du brain, puis envoyée vers votre copie en ligne si vous l'avez autorisé. Un titre déjà pris, un domaine inconnu ou un lien vers une fiche qui n'existe pas sont refusés.
 6. **Confirmation** : une seule ligne, qui dit où la fiche est rangée, dans quel domaine, et à quelles fiches elle est liée. Si vous corrigez le classement, Claude l'applique tout de suite.
 

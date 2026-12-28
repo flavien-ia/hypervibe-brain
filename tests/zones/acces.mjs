@@ -250,6 +250,7 @@ try {
     check("once it keeps some, the rule names the brain's folder and the platform's link", r.ok && rules.includes(`\`${fwd(MOVED)}/executive/skills/<name>/\``) && rules.includes("`~/.claude/skills/<name>`") && rules.startsWith("# My own rules"), rules);
     r = block("fr");
     rules = readFileSync(md, "utf8");
+    check("what waits for an approval: the rule names the state and its `how`, never one way of its own", /trust\.mjs" state`/.test(rules) && /champ `how`/.test(rules) && !/trust\.mjs"? (chat|window)/.test(rules), rules);
     check("in French for a French brain, once, the English line gone", r.ok && rules.includes("se modifie à son adresse dans le brain") && !/changed at its address/.test(rules) && rules.split("<!-- hypervibe-brain:rules -->").length === 2 && ![0x2013, 0x2014].some((c) => rules.includes(String.fromCharCode(c))), rules);
     const again = node("rules-block.mjs", ["--file", md, "--lang", "fr"], { env: { HVBRAIN_HOST: "codex" } });
     check("another platform names its own folder of skills", again.ok && readFileSync(md, "utf8").includes("`~/.codex/skills/<nom>`"), readFileSync(md, "utf8"));

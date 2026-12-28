@@ -5,11 +5,12 @@ description: Set up, check or stop what happens without you asking - the evening
 
 # /brain:add-routines - What happens without the person asking
 
-Two automatic tasks, of two different natures. Present them in these words (translated), before setting anything up:
+Three things that go together: the evening save, the weekly review, and the letter that brings you the review. Present them in these words (translated), before setting anything up:
 
-> Two things can happen without you asking:
+> Three things can happen without you asking:
 > - **every evening** (at 9 pm unless you prefer another time), your computer records the day's changes to your brain, rebuilds its search, and sends everything to your online backup if you have one. It uses no AI, costs nothing, stays invisible, and if the computer was off or asleep at that time, it catches up at the next wake-up or start (and does nothing if the evening was already saved);
-> - **every week**, on the day and at the time you choose, Claude rereads your brain and leaves you a report: new notes, notes that have proven themselves, forgotten notes, links to add. It uses a little of your Claude subscription, and it runs on this computer (your brain is here, not on the internet): the Claude app must be open at that moment, or the review waits until it is.
+> - **every week**, on the day and at the time you choose, Claude rereads your brain and leaves you a report: new notes, notes that have proven themselves, forgotten notes, links to add. It uses a little of your Claude subscription, and it runs on this computer (your brain is here, not on the internet): the Claude app must be open at that moment, or the review waits until it is;
+> - **and the letter**: that report sent to you by email, short, which you read on your phone and answer in one sentence.
 
 ## Communication
 - Reply in the person's language. Plain words: "your computer records the day's changes", never "a cron job" or "a git commit".
@@ -20,7 +21,9 @@ Two automatic tasks, of two different natures. Present them in these words (tran
 node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" state --json
 ```
 
-It says whether the evening save is set up (next run, how the last one went) and what is known of the weekly review. Say it in two lines, then ask what the person wants: set both up (recommended), change a time, stop one, or nothing.
+It says whether the evening save is set up (next run, how the last one went) and what is known of the weekly review. Say it in two lines, then ask what the person wants: **all three (recommended)**, change a time, stop one, or nothing. **The review is offered every time it is not there**, even when the evening save was already set up earlier (the creation of the brain does it): an evening save alone keeps the brain, it does not tend it. In the state of the start, `reviewIs` says where the review stands: `on`, `declined`, or `missing`, which holds the step back.
+
+**When they do not want the weekly review**, record it, so that the start does not ask again: `node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" note-review --declined`. They can always say "review my brain" themselves.
 
 **When they do not want the evening save** (or, with the live reading on, not the background program of the last section), say in one sentence what they do without (nothing is saved or sent by itself; nothing is read during the day), then record it, so that `/brain:start-brain` stops offering this step and can go on:
 
@@ -28,7 +31,7 @@ It says whether the evening save is set up (next run, how the last one went) and
 node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" mark routines declined
 ```
 
-`mark routines later` instead, when they only want to decide another day: the start goes on and comes back to it at the end. `start.mjs mark routines todo` brings the step back the day they change their mind. Nothing to mark when the evening save is armed (and the background program is on, if they have the live reading): the start reads that from the facts.
+`mark routines later` instead, when they only want to decide another day: the start goes on and comes back to it at the end. `start.mjs mark routines todo` brings the step back the day they change their mind. Nothing to mark when the evening save is armed, the weekly review recorded or declined (and the background program on, if they have the live reading): the start reads that from the facts.
 
 ## Set up the evening save
 
@@ -44,7 +47,7 @@ Then run it once right away, so that the person sees it work:
 node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" run-now
 ```
 
-`lastRun` must show `build.mjs exit 0` and `save.mjs exit 0` (and `cold-copy.mjs`, `viz.mjs` lines, which do nothing when not chosen). Otherwise read the trace (`~/.hypervibe-brain/logs/`, and on a Mac `launchd.err.log` there too), explain in plain words, fix.
+`lastRun` must show `build.mjs exit 0` and `save.mjs exit 0` (and a `cold-copy.mjs` line, which does nothing when not chosen). Otherwise read the trace (`~/.hypervibe-brain/logs/`, and on a Mac `launchd.err.log` there too), explain in plain words, fix.
 
 **On a Mac, say two things before the first evening**:
 - macOS shows a notification "Background Items Added: node". It is this save; if it is switched off in System Settings, Login Items, the save stops without a word.
@@ -64,7 +67,7 @@ Ask the day and time (for instance Sunday 6 pm).
 
 > Run the skill /brain:review in automatic mode: nobody is at the screen, ask no question, modify no trusted note. End with the five-line summary.
 
-Name it `brain-weekly-review`. Then record it, so that `/brain:status` can report it:
+Name it `brain-weekly-review`. **Look first whether it exists already** (the tool lists them): never two. Then record it, so that `/brain:status` can report it:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" note-review --when "<day and time, in plain words>" --id "<the task's id or name>"

@@ -16,6 +16,7 @@ import { judgeHealth, liveSources, unreadOf, waiting } from "./judge.mjs";
 import { readQueue } from "./vault-queue.mjs";
 import { startState } from "./start.mjs";
 import { pending } from "./trust.mjs";
+import { hyperMicOffer } from "./hypermic.mjs";
 import { state as executiveFloor } from "./executive.mjs";
 
 loadEnv();
@@ -93,6 +94,12 @@ try {
 } catch {
   start = null;
 }
+let hyperMic = null;
+try {
+  hyperMic = hyperMicOffer(cfg);
+} catch {
+  hyperMic = null;
+}
 // WHAT WAITS FOR THE PERSON'S APPROVAL ON THIS COMPUTER (2026-11-27,
 // trust.mjs): a guard, a skill, a program, a judge, a data source or a watched
 // folder that arrived with the brain or changed since they approved it. It
@@ -167,6 +174,8 @@ const s = {
   waitingForVault,
   ...(waitingForVault.length ? { waitingForVaultSince } : {}),
   ...(couldNotBeRead.length ? { couldNotBeRead } : {}),
+  // HyperMic is here and no source reads it (hypermic.mjs): to offer, never to install unasked.
+  ...(hyperMic ? { hyperMic } : {}),
   start,
 };
 
@@ -189,6 +198,7 @@ else {
   console.log(`  ${s.errors} error(s), ${s.warnings} warning(s); index ${s.indexBuilt ? "built" : "NOT built"}; search by meaning ${s.searchByMeaning ? `on (${s.vectorFiles} vectors)` : "off"}`);
   console.log(`  git: ${s.git ? `yes, ${s.remote ? "backed up online" : "local only"}${s.autoPush ? ", automatic push" : ""}; last commit ${s.lastCommit}; ${s.uncommitted} file(s) not committed` : s.gitError ? `FAILED: ${s.gitError}` : "no"}`);
   console.log(`  sources: ${s.sourcesDone}/${s.sourcesPlanned} ingested; last review: ${s.lastReview ?? "never"}`);
+  if (s.hyperMic) console.log(`  HyperMic is on this computer (${s.hyperMic.meetings} meeting(s) transcribed) and no source reads it${s.hyperMic.asFolder ? ", its folder is only watched as plain documents" : ""}: /brain:sources makes it a source`);
   if (s.start) console.log(`  start: ${s.start.part ? `part ${s.start.part}` : `phase ${s.start.phase}`}, next: ${s.start.next}${s.start.resting ? " (kept for later)" : ""}`);
   console.log("");
 }

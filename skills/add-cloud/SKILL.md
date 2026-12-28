@@ -31,7 +31,7 @@ Ask whether they want it. It is set up on the computer that runs the brain.
 
 ## Step 1 - Cloudflare
 
-`npx wrangler@4 whoami`. Not connected: `npx wrangler@4 login` opens the browser; the person signs in (creating a free account at cloudflare.com if needed). Check again. (Always with its version, `wrangler@4`: it is the one the plugin runs, and a tool fetched without a version is whatever was published last.)
+`npx wrangler@4 whoami`. Not connected: guide them as `${CLAUDE_SKILL_DIR}/../start-brain/KEYS.md` says (read it once). **No account yet**: https://dash.cloudflare.com/sign-up, an address and a password, then the link Cloudflare sends to that address; the free plan is enough and no card is asked for. Wait for them to say it is done. **Then the connection**: say that a page of Cloudflare is going to open in their browser, that it lists what this computer will be allowed to do on their account, and that at the bottom of it they click "Allow" (or "Authorize"); the page then says they can close it. Ask whether you can open it, and run `npx wrangler@4 login`. Check again. (Always with its version, `wrangler@4`: it is the one the plugin runs, and a tool fetched without a version is whatever was published last.)
 
 ## Step 2 - The copy, in Europe
 

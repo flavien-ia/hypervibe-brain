@@ -21,19 +21,18 @@
 //   save       the evening save, in the computer's scheduler
 //   review     the weekly review by Claude
 //   meaning    search by meaning (an embeddings key in the brain's .env)
-//   viz        the persistent app built with Hypervibe
 //
 //   node scripts/components.mjs show [--json]
 //   node scripts/components.mjs source <mail|journal> on|off
 //   node scripts/components.mjs watch add|remove <folder>
 //   node scripts/components.mjs set <backup|save|review|meaning> on|off
 //   node scripts/components.mjs cold-copy <folder> | off
-//   node scripts/components.mjs viz-app <folder> [--auto-push] | off
 
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { HOME, ROOT, requireBrain } from "./lib.mjs";
 import { ensureRoot } from "./roots.mjs";
+import { holds as lies, hyperMicFolder, hyperMicSource } from "./hypermic.mjs";
 import { approveWatch } from "./trust.mjs";
 
 requireBrain();
@@ -56,7 +55,7 @@ const fwd = (p) => resolve(String(p).replace(/^~(?=[\\/]|$)/, HOME)).replace(/\\
 
 const [command, a1, a2] = args;
 let watchedRoot = null;
-/** @type {{ included?: string, replaces?: string[] } | null} what adding a folder did to the others */
+/** @type {{ included?: string, replaces?: string[], hyperMic?: { folder: string, source: string | null } } | null} what adding a folder did to the others */
 let watchNote = null;
 if (command === "source") {
   if (!LIVE_SOURCES.includes(a1) || !["on", "off"].includes(a2)) fail(`usage: source <${LIVE_SOURCES.join("|")}> on|off`);
@@ -91,6 +90,14 @@ if (command === "source") {
     for (const kept of [ROOT, join(HOME, ".hypervibe-brain")]) if (inside(kept, dir) || inside(dir, kept)) fail(`${dir} holds, or is inside, the brain or the plugin's settings: it cannot be watched`);
     if ([dir, fwd(real(dir))].some((d) => /(^|\/)\.(ssh|aws|gnupg|kube|docker|azure|config)(\/|$)/i.test(d))) fail(`${dir} is a folder where keys are kept: it cannot be watched`);
   }
+  // HYPERMIC IS A SOURCE OF ITS OWN (hypermic.mjs, 2026-12-27), never one more
+  // watched folder. A wider folder that holds it is watched as any other.
+  if (a1 === "add") {
+    const mic = hyperMicFolder();
+    const reader = mic ? hyperMicSource()?.name ?? null : null;
+    if (mic && lies(mic, dir)) fail(reader ? `${dir} is where HyperMic writes its transcriptions, and the source "${reader}" already reads them: nothing to watch here` : `${dir} is where HyperMic writes its transcriptions: they are a source of their own, not a watched folder. Offer it to the person, then: sources.mjs install hypermic`);
+    if (mic && lies(dir, mic)) watchNote = { hyperMic: { folder: mic, source: reader } };
+  }
   // ONLY THE WIDEST FOLDERS (2026-11-20). A watched folder is read with all
   // that is under it: a folder inside one already watched adds nothing (it is
   // said, and the list does not change), and a folder that holds some already
@@ -104,10 +111,10 @@ if (command === "source") {
   if (a1 === "remove") src.watch = others;
   else {
     const holder = others.find((d) => holds(d, dir));
-    if (holder) watchNote = { included: holder };
+    if (holder) watchNote = { ...watchNote, included: holder };
     else {
       const taken = others.filter((d) => holds(dir, d));
-      if (taken.length) watchNote = { replaces: taken };
+      if (taken.length) watchNote = { ...watchNote, replaces: taken };
       src.watch = [...others.filter((d) => !taken.includes(d)), dir];
     }
   }
@@ -131,24 +138,12 @@ if (command === "source") {
     c.coldCopy = { dir };
   }
   write();
-} else if (command === "viz-app") {
-  // The persistent app built with Hypervibe (/brain:viz): where its
-  // repository is, and whether the evening save may push its data (each push
-  // redeploys the app online: a permission, asked explicitly).
-  if (!a1) fail("usage: viz-app <app folder> [--auto-push] | off");
-  if (a1 === "off") delete c.viz;
-  else {
-    const dir = fwd(a1);
-    if (!existsSync(join(dir, ".git"))) fail(`${dir} is not a git repository`);
-    c.viz = { app: { dir, dataFile: "data/brain-graph.json", autoPush: args.includes("--auto-push") } };
-  }
-  write();
-} else if (command !== "show") fail("usage: show | source | watch | set | cold-copy | viz-app (see the top of scripts/components.mjs)");
+} else if (command !== "show") fail("usage: show | source | watch | set | cold-copy (see the top of scripts/components.mjs)");
 
 const result = {
   ok: true,
   sources: { ...Object.fromEntries(LIVE_SOURCES.map((s) => [s, src[s] === true])), watch: src.watch ?? [] },
-  modules: { ...Object.fromEntries(MODULES.map((m) => [m, c[m] === true])), coldCopy: c.coldCopy?.dir ?? null, vizApp: c.viz?.app ?? null },
+  modules: { ...Object.fromEntries(MODULES.map((m) => [m, c[m] === true])), coldCopy: c.coldCopy?.dir ?? null },
   // The name the folder just watched has on this computer ("writing://...").
   ...(watchedRoot ? { root: watchedRoot } : {}),
   // The folder just named was already read (the watched folder that holds

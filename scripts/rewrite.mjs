@@ -16,14 +16,22 @@
 //   node scripts/rewrite.mjs --note <slug> --file <body.md> --why "<what was agreed>" [--who <who>]
 //   node scripts/rewrite.mjs --note <slug> --title "<the new title>" --why "<what was agreed>" [--who <who>]
 //        (--file and --title together rewrite both at once)
+//   node scripts/rewrite.mjs --note <slug> --read
+//
+// BY THE PERSON, IN THE LIVE VIEW (2026-12-27). The view opens a note in a
+// window with an editor: `--read` gives what they may change (the title, the
+// body without its machine zones) and the mark of the note as it is (`mark`);
+// `--if <mark>` refuses to write when the note changed since, so that nothing
+// written meanwhile is lost. Their own text may be as short as they like.
 //
 // THE TITLE (2026-11-20). The name of the note's file (its slug) does not
 // change: every link to it holds. Until then a title could only be changed by
 // hand, a write without an author in the journal and without a way back.
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
-import { ROOT, config, requireBrain, textProblem, today, vocab } from "./lib.mjs";
+import { ROOT, config, parseFiche, requireBrain, textProblem, today, vocab } from "./lib.mjs";
 import { logEvent } from "./journal.mjs";
 import { slugIndex, writeJudged } from "./notes.mjs";
 import { keepBefore } from "./before.mjs";
@@ -36,7 +44,12 @@ const note = opt("--note");
 const file = opt("--file");
 const why = opt("--why");
 const title = opt("--title");
-if (!note || (!file && !title) || !why) {
+const reading = args.includes("--read");
+const seen = opt("--if");
+// A background Claude of the brain says who it is in its environment: it does not pass for the person.
+const env = String(process.env.HVBRAIN_WHO ?? "");
+const who = /^ai(:|$)/.test(env) ? env : opt("--who") || env || "ai";
+if (!note || (!reading && ((!file && !title) || !why))) {
   out({ ok: false, error: 'usage: rewrite.mjs --note <slug> [--file <body.md>] [--title "<the new title>"] --why "<what was agreed>"' });
   process.exit(1);
 }
@@ -80,6 +93,19 @@ if (title) {
   fm = fm.replace(line, () => `${vocab(cfg).keys.title}: ${JSON.stringify(String(title).trim())}`);
 }
 const oldBody = m[2] ?? "";
+const mark = createHash("sha256").update(before).digest("hex").slice(0, 16);
+// An opening machine line without its end is kept as it is too.
+const isLoose = (l) => /^<!-- [a-z][a-z0-9-]*:auto -->/.test(l.trim());
+if (reading) {
+  const { fm: read } = parseFiche(abs, vocab(cfg));
+  const theirs = oldBody.replace(ZONE, "").split("\n").filter((l) => !isLoose(l)).join("\n").trim();
+  out({ ok: true, note, title: String(read.title ?? ""), body: theirs, mark });
+  process.exit(0);
+}
+if (seen && seen !== mark) {
+  out({ ok: false, changed: true, error: "the note changed since it was opened: nothing was written" });
+  process.exit(1);
+}
 let after;
 let body;
 if (file) {
@@ -90,10 +116,9 @@ if (file) {
   const own = /^\s*---[ \t]*\n([\s\S]*?)\n---[ \t]*(\n|$)/.exec(given);
   if (own && own[1].split("\n").filter((l) => l.trim()).every((l) => /^([A-Za-z_][\w-]*:|\s*-\s)/.test(l))) fail("the file of the new body opens with a front matter of its own: give the body alone (the note keeps its front matter, a title is changed with --title)");
   const zones = [...oldBody.matchAll(ZONE)].map((z) => z[0]);
-  // An opening machine line without its end is kept as it is too.
-  const loose = oldBody.replace(ZONE, "").split("\n").filter((l) => /^<!-- [a-z][a-z0-9-]*:auto -->/.test(l.trim()));
+  const loose = oldBody.replace(ZONE, "").split("\n").filter(isLoose);
   body = given.replace(ZONE, "").trim();
-  if (body.length < 40) fail("the new body is nearly empty: refused");
+  if (body.length < (who === "person" ? 1 : 40)) fail("the new body is nearly empty: refused");
   const tail = [...loose, ...zones];
   after = `${fm}\n${body}\n${tail.length ? `\n${tail.join("\n\n")}\n` : ""}`;
 } else {
@@ -117,6 +142,6 @@ try {
 } catch (e) {
   fail(`the brain's own judge refuses the note as it would be, it was left as it was: ${e.message}`);
 }
-const id = logEvent({ act: "write", who: opt("--who") || process.env.HVBRAIN_WHO || "ai", note, what: "rewritten", from: why, text: why });
+const id = logEvent({ act: "write", who, note, what: "rewritten", from: why, text: why });
 keepBefore(id, relative(ROOT, abs).replaceAll("\\", "/"), before, bom + after);
 out({ ok: true, note, rel: relative(ROOT, abs).replaceAll("\\", "/"), ...(title ? { title: String(title).trim() } : {}), chars: { before: oldBody.trim().length, after: body.length }, event: id });

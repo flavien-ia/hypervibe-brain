@@ -78,7 +78,7 @@ const GLOSSARY = [
   "- Bash / PowerShell: run the command in your shell or terminal tool (if you have none, show the command to the person and ask them to run it).",
   "- Read, Write, Edit, Glob, Grep: your tools to read, write, change and search files.",
   "- AskUserQuestion: ask the person in the chat, as numbered questions, and wait for the answer.",
-  "- Agent / Task (a subagent): do that part yourself, step by step.",
+  "- Agent / Task (a subagent): use your own subagents if you have them (Codex does); otherwise do that part yourself, step by step.",
   "- WebFetch / WebSearch: your web tools, if you have them.",
   "- Skill, or another skill named by its /command: call brain_skill with its name to read it, then follow it.",
   "- mcp__<server>__<tool>: the tool of that MCP server, if you are connected to it; mcp__plugin_brain_brain__<tool> is this brain's own tool of that name.",

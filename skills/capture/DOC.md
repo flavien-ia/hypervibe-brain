@@ -16,7 +16,7 @@ Captures a thought, a decision or a fact into your second brain, as a note class
   - A note already covers exactly this: nothing is created. Claude offers to enrich it, you decide, and the change is made in front of you.
   - Neighbouring notes exist: they become the links of the new one (two or three good links, not eight approximate ones).
   - Nothing exists: Claude creates the note.
-4. **Classification**: Claude picks one of your brain's types (when in doubt, the notes type), one or two of your domains, and the note's status. If you ask for it, the note is marked private: your AI reads it like any other, but its text stays out of what you share (the online copy for your agents, unless you chose otherwise, and the shared map).
+4. **Classification**: Claude picks one of your brain's types (when in doubt, the notes type), one or two of your domains, and the note's status. If you ask for it, the note is marked private: your AI reads it like any other, but its text stays out of what you share (the online copy for your agents, unless you chose otherwise).
 5. **Writing**: the note is written and recorded in the brain's history, then sent to your online copy if you allowed it. A title already taken, an unknown domain, or a link to a note that does not exist are refused.
 6. **Confirmation**: a single line, saying where the note is filed, in which domain, and which notes it is linked to. If you correct the classification, Claude applies it right away.
 

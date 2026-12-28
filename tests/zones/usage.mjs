@@ -363,11 +363,11 @@ try {
 
   // ---------------------------------------------------------------- E
   section("E. A fact that replaces what a note said (constat 5)");
-  for (const f of ["conversations/instructions.fr.md", "documents/instructions.fr.md"]) {
+  for (const f of ["conversations/instructions.fr.md", "documents/instructions.fr.md", "hypermic/instructions.fr.md", "mail/instructions.fr.md"]) {
     const text = readFileSync(join(PLUGIN, "templates", "sources", f), "utf8");
     check(`the French judge (${f.split("/")[0]}) says what changes, from when, from where, and what the note said`, /Un fait qui contredit la fiche/.test(text) && /ce que la fiche disait avant/.test(text) && /proposed: true/.test(text));
   }
-  for (const f of ["conversations/instructions.en.md", "documents/instructions.en.md"]) {
+  for (const f of ["conversations/instructions.en.md", "documents/instructions.en.md", "hypermic/instructions.en.md", "mail/instructions.en.md"]) {
     const text = readFileSync(join(PLUGIN, "templates", "sources", f), "utf8");
     check(`the English judge (${f.split("/")[0]}) says so too`, /A fact that contradicts the note/.test(text) && /what the note said before/.test(text) && /proposed: true/.test(text));
   }

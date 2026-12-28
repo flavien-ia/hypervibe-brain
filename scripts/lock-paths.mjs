@@ -671,8 +671,8 @@ function oneRead(command, safeTarget = () => false, cwd = undefined, also = null
 
 // THE GESTURES THAT ARE THE PERSON'S OWN (2026-11-27): lifting a lock, and
 // approving what runs on this computer. Asked by the AI, they would undo what
-// a lock or an approval is for; the skills have the person make them, in a
-// terminal of their own (trust.mjs window opens one).
+// a lock or an approval is for; the person makes them, and `trust.mjs state`
+// says how on this computer (`how`: the conversation, a window, the accord page).
 // (Any number of --brain options: trust.mjs takes them out wherever they stand.)
 const BRAIN_OPTION = String.raw`(\s+--brain\s+("[^"]*"|'[^']*'|\S+))*`;
 const GESTURES = [
@@ -725,23 +725,25 @@ export function gestureRefusal(input) {
   if (!hit) return null;
   return (
     `Refused: ${hit[1]} is the person's own gesture, never the AI's: it is what a lock or an approval is there for. ` +
-    "To approve what waits, run `node <the plugin>/scripts/trust.mjs chat` alone on its line, with nothing chained to it: the person is asked in the conversation and allows it there. Where no confirmation can be shown, `trust.mjs window` opens a terminal of theirs. For the memory's lock, give them the line to paste. Do not look for another way."
+    "To approve what waits, run `node <the plugin>/scripts/trust.mjs state` and follow its `how`, which says how the person approves on this computer. For the memory's lock, give them the line to paste. Do not look for another way."
   );
 }
 
 // THE KEYS BESIDE THE SETTINGS (2026-11-28): the key of the live view
-// (live-token.json), the background readers' access (judge-token.json) and an
+// (live-token.json), the background readers' access (judge-token.json), the
+// person's mailbox (mailbox.json, 2026-12-27) and an
 // online agent's key to the cloud copy (token-<name>.txt). The plugin's own
 // programs read them; the AI never does, not even to look: whoever holds the
 // view's key acts on the view as the person does (validates a note, pauses a
 // source, switches a plugin). A vault would not keep them better: the view
 // and the readers need them with nobody there to open it, and an AI reads an
 // open vault as it reads a file.
-const KEY_FILE = /^(live-token\.json|judge-token\.json|token-[\w.-]+\.txt)$/i;
+const KEY_FILE = /^(live-token\.json|judge-token\.json|mailbox\.json|token-[\w.-]+\.txt)$/i;
 const KEY_NAME = /(live-token\.json|judge-token\.json)/i;
 // (2026-12-22: a `token-<name>.txt` is a key in the plugin's folder only. Its name alone refused
 // a person's `token-list.txt`, or `design-token-colors.txt`, in any project of theirs.)
-const AGENT_KEY = /(^|[\\/\s"'={,])token-[\w.-]+\.txt/i;
+// (The same for a "mailbox.json", a name any project may give a file.)
+const AGENT_KEY = /(^|[\\/\s"'={,])(token-[\w.-]+\.txt|mailbox\.json)/i;
 const OWN_FOLDER = /\.hyp/i;
 /** The tools that only read, which the lock of the keys alone looks at. */
 export const READ_TOOL = /^(Read|Grep|Glob)$/;
@@ -783,9 +785,9 @@ export function keyRefusal(input) {
   }
   if (!aimed) return null;
   return (
-    "Refused: this would read one of the keys the brain plugin keeps beside its settings (the live view's key, the background readers' access, an online agent's key), or the whole folder they are in. " +
+    "Refused: this would read one of the keys the brain plugin keeps beside its settings (the live view's key, the background readers' access, the mailbox's key, an online agent's key), or the whole folder they are in. " +
     "The plugin's own programs read them; the AI never does, not even to look or to check one: with the view's key, anything acts on the view as the person does. " +
-    "What you need from them, a plugin command gives (judge-token.mjs state, /brain:live, cloud.mjs). Do not look for another way."
+    "What you need from them, a plugin command gives (judge-token.mjs state, mailbox.mjs state, /brain:live, cloud.mjs). Do not look for another way."
   );
 }
 

@@ -1,6 +1,6 @@
 # /sources
 
-You choose what feeds your second brain: your mail and calendar, the folders you work in, your work with Claude, your existing writings, and sources of your own. Each source is presented with what it brings and what it implies before you decide. You can add or remove one at any time.
+You choose what feeds your second brain: your mail and calendar, the folders you work in, your work with Claude, your meetings if you use HyperMic, your existing writings, and sources of your own. Each source is presented with what it brings and what it implies before you decide. You can add or remove one at any time.
 
 ## When to use it
 
@@ -19,11 +19,12 @@ You choose what feeds your second brain: your mail and calendar, the folders you
   - Mail and calendar: the new people who matter, the meetings worth remembering and the decisions taken become notes. Claude reads them through your Claude's connectors (Gmail, Google Calendar, Outlook); the text of an email is never copied, at most a sentence of summary; newsletters and notifications are ignored.
   - Watched folders: the new or changed files in the folders you choose are looked at, and what deserves it becomes a note. A folder is read with everything under it, down to its last sub-folder: name the widest one. Nothing leaves the computer.
   - Work with Claude: the projects you worked on with Claude are summed up, and a project without a note gets one. Only one line per work session is recorded on the computer (the name of the project's folder).
+  - Meetings of HyperMic: if this application, which records and transcribes your meetings, is on your computer, Claude offers to make it a source. Each new meeting is read once, the same day, and what was decided, promised or learnt enters the brain. The transcription stays where it is, and nothing private that was said is kept.
 3. **Tuning to your taste**: for mail and calendar, Claude looks at last week's meetings with you and asks which kind of meeting deserves a note. For folders, it suggests the ones your answers point to and checks that they exist.
-4. **Live reading if you want it**: your work with Claude and your watched folders can be read during the day. A Claude in the background reads each conversation once it is over and each document you changed, and keeps what will matter later, as new seeds and as dated facts added to your existing notes, each with where it comes from. Claude tells you what it costs before turning it on, then helps you give that background Claude its access: you create it yourself, in a window that Claude opens for you. Mail and calendar stay weekly.
-5. **Your own sources**: Claude asks whether there is something else your brain should follow by itself. Each source is defined with you, in plain words: what it reads, what becomes a note (and in which type and domain), how often (every day or every week), whether a note may be refreshed later, and who handles it.
+4. **Live reading if you want it**: your work with Claude and your watched folders can be read during the day. A Claude in the background reads each conversation once it is over and each document you changed, and keeps what will matter later, as new seeds and as dated facts added to your existing notes, each with where it comes from. Claude tells you what it costs before turning it on, then helps you give that background Claude its access: you create it yourself, in a window that Claude opens for you. Your mail can be read the same way: it takes an "app password" of your mailbox, which you create in two minutes and paste in a window that Claude opens for you. The calendar is still read every week, by the review.
+5. **Your own sources**: Claude asks whether there is something else your brain should follow by itself. Each source is defined with you, in plain words: what it reads, what becomes a note (and in which type and domain), how often (every half hour, every hour, every evening or every week), whether a note may be refreshed later, and who handles it.
   - Read automatically: a small program, written with you, when the source can be read without judgment.
-  - Done by Claude: instructions, written with you, that Claude follows during the weekly review, when judgment or a browser is needed.
+  - Done by Claude: instructions, written with you, that Claude follows when judgment, a connector or a browser is needed. Claude reads it at the weekly review. To have it read during the day, a small program looks for what is new, and the Claude in the background reads only when there is something: the service has to give a key for that.
 6. **Trial and approval**: a program is first tried without writing anything. Claude shows you the number of notes and the first three, and adjusts until you say "that's it". It only runs after your approval on this computer; then five notes from the first run are read together. A source done by Claude is carried out a first time with you.
 7. **Your writings**: Claude asks what you have already written and where, orders it by interest with you, turns it into a checklist, then offers to bring in the first one with `/brain:ingest`.
 8. **End**: two lines, which sources feed the brain and when they are next read.
@@ -31,7 +32,7 @@ You choose what feeds your second brain: your mail and calendar, the folders you
 ## What it creates for you
 
 - Your **living source choices** recorded, with the list of watched folders
-- If you want it, the **live reading** of your conversations with Claude and of your watched folders: for each, the instructions of the Claude that reads, yours to adjust, and the small program that hands it what has settled
+- If you want it, the **live reading** of your conversations with Claude, of your watched folders and of your HyperMic meetings: for each, the instructions of the Claude that reads, yours to adjust, and the small program that hands it what has settled
 - For each source of your own: its **program** or its **instructions**, stored in the brain
 - The **list of your writings**, to tick off as they come in
 - If you want it, a **capture address** by email
@@ -48,7 +49,15 @@ You choose what feeds your second brain: your mail and calendar, the folders you
 ## Tips
 
 {{callout:tip|A capture address}}
-If the mail source is on, a thought sent by email to an address of yours (or marked with an agreed word in the subject) becomes a seed at the next review. The message is reworded as a note, never pasted whole, and nothing else in the mailbox is read.
+If the mail source is on, a thought sent by email to an address of yours (or marked with an agreed word in the subject) becomes a seed at the next reading. The message is reworded as a note, never pasted whole, and nothing else in the mailbox is read.
+{{/callout}}
+
+{{callout:info|Your mail read the same day}}
+Every 30 minutes, a small program of your computer looks at your mailbox, without any AI. An exchange you wrote in, or that a real person addressed to you, is read once it has been quiet for half an hour; newsletters, notifications and service messages are left out. The mailbox is opened to read only: nothing is sent, moved, deleted or marked as read, and the text of an email is never kept. It works with Gmail, iCloud, Yahoo and most mailboxes; Outlook, Hotmail and Microsoft 365 no longer accept such passwords, and their mail is still read every week. Say "read my mail during the day".
+{{/callout}}
+
+{{callout:info|HyperMic was among your watched folders}}
+Make it a source of its own: say "make HyperMic a source of my brain". Its folder leaves your watched folders, so nothing is read twice, and the notes already made from it stay. On the map, your meetings get their own circle. Your past meetings can come in too: Claude tells you how many there are and what reading them costs first.
 {{/callout}}
 
 {{callout:info|What the live reading costs}}

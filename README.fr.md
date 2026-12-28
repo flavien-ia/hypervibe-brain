@@ -10,11 +10,11 @@
 - **Claude lit votre brain partout** : le serveur MCP du plugin dit à chaque session que votre brain existe et quand le consulter.
 - **Recherche par les mots et par le sens** : chaque mot, n'importe où, accents ignorés ; et, avec une clé OpenAI (quelques centimes pour des milliers de fiches), par le sens.
 - **Un modèle de confiance** : ce que la machine écrit entre en graine (`seed`), et passe fiable (`trusted`) quand vous le validez (un bouton dans la vue en direct, ou un mot à Claude) ou quand il a pris racine. Sur une fiche que vous avez validée, la machine ne réécrit jamais votre texte : elle peut seulement y ajouter un fait qui dit d'où il vient, et tenir à jour ses zones machine ; sur votre pensée (un concept, une idée, une décision ou une leçon que vous avez validés), elle n'ajoute rien et propose le changement dans la lettre de la semaine.
-- **Tout ce qu'il contient est lu par votre IA** : ce qu'elle ne doit pas lire reste hors du brain. Une fiche privée se lit comme les autres ; son texte est seulement tenu à l'écart de ce que vous partagez (la copie en ligne, sauf si vous l'avez choisi, et la carte partagée).
+- **Tout ce qu'il contient est lu par votre IA** : ce qu'elle ne doit pas lire reste hors du brain. Une fiche privée se lit comme les autres ; son texte est seulement tenu à l'écart de ce que vous partagez (la copie en ligne, sauf si vous l'avez choisi).
 - **Il vit tout seul** : une sauvegarde chaque soir (sans IA, sans coût), une revue chaque semaine par Claude, et, si vous le voulez, une lecture en journée : toutes les demi-heures, un Claude en arrière-plan lit vos conversations terminées et les documents que vous avez modifiés, et écrit ce qu'ils apprennent.
 - **Rien ne tourne sans votre oui** : ce que votre brain contient et qui tourne tout seul (ses programmes, ses lecteurs de fond, vos garde-fous et vos skills, les services auxquels vos clés sont envoyées) ne tourne sur un ordinateur qu'une fois que vous l'y avez approuvé, et le redemande quand il a changé.
 - **Vous choisissez ce qu'il fait** : recherche par le sens, sauvegarde en ligne, sauvegarde du soir, revue de la semaine, journal de travail, mails et agenda, dossiers suivis, lecture en journée, copie froide. Chacune est expliquée, avec ce qu'elle implique, avant que vous choisissiez.
-- **Vous le voyez** : une carte de vos fiches, en page sur votre ordinateur, ou en application web privée si vous utilisez Hypervibe.
+- **Vous le voyez** : une carte de vos fiches, en direct, dans sa propre fenêtre sur votre ordinateur.
 - **Dans votre langue** : Claude parle la vôtre, et tout ce que le plugin écrit pour vous (les documents de votre brain, le rapport de la semaine, l'historique, jusqu'au format des fiches) est en français ou en anglais, selon les réglages de votre ordinateur.
 - **Vos propres types de fiches** : conférences, livres, clients, œuvres... proposés d'après ce que montre votre ordinateur, et validés avec vous.
 - **Windows, macOS et Linux**.
@@ -59,7 +59,6 @@ Puis, dans une nouvelle session : **`/brain:start-brain`**. Elle guide tout le d
 | Protéger | `/brain:add-backup` | Une copie privée sur GitHub, une copie froide chaque semaine là où vous voulez, ou les deux. |
 | Faire vivre | `/brain:add-routines` | Une sauvegarde chaque soir (sans IA, sans coût), une revue chaque semaine par Claude, et une lettre par email qui la résume. |
 | Utiliser | `/brain:add-embeddings` | La recherche par le sens. |
-| | `/brain:viz` | Voir le brain comme une carte : une page sur votre ordinateur, ou une application web privée si Hypervibe est installé. |
 | | `/brain:live` | Voir le brain en direct, dans une fenêtre à lui : les fiches s'allument quand Claude les lit et les écrit, avec ce qui nourrit le brain et ce que cela consomme. |
 | Étendre | `/brain:add-cloud` | Le brain lisible depuis le cloud, en lecture seule, par les agents en ligne à qui vous donnez une clé (votre propre compte Cloudflare, en Europe). |
 

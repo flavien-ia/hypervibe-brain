@@ -29,6 +29,7 @@ import { paintRing } from "./paint-background.js";
 import { paint } from "./paint-live.js";
 import { CROWN, ISO, crownShown, familyColor, setWorld, squash, state, toScreen, toolById, toolFloor } from "./state.js";
 import { recall, remember } from "./storage.js";
+import { shapeOf, shapeRead } from "./crown-shape.js";
 import { GUARD_COLOR, SKILL_COLOR, colors, fadeOf, inkOf } from "./theme.js";
 
 // The colour of the floor (the person's own skills, the guards) is the
@@ -54,6 +55,21 @@ let pieces = [];
 let harnesses = [];
 /** The piece whose card is open. @type {string | null} */
 let chosen = null;
+
+// THE CROWN BEFORE IT IS READ (2026-12-28). Reading the floor takes the server
+// up to several seconds when it has just started: the map stood without its
+// crown, then changed size at once when it came, and nothing said that
+// something was coming. Meanwhile a crown without names nor colours is drawn
+// at its place, crossed by a slow light (glowSkeleton): the one of the last
+// visit, whose shape this browser keeps (crown-shape.js), so that nothing
+// moves when the real one replaces it.
+/** Whether the first floor of this visit is still being read. */
+let waiting = false;
+export const floorWaiting = () => waiting;
+/** Whether this browser has already drawn this person's crown. */
+export const crownSeen = () => shapeRead(recall("crown")) !== null;
+/** The arcs drawn meanwhile. @type {{ a0: number, a1: number, r0: number, r1: number, n: number }[]} */
+let ghosts = [];
 const keyOf = (/** @type {Piece} */ p) => (p.kind === "skill" ? `skill:${p.harness.key}:${p.item.folder}` : p.kind === "hook" ? `hook:${p.plugin}:${p.item.event}:${p.item.script}` : `guard:${p.item.file}`);
 /** The key of a harness's own card (2026-11-27), beside those of the pieces. @param {string} key */
 const harnessKey = (key) => `harness:${key}`;
@@ -102,9 +118,11 @@ export function setFocus(to) {
  * @param {() => void} [onFresh] what redraws the floor when a fresh one differs or arrives late
  */
 export async function loadExecutive(onFresh) {
+  waiting = !floor || floor.ok === false;
   const answer = await attempt(getExecutive());
   floor = answer ?? { ok: false, skills: [], guards: [] };
   if (!answer || answer.ok === false) return void askAgain(onFresh);
+  waiting = false;
   if (!answer.stale) return;
   const drawn = floorPrint(answer);
   void attempt(getExecutive(true)).then((fresh) => {
@@ -113,6 +131,8 @@ export async function loadExecutive(onFresh) {
     onFresh?.();
   });
 }
+/** Whether the person has an executive floor, as the server last said. */
+export const floorChosen = () => floor?.shown === true;
 /** How long the page waits before asking again for a floor the server could not give. */
 const AGAIN_MS = [3_000, 10_000, 30_000];
 /**
@@ -121,10 +141,18 @@ const AGAIN_MS = [3_000, 10_000, 30_000];
  * @param {(() => void) | undefined} onFresh @param {number} [tries]
  */
 function askAgain(onFresh, tries = 0) {
-  if (tries >= AGAIN_MS.length) return;
+  if (tries >= AGAIN_MS.length) {
+    // (Given up: what stood for the crown goes away.)
+    if (waiting) {
+      waiting = false;
+      onFresh?.();
+    }
+    return;
+  }
   setTimeout(async () => {
     const fresh = await attempt(getExecutive(true));
     if (!fresh || fresh.ok === false) return askAgain(onFresh, tries + 1);
+    waiting = false;
     floor = fresh;
     onFresh?.();
   }, AGAIN_MS[tries]);
@@ -190,6 +218,11 @@ export const CROWN_MARGIN = 70;
 /** @typedef {{ key: string, name: string, version: string, color: string, a0: number, a1: number, r0: number, r1: number, n: number, harness: Harness }} Arc */
 /** The arcs of the crown. @type {Arc[]} */
 let arcs = [];
+/** The crown drawn while the first one is read, in a browser that has seen none: a few arcs of ordinary widths. @type {import("./crown-shape.js").Shape} */
+const USUAL_CROWN = [[-1.57, 0.1, 24], [0.15, 1.75, 22], [1.8, 2.7, 12], [2.75, 3.85, 14], [3.9, 4.66, 9]];
+/** The step between two dots of the skeleton, in world units. */
+let ghostStep = 1;
+const stillness = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 
 /** @param {import("./map.js").Layout} layout */
 /** @param {import("./map.js").Layout} layout @param {import("./state.js").ToolPlace[]} around where the tools stand, shown or not */
@@ -197,8 +230,9 @@ function arrangeCrown(layout, around) {
   pieces = [];
   harnesses = [];
   arcs = [];
+  ghosts = [];
   CROWN.outer = 0;
-  if (!floor) return;
+  if (!floor && !waiting) return;
   const { x: cx, y: cy, r } = layout.center;
   const ring = r + RING_GAP;
   const m = Math.max(240, Math.min(state.width || 1000, state.height || 800) - 2 * CROWN_MARGIN);
@@ -208,6 +242,18 @@ function arrangeCrown(layout, around) {
   const r0 = ring + gap;
   const scale = m / (2 * (r0 + depth + 30));
   const STEP = STEP_PX / scale;
+  /** How many skills a row of an arc holds, and where its outer edge is. @param {number} w its width, in radians @param {number} n */
+  const rowsOf = (w, n) => {
+    const perRow = Math.max(1, Math.floor((w * (r0 + STEP)) / STEP));
+    return { perRow, r1: r0 + STEP * (Math.ceil(n / perRow) + 0.5) };
+  };
+  if (waiting) {
+    ghosts = (shapeRead(recall("crown")) ?? USUAL_CROWN).map(([a0, a1, n]) => ({ a0, a1, n, r0, r1: rowsOf(a1 - a0, n).r1 }));
+    CROWN.outer = Math.max(...ghosts.map((g) => g.r1));
+    ghostStep = STEP;
+    return;
+  }
+  if (!floor) return;
   /** The angle of a tool of the ring, by id. @param {string} id */
   const angleOf = (id) => {
     const p = around.find((q) => q.id === id && !q.parent);
@@ -244,9 +290,7 @@ function arrangeCrown(layout, around) {
   const turn = ox || oy ? Math.atan2(oy, ox) : -Math.PI / 2;
   for (const { g, a0: start, w } of placed) {
     const a0 = start + turn, a1 = a0 + w;
-    const perRow = Math.max(1, Math.floor((w * (r0 + STEP)) / STEP));
-    const rows = Math.ceil(g.skills.length / perRow);
-    const r1 = r0 + STEP * (rows + 0.5);
+    const { perRow, r1 } = rowsOf(w, g.skills.length);
     const mid = (a0 + a1) / 2, rm = (r0 + r1) / 2;
     const h = { key: g.key, name: g.name, version: g.version, color: g.color, x: cx + Math.cos(mid) * rm, y: cy + Math.sin(mid) * rm, r: (r1 - r0) / 2, n: g.skills.length, off: pluginOff(g.data), data: g.data };
     harnesses.push(h);
@@ -259,6 +303,11 @@ function arrangeCrown(layout, around) {
       const rr = r0 + STEP * (row + 0.75);
       pieces.push({ kind: "skill", item, harness: h, x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
     });
+  }
+  // Its shape, for the next visit (the skeleton): only the crown of whoever has an executive floor.
+  if (floor.ok !== false) {
+    const shape = floor.shown === true ? shapeOf(arcs) : "";
+    if (shape !== (recall("crown") ?? "")) remember("crown", shape);
   }
   // A guard of the person's stands on the inner edge of the crown: in front of
   // the tool it guards (several in front of one tool, one behind the other),
@@ -1036,6 +1085,54 @@ export function glowSkills(c) {
   }
   c.globalAlpha = 1;
   return alive;
+}
+
+/**
+ * Draws the crown that is not read yet, on the live canvas: its arcs, its
+ * dots, a bar in the place of each name, and a light that goes round.
+ * @param {CanvasRenderingContext2D} c
+ * @returns {boolean} whether it moves (the live canvas keeps painting)
+ */
+export function glowSkeleton(c) {
+  const layout = state.layout;
+  if (!waiting || !ghosts.length || !layout || !crownShown() || floorFocus() === "knowledge") return false;
+  const { x: cx, y: cy } = layout.center;
+  const px = 1 / state.camera.k;
+  const still = stillness?.matches === true;
+  const at = Date.now() / 700;
+  /** How much of the light an angle gets, 0 to 1. @param {number} a */
+  const light = (a) => (still ? 0.35 : ((1 + Math.cos(a - at)) / 2) ** 5);
+  setWorld(c, 0);
+  c.fillStyle = c.strokeStyle = colors.unknown;
+  for (const g of ghosts) {
+    const l = light((g.a0 + g.a1) / 2);
+    c.beginPath();
+    c.arc(cx, cy, g.r1, g.a0, g.a1);
+    c.arc(cx, cy, g.r0, g.a1, g.a0, true);
+    c.closePath();
+    c.globalAlpha = 0.05 + 0.05 * l; c.fill();
+    c.globalAlpha = 0.25 + 0.25 * l; c.lineWidth = 1.2 * px; c.stroke();
+    const perRow = Math.max(1, Math.floor(((g.a1 - g.a0) * (g.r0 + ghostStep)) / ghostStep));
+    for (let j = 0; j < g.n; j++) {
+      const row = Math.floor(j / perRow);
+      const a = g.a0 + ((g.a1 - g.a0) * ((j % perRow) + 0.5)) / Math.min(perRow, g.n - row * perRow);
+      const rr = g.r0 + ghostStep * (row + 0.75);
+      c.globalAlpha = 0.18 + 0.6 * light(a);
+      c.beginPath(); c.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 3.2 * px, 0, Math.PI * 2); c.fill();
+    }
+  }
+  c.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+  const o = toScreen({ x: cx, y: cy });
+  for (const g of ghosts) {
+    const mid = (g.a0 + g.a1) / 2;
+    const e = toScreen({ x: cx + Math.cos(mid) * (g.r1 + 10), y: cy + Math.sin(mid) * (g.r1 + 10) });
+    const out = Math.atan2(e.y - o.y, e.x - o.x), w = 76, h = 8;
+    const x = e.x + Math.cos(out) * 6 - (Math.cos(out) > 0.3 ? 0 : Math.cos(out) < -0.3 ? w : w / 2);
+    c.globalAlpha = 0.18 + 0.3 * light(mid);
+    c.beginPath(); c.roundRect(x, e.y + Math.sin(out) * 8 - h / 2, w, h, h / 2); c.fill();
+  }
+  c.globalAlpha = 1;
+  return !still;
 }
 
 /** The card closes with the panel, and what it showed is no longer marked on the floor (2026-11-28). */

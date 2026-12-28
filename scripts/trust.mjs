@@ -34,7 +34,8 @@
 //   node scripts/trust.mjs state --causes        the same, by cause: what waits for one reason is asked at once (see "the causes")
 //   node scripts/trust.mjs chat                  approves, in a conversation, what the person allowed in the
 //                                                platform's confirmation (see "approving in the conversation")
-//   node scripts/trust.mjs window [--dry]        opens a terminal of the person's on `guide`
+//   node scripts/trust.mjs window [--dry]        opens a terminal of the person's on `guide`; on a computer that
+//                                                asks for their own gesture, the accord page (see openWindow)
 //   node scripts/trust.mjs guide                 (in a terminal) shows each thing that waits, and asks
 //   node scripts/trust.mjs approve data <scheme>|--all      (in a terminal) a data entry of brain.json
 //   node scripts/trust.mjs approve watch <folder>|--all     (in a terminal) a watched folder
@@ -137,7 +138,7 @@ export const WORD_NOT_TYPED = () => ({ ok: false, error: "the word typed at the 
 /** What an approval answers when it is not the person who asks. */
 export const NOT_THE_PERSON = () => ({
   ok: false,
-  error: "an approval is the person's own gesture: it is never run for them. Ask them in the conversation with `trust.mjs chat` (the platform shows them what waits and they allow it), or, where no confirmation can be shown, open a terminal of theirs with `trust.mjs window`",
+  error: "an approval is the person's own gesture: it is never run for them. Run `trust.mjs state` and follow its `how`, which says how they approve on this computer",
   byHand: handLine(),
 });
 /** What a terminal's approval answers on a computer that asks for the gesture: typed here, it bears none and would not stand. */
@@ -147,6 +148,21 @@ export const noTerminalApproval = () => (!personAsks() ? NOT_THE_PERSON() : pres
 /** The command that opens the accord page of the live view for the person (live.mjs accord). */
 export const accordLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "live.mjs"))}" accord`;
 const handLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" guide`;
+const windowLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`;
+/**
+ * HOW THE PERSON APPROVES ON THIS COMPUTER, in one place (2026-12-27). The
+ * rules of the brain, the lock's refusals and the skills each told it their
+ * own way, and none of them knew the computer: where the gesture is asked,
+ * they sent the AI to a window that could approve nothing. They now all say
+ * the same: `trust.mjs state`, then its `how`. `do` is what the AI does;
+ * the lines beside it are the commands it names.
+ * @param {boolean} gesture whether this computer asks for the person's own gesture
+ */
+const howHere = (gesture) => {
+  if (gesture) return { do: "run `open`: it opens the page where what waits is shown, and the person gives their own gesture there (their fingerprint, their face or the computer's code). Neither a terminal nor a confirmation in the conversation approves on this computer", open: accordLine() };
+  if (hostId() !== "claude") return { do: "run `window`: it opens a terminal of the person's, where they type yes or no to each question. If no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own", window: windowLine(), byHand: handLine() };
+  return { do: "run `chat` alone on its line, with nothing chained to it: the platform shows the person what waits, and they click Allow themselves, never you. If it is refused because no confirmation can be shown, run `window` instead: it opens a terminal of theirs, where they type yes or no. If no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own", chat: chatLine(), window: windowLine(), byHand: handLine() };
+};
 
 // ------------------------------------------------------------ the approvals
 
@@ -687,7 +703,7 @@ export async function pending() {
   }
   // (The accord page shows what waits on any computer: where the gesture is not on, it offers to turn it on.)
   if (out.count) out.page = accordLine();
-  if (out.count) out.how = gesture ? { gesture: "the person gives their own gesture (their fingerprint, their face or the computer's code) on the page of their brain's live view, where what waits is shown. Neither the terminal nor a confirmation in the conversation approves on this computer", open: accordLine() } : { chat: chatLine(), window: `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window`, byHand: handLine() };
+  if (out.count) out.how = howHere(gesture);
   return out;
 }
 
@@ -1064,12 +1080,17 @@ function groupWords(group, L) {
  * Without the lock (another tool than Claude Code, the plugin's hooks not
  * loaded) there is no ticket and the command refuses; when the session skips
  * confirmations (bypassPermissions, dontAsk) the lock refuses it: in both
- * cases the window is opened instead. The ticket is written by the lock only:
+ * cases the window is opened instead. On a computer that asks for the person's
+ * own gesture, neither would do: the accord page is named, whatever the session
+ * and the platform (said first since 2026-12-27: a session that skips
+ * confirmations was sent to a window that could approve nothing).
+ * The ticket is written by the lock only:
  * the lock refuses the AI any write to it (lock-paths.mjs, settingsRefusal).
  */
 export const TICKET = () => join(HOME, ".hypervibe-brain", "approval-ticket.json");
 const TICKET_MINUTES = 10;
 const chatLine = () => `node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" chat`;
+const NOTHING_WAITS = "Nothing waits for the person's approval on this computer: there is nothing to approve.";
 /** The modes of a session in which a confirmation is not shown to anybody. */
 const NO_CONFIRMATION = new Set(["bypassPermissions", "dontAsk"]);
 
@@ -1097,6 +1118,11 @@ export async function chatAsk(input) {
   const L = SAY[lang()];
   const answer = (decision, reason) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason } });
   if (!hasBrain()) return answer("deny", "No brain is set up on this computer: nothing waits for an approval.");
+  // THE GESTURE FIRST: where it is asked, the platform's confirmation is only a click, and a terminal approves nothing either.
+  if (presenceHere().required) {
+    if (!(await pending()).count) return answer("deny", NOTHING_WAITS);
+    return answer("deny", `This computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Open the page where they give it: ${accordLine()}. Tell them, in their words: ${L.gestureOnly} Do not run this command again.`);
+  }
   // ONLY WHERE THE PERSON ALONE ANSWERS (2026-12-25). Codex runs the command as if nothing had been asked, OpenCode
   // and Mistral Vibe let it through when it comes back: there the AI would approve by itself. No ticket is written.
   if (hostId() !== "claude") {
@@ -1107,9 +1133,7 @@ export async function chatAsk(input) {
     return answer("deny", `This session skips the confirmations (${mode}), so the person cannot be asked here. Open the window instead, where they answer in a terminal of their own: node "${fwd(join(PLUGIN_ROOT, "scripts", "trust.mjs"))}" window. Tell them to type "oui" (or "yes") to each question they agree to: what waits for the same reason is asked at once.`);
   }
   const p = await pending();
-  if (!p.count) return answer("deny", "Nothing waits for the person's approval on this computer: there is nothing to approve.");
-  // The platform's confirmation is a click: on a computer that asks for the person's own gesture, it gives no accord.
-  if (presenceHere().required) return answer("deny", `This computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${L.gestureOnly} You may open that page for them: ${accordLine()}`);
+  if (!p.count) return answer("deny", NOTHING_WAITS);
   const items = itemsOf(p);
   // BY CAUSE (2026-12-06, see "the causes"): a cause is said once, with what
   // changed, then what runs with it. Eight causes at most are shown at once,
@@ -1140,7 +1164,7 @@ export async function chatAsk(input) {
  * what the ticket shows, each thing only if it is still as it was shown.
  */
 async function chatApprove() {
-  if (hasBrain() && presenceHere().required) return { ok: false, error: `this computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Tell them, in their words: ${SAY[lang()].gestureOnly} You may open that page for them: ${accordLine()}` };
+  if (hasBrain() && presenceHere().required) return { ok: false, error: `this computer asks for the person's own gesture, which a confirmation in the conversation cannot give. Open the page where they give it (the line in "open"), and tell them, in their words: ${SAY[lang()].gestureOnly}`, open: accordLine() };
   const file = TICKET();
   const t = readJsonFile(file, null).value;
   // Taken at once, whatever follows: a ticket serves once.
@@ -1476,11 +1500,29 @@ async function guide() {
 }
 
 /**
- * Opens a terminal window of the person's on `guide`, and comes back at once.
- * Says whether a window opened; the line to paste by hand is given either way.
+ * Opens what the person approves in, and comes back at once: a terminal window
+ * of theirs on `guide`; on a computer that asks for their own gesture, the
+ * accord page. Says whether it opened; the line to use otherwise is given.
+ * A WINDOW THAT ASKS NOTHING IS NOT OPENED (2026-12-27). Where the gesture is
+ * asked, or when nothing waited, `guide` said one sentence and ended: the
+ * window closed at once, and the answer said `opened: true`.
  */
-function openWindow(dry) {
-  return { ok: true, opened: dry ? false : openTerminal(join(PLUGIN_ROOT, "scripts", "trust.mjs"), ["guide", "--brain", ROOT]).opened, byHand: handLine() };
+async function openWindow(dry) {
+  const waiting = (await pending()).count;
+  if (!waiting) return { ok: true, opened: false, waiting, say: NOTHING_WAITS };
+  if (!presenceHere().required) return { ok: true, opened: dry ? false : openTerminal(join(PLUGIN_ROOT, "scripts", "trust.mjs"), ["guide", "--brain", ROOT]).opened, byHand: handLine(), waiting };
+  // (The bench, a run without a screen: never a window, as openTerminal.)
+  const look = dry || Boolean(process.env.HVBRAIN_NO_WINDOW || process.env.HVBRAIN_HOME);
+  const r = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "live.mjs"), "accord", ...(look ? ["--dry-run"] : []), "--brain", ROOT], { encoding: "utf8", windowsHide: true, timeout: 90_000 });
+  /** @type {any} */
+  let page = null;
+  try {
+    page = JSON.parse(String(r.stdout ?? "").trim());
+  } catch {
+    page = null;
+  }
+  if (!page?.ok) return { ok: false, opened: false, waiting, error: `this computer asks for the person's own gesture, given on the accord page of the live view, and that page could not be opened (${String(page?.error ?? r.error?.message ?? r.stderr ?? "no answer").trim().slice(0, 200)})`, open: accordLine() };
+  return { ok: true, opened: look ? false : "accord", page: page.url, waiting, say: "this computer asks for the person's own gesture: they give it on the accord page, in their browser. No terminal was opened: it would approve nothing here", open: accordLine() };
 }
 
 /**
@@ -1531,7 +1573,7 @@ async function main() {
     out({ ok: true, count: p.count, causes: (await causes(p)).map(({ items, ...c }) => ({ ...c, things: items.map(thing) })) });
   } else if (a[0] === "state") out(await pending());
   else if (a[0] === "chat") out(hasBrain() ? await chatApprove() : { ok: false, error: "no brain set up on this computer yet" });
-  else if (a[0] === "window") out({ ...openWindow(a.includes("--dry")), waiting: (await pending()).count });
+  else if (a[0] === "window") out(await openWindow(a.includes("--dry")));
   else if (a[0] === "guide") {
     // (A bench answers it without a keyboard, on its throwaway home: personAsks.)
     if (personAsks()) await guide();

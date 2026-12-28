@@ -115,7 +115,7 @@ export interface ExecutiveHarness { name: string; key?: string; version: string;
  * `runsCase` names the case ("copy:changed"...), `meanwhile` says it for the AI.
  */
 export interface ExecutiveGuard { file: string; what: string; present: boolean; placed: boolean; hooks: { event: string; matcher?: string; timeout?: number; placed: boolean }[]; runs?: "approved" | "copy" | "none" | "refused"; runsCase?: string; meanwhile?: string }
-export interface ExecutiveResponse { ok: boolean; floor?: string; skills: ExecutiveSkill[]; guards: ExecutiveGuard[]; harnesses?: ExecutiveHarness[]; /** What the brain keeps switched off: the skills by folder, the harnesses by key. */ switches?: { skills: string[]; harnesses: string[] }; /** Given from what the server keeps, read a while ago: a fresh one may differ (`/api/executive?fresh=1`). */ stale?: boolean; error?: string }
+export interface ExecutiveResponse { ok: boolean; floor?: string; skills: ExecutiveSkill[]; guards: ExecutiveGuard[]; harnesses?: ExecutiveHarness[]; /** What the brain keeps switched off: the skills by folder, the harnesses by key. */ switches?: { skills: string[]; harnesses: string[] }; /** Given from what the server keeps, read a while ago: a fresh one may differ (`/api/executive?fresh=1`). */ stale?: boolean; /** Whether the person has an executive floor (scripts/floor-choice.mjs): the crown of the harnesses is drawn by itself then only. */ shown?: boolean; error?: string }
 
 /**
  * POST /api/executive/switch?kind=skill|harness&name=<folder | plugin@marketplace>&to=on|off[&confirmed=1]:
@@ -458,7 +458,7 @@ export interface SourceSettings {
   paused: boolean;
   /** "30m", "hour", "day", "week" (the plugin's values; "15m" for a source set so before the clock beat at the half hour). */
   every: string;
-  /** The values `every` may take for this source (its own first, when it is no longer offered). */
+  /** The values `every` may take for this source (its own first, when it is no longer offered). Only one: it is said, not chosen (a source Claude reads itself, at the weekly review). */
   choices: string[];
   description: string;
   /** `every`, worded; "" when it is none of the known ones. */
@@ -592,6 +592,34 @@ export interface ValidateBatchBody {
 export type ValidateBatchResponse =
   | { ok: true; done: string[]; unchanged: string[]; refused: { note: string; error: string }[] }
   | { ok: false; code: "invalid" | "not-available" | "no-answer" | "refused"; error: string };
+
+/**
+ * POST /api/edit/read?note=<slug>: what the person may change in a note, read
+ * from its file (its text without the zones the machine keeps), and the mark
+ * of the note as it is now, to send back with the change.
+ */
+export type EditReadResponse =
+  | { ok: true; title: string; body: string; mark: string }
+  | { ok: false; code: "invalid" | "not-available" | "no-answer" | "changed" | "refused"; error: string };
+
+/** The body of POST /api/edit (application/json). */
+export interface EditBody {
+  note: string;
+  title: string;
+  body: string;
+  /** The mark given by POST /api/edit/read. */
+  mark: string;
+}
+
+/**
+ * POST /api/edit with an EditBody: the person changes a note by hand. The
+ * plugin writes it (scripts/rewrite.mjs): journaled, and it can be undone.
+ * "changed": the note was written by something else since it was opened,
+ * nothing was written over; "refused": the plugin's own words in `error`.
+ */
+export type EditResponse =
+  | { ok: true; note: string; title: string; event: string }
+  | { ok: false; code: "invalid" | "not-available" | "no-answer" | "changed" | "refused"; error: string };
 
 /** POST /api/health?key=&action=: "check" a connection again, or "remove" it. Answers what the plugin's health check says. */
 export type HealthAction = "check" | "remove";
@@ -747,6 +775,8 @@ export interface SetupResponse {
   };
   /** The judges whose last run stopped because Claude's lasting token was not found. */
   noToken: string[];
+  /** Whether a judge reads the conversations with the person's AI (a paused one counts: it is there to resume). */
+  conversations: boolean;
 }
 
 /**
@@ -831,6 +861,8 @@ export interface StartResponse {
   doing: string | null;
   /** A pause the person asked for, with their words. */
   paused: { at: string; note?: string } | null;
+  /** Whether the person has an executive floor: true from the moment they say yes to it (scripts/floor-choice.mjs). */
+  floor?: boolean;
   /** When this start began on this computer: the page hides the panel of this start only, when the person asks. */
   began: string | null;
   error?: string;

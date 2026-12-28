@@ -1,0 +1,18 @@
+{
+  "name": "hypermic-watch",
+  "description": {
+    "en": "Finds the meetings HyperMic has just transcribed. Each one, left alone for a quarter of an hour, is given to the judge to read, once.",
+    "fr": "Repère les réunions qu'HyperMic vient de transcrire. Chacune, une fois laissée tranquille un quart d'heure, est donnée à lire au juge, une seule fois."
+  },
+  "kind": "step",
+  "tools": [
+    "hypermic"
+  ],
+  "every": "30m",
+  "when": "before",
+  "judge": "hypermic",
+  "settle": 15,
+  "cap": 25,
+  "enabled": true,
+  "timeoutMin": 5
+}

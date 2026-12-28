@@ -36,6 +36,14 @@ Write three notes from three different items, with `--no-commit`, and show them.
 
 ## 3. The batch, until the ledger is empty
 
+**More than a handful of items: helpers read them, not this conversation.** Follow `${CLAUDE_SKILL_DIR}/../start-brain/HELPERS.md` (who does what, how a share is handed over, what to do meanwhile), with the brief beside this file, `${CLAUDE_SKILL_DIR}/brief.md`:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/ledger.mjs" share <name> --by 15
+```
+
+One share, one helper, four at most at once. Give each one what was agreed in steps 1 and 2: the types, the domains, the reasons to set an item aside in their exact words, the names of the trial notes. As shares end, hand out the next ones; when `left` is 0, go to the check. What a helper left for the person to settle is settled here, with them. The rules below are theirs as much as yours: they are what you follow when you do the reading yourself (a few items, or an AI without helpers).
+
 Take the items ten at a time, and go on until `left` is 0:
 
 ```bash
@@ -64,7 +72,7 @@ NOTE
 
    The text goes between the two `NOTE` lines as it is, with its `$`, its quotes and its backticks: between quotes, the shell would replace them.
 
-3. Every twenty to fifty notes, save (`node "${CLAUDE_SKILL_DIR}/../../scripts/save.mjs" --now`), and tell the person where things stand in one line, from the ledger: "40 of 120 in, 6 set aside, 74 left".
+3. Every twenty to fifty notes, or each time a helper hands back, save (`node "${CLAUDE_SKILL_DIR}/../../scripts/save.mjs" --now`), and tell the person where things stand in one line, from the ledger: "40 of 120 in, 6 set aside, 74 left".
 
 What a note holds, by kind of source:
 

@@ -16,7 +16,7 @@ Met en place ce qui se passe sans que vous le demandiez : **la sauvegarde du soi
 3. **La sauvegarde du soir** : Claude vous demande l'heure si 21 h ne vous convient pas, puis confie la tâche au planificateur de votre ordinateur. Chaque soir, l'ordinateur enregistre les changements du jour, reconstruit la recherche, et envoie le tout vers votre copie en ligne si vous en avez une. Si une étape échoue, une courte alerte part le soir même par le canal de la lettre (Brevo ou Resend) ; sinon, elle vous attend dans « /brain:status » et dans la lettre suivante.
 4. **L'essai immédiat** : Claude lance la sauvegarde une première fois, pour que vous la voyiez fonctionner. Si quelque chose échoue, il lit la trace, vous l'explique en mots simples et corrige.
 5. **La revue de la semaine** : vous choisissez le jour et l'heure (par exemple dimanche 18 h). Claude crée une tâche planifiée dans l'application Claude. Si votre installation ne le permet pas, il vous le dit et vous propose l'habitude manuelle : une fois par semaine, vous dites « fais la revue de mon brain ».
-6. **La lettre de la semaine** : Claude vous propose de recevoir la revue par email. Elle part de votre propre boîte (Gmail ou Outlook reliés à Claude), ou d'un compte Brevo ou Resend que vous avez déjà. Votre accord explicite est demandé avant tout envoi.
+6. **La lettre de la semaine** : Claude vous propose de recevoir la revue par email. Elle part de votre propre boîte (Gmail ou Outlook reliés à Claude), ou d'un compte Brevo ou Resend (gratuit), que Claude vous aide à créer geste par geste. Votre accord explicite est demandé avant tout envoi.
 7. **Une première lettre** : Claude en envoie une tout de suite, pour que vous disiez si elle vous convient. Vos préférences (plus courte, autre ton) sont notées et suivies ensuite.
 
 ## Ce que ça crée pour vous
@@ -48,5 +48,5 @@ Quand le coffre est fermé à l'heure de la sauvegarde, une fenêtre demande son
 {{/callout}}
 
 {{callout:tip|Ce que coûte chaque tâche}}
-La sauvegarde du soir n'utilise aucune IA et ne coûte rien. La revue de la semaine utilise un peu de votre abonnement Claude. Pour la lettre envoyée par Brevo ou Resend, vous collez la clé dans un fichier que Claude ouvre pour vous, jamais dans la conversation.
+La sauvegarde du soir n'utilise aucune IA et ne coûte rien. La revue de la semaine utilise un peu de votre abonnement Claude. Pour la lettre envoyée par Brevo ou Resend, vous collez la clé dans une petite fenêtre que Claude ouvre pour vous, jamais dans la conversation.
 {{/callout}}

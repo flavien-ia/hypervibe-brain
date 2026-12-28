@@ -33,9 +33,10 @@ Before anything, Claude tells you what will change on your computer, in particul
   - What Claude remembers of you always comes with the brain: you agreed to it at the very beginning. These memories become notes, which any AI plugged into your brain can read, and what Claude learns afterwards is written there. All of it is read in one go, the same day, and Claude warns you first: with many memories, it can use a good part of the credits of your plan. If the limit is reached on the way, nothing is lost: the reading goes on by itself in the next conversation, and meanwhile your AI knows where to find what is not read yet. Uninstalling gives Claude its memory back. In Codex, OpenCode and Antigravity, it is the same with their own memory. Antigravity's has no known switch: what it still writes there by itself comes into your brain as it goes.
   - For each block it gives an estimate of what reading it would use of your Claude plan and how long it would take, and you choose: now, later, or never (Claude's memory apart, as said above).
   - Your writings come first, so that your brain holds your own words within the hour. Each block is followed element by element: how many are in, how many are left, how many notes they added. A block is only said to be in once a program has counted it.
+  - What is long to read (your writings, what Claude remembers of you, the months of your mail) is handed to subagents. The conversation of the start thus keeps all its room to guide you, and you move on to what comes next while they read. Keep it open; if it closes, nothing is lost and the reading goes on from where it stood. If your AI has no subagents, it reads by itself.
   - Conversations and documents are read in the background, a few at a time, over as many days as it takes: the start goes on meanwhile, and the notes arrive on the map as they are written.
 6. **The executive floor**, the only optional part: your own skills and the guards that frame them leave Claude Code's folders to live in your brain, with `/brain:executive`. Claude first explains what changes, then asks one question: yes, and all your skills come in; no, and none moves. Either way, they are called as before. If you have none, Claude says nothing of it. In the view, the crown of the harnesses appears.
-7. **The life of the brain**: the alert, which tells you the same day when something goes wrong (with a test email so that you see where it arrives), then the evening save and the weekly review, set up with `/brain:add-routines`. The last modules of the creation are then offered, such as the online copy or the search by meaning. One question also asks whether new versions of the plugin should install themselves. On the ring of the view, each tool then shows when it runs next.
+7. **The life of the brain**: the alert, which tells you the same day when something goes wrong (with a test email so that you see where it arrives), then what happens without you, set up with `/brain:add-routines`: the evening save, **the weekly review**, and the letter that brings it to you by email, a first one sent right away. The last modules of the creation are then offered, such as the online copy or the search by meaning. One question also asks whether new versions of the plugin should install themselves. On the ring of the view, each tool then shows when it runs next.
 8. **Stopping and coming back**: you can stop at any moment. What is done stays done, what you kept for later waits, and `/brain:start-brain` takes it up from there.
 
 ## What it creates for you
@@ -57,7 +58,7 @@ Before anything, Claude tells you what will change on your computer, in particul
 - On Windows: Windows' app installer ("App Installer", free in the Microsoft Store). If it is missing, Claude tells you, you install it, then you run `/brain:start-brain` again.
 - On a Mac: your Mac's password, which the installers will ask for
 - To find a brain on GitHub: the GitHub command-line program, connected to your account (optional: without it, Claude asks you the question)
-- For the live reading only: a Claude subscription, and the Claude command-line program, which Claude helps you install if it is missing
+- For the live reading only: a Claude subscription. It also needs the Claude command-line program, which Claude installs by itself if it is missing
 
 ## Tips
 
@@ -69,8 +70,12 @@ The Claude app only looks for Node when it starts. If Claude cannot reach the br
 The official installer puts Node where the Claude app finds it. With Homebrew, the app sometimes does not see it, even after a restart: going through the official installer usually settles it.
 {{/callout}}
 
-{{callout:warning|Never paste the access token into the conversation}}
-The background Claude works with a token, a lasting access to your Claude account. You create it and store it yourself, in a window Claude opens: it stays on your computer, in a file only your account can read, and Claude never sees it. It is not kept in a vault, on purpose: a vault closes itself after a few hours, and the background reading would stop with it. If it ever ends up in a conversation, Claude tells you to revoke it and create another one.
+{{callout:info|Why the start asks you for a pass}}
+If you want your conversations and documents read the same day, another Claude does it: it starts by itself, several times a day, even when no conversation is open. Your usual sign-in ends after a while, and nobody is there to sign in again in its place, so it needs a pass of its own to your Claude account, valid for one year. It uses the plan you already pay for, with nothing more to pay. Without it your brain works all the same, but nothing is read during the day. You can create it later.
+{{/callout}}
+
+{{callout:warning|Never paste that pass into the conversation}}
+You create it (Claude calls it a "token") and store it yourself, in a window Claude opens, which says each gesture and shows stars when you paste: it stays on your computer, in a file only your account can read, and Claude never sees it. It is not kept in a vault, on purpose: a vault closes itself after a few hours, and the background reading would stop with it. If it ever ends up in a conversation, Claude tells you to revoke it and create another one.
 {{/callout}}
 
 {{callout:info|The costs given are estimates}}

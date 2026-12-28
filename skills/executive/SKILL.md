@@ -79,13 +79,13 @@ A skill or a guard runs on a computer only once the person said yes **on that co
 - one `never approved on this computer` arrived with the brain: it does not run, and blocks nothing meanwhile (`runs: "none"`);
 - say `meanwhile` as it is when `runs` is `refused`: then what the guard guards IS refused (its copy was altered, or it was approved before copies were kept and changed since), until they approve it again.
 
-Show them what each one says it does (`what` for a guard, its description for a skill), and for a guard that changed, offer to show them the change (read its file; `git diff` in the brain's folder says what moved). **The approval is theirs to give, never yours.** Ask for it here, in the conversation:
+Show them what each one says it does (`what` for a guard, its description for a skill), and for a guard that changed, offer to show them the change (read its file; `git diff` in the brain's folder says what moved). **The approval is theirs to give, never yours.** Ask this computer how they give it:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" chat
+node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" state
 ```
 
-Run it alone on its line, nothing chained to it: the platform shows them what waits and what changed, and they click Allow themselves (never you: you do not answer that confirmation for them). If it is refused because no confirmation can be shown (the session skips confirmations, or the plugin's hooks are not loaded), open the window instead, where they type yes or no: `node "${CLAUDE_SKILL_DIR}/../../scripts/trust.mjs" window`; if no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Then read `state` again: what they approved is placed.
+Then follow its `how`: `do` says how they approve on this computer (the platform's confirmation in the conversation, a window where they type yes or no, or the page of the live view where they give their own gesture), and the lines beside it are the commands it names. They answer, never you. Then read `state` again: what they approved is placed.
 
 ## Bring in what is left
 

@@ -1,0 +1,17 @@
+{
+  "name": "mail-watch",
+  "description": {
+    "en": "Looks at the mailbox every half hour, without any AI. An exchange that concerns the person, quiet for half an hour, is given to the judge to read.",
+    "fr": "Regarde la boîte mail toutes les demi-heures, sans IA. Un échange qui concerne la personne, calme depuis une demi-heure, est donné à lire au juge."
+  },
+  "kind": "step",
+  "tools": [
+    "mail"
+  ],
+  "every": "30m",
+  "when": "before",
+  "judge": "mail",
+  "settle": 30,
+  "enabled": true,
+  "timeoutMin": 5
+}

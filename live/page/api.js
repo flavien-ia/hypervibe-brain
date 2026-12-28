@@ -154,6 +154,10 @@ export const validateNotes = async (notes) => {
   const body = { notes };
   return read(await fetch("/api/validate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
 };
+/** What the person may change in a note. @param {string} note its slug @returns {Promise<import("../contract.d.ts").EditReadResponse>} */
+export const readForEdit = (note) => post("/api/edit/read", { note });
+/** The person changes a note by hand. @param {import("../contract.d.ts").EditBody} body @returns {Promise<import("../contract.d.ts").EditResponse>} */
+export const editNote = async (body) => read(await fetch("/api/edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
 /** Shows a note's file in the file manager. @param {string} slug @returns {Promise<OpenResponse>} */
 export const openNoteFile = (slug) => post("/api/open-note", { slug });
 /** Asks for the index to be brought up to date (a note was read that the index is behind of). @returns {Promise<import("../contract.d.ts").RefreshResponse>} */

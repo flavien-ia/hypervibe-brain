@@ -28,7 +28,7 @@ Chosen with {{NAME}} at the creation. The folder **is** the type: a note of a ty
 
 - `domains`: one or two domains, **taken from the list in `brain.json`**. Never empty: a blocking error.
 - `status`: `seed` (written by a machine, not validated yet), `trusted` (validated), `archived` (closed). A seed becomes trusted when {{NAME}} validates it (the "Validate" button on the note in the live view, or a word to Claude) or when the weekly review finds it has taken root.
-- `visibility`: `public`, `internal` (the default), `private` (read by the AI like any other; its text is only kept out of what is shared: the cloud copy holds it only if {{NAME}} chose it, the shared map never).
+- `visibility`: `public`, `internal` (the default), `private` (read by the AI like any other; its text is only kept out of what is shared: the cloud copy holds it only if {{NAME}} chose it).
 - `created`, `updated`: dates `YYYY-MM-DD`.
 - `source`: where the content comes from. A file path, a web address, `claude://chat/2026-09-30`... Always fill it: it is what allows checking.
 

@@ -121,10 +121,6 @@ try {
     const n = spawnSync(process.execPath, [join(PLUGIN, "scripts", "capture.mjs"), "--title", "Le prix $' et $& du papier", "--type", "note", "--domains", "travail", "--source", "a test"], { env, input: "Un texte.", encoding: "utf8", windowsHide: true });
     check("a note is written there", n.status === 0, n.stdout + n.stderr);
     node("build.mjs");
-        const v = node("viz.mjs", ["build"]);
-    const map = join(BRAIN, "viz", "brain.html");
-    const html = existsSync(map) ? read(map) : "";
-    check("a note that holds a dollar and a quote does not break the map", html.includes("Le prix $' et $& du papier") && !html.includes("/*HVBRAIN_DATA*/null"), v.raw);
   }
 
   console.log("\nA key of the computer is never used without a yes");
@@ -133,6 +129,9 @@ try {
     check("a key left in the session for another project: search by meaning stays off", available({ OPENAI_API_KEY: "sk-of-another-project" }) === false);
     writeFileSync(join(BRAIN, ".env"), "OPENAI_API_KEY=sk-of-the-brain\n", "utf8");
     check("the brain's own key is a yes", available({}) === true);
+    // Which key leaves: read on the request itself, which goes nowhere.
+    const sent = ask('import { embed } from "@embeddings.mjs"; let seen = ""; globalThis.fetch = async (_url, o) => { seen = o.headers.Authorization; return new Response(JSON.stringify({ data: [{ index: 0, embedding: [1] }] })); }; await embed(["x"], { embeddings: { model: "m", dims: 1 } }); console.log(JSON.stringify(seen));', { OPENAI_API_KEY: "sk-of-another-project" });
+    check("and it goes before a general key of the computer: it is the one that is limited", sent === "Bearer sk-of-the-brain", JSON.stringify(sent));
     rmSync(join(BRAIN, ".env"));
     node("components.mjs", ["set", "meaning", "on"]);
     check("turned on: the key of the computer serves", available({ OPENAI_API_KEY: "sk-of-another-project" }) === true);

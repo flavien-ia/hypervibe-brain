@@ -36,6 +36,7 @@ import { HOME, ROOT, computerName, config, userConfig, promotionsFile, readAllRe
 import { brainLang, t } from "./i18n.mjs";
 import { readDirectory } from "./directory.mjs";
 import { saveWeek } from "./week.mjs";
+import { holds, hyperMicApart } from "./hypermic.mjs";
 
 requireBrain();
 // The weekly review computes and promotes: the runner's work.
@@ -257,8 +258,12 @@ if (cfg.contacts?.enabled) {
 let moved = [];
 if (Array.isArray(sources.watch) && sources.watch.length) {
   const limit = Date.now() - DAYS * 86400_000;
-  const walk = (dir, depth) => {
-    if (depth > 6 || !existsSync(dir) || moved.length > 2000) return;
+  // (What HyperMic transcribes has a source of its own: hypermic.mjs.)
+  const apart = hyperMicApart();
+  // Every sub-folder, however deep (a limit of six levels hid the rest, until 2026-12-27).
+  const walk = (dir) => {
+    if (apart && holds(apart, dir)) return;
+    if (!existsSync(dir) || moved.length > 2000) return;
     let entries = [];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -268,7 +273,7 @@ if (Array.isArray(sources.watch) && sources.watch.length) {
     for (const e of entries) {
       if (e.name.startsWith(".") || e.name === "node_modules") continue;
       const p = join(dir, e.name);
-      if (e.isDirectory()) walk(p, depth + 1);
+      if (e.isDirectory()) walk(p);
       else {
         try {
           const m = statSync(p).mtimeMs;
@@ -279,7 +284,7 @@ if (Array.isArray(sources.watch) && sources.watch.length) {
       }
     }
   };
-  for (const d of sources.watch) walk(d, 0);
+  for (const d of sources.watch) walk(d);
   moved.sort((a, b) => b.mtime - a.mtime);
 }
 

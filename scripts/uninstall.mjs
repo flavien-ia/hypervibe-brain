@@ -41,6 +41,7 @@ import { PARTS, giveBack, giveable, stillGiven, takeBack } from "./give-back.mjs
 import { brainLang, osLang } from "./i18n.mjs";
 import { readBrainJson } from "./uninstall-facts.mjs";
 import { forgetToken } from "./judge-token.mjs";
+import { forgetAccount, mailboxes } from "./mailbox.mjs";
 import { host, memoryOf } from "./hosts.mjs";
 import { lock } from "./memory.mjs";
 import { removeRulesBlock, rulesBlockThere, writeRulesBlock } from "./rules-block.mjs";
@@ -96,6 +97,7 @@ export function facts() {
       memoryLock: memoryOf(c).lock === true || memoryOf(c).autoMemoryOwed === true || Boolean(host().id !== "claude" && memoryOf(c).before),
       updatesLook: updatesChoice() !== "silent",
       backgroundReadersAccess: existsSync(join(HOME, ".hypervibe-brain", "judge-token.json")),
+      mailboxKey: mailboxes().length > 0,
     },
     // (What can become the AI's own again: the person chooses, --give.)
     canGiveBack: giveable(),
@@ -149,6 +151,7 @@ export function takeAway(give = []) {
   step("memoryLock", before.goes.memoryLock, () => lock(false));
   step("folderOfWork", before.goes.folderOfWork, () => dropAccess());
   step("backgroundReadersAccess", before.goes.backgroundReadersAccess, () => forgetToken());
+  step("mailboxKey", before.goes.mailboxKey, () => mailboxes().forEach((m) => forgetAccount(m.address)));
   step("rulesInClaudeMd", rulesBlockThere(), () => removeRulesBlock());
   // (Until the person removes the plugin, no conversation tells them that a version is out.)
   step("updatesLook", before.goes.updatesLook, () => run("auto-update.mjs", ["set", "silent"]));

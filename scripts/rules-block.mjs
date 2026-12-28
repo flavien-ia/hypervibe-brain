@@ -76,13 +76,15 @@ const memoryLines = (/** @type {string} */ l) => {
 // list of them (keys.mjs sync). Where the plugin is, written whole: the block
 // is written again at each update of the plugin, so the path follows it.
 // APPROVING WHAT WAITS (2026-11-29): the sentence the person is told to say
-// (the alert, the weekly letter) must lead any AI to the one command that asks
-// them in the conversation. Where the plugin is, written whole.
+// (the alert, the weekly letter) must lead any AI to the way they approve. That
+// way depends on the computer (the conversation, a window, the accord page where
+// their own gesture is asked): the rule names the one command that knows it, and
+// says no way itself (2026-12-27). Where the plugin is, written whole.
 const approvalRule = (/** @type {string} */ l) => {
-  const cmd = `node "${PLUGIN_ROOT.replaceAll("\\", "/")}/scripts/trust.mjs" chat`;
+  const cmd = `node "${PLUGIN_ROOT.replaceAll("\\", "/")}/scripts/trust.mjs" state`;
   return l === "fr"
-    ? `- **Quand la personne demande d'approuver ce qui attend dans son brain** (« approuve ce qui attend dans mon brain »), lance \`${cmd}\`, seule sur sa ligne : la plateforme lui montre ce qui a changé et c'est elle qui clique sur Autoriser. Tu ne réponds jamais à cette confirmation à sa place. Si la commande est refusée faute de confirmation possible, lance \`trust.mjs window\` (une fenêtre où elle tape oui ou non).`
-    : `- **When the person asks to approve what waits in their brain** ("approve what waits in my brain"), run \`${cmd}\`, alone on its line: the platform shows them what changed and they click Allow. You never answer that confirmation for them. If the command is refused because no confirmation can be shown, run \`trust.mjs window\` (a window where they type yes or no).`;
+    ? `- **Quand la personne demande d'approuver ce qui attend dans son brain** (« approuve ce qui attend dans mon brain »), lance \`${cmd}\`, puis suis son champ \`how\`, qui dit comment elle approuve sur cet ordinateur. L'approbation est toujours son geste, jamais le tien.`
+    : `- **When the person asks to approve what waits in their brain** ("approve what waits in my brain"), run \`${cmd}\`, then follow its \`how\`, which says how they approve on this computer. The approval is always their own gesture, never yours.`;
 };
 const keysRule = (/** @type {string} */ l) => {
   const cmd = `node "${PLUGIN_ROOT.replaceAll("\\", "/")}/scripts/keys.mjs" state --name <ITEM>`;

@@ -10,9 +10,12 @@
 //   brain-live:layers            what is ticked in the filters box, as JSON:
 //                                { [the control's id, or "nature-<nature>"]: checked or value }
 
+//   brain-live:crown             the shape of the crown of the harnesses at the last visit (crown-shape.js), "" when there is none
+//   brain-live:harnesses         the "Harnesses" layer, once the person ticked or unticked it: "shown", "hidden"
+
 const PREFIX = "brain-live:";
 
-/** @typedef {"lang" | "filters" | "activity-folded" | "layers" | "floors" | "build-folded" | "build-hidden"} StorageKey */
+/** @typedef {"lang" | "filters" | "activity-folded" | "layers" | "harnesses" | "crown" | "floors" | "build-folded" | "build-hidden"} StorageKey */
 
 /**
  * What the page remembered under a key, or null.

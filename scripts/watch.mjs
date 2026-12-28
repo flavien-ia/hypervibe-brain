@@ -1,9 +1,10 @@
-// watch.mjs - What the two standard watchers do: they put on a judge's pile
+// watch.mjs - What the standard watchers do: they put on a judge's pile
 // what just settled (a conversation with Claude, a document of a watched
-// folder). No AI, no cost: they only look and list; the judge reads.
+// folder, a meeting transcribed by HyperMic, an exchange of their mailbox).
+// No AI, no cost: they only look and list; the judge reads.
 //
 // The watchers live in the brain as two small steps (sources/conversations-watch,
-// sources/documents-watch, installed by `sources.mjs install`), which call this
+// sources/documents-watch, sources/hypermic-watch, sources/mail-watch, installed by `sources.mjs install`), which call this
 // file. THE WORK IS HERE, NOT IN THE BRAIN (2026-11-16): an update of the
 // plugin repairs every brain at once, and a step that never changes is never
 // to approve again.
@@ -24,10 +25,13 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { PLUGIN_ROOT, ROOT, config, isFrench, saidWrong, userConfig } from "./lib.mjs";
-import { add, pileOf, unreadOf } from "./judge.mjs";
+import { add, pileOf, setAside, unreadOf } from "./judge.mjs";
 import { watchedApproved } from "./trust.mjs";
 import { excludedBy, exclusionsOf } from "./exclude.mjs";
-import { addressOf } from "./roots.mjs";
+import { notAPerson } from "./directory.mjs";
+import { accounts, imapDay, messages, openMailbox, threadRef } from "./mailbox.mjs";
+import { addressOf, ensureRoot } from "./roots.mjs";
+import { holds, hyperMicApart, hyperMicFolder, meetingRef, meetingsIn, transcribedAt } from "./hypermic.mjs";
 
 const readJson = (f, d) => {
   try {
@@ -200,6 +204,8 @@ function changedDocuments(judge, watched, { from, settled, extensions, depth }) 
   let excluded = 0;
   const kinds = new Set((Array.isArray(extensions) && extensions.length ? extensions : DOCUMENTS).map((e) => String(e).toLowerCase()));
   const brain = resolve(ROOT);
+  // HyperMic's transcriptions have a source of their own (hypermic.mjs): under a wider watched folder, they are not read a second time as documents.
+  const apart = hyperMicApart();
   const found = [];
   let noAddress = 0;
   const take = (p) => {
@@ -222,6 +228,7 @@ function changedDocuments(judge, watched, { from, settled, extensions, depth }) 
   const walk = (dir, level) => {
     // The brain's own notes are not documents to judge: it would read itself.
     const rel = relative(brain, dir);
+    if (apart && holds(apart, dir)) return;
     if (level > maxDepth || rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) return;
     // An excluded folder: nothing under it is looked at.
     if (leftOut(dir)) return;
@@ -245,6 +252,158 @@ function changedDocuments(judge, watched, { from, settled, extensions, depth }) 
   }
   found.sort((a, b) => b.mtime - a.mtime);
   return { found, excluded, noAddress, missing };
+}
+
+/** An address of this computer's roots as a path, or null. */
+function placeAt(address) {
+  const m = /^([a-z][a-z0-9+.-]+):\/\/(.*)$/i.exec(String(address ?? ""));
+  const root = m && userConfig().sourceRoots?.[m[1]];
+  if (!root) return null;
+  try {
+    const p = resolve(String(root), decodeURIComponent(m[2]));
+    return existsSync(p) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * THE MEETINGS TRANSCRIBED BY HYPERMIC (hypermic.mjs, 2026-12-27). A meeting
+ * counts once its transcription was left alone for `settle` minutes (15), and
+ * is given ONCE: its reference carries the day and hour it began, not the date
+ * of the file, which changes each time a voice is named or a project chosen.
+ *   from    never a meeting that began and was transcribed earlier (set at
+ *           the install: reading a year of meetings would cost millions of
+ *           tokens in one go). An old recording transcribed since is new.
+ *   cap     at most this many in one pass (25), the oldest first
+ *   place   the address of the folder, for a computer where HyperMic is not
+ *           installed and which holds its folder all the same (a synced one)
+ * A MEETING WHOSE FOLDER TOOK ANOTHER NAME IS THE SAME MEETING. HyperMic, or
+ * the person, gives it a better title afterwards: its address changes. A
+ * reference known already, whose folder is no longer there, and that began at
+ * the same minute, is that meeting: read, it is not read again; waiting, its
+ * new address takes the place of the old one.
+ * @returns {{ report: string, fresh: number, excluded: number }}
+ */
+export function watchMeetings({ judge = "hypermic", settle, from, cap, place } = {}) {
+  requireJudge(judge);
+  const folder = hyperMicFolder() ?? placeAt(place);
+  if (!folder) return { fresh: 0, excluded: 0, report: "hypermic: its folder is not found on this computer, nothing to look at" };
+  // Its name on this computer (roots.mjs). Given at the install; given here on
+  // another computer that runs the brain, once the person approved this step there.
+  if (!addressOf(folder)) ensureRoot(folder);
+  const roots = userConfig().sourceRoots ?? {};
+  const settled = minutes(settle, 15);
+  const floor = Date.parse(from ?? "") || 0;
+  const meetings = meetingsIn(folder).map((m) => ({ ...m, ref: String(meetingRef(m, roots)) }));
+  const there = new Set(meetings.map((m) => m.ref));
+  const began = (ref) => String(ref).slice(String(ref).lastIndexOf("#") + 1);
+  const seen = readJson(join(ROOT, "sources", judge, "seen.json"), {});
+  const waits = [...pileOf(judge), ...unreadOf(judge)].map((i) => String(i.ref));
+  // Known references whose folder is gone: each stands for one meeting at most.
+  const goneRead = Object.keys(seen).filter((r) => !there.has(r));
+  const goneWaiting = waits.filter((r) => !there.has(r));
+  const take = (list, start) => {
+    const i = list.findIndex((r) => began(r) === start);
+    return i < 0 ? null : list.splice(i, 1)[0];
+  };
+  const french = isFrench(config());
+  const limit = whole(cap, 25);
+  let fresh = 0;
+  let excluded = 0;
+  let more = 0;
+  for (const m of meetings) {
+    if (seen[m.ref] || waits.includes(m.ref)) continue;
+    const old = take(goneWaiting, m.start);
+    if (!old) {
+      if (take(goneRead, m.start)) continue;
+      if (floor && Date.parse(m.start) < floor && transcribedAt(m) < floor) continue;
+      try {
+        if (Date.now() - statSync(m.path).mtimeMs < settled) continue;
+      } catch {
+        continue; // gone meanwhile
+      }
+      if (fresh >= limit) {
+        more++;
+        continue;
+      }
+    }
+    const day = m.start.slice(0, 10);
+    const a = add(judge, m.ref, french ? `Réunion « ${m.title.slice(0, 100)} » du ${day}` : `Meeting "${m.title.slice(0, 100)}" of ${day}`, { path: m.path, name: m.title });
+    // (The new address first, then the old one: cut between the two, the meeting waits twice rather than never.)
+    if (old) setAside(judge, [old]);
+    else if (a.added) fresh++;
+    else if (a.reason === "excluded") excluded++;
+  }
+  return { fresh, excluded, report: `hypermic: ${meetings.length} meeting(s) transcribed, ${fresh} new put on the pile of "${judge}"${excluded ? `, ${excluded} left out by its exclusions` : ""}${more ? `, ${more} more at the next passes (${limit} at a time)` : ""}` };
+}
+
+/**
+ * THE PERSON'S MAIL (2026-12-27, mailbox.mjs). An exchange counts when the
+ * person wrote in it, or when somebody wrote to them by name: never a
+ * newsletter, a notification nor a service. Quiet for `settle` minutes (30),
+ * it goes on the pile once; taken up again, it comes back with its last date,
+ * and the reader says what was read before. Only the headers are looked at
+ * here, and no text of a mail is ever kept.
+ *   from    never an exchange that ended before (set at the install)
+ *   since   the last pass that ended well: it looks from the day before
+ * An exclusion holds for whoever takes part in the exchange ("*@acme.com").
+ */
+export async function watchMail({ judge = "mail", settle, from, since } = {}) {
+  requireJudge(judge);
+  const boxes = accounts();
+  if (!boxes.length) throw new Error("no mailbox is connected on this computer (the person connects theirs in the window that mailbox.mjs window opens)");
+  const settled = minutes(settle, 30);
+  const floor = Date.parse(from ?? "") || 0;
+  const last = Date.parse(since ?? "") || 0;
+  const start = new Date(Math.max(floor, last, Date.now() - 30 * 86400_000) - 86400_000);
+  const patterns = exclusionsOf(judge);
+  const french = isFrench(config());
+  let looked = 0;
+  let fresh = 0;
+  let excluded = 0;
+  const wrong = [];
+  for (const account of boxes) {
+    let found;
+    try {
+      const box = await openMailbox(account);
+      try {
+        found = await messages(box, `UNDRAFT SINCE ${imapDay(start)}`);
+      } finally {
+        box.close();
+      }
+    } catch (e) {
+      wrong.push(`${account.user}: ${e?.message ?? e}`);
+      continue;
+    }
+    const { mine, list } = found;
+    const threads = new Map();
+    for (const m of list) {
+      if (m.automatic) continue;
+      const ref = threadRef(account.user, m);
+      threads.set(ref, [...(threads.get(ref) ?? []), m]);
+    }
+    for (const [ref, exchange] of threads) {
+      looked++;
+      const everyone = exchange.flatMap((m) => [m.from, ...m.to, ...m.cc]).filter((p) => p.address && !mine.has(p.address));
+      const forThem = everyone.length > 0 && exchange.some((m) => mine.has(m.from.address) || (m.to.some((p) => mine.has(p.address)) && !notAPerson(m.from)));
+      const at = exchange[exchange.length - 1].at;
+      if (!forThem || at.getTime() < floor || Date.now() - at.getTime() < settled) continue;
+      if (everyone.some((p) => excludedBy(patterns, { name: p.address }))) {
+        excluded++;
+        continue;
+      }
+      const other = everyone[0];
+      const subject = exchange[0].subject.replace(/\s+/g, " ").slice(0, 100);
+      const day = at.toISOString().slice(0, 10);
+      // (The latest date takes the place of the one that waits: the reader gives the whole exchange, and says what was read.)
+      const a = add(judge, `${ref}#${at.toISOString()}`, french ? `Échange « ${subject} » avec ${other.name || other.address}, ${day}` : `Exchange "${subject}" with ${other.name || other.address}, ${day}`, { replace: true, name: other.address });
+      if (a.added && !a.replaced) fresh++;
+      else if (a.reason === "excluded") excluded++;
+    }
+  }
+  if (wrong.length) throw new Error(`mail: ${wrong.join("; ")}${fresh ? ` (${fresh} new from the others)` : ""}`);
+  return { fresh, excluded, report: `mail: ${looked} exchange(s) looked at, ${fresh} new put on the pile of "${judge}"${excluded ? `, ${excluded} left out by its exclusions` : ""}` };
 }
 
 // ------------------------------------ what already exists (2026-11-17)

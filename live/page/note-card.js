@@ -1,14 +1,15 @@
 // note-card.js: the card of a note, and those of what has no note: an entry
 // of the catalogue, a contact of the directory, each read where it lives.
 
-import { attempt, fetchData, getNote, openNoteFile, refreshIndex } from "./api.js";
+import { attempt, editNote, fetchData, getNote, openNoteFile, readForEdit, refreshIndex } from "./api.js";
 import { flyTo } from "./camera.js";
 import { closest } from "./dom.js";
 import { escapeHtml } from "./format.js";
 import { t } from "./i18n.js";
+import { iconSvg } from "./icones-hypervibe.js";
 import { domainName, typeName } from "./map.js";
 import { renderBody } from "./markdown.js";
-import { toast } from "./modal.js";
+import { editDialog, toast } from "./modal.js";
 import { paintBackground } from "./paint-background.js";
 import { liveMarks, onLiveMarks, paintLive } from "./paint-live.js";
 import { panel, panelContent } from "./panel.js";
@@ -91,6 +92,34 @@ export async function changeStatus(slug, to) {
   if (!done.ok) toast(done.why);
 }
 
+/** Why a note could not be changed by hand, in the person's words. @param {{ code: string, error: string } | null} answer */
+const editRefusal = (answer) =>
+  !answer || answer.code === "no-answer" ? t("validateNoServer") : answer.code === "changed" ? t("editChanged") : answer.code === "not-available" ? t("editNotAvailable") : t("editRefused", answer.error);
+
+/**
+ * The open note in a window with an editor (the pencil at its top). The card
+ * and the map follow as soon as it is kept.
+ * @param {string} slug
+ */
+async function openEditor(slug) {
+  const now = await attempt(readForEdit(slug));
+  if (!now?.ok) return toast(editRefusal(now));
+  editDialog({
+    heading: t("editNote"),
+    title: now.title,
+    body: now.body,
+    save: async (written) => {
+      const answer = await attempt(editNote({ note: slug, ...written, mark: now.mark }));
+      if (!answer?.ok) return editRefusal(answer);
+      const n = state.noteById.get(slug);
+      if (n) n.title = answer.title;
+      paintBackground();
+      if (state.selection === slug && !panel.hidden) chooseNote(slug);
+      return null;
+    },
+  });
+}
+
 /** The next seed, the most linked to of those left (the button, the N key). */
 export function openNextSeed() {
   const next = nextSeed(state.selection);
@@ -111,7 +140,8 @@ export async function chooseNote(slug, { fly = false } = {}) {
   paintLive();
   if (fly) flyTo(slug);
   panel.hidden = false;
-  const head = `<h2>${escapeHtml(n.title)}</h2><p class="meta">${escapeHtml(typeName(n.type))} · ${escapeHtml(n.domains.map(domainName).join(", "))}${n.status ? ` · <span class="status-word">${escapeHtml(t("statusName", n.status))}</span>` : ""}</p>`;
+  const edit = `<button type="button" class="edit-note" data-note="${escapeHtml(slug)}" data-tip="${escapeHtml(t("editNote"))}" aria-label="${escapeHtml(t("editNote"))}">${iconSvg("modifier")}</button>`;
+  const head = `${edit}<h2>${escapeHtml(n.title)}</h2><p class="meta">${escapeHtml(typeName(n.type))} · ${escapeHtml(n.domains.map(domainName).join(", "))}${n.status ? ` · <span class="status-word">${escapeHtml(t("statusName", n.status))}</span>` : ""}</p>`;
   panelContent.innerHTML = `${head}<p class="meta">${t("readingNote")}</p>`;
   const note = /** @type {NoteAnswer | null} */ (await attempt(getNote(slug)));
   if (state.selection !== slug) return;
@@ -205,6 +235,13 @@ export function setUpNoteCard() {
       ev.preventDefault();
       openNextSeed();
     }
+  });
+  panelContent.addEventListener("click", async (ev) => {
+    const button = /** @type {HTMLButtonElement | null} */ (closest(ev, ".edit-note"));
+    if (!button) return;
+    button.disabled = true;
+    await openEditor(button.dataset.note ?? "");
+    button.disabled = false;
   });
   // The note's own file, shown in the file manager (its path comes from the index, on the server).
   panelContent.addEventListener("click", async (ev) => {

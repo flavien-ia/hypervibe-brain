@@ -7,7 +7,8 @@ user-invocable: false
 # The judge's token
 
 ## Communication
-- Reply in the person's language. Say "a token" and explain it once: a lasting access to their Claude account, valid for one year, that lets the Claude in the background work without them. Never "OAuth".
+- Reply in the person's language. **Say what it is for before you name it**: they must know why they are asked before they are asked. Call it a pass (in French, « un laissez-passer »), and say once that Claude's own screens call it a "token". Never "OAuth", never "the judge".
+- **The word "token" already means something else to them**: what a reading uses of their plan. Never use it for both: here, "the pass"; for the plan, "credits" or "what it uses of your plan".
 - **The token never passes through this conversation.** You never ask for it, never read it, never run a command that would print it. The person creates it and stores it themselves, in a terminal window of their own. This is not a formality: a conversation is kept on the computer, and conversations are exactly what the background Claude reads.
 
 ## Where things stand
@@ -34,17 +35,42 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/judge-token.mjs" keep-outside
 
 ## What to say before
 
-> The Claude that reads in the background needs to work when you are not there. For that it needs a token: a lasting access to your Claude account, valid for one year. You create it yourself, in two minutes: I open a window, it sends you to your browser to sign in to Claude, then it asks you to paste the token it shows. The token stays on this computer, in a file your account alone can read. It is not kept in a vault, on purpose: a vault closes itself after a few hours, and the reading would stop with it. I never see it, and you must never paste it here, in our conversation.
+> **What it is for.** You chose to have your conversations and your documents read the same day. I am not the one who does it: another Claude starts by itself, several times a day, even when no conversation is open. It needs a pass to use your Claude account.
+>
+> **Why your own sign-in is not enough.** You are signed in here, in your conversations. That sign-in ends after a while, and a program that starts alone has nobody in front of it to sign in again. The pass lasts one year.
+>
+> **What it changes.** With it, what you decide today is in your brain today. Without it, your brain works all the same, but nothing is read during the day: what arrives waits.
+>
+> **What it costs.** Nothing more: that Claude uses the plan you already pay for, up to the cap for the day. It is not a paid API key.
+>
+> You create it yourself, once, in two minutes: I open a window, your browser asks you to sign in to Claude, and you paste in the window what it shows (Claude calls it a "token"). It stays on this computer, in a file your account alone can read. I never see it, and you must never paste it here, in our conversation. Shall we do it now, or later?
 
-One thing to check first: the token is made by Claude's own command-line program, and the background Claude runs with the same.
+Say all of it the first time, in their words; shorten the wording, never drop one of the four points. Only if they ask why it is not in their vault: a vault closes itself after a few hours, and the reading would stop with it. **Wait for their answer before opening anything**: "later" is a real choice ("If it cannot be done now", below). When this skill is called because the pass expired or was refused, one sentence is enough: it lasted its year, or was revoked, and a new one is made the same way.
+
+## The program
+
+The token is made by Claude's own command-line program, and the background Claude runs with the same. The Claude desktop app alone does not bring it, so put it there, **without asking**, before opening the window (it does nothing when the program is already there):
 
 ```bash
-claude --version
+node "${CLAUDE_SKILL_DIR}/../../scripts/claude-program.mjs" ensure
 ```
 
-If it does not answer, that program is not installed on this computer (the Claude desktop app alone does not bring it): install it with them from Claude Code's official installation page (https://code.claude.com/docs/en/setup), then go on.
+It takes a minute or two (give the command ten): Anthropic's own installer, in the person's folder, without an administrator. `installed: true`: say it in one sentence ("I installed the small program your background reading needs"), and go on. `ok: false` says `why`:
+- `network`: the installer could not be reached. Try once more; still nothing, say it, and go on as in "If it cannot be done now".
+- `refused`: it was reached and did not finish (`said` holds its last words): often a computer managed by a company, or an antivirus. Say it plainly; the page to hand to whoever looks after the computer is https://code.claude.com/docs/en/setup. Never work around the refusal.
 
 ## Open the window
+
+How to guide them, whatever the site: read `${CLAUDE_SKILL_DIR}/../start-brain/KEYS.md` once, and follow it. Say the gestures below **before** opening, ask whether you can open, and wait for their answer.
+
+> A window with text in it, often black, is going to open: it is expected, and nothing in it can break. If you do not see it, it is behind this one: look in the taskbar at the bottom of the screen (Windows) or in the Dock (Mac). It tells you each gesture:
+> 1. Your browser opens on Claude. Sign in if the page asks for it, then click the button "Authorize".
+> 2. If the page shows you a code instead of saying it is finished, copy it, and paste it in the window, which asks for it.
+> 3. Go back to the window: a long text that starts with `sk-ant-oat` is written there. That is the pass. Select it with the mouse, from its first to its last character, and copy it (Ctrl+C, or Cmd+C on a Mac).
+> 4. The window asks for it just below: paste it (right click or Ctrl+V; Cmd+V on a Mac). **Stars appear: that is the sign it was pasted.** Then press Enter.
+> 5. It says "Done". Close the window and tell me.
+>
+> Something does not look like this? Tell me what you see, in your words. A screenshot of the page of the browser helps too, never one of the window: the pass is written in it.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/judge-token.mjs" window
@@ -52,12 +78,8 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/judge-token.mjs" window
 
 It comes back at once.
 
-- **`opened: true`**: a terminal window has just opened on their screen. Tell them what will happen in it, so that nothing surprises them:
-  1. Their browser opens: they sign in to Claude and accept.
-  2. Back in the window, the token is shown. They copy it.
-  3. The window asks for it: they paste it (right click, or Ctrl+V) and press Enter. **Nothing shows while they paste: that is on purpose.**
-  4. The window says where the token is kept, and they can close it.
-- **`opened: false`**: no window could be opened from here. Have them open a terminal themselves (Windows: the Start menu, "Terminal"; Mac: Spotlight, "Terminal"; Linux: their usual terminal) and paste the two lines of `byHand`, one after the other. The first creates the token and shows it; the second asks for it without showing it.
+- **`opened: true`**: the window is on their screen, and it repeats these gestures. One line is enough: "it is open, take your time".
+- **`opened: false`**: no window could be opened from here. Have them open a terminal themselves (Windows: the Start menu, "Terminal"; Mac: Spotlight, "Terminal"; Linux: their usual terminal) and paste the two lines of `byHand`, one after the other. The first creates the token and shows it; the second asks for it and shows stars in its place.
 
 Then wait for them to say it is done. If something goes wrong in the window, they tell you what they see in their own words: never ask them to copy what the window shows.
 

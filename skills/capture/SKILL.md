@@ -37,7 +37,7 @@ With `brain_search` as it is: its default mixes words and meaning, and finds a n
 - **First read the brain's writing rules**: `WRITING_RULES.md` at the brain's root, one page. They prevail over this procedure, which does not copy them (one decision = its own note, routing to where the data lives, links that say why...).
 - `--domains`: one or two of the brain's domains (`brain_stats` lists them in `byDomain`). Nothing else: the script refuses.
 - `--status`: `seed` if you worded it; `trusted` only if the person just validated the text word for word. (A French brain writes them `graine` and `fiable`: both spellings are understood.)
-- `--visibility private` if the person asks: the note is read by their AI like any other; it is only kept out of what is shared (its text goes to the cloud copy only if they chose it with `/brain:add-cloud`, and never into the shared map). Something their AI must not read does not go in the brain at all: say so.
+- `--visibility private` if the person asks: the note is read by their AI like any other; it is only kept out of what is shared (its text goes to the cloud copy only if they chose it with `/brain:add-cloud`). Something their AI must not read does not go in the brain at all: say so.
 
 ## 4. Write
 

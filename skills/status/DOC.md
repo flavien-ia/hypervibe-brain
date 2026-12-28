@@ -18,7 +18,7 @@ Tells you where your brain stands in a few numbers: how many notes, in what stat
 3. **Its health**: errors (there must be zero), warnings, and whether search by meaning is on or off.
 4. **Its safety**: whether it is saved online or only on this computer, the date of the last save, and the files not saved yet.
 5. **Its life**: the evening save (set up or not, its last run and the result) and the weekly review (set up or not, its last report).
-6. **What feeds it and what it does**: the sources that are on (mail and calendar, work with Claude, watched folders) and the modules in place (online copy, cold copy, search by meaning, map), in plain words.
+6. **What feeds it and what it does**: the sources that are on (mail and calendar, work with Claude, watched folders) and the modules in place (online copy, cold copy, search by meaning), in plain words.
 7. **Its start**: if the start was not carried through to the end, Claude tells you which part it is in (the brain itself, the tools that feed it, the knowledge that comes in, your skills and guards, the routines) and which step comes next. `/brain:start-brain` picks it up from there.
 8. **The recommendation**: one sentence, one action, and the offer to do it now.
 

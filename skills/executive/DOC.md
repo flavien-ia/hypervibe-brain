@@ -31,7 +31,7 @@ Keeps in your brain **what your AI knows how to do**: your own skills, the scrip
 - Your instructions to your AI in `executive/AGENTS.md`, and what is each computer's own in `executive/computers/`, which you and your AI change freely, as before
 - Your scripts in `executive/scripts/`, saved with your brain
 - At each save, a copy of what cannot be moved: Claude Code's settings on this computer (for reference), the instructions of your scheduled tasks, and the list of your plugins with where each one comes from
-- In the live view, the **Harnesses** layer: your skills and your plugins as a crown around the tools, a skill lighting up when the AI uses it
+- In the live view, the **Harnesses** layer: your skills and your plugins as a crown around the tools, a skill lighting up when the AI uses it. It appears once you said yes to this floor; the box in the filters shows or hides it at any time
 - A copy of everything moved, in the backups of your computer
 - The list of what you switched off, kept in your brain: it follows you to another computer, and another AI plugged into your brain leaves those skills out too
 - A warning when one of your skills seems to hold a key or a password (where it is, never its value), so that you can move it to a safer place

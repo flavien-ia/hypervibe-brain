@@ -16,7 +16,7 @@ Sets up what happens without you asking: **the evening save** (no AI, no cost), 
 3. **The evening save**: Claude asks for the time if 9 pm does not suit you, then hands the task to your computer's scheduler. Every evening, the computer records the day's changes, rebuilds the search, and sends everything to your online copy if you have one. If a step fails, a short alert leaves the same evening by the letter's channel (Brevo or Resend); otherwise it waits for you in "/brain:status" and in the next letter.
 4. **The immediate trial**: Claude runs the save a first time, so that you see it work. If something fails, it reads the trace, explains it in plain words and fixes it.
 5. **The weekly review**: you choose the day and time (for instance Sunday 6 pm). Claude creates a scheduled task in the Claude app. If your setup does not allow it, it says so and offers the manual habit instead: once a week, you say "review my brain".
-6. **The weekly letter**: Claude offers to send you the review by email. It leaves from your own mailbox (Gmail or Outlook connected to Claude), or from a Brevo or Resend account you already have. Your explicit agreement is asked before anything is sent.
+6. **The weekly letter**: Claude offers to send you the review by email. It leaves from your own mailbox (Gmail or Outlook connected to Claude), or from a Brevo or Resend account (free), which Claude helps you create gesture by gesture. Your explicit agreement is asked before anything is sent.
 7. **A first letter**: Claude sends one right away, so that you can say whether it suits you. Your preferences (shorter, another tone) are noted and followed afterwards.
 
 ## What it creates for you
@@ -48,5 +48,5 @@ When the vault is closed at the hour of the save, a window asks for its password
 {{/callout}}
 
 {{callout:tip|What each task costs}}
-The evening save uses no AI and costs nothing. The weekly review uses a little of your Claude subscription. For a letter sent through Brevo or Resend, you paste the key into a file that Claude opens for you, never into the conversation.
+The evening save uses no AI and costs nothing. The weekly review uses a little of your Claude subscription. For a letter sent through Brevo or Resend, you paste the key into a small window that Claude opens for you, never into the conversation.
 {{/callout}}

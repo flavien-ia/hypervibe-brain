@@ -395,6 +395,12 @@ try {
     check("the brain has no switch for it: refused, with where it is switched", r.code === 1 && r.out?.ok === false && r.out.byApp === true && /Claude app/.test(r.out.error) && /Customize > Plugins/.test(r.out.error), r.raw);
     check("called by its name alone too, and on as well as off", run(["switch", "harness", "atelier", "off"]).out?.byApp === true && run(["switch", "harness", "atelier@my-uploads", "on"]).out?.byApp === true);
     check("nothing was written: neither the platform's settings nor the brain's switches", readFileSync(SETTINGS, "utf8") === settingsBefore && readFileSync(SWITCHES, "utf8") === switchesBefore);
+    // The Mac's place for that registry: <account>/<organisation>/rpm/ under the sessions' folder.
+    const mac = join(HOME, "Library", "Application Support", "Claude", "local-agent-mode-sessions", "compte-m", "org-m", "rpm");
+    appPlugin(mac, "plugin_05Mac", "couture-mac", "4.0.0");
+    writeFileSync(join(mac, "manifest.json"), JSON.stringify({ lastUpdated: 3000, plugins: [{ id: "plugin_05Mac", name: "couture-mac", marketplaceName: "My Uploads", marketplaceKind: "account_uploads" }] }), "utf8");
+    check("the registry is found where the app keeps it on a Mac too", listed().find((h) => h.key === "couture-mac@my-uploads")?.byApp === true && !listed().some((h) => h.name === "atelier"), JSON.stringify(listed().map((h) => h.key)));
+    writeFileSync(join(mac, "manifest.json"), JSON.stringify({ lastUpdated: 1, plugins: [] }), "utf8");
     // The same plugin named by both registries is shown once, as Claude Code's own.
     const registry2 = readJ(join(HOME, ".claude", "plugins", "installed_plugins.json"));
     registry2.plugins["atelier@place"] = [{ scope: "user", installPath: fwd(root), version: "3.5.0" }];

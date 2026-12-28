@@ -66,6 +66,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { eachLine, keepFiles, keptFiles, parsed, shown } from "./files.mjs";
+import { sayAndLeave } from "./leave.mjs";
 import { opened } from "./opened.mjs";
 import { NAMES, isOtherRef, listOthers, parseRef, readOther } from "./platforms.mjs";
 
@@ -220,16 +221,14 @@ if (args.includes("--list") || args.includes("--lister")) {
   }
   if (left) console.error(`left: ${left}`);
   if (unreadable) console.error(`unreadable: ${unreadable}`);
-  console.log(JSON.stringify(list.sort((a, b) => a.modified.localeCompare(b.modified))));
-  process.exit(0);
+  await sayAndLeave(JSON.stringify(list.sort((a, b) => a.modified.localeCompare(b.modified))));
 }
 
 // WHERE some conversations were held: their project and its folder, nothing
 // of what was said. For an exclusion added while they already wait on a pile.
 if (args.includes("--where")) {
   const ids = new Set(args.slice(args.indexOf("--where") + 1).filter((a) => !a.startsWith("--")));
-  console.log(JSON.stringify(conversations().filter((c) => ids.has(c.id)).map((c) => ({ id: c.id, project: c.project, cwd: read(c.path).cwd }))));
-  process.exit(0);
+  await sayAndLeave(JSON.stringify(conversations().filter((c) => ids.has(c.id)).map((c) => ({ id: c.id, project: c.project, cwd: read(c.path).cwd }))));
 }
 
 const ref = args.find((a) => !a.startsWith("--")) ?? "";

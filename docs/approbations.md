@@ -19,13 +19,23 @@ Ce qui ne redemande rien : une pause, un rythme, un plafond, un modèle, la tail
 
 ## Qui approuve
 
-La personne, jamais l'IA. Deux chemins, depuis le 29 novembre 2026.
+La personne, jamais l'IA. **Le chemin dépend de l'ordinateur, et une seule commande le connaît** (27 décembre 2026) : `node scripts/trust.mjs state`. Quand quelque chose attend, son champ `how` dit quoi faire (`do`) et donne les commandes à lancer. Le bloc de règles du brain, les refus du verrou, le lanceur des garde-fous et les skills renvoient tous là, et aucun ne nomme un chemin lui-même :
+
+| L'ordinateur | Ce que dit `how` |
+|---|---|
+| Il demande le geste de la personne | `open` : la page d'accord, et elle seule |
+| Il ne le demande pas, dans Claude Code | `chat`, puis `window` si aucune confirmation ne peut être montrée |
+| Il ne le demande pas, dans une autre IA | `window` |
+
+Avant, chacun le disait à sa façon, sans connaître l'ordinateur : là où le geste est demandé, une session qui saute les confirmations était renvoyée vers une fenêtre de terminal qui ne pouvait rien approuver.
+
+Les deux chemins d'un ordinateur qui ne demande pas le geste, depuis le 29 novembre 2026 :
 
 **Dans la conversation, par défaut.** La personne dit à Claude « approuve ce qui attend dans mon brain ». Claude lance `node scripts/trust.mjs chat`, seule sur sa ligne. Le verrou du plugin (`hook-locks.mjs`) reconnaît cette commande et elle seule : il liste ce qui attend, avec, pour ce qui a changé, les fichiers modifiés depuis l'approbation et le dernier commit qui les touche (le brain est un dépôt git) ; il écrit un ticket à côté des réglages (`~/.hypervibe-brain/approval-ticket.json` : ce qui a été montré, avec l'empreinte de chaque chose, pour dix minutes) ; et il répond « ask ». La plateforme montre alors ce texte à la personne dans sa propre demande de confirmation, à laquelle l'IA ne peut pas répondre. Si elle clique sur Autoriser, la commande tourne : elle prend le ticket (il ne sert qu'une fois) et approuve ce qu'il montre, chaque chose seulement si elle n'a pas changé depuis qu'elle a été montrée. Si elle refuse, rien n'est approuvé.
 
 Le verrou refuse cette commande sous toute autre forme : enchaînée ou redirigée, tapée dans le terminal de la personne (qui a un clavier devant lui), ou d'un script du même nom ailleurs que dans le plugin. Il refuse aussi à l'IA toute écriture du ticket. Une session qui saute les confirmations (`bypassPermissions`, `dontAsk`) est renvoyée vers la fenêtre : personne n'y verrait la demande.
 
-**La fenêtre, en secours.** Quand aucune confirmation ne peut être montrée (les hooks du plugin ne sont pas chargés, un autre outil que Claude Code, une session qui saute les confirmations), `node scripts/trust.mjs window` ouvre un terminal à la personne. Il montre chaque chose en attente dans les mêmes mots, et demande oui ou non : Entrée seule n'est plus une réponse (elle laissait tout en attente à qui la prenait pour un oui), et « détails » montre d'abord les fichiers et les outils. Les commandes qui approuvent depuis un terminal (`trust.mjs approve`, `trust.mjs guide`, `sources.mjs trust`, `executive.mjs trust`) refusent de tourner sans clavier devant elles, et le verrou du plugin les refuse à l'IA.
+**La fenêtre, en secours.** Quand aucune confirmation ne peut être montrée (les hooks du plugin ne sont pas chargés, un autre outil que Claude Code, une session qui saute les confirmations), `node scripts/trust.mjs window` ouvre un terminal à la personne. Il montre chaque chose en attente dans les mêmes mots, et demande oui ou non : Entrée seule n'est plus une réponse (elle laissait tout en attente à qui la prenait pour un oui), et « détails » montre d'abord les fichiers et les outils. Les commandes qui approuvent depuis un terminal (`trust.mjs approve`, `trust.mjs guide`, `sources.mjs trust`, `executive.mjs trust`) refusent de tourner sans clavier devant elles, et le verrou du plugin les refuse à l'IA. **Une fenêtre qui ne demanderait rien n'est pas ouverte** (27 décembre 2026) : sur un ordinateur qui demande le geste, `trust.mjs window` ouvre la page d'accord (`opened: "accord"`) ; si rien n'attend, il le dit (`opened: false`). Avant, la fenêtre s'ouvrait, disait une phrase et se refermait aussitôt, et la réponse annonçait `opened: true`.
 
 **Ce qui attend pour la même raison est demandé une fois** (6 décembre 2026). Un fichier partagé du brain avait changé de deux lignes ; douze sources s'en servaient, et le terminal posait douze questions à la suite. Les deux chemins regroupent maintenant ce qui attend par cause :
 

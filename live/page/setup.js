@@ -38,6 +38,11 @@ export const notice = (text, say, kind = "", more = "") => `<div class="notice${
 export const emptyBrainNotice = () => notice(t("emptyBrain"), t("emptyBrainSay"));
 /** No source feeds the brain. */
 export const noSourceNotice = () => notice(t("noSource"), t("noSourceSay"));
+/** The circle of the conversations with the person's AI: always on the ring, whether something reads them or not. */
+export const CONVERSATIONS = "claude-code";
+/** Nothing reads the conversations: said wherever their circle opens (its card, the settings). */
+export const conversationsOffNotice = () => notice(t("conversationsOff"), t("noSourceSay"));
+
 /** No judge reads for the brain. */
 export const noJudgeNotice = () => notice(t("noJudgeYet"), t("noSourceSay"));
 

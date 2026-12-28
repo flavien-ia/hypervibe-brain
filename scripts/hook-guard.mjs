@@ -528,8 +528,8 @@ function brainSettings(dir) {
 
 /** What the person is told to do when a guard waits for their approval. @param {any} settings */
 const askOf = (settings) => {
-  const how = settings.pluginRoot ? `node "${fwd(join(String(settings.pluginRoot), "scripts", "trust.mjs"))}" guide` : "/brain:executive";
-  return `Tell the person, in their words: they read what the guard does and approve it themselves, in a terminal of their own (${how}). Do not look for another way to do what was refused.`;
+  const how = settings.pluginRoot ? `run node "${fwd(join(String(settings.pluginRoot), "scripts", "trust.mjs"))}" state and follow its \`how\`, which says how they approve on this computer` : "/brain:executive";
+  return `Tell the person, in their words: they read what the guard does and approve it themselves (${how}). Do not look for another way to do what was refused.`;
 };
 
 /**

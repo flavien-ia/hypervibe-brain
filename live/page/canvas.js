@@ -20,6 +20,22 @@ export const backgroundContext = /** @type {CanvasRenderingContext2D} */ (backgr
 export const liveContext = /** @type {CanvasRenderingContext2D} */ (liveCanvas.getContext("2d"));
 
 /**
+ * Lays the ground of the page, half see-through, under the title of a note:
+ * the dots of its neighbours no longer show through the letters.
+ * @param {CanvasRenderingContext2D} c
+ * @param {number} x where the title begins
+ * @param {number} y the middle of its line
+ * @param {number} w its width
+ */
+export function layTitleGround(c, x, y, w) {
+  const strength = c.globalAlpha;
+  c.globalAlpha = strength * 0.72;
+  c.fillStyle = colors.textEdge;
+  c.beginPath(); c.roundRect(x - 4, y - 8.5, w + 8, 17, 5); c.fill();
+  c.globalAlpha = strength;
+}
+
+/**
  * Writes a text with an edge around it, so that it reads over anything: the
  * edge is the ground of the page (theme.js).
  * @param {CanvasRenderingContext2D} c

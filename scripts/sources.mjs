@@ -51,7 +51,8 @@
 //   node scripts/sources.mjs mark <name> --ok [--created N] | --error "<what>"   (for "claude" sources)
 //   node scripts/sources.mjs enable|disable <name>
 //   node scripts/sources.mjs pause|resume <name>
-//   node scripts/sources.mjs install --list | <conversations|documents> [--days N]
+//   node scripts/sources.mjs install --list | <conversations|documents|hypermic|mail> [--days N]
+//   node scripts/sources.mjs decline hypermic    (the person said no: it is not offered again)
 //   node scripts/sources.mjs set <judge> dailyTokens|catchUp <n> | proof on|off   (--all in place of the name: every judge)
 //   node scripts/sources.mjs exclude <judge> list | add "<pattern>" [--dry] | remove "<pattern>"
 //
@@ -61,9 +62,11 @@
 // read (exclude.mjs says how a pattern matches): adding a pattern also takes
 // off its pile the items that match, unread; `--dry` only says which.
 //
-// THE STANDARD SOURCES (2026-11-16). Two sources every brain can have without
+// THE STANDARD SOURCES (2026-11-16). The sources every brain can have without
 // writing anything, kept as templates in the plugin (templates/sources/): the
-// conversations with Claude Code, and the documents of the watched folders.
+// conversations with Claude Code, the documents of the watched folders, and,
+// where HyperMic is installed, the meetings it transcribes (hypermic.mjs), and
+// the person's mail once their mailbox is connected (mailbox.mjs).
 // Each is a pair: a JUDGE (kind "claude", "live": true: a background Claude
 // that reads what is on its pile, judge.mjs) and a small STEP that puts on that
 // pile what just settled, at each tick of its rhythm (the half hour, :00 and
@@ -89,17 +92,20 @@
 
 import { entryProblem, upsertEntries } from "./catalogue.mjs";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PLUGIN_ROOT, ROOT, config, isFrench, isRunner, noteWritten, readJsonFile, readVault, requireBrain, requireRunner, today, userConfig, writeFileAtomic } from "./lib.mjs";
+import { PLUGIN_ROOT, ROOT, config, isFrench, isRunner, noteWritten, readJsonFile, readVault, requireBrain, requireRunner, setUserConfig, today, userConfig, writeFileAtomic } from "./lib.mjs";
 import { dequeue, enqueue, readQueue, vaultState } from "./vault-queue.mjs";
 import { checkNote, createNote, fileHash, refreshOwn, refreshSeed, slugIndex, writeZone } from "./notes.mjs";
 import { readDirectory, upsert, writeDirectory } from "./directory.mjs";
 import { logEvent } from "./journal.mjs";
 import { interval, tickPassed, whyFailed } from "./pure.mjs";
 import { keepBefore } from "./before.mjs";
-import { ensureRoot } from "./roots.mjs";
-import { WORD_NOT_TYPED, approveSource, keyboardWord, noTerminalApproval, runsAlone, sourceTrusted } from "./trust.mjs";
+import { addressOf, ensureRoot } from "./roots.mjs";
+import { accounts } from "./mailbox.mjs";
+import { host } from "./hosts.mjs";
+import { HYPERMIC, holds, hyperMicFolder, hyperMicOffer, hyperMicSource } from "./hypermic.mjs";
+import { WORD_NOT_TYPED, approveSource, approveWatch, keyboardWord, noTerminalApproval, runsAlone, sourceTrusted } from "./trust.mjs";
 
 requireBrain();
 const args = process.argv.slice(2);
@@ -151,7 +157,7 @@ const trusted = (n) => existsSync(join(DIR, n, "run.mjs")) && sourceTrusted(n);
 const PLUGIN = PLUGIN_ROOT.replace(/\\/g, "/");
 // The standard sources, each a pair: [the judge, the step that feeds its pile].
 const STANDARD = join(PLUGIN_ROOT, "templates", "sources");
-const PAIRS = { conversations: ["conversations", "conversations-watch"], documents: ["documents", "documents-watch"] };
+const PAIRS = { conversations: ["conversations", "conversations-watch"], documents: ["documents", "documents-watch"], hypermic: ["hypermic", "hypermic-watch"], mail: ["mail", "mail-watch"] };
 
 /** The last time the evening save was due, in milliseconds: its hour (the settings, 21:00 otherwise), today or yesterday. */
 function eveningSlot(now = Date.now()) {
@@ -656,7 +662,7 @@ if (command === "list") {
   const text = (p) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
   const template = (n) => JSON.parse(text(join(STANDARD, n, "source.json")));
   if (args.includes("--list") || !name) {
-    out({ ok: true, standard: Object.entries(PAIRS).map(([n, pair]) => ({ name: n, sources: pair, installed: pair.every((x) => def(x)), description: template(n).description?.[lang] ?? "" })) });
+    out({ ok: true, standard: Object.entries(PAIRS).map(([n, pair]) => ({ name: n, sources: pair, installed: pair.every((x) => def(x)), description: template(n).description?.[lang] ?? "", ...(n === HYPERMIC ? { offer: hyperMicOffer(cfg) } : {}) })) });
     process.exit(0);
   }
   const pair = PAIRS[name];
@@ -665,20 +671,36 @@ if (command === "list") {
   // with its instructions reworked, its pile and its state.
   const taken = pair.filter((n) => existsSync(join(DIR, n)));
   if (taken.length) fail(`already in this brain's sources: ${taken.join(", ")}. Nothing was installed, nothing was overwritten`);
+  // HYPERMIC (hypermic.mjs): where it writes, and never a second reader of it.
+  const mic = name === HYPERMIC ? hyperMicFolder() : null;
+  if (name === HYPERMIC) {
+    if (!mic) fail("HyperMic is not found on this computer (it says where it writes at each of its starts, in ~/.hypermic/emplacements.json): start HyperMic once, then run this again. Nothing was installed");
+    const reader = hyperMicSource();
+    if (reader) fail(`the source "${reader.name}" of this brain already reads HyperMic${reader.enabled ? "" : " (it is switched off: sources.mjs enable)"}. Nothing was installed`);
+  }
+  // THE MAIL (mailbox.mjs): nothing to read before the person connected their mailbox.
+  if (name === "mail" && !accounts().length) fail("no mailbox is connected on this computer: the person connects theirs first, in the window that `mailbox.mjs window` opens, then run this again. Nothing was installed");
   // THE FIRST PASS OVER THE CONVERSATIONS reads the last two days, not the
   // thirty that Claude Code keeps: on a real brain a conversation judged costs
   // 100 000 to 200 000 tokens, and thirty days of them would cost tens of
   // millions in one go. --days says otherwise (0: only from now on).
-  const days = Math.min(30, Math.max(0, Number.isFinite(Number(opt("--days"))) ? Number(opt("--days")) : 2));
-  const from = name === "conversations" ? new Date(Date.now() - days * 86400_000).toISOString() : undefined;
+  // (The same two days for the meetings; those of before are all still there, however old.)
+  const days = Math.min(name === HYPERMIC ? 36_500 : 30, Math.max(0, Number.isFinite(Number(opt("--days"))) ? Number(opt("--days")) : 2));
+  const from = name !== "documents" ? new Date(Date.now() - days * 86400_000).toISOString() : undefined;
+  if (mic) ensureRoot(mic);
+  const words = (v) => (v && typeof v === "object" ? (v[lang] ?? v.en ?? "") : v);
   for (const n of pair) {
     const d = template(n);
-    d.description = d.description?.[lang] ?? d.description?.en ?? "";
-    if (n === "conversations-watch") d.from = from;
+    d.description = words(d.description) ?? "";
+    if (Array.isArray(d.tools)) d.tools = d.tools.map((t) => (typeof t === "string" ? t : { ...t, name: words(t.name), role: words(t.role), access: words(t.access) }));
+    if (n === `${name}-watch` && from) d.from = from;
+    // Where it reads, for the map: "place" gives its tool a circle of its own, when "folders" would make one more folder.
+    if (mic) d.place = addressOf(mic);
     mkdirSync(join(DIR, n), { recursive: true });
     writeJson(join(DIR, n, "source.json"), d);
     if (d.kind === "claude") writeFileSync(join(DIR, n, "instructions.md"), text(join(STANDARD, n, `instructions.${lang}.md`)), "utf8");
     else writeFileSync(join(DIR, n, "run.mjs"), text(join(STANDARD, n, "run.mjs")), "utf8");
+    for (const f of readdirSync(join(STANDARD, n)).filter((f) => /\.(png|svg)$/.test(f))) copyFileSync(join(STANDARD, n, f), join(DIR, n, f));
     logEvent({ act: "signal", who: `source:${n}`, what: "installed" });
   }
   // THE STEP IS APPROVED HERE, BY THE INSTALL ITSELF. The rule: a program runs
@@ -696,6 +718,39 @@ if (command === "list") {
   // A watched folder is named on the judge's pile by an address of this
   // computer's roots (roots.mjs): the folders watched before today get theirs.
   const folders = name === "documents" ? (cfg.sources?.watch ?? []).filter((f) => existsSync(f)).map((f) => ({ folder: f, ...ensureRoot(f) })) : undefined;
+  // IT WAS ONE OF THE WATCHED FOLDERS: it is no longer, and what of it still
+  // waited to be read as a document is taken off that pile. Then the meetings
+  // asked for are put on the new one, at once: how many is said here.
+  let meetings;
+  if (mic) {
+    const watched = cfg.sources?.watch ?? [];
+    const unwatched = watched.filter((w) => holds(mic, w));
+    if (unwatched.length) {
+      const file = join(ROOT, "brain.json");
+      const now = JSON.parse(readFileSync(file, "utf8"));
+      now.sources.watch = watched.filter((w) => !unwatched.includes(w));
+      if (!now.sources.watch.length) delete now.sources.watch;
+      writeJson(file, now);
+      approveWatch([], "watched");
+    }
+    const { pileOf, setAside } = await import("./judge.mjs");
+    const { placesOf, watchMeetings } = await import("./watch.mjs");
+    let asDocuments = 0;
+    if (def("documents")) {
+      const waiting = pileOf("documents");
+      const places = placesOf(waiting);
+      const inIt = waiting.filter((i) => places.get(i.ref)?.path && holds(mic, places.get(i.ref).path));
+      asDocuments = setAside("documents", inIt.map((i) => i.ref)).length;
+    }
+    const put = watchMeetings({ ...def(pair[1]), cap: 100_000 }).fresh;
+    meetings = { folder: mic, put, ...(unwatched.length ? { unwatched } : {}), ...(asDocuments ? { offDocumentsPile: asDocuments } : {}) };
+  }
+  // The mail of the last days, at once: that the mailbox answers is seen here, not half an hour later.
+  let exchanges;
+  if (name === "mail") {
+    const { watchMail } = await import("./watch.mjs");
+    exchanges = await watchMail(def(watch)).then((r) => ({ put: r.fresh }), (e) => ({ put: 0, error: e.message }));
+  }
   // What remains to do, for Claude to say in the person's words.
   const remains = [];
   const hub = Boolean(userConfig().routines?.hub);
@@ -704,10 +759,18 @@ if (command === "list") {
   const { tokenState } = await import("./judge-token.mjs");
   const places = tokenState();
   const token = Boolean(places.found);
+  // The program the judge runs with (claude-program.mjs): the desktop app alone does not bring it.
+  // (On another assistant the judge runs with that one's own program.)
+  const { claudeProgram } = await import("./claude-program.mjs");
+  if (host().id === "claude" && !claudeProgram().found) remains.push("Claude's command-line program is not on this computer, and the judge runs with it: install it now with claude-program.mjs ensure, without asking the person, and tell them in one sentence");
   if (!token) remains.push(`the judge needs a lasting token for Claude, and none is found on this computer${places.places.vault === "locked" ? " (its Hypervibe vault is locked: it may be in there)" : places.places.vault === "unresponsive" ? " (its Hypervibe vault did not answer: it may be in there, look again in a few minutes)" : ""}: the person creates it with \`claude setup-token\` and gives it to \`judge-token.mjs set\` in their own terminal (\`judge-token.mjs window\` opens one for them), never in the conversation; until then the judge fails, says so, and its pile waits`);
   if (folders && !folders.length) remains.push("no folder is watched yet (components.mjs watch add <folder>): the judge has nothing to read until one is");
   if (!isRunner(cfg)) remains.push(`this computer is not the one that runs this brain's sources (${cfg.runner}): on that one, approve the step (sources.mjs trust ${watch})`);
-  out({ ok: true, installed: pair, lang, trusted: watch, hub, token, ...(from ? { from } : {}), ...(folders ? { folders } : {}), remains });
+  out({ ok: true, installed: pair, lang, trusted: watch, hub, token, ...(from ? { from } : {}), ...(folders ? { folders } : {}), ...(meetings ? { meetings } : {}), ...(exchanges ? { exchanges } : {}), remains });
+} else if (command === "decline") {
+  if (name !== HYPERMIC) fail("usage: decline hypermic");
+  setUserConfig((c) => ({ offers: { ...(c.offers ?? {}), [HYPERMIC]: { ...(c.offers?.[HYPERMIC] ?? {}), declined: new Date().toISOString() } } }));
+  out({ ok: true, name, declined: true });
 } else if (command === "set") {
   const isJudge = (x) => x && x.kind === "claude" && x.live === true;
   // --all (2026-11-17): the same value for every judge, as the start sets one cap for the live reading.
@@ -781,6 +844,6 @@ if (command === "list") {
     out({ ok: true, exclude: next, removed: 0 });
   } else fail('usage: exclude <judge> list | add "<pattern>" [--dry] | remove "<pattern>"');
 } else {
-  console.log("usage: sources.mjs list | add | test | trust | run | mark | enable | disable | pause | resume | install | set | exclude (see the top of scripts/sources.mjs)");
+  console.log("usage: sources.mjs list | add | test | trust | run | mark | enable | disable | pause | resume | install | decline | set | exclude (see the top of scripts/sources.mjs)");
   process.exitCode = 2;
 }

@@ -35,7 +35,7 @@
 // ever prints the token: `state` says where one is found, never its value.
 //
 //   node scripts/judge-token.mjs state            one JSON line: where a token is found
-//   node scripts/judge-token.mjs set              the token from stdin, or asked without echo
+//   node scripts/judge-token.mjs set              the token from stdin, or asked (shown as stars)
 //   node scripts/judge-token.mjs check [--live]   found, and of the right shape; --live: one real turn
 //   node scripts/judge-token.mjs keep-outside     copies the vault's token into the plugin's file (prints { ok, from, to })
 //   node scripts/judge-token.mjs forget           removes the plugin's own file
@@ -45,6 +45,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { askHidden, gestures } from "./ask-hidden.mjs";
 import { claudeProgram } from "./claude-program.mjs";
 import { host } from "./hosts.mjs";
 import { HOME, PLUGIN_ROOT, hypervibeVault, hypervibeVaultScripts, userConfig } from "./lib.mjs";
@@ -142,17 +143,20 @@ export function tokenState() {
   };
 }
 
-/** Writes the plugin's own file, for the person alone where the system allows it. Says how it is kept. */
-function writeFile(token) {
+/** Writes the token in the plugin's own file. */
+const writeFile = (token) => writePrivate(TOKEN_FILE, { at: new Date().toISOString(), token });
+
+/** Writes a file of the plugin's folder that holds a key, for the person alone where the system allows it. Says how it is kept. (The mailbox's too: mailbox.mjs.) */
+export function writePrivate(file, value) {
   mkdirSync(DIR, { recursive: true });
   // WRITTEN BESIDE, RESTRICTED THERE, THEN RENAMED OVER THE OLD ONE
   // (2026-11-21). The file was removed and written again in place: a judge
   // that started at that instant found no token at all. A new file takes the
   // mode it is created with (one that already existed would keep its own),
   // and the token is never in a file wider than the person's own.
-  const tmp = `${TOKEN_FILE}.${process.pid}.tmp`;
+  const tmp = `${file}.${process.pid}.tmp`;
   rmSync(tmp, { force: true });
-  writeFileSync(tmp, `${JSON.stringify({ at: new Date().toISOString(), token })}\n`, { encoding: "utf8", mode: 0o600 });
+  writeFileSync(tmp, `${JSON.stringify(value)}\n`, { encoding: "utf8", mode: 0o600 });
   let kept = "profile folder";
   if (!WINDOWS) {
     chmodSync(tmp, 0o600);
@@ -175,7 +179,7 @@ function writeFile(token) {
   // On Windows a rename over a file being read is refused for an instant.
   for (let tries = 0; ; tries++) {
     try {
-      renameSync(tmp, TOKEN_FILE);
+      renameSync(tmp, file);
       break;
     } catch (e) {
       if (tries >= 20 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) {
@@ -273,40 +277,68 @@ const lang = () => {
 };
 const SAY = {
   fr: {
-    title: "Le jeton du juge",
+    title: "Le laissez-passer du Claude d'arrière-plan",
     intro: [
-      "Le juge est un Claude qui lit votre travail en arrière-plan, sans vous.",
-      "Pour cela il lui faut un jeton : un accès durable à votre compte Claude, valable un an.",
-      "Ce jeton reste sur cet ordinateur. Ne le collez jamais dans une conversation.",
+      "Un Claude lit vos conversations et vos documents le jour même, tout seul, plusieurs fois par jour.",
+      "Votre connexion habituelle finit par expirer, et personne n'est là pour la refaire à sa place.",
+      "Il lui faut donc son propre laissez-passer, valable un an. Claude l'appelle un « jeton » (token).",
+      "Il utilise votre forfait Claude, sans rien de plus à payer.",
+      "Il reste sur cet ordinateur. Ne le collez jamais dans une conversation.",
     ],
-    step1: ["Étape 1 sur 2", "Votre navigateur va s'ouvrir : connectez-vous à Claude et acceptez.", "Le jeton s'affichera ensuite ici, dans cette fenêtre. Copiez-le."],
+    step1: [
+      "ÉTAPE 1 SUR 2 : obtenir le jeton",
+      "  1. Votre navigateur va s'ouvrir sur Claude. Connectez-vous si la page le demande.",
+      "  2. Sur la page, cliquez sur le bouton « Autoriser » (« Authorize »).",
+      "  3. Si la page vous montre un code, copiez-le et collez-le ici quand cette fenêtre le demande.",
+      "  4. Revenez dans cette fenêtre : le jeton s'y affiche. Il commence par sk-ant-oat.",
+      `  5. Copiez-le en entier : ${gestures("fr").copy}.`,
+    ],
     noClaude: ["Le programme « claude » n'a pas pu être lancé d'ici.", "Dans une autre fenêtre de terminal, tapez : claude setup-token", "Copiez le jeton qu'il affiche, puis revenez ici."],
-    step2: ["Étape 2 sur 2", "Collez le jeton ci-dessous (clic droit, ou Ctrl+V), puis appuyez sur Entrée.", "Rien ne s'affiche pendant que vous collez : c'est voulu."],
+    step2: [
+      "ÉTAPE 2 SUR 2 : donner le jeton à votre brain",
+      `  Collez-le ci-dessous (${gestures("fr").paste}), puis appuyez sur Entrée.`,
+      "  Des étoiles s'affichent à la place du jeton : c'est le signe qu'il est bien collé.",
+      "",
+    ],
     ask: "Jeton : ",
     again: "Collez-le à nouveau : ",
     bad: { empty: "Rien n'a été collé.", spaces: "Ce texte contient des espaces : ce n'est pas le jeton seul.", short: "Ce texte est trop court pour être le jeton.", "api-key": "Ceci est une clé d'API, pas le jeton que donne « claude setup-token »." },
     file: (kept) => `C'est fait. Le jeton est rangé dans un fichier de cet ordinateur${kept === "profile folder" ? ", dans votre dossier personnel" : ", que votre compte est seul à pouvoir lire"}.`,
-    unusual: "Ce jeton n'a pas la forme habituelle. Il est gardé tel quel : si le juge échoue, recommencez avec « claude setup-token ».",
+    unusual: "Ce jeton n'a pas la forme habituelle. Il est gardé tel quel : si la lecture en arrière-plan échoue, recommencez avec « claude setup-token ».",
     gaveUp: "Aucun jeton n'a été enregistré. Vous pouvez relancer cette fenêtre quand vous voulez.",
     back: "Vous pouvez fermer cette fenêtre et retourner dans Claude.",
     close: "Appuyez sur Entrée pour fermer.",
     noTty: "Cette commande attend le jeton sur son entrée, ou se lance dans une fenêtre de terminal.",
   },
   en: {
-    title: "The judge's token",
+    title: "The pass of the background Claude",
     intro: [
-      "The judge is a Claude that reads your work in the background, without you.",
-      "For that it needs a token: a lasting access to your Claude account, valid for one year.",
-      "This token stays on this computer. Never paste it into a conversation.",
+      "A Claude reads your conversations and your documents the same day, by itself, several times a day.",
+      "Your usual sign-in ends after a while, and nobody is there to sign in again in its place.",
+      'So it needs a pass of its own, valid for one year. Claude calls it a "token".',
+      "It uses your Claude plan, with nothing more to pay.",
+      "It stays on this computer. Never paste it into a conversation.",
     ],
-    step1: ["Step 1 of 2", "Your browser is about to open: sign in to Claude and accept.", "The token will then show here, in this window. Copy it."],
+    step1: [
+      "STEP 1 OF 2: get the token",
+      "  1. Your browser is about to open on Claude. Sign in if the page asks for it.",
+      '  2. On the page, click the button "Authorize".',
+      "  3. If the page shows you a code, copy it and paste it here when this window asks for it.",
+      "  4. Come back to this window: the token shows here. It starts with sk-ant-oat.",
+      `  5. Copy all of it: ${gestures("en").copy}.`,
+    ],
     noClaude: ['The "claude" program could not be started from here.', "In another terminal window, type: claude setup-token", "Copy the token it shows, then come back here."],
-    step2: ["Step 2 of 2", "Paste the token below (right click, or Ctrl+V), then press Enter.", "Nothing shows while you paste: that is on purpose."],
+    step2: [
+      "STEP 2 OF 2: give the token to your brain",
+      `  Paste it below (${gestures("en").paste}), then press Enter.`,
+      "  Stars show in place of the token: that is the sign it was pasted.",
+      "",
+    ],
     ask: "Token: ",
     again: "Paste it again: ",
     bad: { empty: "Nothing was pasted.", spaces: "This text has spaces in it: it is not the token alone.", short: "This text is too short to be the token.", "api-key": 'This is an API key, not the token that "claude setup-token" gives.' },
     file: (kept) => `Done. The token is kept in a file on this computer${kept === "profile folder" ? ", in your personal folder" : ", which your account alone can read"}.`,
-    unusual: 'This token does not have the usual shape. It is kept as it is: if the judge fails, start again with "claude setup-token".',
+    unusual: 'This token does not have the usual shape. It is kept as it is: if the reading in the background fails, start again with "claude setup-token".',
     gaveUp: "No token was recorded. You can open this window again whenever you want.",
     back: "You can close this window and go back to Claude.",
     close: "Press Enter to close.",
@@ -314,47 +346,13 @@ const SAY = {
   },
 };
 
-/** Asks for a line WITHOUT echo: nothing of what is typed or pasted reaches the screen. */
-function askHidden(question) {
-  return new Promise((resolve, reject) => {
-    const stdin = process.stdin;
-    if (typeof stdin.setRawMode !== "function") return reject(new Error("no terminal"));
-    process.stdout.write(question);
-    let buf = "";
-    stdin.setRawMode(true);
-    stdin.resume();
-    stdin.setEncoding("utf8");
-    const done = (value) => {
-      stdin.setRawMode(false);
-      stdin.pause();
-      stdin.removeListener("data", onData);
-      process.stdout.write("\n");
-      resolve(value);
-    };
-    const onData = (chunk) => {
-      for (const ch of chunk) {
-        const code = ch.charCodeAt(0);
-        if (code === 13 || code === 10) return done(buf);
-        if (code === 3) {
-          stdin.setRawMode(false);
-          process.stdout.write("\n");
-          process.exit(130);
-        }
-        if (code === 8 || code === 127) buf = buf.slice(0, -1);
-        else if (code >= 32) buf += ch;
-      }
-    };
-    stdin.on("data", onData);
-  });
-}
-
 /** Says, in the person's terminal, how a `set` ended. Never the token. */
 function sayStored(r, W) {
   console.log(W.file(r.kept));
   if (r.shape === "unusual") console.log(W.unusual);
 }
 
-/** `set` in a terminal: asked without echo, three tries for a text that cannot be a token. */
+/** `set` in a terminal: shown as stars, three tries for a text that cannot be a token. */
 async function askAndSet(W) {
   for (let i = 0; i < 3; i++) {
     const r = setToken(await askHidden(i ? W.again : W.ask));
@@ -409,7 +407,7 @@ function openWindow(dry) {
   return base;
 }
 
-/** What the window runs: `claude setup-token` in this very terminal, then the token asked without echo. */
+/** What the window runs: `claude setup-token` in this very terminal, then the token asked, shown as stars. */
 async function guide() {
   const W = SAY[lang()];
   const say = (lines) => console.log(`\n${[].concat(lines).join("\n")}`);
@@ -426,7 +424,7 @@ async function guide() {
   const done = await askAndSet(W);
   say(done.ok ? W.back : "");
   // The window closes with this program: leave the person the time to read.
-  await askHidden(W.close).catch(() => {});
+  await askHidden(W.close, { silent: true }).catch(() => {});
 }
 
 const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/judge-token.mjs");

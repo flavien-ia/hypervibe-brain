@@ -28,7 +28,7 @@ Choisis avec {{NAME}} à la création. Le dossier **est** le type : une fiche d'
 
 - `domaines` : un ou deux domaines, **pris dans la liste de `brain.json`**. Jamais vide : c'est une erreur bloquante.
 - `statut` : `graine` (écrite par la machine, pas encore validée), `fiable` (validée), `archive` (close). Une graine devient fiable quand {{NAME}} la valide (le bouton « Valider » de la fiche dans la vue en direct, ou un mot à Claude) ou quand la revue de la semaine constate qu'elle a pris racine.
-- `visibilite` : `public`, `interne` (le défaut), `prive` (lue par l'IA comme les autres ; son texte est seulement tenu à l'écart de ce qui se partage : la copie en ligne ne le reçoit que si {{NAME}} l'a choisi, la carte partagée jamais).
+- `visibilite` : `public`, `interne` (le défaut), `prive` (lue par l'IA comme les autres ; son texte est seulement tenu à l'écart de ce qui se partage : la copie en ligne ne le reçoit que si {{NAME}} l'a choisi).
 - `cree`, `touche` : dates `AAAA-MM-JJ` (création, dernière modification).
 - `source` : d'où vient le contenu. Un chemin de fichier, une adresse web, `claude://chat/2026-09-30`... Toujours la remplir : c'est elle qui permet de vérifier.
 

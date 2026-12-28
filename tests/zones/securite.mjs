@@ -763,6 +763,10 @@ try {
     check("the approval in the conversation: chained, redirected, typed in the person's terminal, a script of the same name elsewhere, the ticket written: all refused", open.length === 0, open.join("\n        "));
     let c = full("Bash", { command: chatLine }, "bypassPermissions");
     check("a session that skips confirmations is sent to the window", c.decision === "deny" && /window/.test(c.reason), JSON.stringify(c));
+    {
+      const s = json(node("trust.mjs", ["state"]).out);
+      check("without the gesture, the state says how: the conversation, then the window", !s?.count || (/ chat$/.test(s.how?.chat ?? "") && / window$/.test(s.how?.window ?? "") && /alone on its line/.test(s.how?.do ?? "") && !s.how.open), JSON.stringify(s?.how));
+    }
     r = node("trust.mjs", ["chat"]);
     check("without a confirmation shown, the command approves nothing", json(r.out)?.ok === false && /no confirmation/.test(r.all), r.all);
     c = full("Bash", { command: chatLine });

@@ -1,6 +1,6 @@
 ---
 name: create
-description: Build your second brain step by step - the decisions, the creation, the sources that feed it, then the modules you want (backup, routines, search by meaning, map). Resumes where you left off.
+description: Build your second brain step by step - the decisions, the creation, the sources that feed it, then the modules you want (backup, routines, search by meaning). Resumes where you left off.
 ---
 
 # /brain:create - Build a second brain, step by step
@@ -41,7 +41,7 @@ Keep `os` (`windows`, `mac` or `linux`): several explanations below depend on it
 > 2. We create it, and put your first twenty notes in, by talking.
 > 3. We choose what feeds it: your mail and calendar, your folders, your work with Claude, what you have already written.
 > 4. We check that Claude reads it in every conversation.
-> 5. You choose the modules you want: protection, automatic tasks, search by meaning, a map.
+> 5. You choose the modules you want: protection, automatic tasks, search by meaning.
 
 ## Step 1 - The decisions
 
@@ -57,7 +57,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/discover.mjs"
 
    From what it shows (the folders and their sub-folders, the kinds of files, the code projects, the way their Claude already sorts its memory), and from the conversation, **propose a list of 5 to 12 types**, each with one sentence of what goes in it and the evidence that suggested it ("*talks*: your folder Travail/Conférences holds 60 presentations"). Always include a few basics: notes (facts, decisions), ideas, people, projects. Then discuss: they remove, rename, add. Names are single lowercase words without accents, in their language (`conference`, `livre`, `oeuvre` for a French brain), each with its folder (usually the plural). One question to settle: which types hold ideas whose maturity is theirs to judge (never promoted by the machine; ideas by default).
 4. **What never goes in**: health, family, money? Explain the two levels:
-   - everything in the brain is there to be **read by their AI**: what it must not read stays out of the brain. A *private* note is read like any other; it is only kept out of what is shared: its text is copied to the cloud only if they choose it (`/brain:add-cloud`), and never into the shared map;
+   - everything in the brain is there to be **read by their AI**: what it must not read stays out of the brain. A *private* note is read like any other; it is only kept out of what is shared: its text is copied to the cloud only if they choose it (`/brain:add-cloud`);
    - a "danger zone" folder is not even read, nor backed up: the last resort.
 5. **Where it lives.** A real question, never a silent default: the brain is their folder, on their computer, and they must know where it is. Find the folder you propose, in full (`node "${CLAUDE_SKILL_DIR}/../../scripts/start.mjs" state` gives it as `proposedPlace`: a `brain` folder in their personal folder), and ask, with that real path written out (translated):
 
@@ -162,14 +162,13 @@ Present them by family, each in one sentence of what it brings, and let the pers
 >
 > **Use it better**
 > - `/brain:add-embeddings`: find a note even when you search with other words than its own.
-> - `/brain:viz`: see your brain as a map.
-> - `/brain:live`: see your brain live, in a window of its own (already on since the creation).
+> - `/brain:live`: see your brain as a map, live, in a window of its own (already on since the creation).
 >
 > **Extend it**
 > - The same brain on another computer (a laptop), kept in sync: install the plugin there and run `/brain:start-brain`, it finds your brain.
 > - `/brain:add-cloud`: your brain readable from the cloud, by the online agents you give a key to.
 
-Before `/brain:add-routines`, run a first review together (`/brain:review`) and read the report: it shows concretely what the weekly review brings, and the person decides with that in mind.
+Before `/brain:add-routines`, run a first review (`/brain:review`: a helper goes through its steps and writes the report, `${CLAUDE_SKILL_DIR}/../start-brain/HELPERS.md`, told that nobody is in front of it, so that it asks nothing and decides nothing) and read the report together: it shows concretely what the weekly review brings, and the person decides with that in mind.
 
 For each module declined, one sentence: its skill adds it whenever they want. Then write the components section of `BRAIN.md` (where `{{COMPONENTS}}` was) with the sources and modules now in place, in their language, and save.
 
@@ -181,6 +180,6 @@ For each module declined, one sentence: its skill adds it whenever they want. Th
 
 1. **The machine creates notes; on a validated note it never rewrites the person's text**: it may only add a fact that says where it comes from, and keep its own machine zones up to date. On a validated concept or idea, or a validated note of nature decision or lesson, which is the person's thinking, it adds nothing: it proposes the change in the weekly letter. Any note you write without them validating its text enters as `seed`, and you never make one `trusted` on your own judgment.
 2. **A new note always goes through the capture script**, never a file written by hand.
-3. **No secret** in a note, in the conversation, or in a commit. An API key goes into `.env`, pasted by the person.
+3. **No secret** in a note, in the conversation, or in a commit. An API key goes into `.env`, pasted by the person in a window of theirs (`node "${CLAUDE_SKILL_DIR}/../../scripts/brain-key.mjs" window --name <NAME_OF_THE_KEY>`).
 4. **Git**: never `git add -A` nor `git add .`, never a stash, never `pull --autostash`, never `push --force`. Push only if the person allowed it (`autoPush`) or asks for it.
 5. **One source at a time**, with three trial notes before each batch.

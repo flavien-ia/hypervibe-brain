@@ -16,6 +16,7 @@
 
 import { attempt, getStart } from "./api.js";
 import { $ } from "./dom.js";
+import { followFloor } from "./filters.js";
 import { escapeHtml } from "./format.js";
 import { t } from "./i18n.js";
 import { recall, remember } from "./storage.js";
@@ -86,6 +87,8 @@ export async function loadStart() {
   const s = /** @type {StartResponse | null} */ (await attempt(getStart()));
   // (A silent server keeps what was shown.)
   if (s) draw(s);
+  // (The crown of the harnesses comes as soon as the person says yes to the executive floor.)
+  if (typeof s?.floor === "boolean") followFloor(s.floor);
   again = setTimeout(loadStart, s?.underway ? 5000 : 30_000);
 }
 

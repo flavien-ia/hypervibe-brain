@@ -59,12 +59,11 @@ function walk(dir) {
 
 // The files of this zone.
 const skillFiles = walk(SKILLS).filter((f) => f.endsWith(".md"));
-const instructions = skillFiles.filter((f) => /[\\/](SKILL|brief)\.md$/.test(f));
+const instructions = skillFiles.filter((f) => /[\\/](SKILL|brief|HELPERS|KEYS)\.md$/.test(f));
 const zoneFiles = [
   ...skillFiles,
   ...walk(join(ROOT, "templates", "brain")),
   ...walk(join(ROOT, "templates", "cloud")),
-  ...walk(join(ROOT, "templates", "viz")),
   ...["README.md", "README.fr.md", "live/README.md", "live/README.fr.md", "docs/README.md", "docs/rythme.md", "scripts/prereqs.mjs", "scripts/init.mjs"].map((f) => join(ROOT, f)).filter((f) => existsSync(f)),
 ];
 

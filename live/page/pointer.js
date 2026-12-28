@@ -18,6 +18,7 @@ import { paint, paintLive } from "./paint-live.js";
 import { closePanel, whenPanelCloses } from "./panel.js";
 import { CELL, REACH_PX, project, realId, screenAngle, state, toScreen, toWorld, toolById, toolFloor, toolPlace } from "./state.js";
 import { chooseTool, rememberViewBeforeUnfold } from "./tool-card.js";
+import { wheelFactor } from "./zoom.js";
 
 /** @typedef {import("./state.js").Dust} Dust */
 /** @typedef {import("./state.js").LivePath} LivePath */
@@ -201,17 +202,33 @@ const pointers = new Map();
 /** @type {{ x: number, y: number, camera: import("./state.js").Camera, distance: number, moved: boolean } | null} the gesture in progress: where it started, and whether it moved */
 let gesture = null;
 
-/** @param {WheelEvent} ev */
-function onWheel(ev) {
-  ev.preventDefault();
+/** The map grows (or shrinks) by a factor, around a point of the screen. @param {number} x @param {number} y @param {number} factor */
+function zoomAt(x, y, factor) {
   stopGlide();
   state.moved = true;
   const r = scene.getBoundingClientRect();
-  const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+  const sx = x - r.left, sy = y - r.top;
   const v = state.camera;
-  const k = Math.min(Math.max(v.k * Math.exp(-ev.deltaY * 0.0015), state.baseScale * 0.5), state.baseScale * 40);
+  const k = Math.min(Math.max(v.k * factor, state.baseScale * 0.5), state.baseScale * 40);
   state.camera = { k, x: sx - ((sx - v.x) * k) / v.k, y: sy - ((sy - v.y) * k) / v.k };
   paint();
+}
+
+/** @param {WheelEvent} ev */
+function onWheel(ev) {
+  ev.preventDefault();
+  zoomAt(ev.clientX, ev.clientY, wheelFactor(ev));
+}
+
+/** Two fingers on the trackpad in Safari, which has events of its own for them (not in the standard types). @typedef {Event & { scale: number, clientX: number, clientY: number }} SafariGesture */
+let safariScale = 1;
+/** @param {Event} ev */
+function onSafariGesture(ev) {
+  ev.preventDefault();
+  const g = /** @type {SafariGesture} */ (ev);
+  // (On a touch screen the pointers already say it.)
+  if (ev.type === "gesturechange" && !pointers.size && g.scale > 0) zoomAt(g.clientX, g.clientY, g.scale / safariScale);
+  safariScale = ev.type === "gesturechange" && g.scale > 0 ? g.scale : 1;
 }
 
 /** @param {PointerEvent} ev */
@@ -430,6 +447,7 @@ function onRelease(ev) {
 export function setUpPointer() {
   whenPanelCloses(forgetPiece);
   scene.addEventListener("wheel", onWheel, { passive: false });
+  for (const kind of ["gesturestart", "gesturechange", "gestureend"]) scene.addEventListener(kind, onSafariGesture, { passive: false });
   scene.addEventListener("pointerdown", onPointerDown);
   scene.addEventListener("pointermove", onPointerMove);
   scene.addEventListener("pointerup", onRelease);

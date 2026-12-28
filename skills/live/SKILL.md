@@ -80,7 +80,7 @@ With its own icon in the taskbar or the Dock, the view opens in one click, like 
 **`installed: true`**: say nothing of it. **Otherwise, right after the view opened, offer it once**, in one sentence and the two gestures of their computer (`os` in `state`), and nothing more:
 
 - **`browser` is `chrome`, `edge` or `chromium`** (Windows, Mac or Linux):
-  1. in the view's window, at the top right, click "Install the app", then confirm;
+  1. in the view's window, at the top right, click "Install the app", then "Install" in the small box of the browser. The brain comes back in a window of its own, and the first one closes by itself (if it stays, it says it can be closed);
   2. pin the icon that appears: on Windows, right click on it in the taskbar, "Pin to taskbar"; on a Mac, right click on it in the Dock, "Options", "Keep in Dock".
   The button is not there: the app may be installed already, under the browser's own list of apps. Do not insist.
 - **`browser` is `default` on a Mac**: the view opened in their usual browser. In Safari (macOS 14 or later), with the view in front: the menu "File", "Add to Dock...", keep the name "Second Brain", "Add". The icon is then in the Dock, nothing to pin. In another browser, or on an older Mac, there is no icon to install: say nothing of it.

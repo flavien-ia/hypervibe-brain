@@ -106,6 +106,7 @@
 // first copied to ~/.hypervibe-brain/backups/executive/<when>/.
 
 import { spawnSync } from "node:child_process";
+import { HARNESS_KEY, appPlugins } from "./app-plugins.mjs";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -114,6 +115,7 @@ import { host, hostPath } from "./hosts.mjs";
 import { logEvent } from "./journal.mjs";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, requireBrain, setUserConfig, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
 import { readFolder } from "./plugin-folder.mjs";
+import { floorHolds } from "./floor-choice.mjs";
 import { noteSwitch } from "./reload-reminder.mjs";
 import { scanSecrets } from "./secret-scan.mjs";
 import { WORD_NOT_TYPED, approve, keptApproval, keyboardWord, noTerminalApproval, guardPending, guardPrint, guardRuns, scriptsCount, scriptsPending, scriptsPrint, sealApproved, skillPending, skillPrint } from "./trust.mjs";
@@ -565,71 +567,10 @@ function installedPlugins() {
 /** A path as it is compared: one spelling of its slashes and, where the disk does not tell them apart, of its letters. */
 const spelled = (p) => (CASELESS ? fwd(resolve(String(p))).toLowerCase() : fwd(resolve(String(p))));
 
-/**
- * THE PLUGINS THE CLAUDE APP INSTALLED BY ITSELF (2026-12-08). A plugin given
- * to the desktop app (uploaded there, or taken from its catalogue) is not
- * written in Claude Code's registry: the app keeps it in a registry of its
- * own, in its data folder, `rpm/<account>/<organisation>/`, one folder
- * `plugin_<id>` per plugin beside a `manifest.json` that names them. A harness
- * reinstalled that way left the brain's floor without a word, while it went on
- * running. They are read here, from the manifest of the account in use (the
- * one written last: an account signed out of keeps its folder).
- *
- * ONLY THE PERSON'S OWN: what they gave the app themselves. What comes from
- * the catalogue of the app's maker (`marketplaceKind: "anthropic_catalog"`,
- * the plugin that manages plugins, for one) is the app's own furniture, not a
- * harness of theirs, and is left out.
- *
- * THE BRAIN HAS NO SWITCH FOR THEM: the app decides which of its plugins a
- * session is given, and no setting this program may write changes that. They
- * are shown as they are (`byApp`), and `switch harness` says where to go.
- *
- * Where the app keeps its data: seen on Windows (the Microsoft Store's app,
- * `AppData/Local/Claude-Data/<profile>`); the other places are the usual ones
- * of such an app, looked at for what they may hold, and cost nothing empty.
- * Under the person's home as this program knows it, so that a bench under
- * another home never reads the person's own.
- * @returns {{ key: string, name: string, root: string, install: any, app: true }[]}
- */
-function appPlugins() {
-  const bases = [join(HOME, "AppData", "Local", "Claude-Data"), join(HOME, "AppData", "Roaming", "Claude"), join(HOME, "Library", "Application Support", "Claude"), join(HOME, ".config", "Claude")];
-  const folders = (dir) => {
-    try {
-      return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(dir, d.name));
-    } catch {
-      return [];
-    }
-  };
-  // The registry is `rpm`, in the app's data folder or in one profile of it.
-  const registries = bases.flatMap((b) => [join(b, "rpm"), ...folders(b).map((p) => join(p, "rpm"))]).filter((r) => existsSync(r));
-  /** @type {{ dir: string, at: number, plugins: any[] } | null} */
-  let latest = null;
-  for (const registry of registries) {
-    for (const account of folders(registry)) {
-      for (const organisation of folders(account)) {
-        const manifest = readJsonFile(join(organisation, "manifest.json"), null).value;
-        if (!Array.isArray(manifest?.plugins)) continue;
-        const at = Number(manifest.lastUpdated) || 0;
-        if (!latest || at > latest.at) latest = { dir: organisation, at, plugins: manifest.plugins };
-      }
-    }
-  }
-  if (!latest) return [];
-  const out = [];
-  for (const entry of latest.plugins) {
-    const id = String(entry?.id ?? "");
-    if (!/^plugin_[A-Za-z0-9]+$/.test(id) || entry?.marketplaceKind === "anthropic_catalog") continue;
-    const root = join(latest.dir, id);
-    const own = readJsonFile(join(root, ".claude-plugin", "plugin.json"), null).value;
-    const name = String(own?.name ?? entry?.name ?? "");
-    // Where it came from, as a marketplace's name is written ("My Uploads" reads my-uploads).
-    const from = String(entry?.marketplaceName ?? "app").toLowerCase().replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
-    const key = `${name}@${from}`;
-    if (!own || !HARNESS_KEY.test(key)) continue;
-    out.push({ key, name, root, install: { version: String(own.version ?? "") }, app: true });
-  }
-  return out;
-}
+// (The plugins the Claude app installed by itself: app-plugins.mjs. THE BRAIN
+// HAS NO SWITCH FOR THEM: the app decides which of its plugins a session is
+// given, and no setting this program may write changes that. They are shown as
+// they are (`byApp`), and `switch harness` says where to go.)
 
 /** What the platform's settings say of each plugin: `"<plugin>@<marketplace>": true | false`. One they do not name counts as on. */
 function enabledPlugins() {
@@ -693,7 +634,6 @@ function isOwnPlugin(plugin) {
 
 // ------------------------------------------------------------ the switches
 
-const HARNESS_KEY = /^[\w.-]+@[\w.-]+$/;
 /**
  * What the brain keeps switched off (executive/switches.json): the folders of
  * the skills, the keys of the harnesses. Only "off" counts; any other key of
@@ -1113,14 +1053,7 @@ export function skillsAgreed() {
   const said = floorChoice().state;
   if (said === "declined" || said === "later") return false;
   if (said === "done") return true;
-  const holds = (dir) => {
-    try {
-      return readdirSync(dir).some((n) => !n.startsWith("."));
-    } catch {
-      return false;
-    }
-  };
-  return holds(SKILLS) || holds(SCRIPTS) || holds(GUARDS);
+  return floorHolds(ROOT);
 }
 
 /**

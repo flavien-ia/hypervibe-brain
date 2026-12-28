@@ -399,7 +399,15 @@ export function startState() {
     // The alert: a real channel is chosen (letter.mjs setup).
     alert: { state: cfg.letter?.channel && cfg.letter.channel !== "none" ? "done" : allowed("alert") ? mark("alert") : "todo", channel: cfg.letter?.channel ?? "none" },
     // (The background program runs the judges: without them, or on a computer that is not the runner, the evening save is the whole of it.)
-    routines: { state: save && (hub || !names.length || !runner) ? "done" : allowed("routines") ? mark("routines") : "todo", save, hub, review: Boolean(user.routines?.review) },
+    // THE WEEKLY REVIEW IS PART OF THEM (2026-12-28). An evening save armed earlier
+    // (by the creation) and the background program were enough to call the step
+    // done: the review and its letter were then never offered. Someone who does
+    // not want it says so once (routines.mjs note-review --declined).
+    routines: (() => {
+      const review = user.routines?.review ? "on" : user.routines?.noReview ? "declined" : "missing";
+      const all = save && (hub || !names.length || !runner) && (review !== "missing" || !runner);
+      return { state: all ? "done" : allowed("routines") ? mark("routines") : "todo", save, hub, review: review === "on", ...(runner ? { reviewIs: review } : {}) };
+    })(),
   };
   const steps = STEPS.map((id) => ({ id, ...facts[id], ...(rec.steps?.[id]?.note ? { note: rec.steps[id].note } : {}) }));
 

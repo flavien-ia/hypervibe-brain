@@ -56,6 +56,7 @@ const GOOD = {
   install: { ok: true, version: NEW, oldVersion: OLD },
 };
 const APP = ["AppData", "Local", "Claude-Data", "claude_x", "rpm", "a859f234", "c851960e", "plugin_01UVkjmZuD76Yg1jejTikWSY"];
+const APP_MAC = ["Library", "Application Support", "Claude", "local-agent-mode-sessions", "a859f234", "c851960e", "rpm", "plugin_01UVkjmZuD76Yg1jejTikWSY"];
 let n = 0;
 /** A throwaway computer, the plugin at `place` in its home. */
 function computer(place, answers = GOOD) {
@@ -116,6 +117,12 @@ try {
   r = await pc.run("start");
   check("the next conversation says so, and offers what is left to do with the person", r.out.includes(`from ${OLD} to ${NEW}`) && r.out.includes("/brain:update-brain"), r.out);
   check("once", (await pc.run("start")).out === "");
+
+  pc = computer(APP_MAC);
+  await pc.run("set", "on");
+  r = await pc.run("state");
+  await pc.run("run");
+  check("the same where the app keeps it on a Mac: recognised, and installed", r.json?.place === "upload" && r.json.canInstall && pc.version() === NEW, r.out);
 
   console.log("\nWithout it");
   pc = computer(APP);

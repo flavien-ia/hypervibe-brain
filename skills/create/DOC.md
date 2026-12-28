@@ -24,7 +24,7 @@ The guided construction of your second brain, one step at a time: the decisions,
 6. **The modules**: presented by family, each in one sentence. You choose, Claude runs the chosen skills one after the other.
   - Protect: `/brain:add-backup`.
   - Make it live: `/brain:add-routines`, after a first review done together with `/brain:review`.
-  - Use it better: `/brain:add-embeddings`, `/brain:viz` and `/brain:live` (already on since the creation).
+  - Use it better: `/brain:add-embeddings` and `/brain:live` (already on since the creation).
   - Extend: `/brain:add-cloud`; and for the same brain on another computer, the plugin installed there and `/brain:start-brain`.
 
 ## What it creates for you
@@ -49,7 +49,7 @@ Dropbox, OneDrive, Google Drive or iCloud Drive damage the brain's history and s
 {{/callout}}
 
 {{callout:info|Two levels of privacy}}
-Everything in the brain is there to be read by your AI: what it must not read stays out of the brain. A private note is read like any other; it is only kept out of what you share: its text goes into the online copy for your agents only if you choose it, and never into the shared map. A "danger zone" folder is not even read, nor backed up: it is the last resort.
+Everything in the brain is there to be read by your AI: what it must not read stays out of the brain. A private note is read like any other; it is only kept out of what you share: its text goes into the online copy for your agents only if you choose it. A "danger zone" folder is not even read, nor backed up: it is the last resort.
 {{/callout}}
 
 {{callout:tip|Start small}}

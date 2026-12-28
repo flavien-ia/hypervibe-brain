@@ -16,12 +16,14 @@ import { escapeHtml, initials, numberOr, shortWhen } from "./format.js";
 import { t } from "./i18n.js";
 import { drawHeld, heldSlot, loadJudges } from "./judges.js";
 import { drawRunning } from "./running.js";
-import { hubNotice, loadSetup, noSourceNotice, onSetupDrawn, tokenNotice } from "./setup.js";
+import { CONVERSATIONS, conversationsOffNotice, hubNotice, loadSetup, noSourceNotice, onSetupDrawn, tokenNotice } from "./setup.js";
+import { judgeTitle, sourceTitle } from "./source-names.js";
 import { familyColor, realId, state, toolById } from "./state.js";
 import { colors, logoColor } from "./theme.js";
 import { keyIcon } from "./tool-card.js";
 
 /** @typedef {import("../contract.d.ts").SettingsResponse} SettingsResponse */
+/** @typedef {import("../contract.d.ts").SourceSettings} SourceSettings */
 /** @typedef {import("../contract.d.ts").JudgeSettings} JudgeSettings */
 /** @typedef {import("../contract.d.ts").InnerTask} InnerTask */
 /** @typedef {import("../contract.d.ts").SettingsSaved} SettingsSaved */
@@ -38,6 +40,15 @@ const CAPS = [0, 1, 2, 5, 10, 20];
 /** @type {SettingsResponse | null} the settings as last read, kept up to date with what is saved */
 let settings = null;
 
+/**
+ * THE CONVERSATIONS NOBODY READS (2026-12-27). Claude Code has its circle on
+ * the map in every brain; the settings only listed what a source reads, and a
+ * person who had not turned the reading on looked for it there in vain. It is
+ * now always in the list, said to be off, with the words that turn it on.
+ * @param {string} id
+ */
+const readingOff = (id) => id === CONVERSATIONS && !(settings?.judges ?? []).some((j) => j.tools.includes(id));
+
 /** The circle of a tool, as on the ring: its logo, else its initials. @param {Tool} tool */
 function ringHtml(tool) {
   const logo = state.logos[tool.id];
@@ -48,7 +59,7 @@ function ringHtml(tool) {
   return `<span class="ring" style="--c:${familyColor(tool, colors.unknown)}">${inside}</span>`;
 }
 
-/** Whether the settings were read and no tool has anything to set: no source, no judge. */
+/** Whether the settings were read and there is no source to open at all. */
 let nothingToSet = false;
 
 /**
@@ -122,14 +133,14 @@ export async function openSettings() {
   // What the brain lacks (the hub may have been turned on since the page was loaded): read with the settings.
   loadSetup();
   // A parent tool (the folders) counts through its children. A tool that only
-  // has a judge has something to set too.
+  // has a judge has something to set too. The conversations are always there, read or not.
   const ids = (/** @type {Tool} */ tool) => [tool.id, ...(tool.children ?? [])];
-  const withSources = state.tools.filter((tool) => !tool.parent && [...(read.sources ?? []), ...(read.judges ?? [])].some((s) => ids(tool).some((id) => s.tools.includes(id))));
+  const withSources = state.tools.filter((tool) => !tool.parent && (tool.id === CONVERSATIONS || [...(read.sources ?? []), ...(read.judges ?? [])].some((s) => ids(tool).some((id) => s.tools.includes(id)))));
   nothingToSet = !withSources.length;
   drawNotices();
   // No source to open: what runs is there whatever the brain has to set.
   if (!withSources.length) return void showOpen({ own: "settings-running" });
-  $("#settings-sources").innerHTML = withSources.map((tool) => `<button type="button" class="source-pick" data-tool="${escapeHtml(tool.id)}">${ringHtml(tool)}<span>${escapeHtml(tool.name)}</span></button>`).join("");
+  $("#settings-sources").innerHTML = withSources.map((tool) => `<button type="button" class="source-pick" data-tool="${escapeHtml(tool.id)}">${ringHtml(tool)}<span>${escapeHtml(tool.name)}${readingOff(tool.id) ? `<small>${escapeHtml(t("readingOff"))}</small>` : ""}</span></button>`).join("");
   const open = realId(state.chosenTool);
   const wanted = withSources.find((tool) => tool.id === open || (tool.children ?? []).includes(open ?? "")) ?? withSources[0];
   chooseSetting(wanted.id);
@@ -282,6 +293,14 @@ async function saveCap(select) {
   if (answer.ok) { loadJudges(); loadNext(); }
 }
 
+/**
+ * The rhythm of a collection: a list to choose from, or a word when it has only one, with what to say to the AI for more.
+ * @param {SourceSettings} s
+ */
+const rhythmField = (s) => (s.choices ?? []).length < 2
+  ? `<span class="field-note">${escapeHtml(t("atTheReview"))} <span class="help-mark" tabindex="0" data-tip="${escapeHtml(t("atTheReviewTip", s.name))}">?</span></span>`
+  : `<select data-field="every" aria-label="${escapeHtml(t("rhythmOf", sourceTitle(s.name)))}">${s.choices.map((choice) => `<option value="${escapeHtml(choice)}"${choice === s.every ? " selected" : ""}>${escapeHtml(t("rhythm", choice))}</option>`).join("")}</select>`;
+
 /** Shows what can be set for one tool: what collects it, and its judges. @param {string} id */
 function chooseSetting(id) {
   if (!settings) return;
@@ -290,10 +309,11 @@ function chooseSetting(id) {
   const ids = [id, ...(tool?.children ?? [])];
   const own = (settings.sources ?? []).filter((s) => ids.some((i) => s.tools.includes(i)));
   const judges = (settings.judges ?? []).filter((j) => j.tools.includes(id));
+  const off = readingOff(id);
   // Each collection of the source, and its rhythm, which can be set (the server says which ones are allowed).
   // A source that needs a key while the vault is closed: the same small key as on the ring.
   const waitsForVault = (/** @type {string} */ name) => Object.values(state.nextRuns).some((run) => run.vaultSources?.includes(name));
-  const rows = own.map((s) => `<div class="row" data-source="${escapeHtml(s.name)}"><span class="collector-name">${escapeHtml(s.name)}${s.description ? `<span class="help-mark" tabindex="0" data-tip="${escapeHtml(s.description)}">?</span>` : ""}${waitsForVault(s.name) ? ` <span class="waits-vault" data-tip="${escapeHtml(t("waitsForVault"))}">${keyIcon()}</span>` : ""}</span><select data-field="every" aria-label="${escapeHtml(t("rhythmOf", s.name))}">${(s.choices ?? []).map((choice) => `<option value="${escapeHtml(choice)}"${choice === s.every ? " selected" : ""}>${escapeHtml(t("rhythm", choice))}</option>`).join("")}</select>${pauseButton(s.name, s.paused)}<span class="saved" hidden></span></div>`).join("");
+  const rows = own.map((s) => `<div class="row" data-source="${escapeHtml(s.name)}"><span class="collector-name">${escapeHtml(sourceTitle(s.name))}<span class="help-mark" tabindex="0" data-tip="${escapeHtml([s.description, t("nameInBrain", s.name)].filter(Boolean).join(" "))}">?</span>${waitsForVault(s.name) ? ` <span class="waits-vault" data-tip="${escapeHtml(t("waitsForVault"))}">${keyIcon()}</span>` : ""}</span>${rhythmField(s)}${pauseButton(s.name, s.paused)}<span class="saved" hidden></span></div>`).join("");
   const nameOf = (/** @type {string} */ toolId) => toolById(toolId)?.name ?? toolId;
   const cards = judges.map((j) => {
     const model = MODELS.find((x) => x.id === j.model) ?? MODELS[1];
@@ -301,7 +321,7 @@ function chooseSetting(id) {
     const from = `<input type="number" min="0" max="23" data-field="from" aria-label="${escapeHtml(t("workingHoursStart"))}" value="${numberOr(j.hours?.[0], 7)}">`;
     const to = `<input type="number" min="1" max="24" data-field="to" aria-label="${escapeHtml(t("workingHoursEnd"))}" value="${numberOr(j.hours?.[1], 24)}">`;
     return `<div class="setting-card" data-source="${escapeHtml(j.name)}">
-        <h3>${t("itsJudge")} <span class="help-mark" tabindex="0" data-tip="${escapeHtml(t("judgeTip"))}">?</span>${pauseButton(j.name, j.paused)}</h3>${shared.length ? `<p class="desc">${escapeHtml(t("judgeAlso", shared.join(", ")))}</p>` : ""}
+        <h3>${escapeHtml(judgeTitle(j.name))} <span class="help-mark" tabindex="0" data-tip="${escapeHtml(`${t("judgeTip")} ${t("nameInBrain", j.name)}`)}">?</span>${pauseButton(j.name, j.paused)}</h3>${shared.length ? `<p class="desc">${escapeHtml(t("judgeAlso", shared.join(", ")))}</p>` : ""}
         ${heldSlot(j.name)}
         <div class="token-slot" data-judge="${escapeHtml(j.name)}">${tokenNotice(j.name)}</div>
         <div class="row"><span>${t("model")}</span><div class="model-choice">${MODELS.map((x) => `<button type="button" data-model="${x.id}" class="${x.id === model.id ? "active" : ""}">${x.name}</button>`).join("")}</div><span class="field-note">${escapeHtml(t("modelNote", model.id))}</span></div>
@@ -312,7 +332,7 @@ function chooseSetting(id) {
         <div class="row"><span class="saved" hidden>${t("saved")}</span></div>
       </div>`;
   }).join("");
-  $("#settings-detail").innerHTML = `<div class="setting-card collectors"><h3>${escapeHtml(tool?.name ?? id)}</h3><p class="desc">${t("collectorsIntro")}</p>${rows}</div>${cards || `<p class="meta">${t("noJudge")}</p>`}`;
+  $("#settings-detail").innerHTML = `<div class="setting-card collectors"><h3>${escapeHtml(tool?.name ?? id)}</h3>${off ? conversationsOffNotice() : ""}${rows || !off ? `<p class="desc">${t("collectorsIntro")}</p>${rows}` : ""}</div>${cards || (off || own.some((s) => (s.choices ?? []).length < 2) ? "" : `<p class="meta">${t("noJudge")}</p>`)}`;
   // A judge that waits for an answer says so in its card.
   drawHeld();
 }

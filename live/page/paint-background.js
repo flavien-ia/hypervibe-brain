@@ -2,13 +2,14 @@
 // change of view: the disc of the brain, the bubbles, the dust of the
 // catalogue, the dots of the notes, the names, and the ring of tools.
 
-import { backgroundCanvas, backgroundContext, writeText } from "./canvas.js";
+import { backgroundCanvas, backgroundContext, layTitleGround, writeText } from "./canvas.js";
 import { paintUpperFloor, placePieceRing } from "./executive.js";
 import { initials, shorten } from "./format.js";
 import { t } from "./i18n.js";
 import { RING_GAP, domainColor, domainOf } from "./map.js";
 import { colors, inkOf, logoColor } from "./theme.js";
-import { CONTACT_COLOR, SECTORS, TITLES_FROM, TITLES_MAX, crownShown, familyColor, screenAngle, setWorld, squash, state, toScreen, toolById, toolPlace, turn } from "./state.js";
+import { placeTitles, titlesStrength } from "./titles.js";
+import { CONTACT_COLOR, SECTORS, TITLES_FROM, crownShown, familyColor, screenAngle, setWorld, squash, state, toScreen, toolById, toolPlace, turn } from "./state.js";
 
 
 /** The name of a tool as the ring writes it: a small circle (one database of a tool) drops the word around its name. */
@@ -34,6 +35,31 @@ function drawKey(c, x, y) {
   c.moveTo(x + 4, y); c.lineTo(x + 4, y + 1.8);
   c.stroke();
   c.restore();
+}
+
+/** The radius of a note's dot on the map, in world units: the size of its bubble's dots and, with the Importance filter, its rank. @param {import("./state.js").Note} n */
+function dotRadius(n) {
+  const layout = state.layout;
+  const size = layout?.dotSize.get(layout.groupOf.get(n.id) ?? "") ?? 3;
+  // The size follows the rank too: a dot of one or two pixels does not show its brightness.
+  const scale = state.weights ? 0.5 + 2.2 * (state.weights.rank.get(n.id) ?? 0) ** 3 : 1;
+  return ((size + 0.8) / 2) * scale;
+}
+/** How far from the middle of its dot the title of a note begins, in screen pixels: past the dot, which grows with the zoom. @param {import("./state.js").Note} n */
+export const titleOffset = (n) => Math.max(6, dotRadius(n) * state.camera.k + 5);
+
+/** @type {Map<string, number>} the width of each title already measured, for the font it was measured in */
+const titleWidths = new Map();
+let measuredIn = "";
+/** The width of a title, measured once per font: a move of the map asks for hundreds of them at each frame. @param {CanvasRenderingContext2D} c @param {string} title */
+function titleWidth(c, title) {
+  if (measuredIn !== c.font || titleWidths.size > 20_000) {
+    titleWidths.clear();
+    measuredIn = c.font;
+  }
+  let w = titleWidths.get(title);
+  if (w === undefined) titleWidths.set(title, (w = c.measureText(title).width));
+  return w;
 }
 
 /** Repaints the background canvas for the current view, camera and selection. Nothing before the map is laid out. */
@@ -111,11 +137,8 @@ export function paintBackground() {
     // colour and its brightness; one outside it nearly vanishes.
     const brightness = state.writtenSince && !state.writtenSince.slugs.has(n.id) ? Math.min(lit, 0.08) : lit;
     const key = `${domainColor(domainOf(n))}|${brightness}`;
-    const size = layout.dotSize.get(layout.groupOf.get(n.id) ?? "") ?? 3;
-    // The size follows the rank too: a dot of one or two pixels does not show its brightness.
-    const scale = state.weights ? 0.5 + 2.2 * rank ** 3 : 1;
     const batch = batches.get(key);
-    const dot = /** @type {[number, number, number]} */ ([p.x, p.y, ((size + 0.8) / 2) * scale]);
+    const dot = /** @type {[number, number, number]} */ ([p.x, p.y, dotRadius(n)]);
     if (batch) batch.push(dot); else batches.set(key, [dot]);
   }
   for (const [key, dots] of batches) {
@@ -181,34 +204,53 @@ export function paintBackground() {
     }
     c.textAlign = "center";
   }
+  // What the titles of the notes must not cover: the names of the bubbles, then those of the sub-bubbles.
+  const taken = written.map((o) => ({ x: o.x, y: o.y - 11, w: o.w }));
   c.font = `10px ${colors.font}`;
   for (const b of layout.subBubbles) {
     if (b.r * k < 34) continue;
     const e = toScreen({ x: b.x, y: b.y - b.r });
-    writeText(c, `${b.name.toUpperCase()} · ${b.n}`, e.x, e.y + 14, colors.subBubbleName);
+    const name = `${b.name.toUpperCase()} · ${b.n}`;
+    writeText(c, name, e.x, e.y + 14, colors.subBubbleName);
+    const w = c.measureText(name).width;
+    taken.push({ x: e.x - w / 2, y: e.y + 10, w });
   }
   // This background is painted for this selection, titles written or not:
   // noted here, outside the test, else the live canvas believes it is stale
   // and repaints it at every frame.
   state.paintedSelection = state.selection;
-  // The titles, from close enough.
-  if (k / state.baseScale >= TITLES_FROM) {
-    /** @type {[import("./state.js").Note, import("./state.js").Point][]} */
+  // The titles, from close enough, never over each other (titles.js).
+  const zoom = k / state.baseScale;
+  if (zoom >= TITLES_FROM) {
+    c.font = `11px ${colors.font}`;
+    c.textAlign = "left";
+    /** @type {{ note: import("./state.js").Note, x: number, y: number }[]} */
     const inside = [];
     for (const n of state.notes) {
       const p = layout.at.get(n.id);
       if (!p) continue;
       const e = toScreen(p);
-      if (e.x < -50 || e.y < -20 || e.x > state.width + 50 || e.y > state.height + 20) continue;
-      inside.push([n, e]);
+      if (n.id === state.selection) {
+        // Written in yellow, bigger, by the live canvas: its place is kept.
+        taken.push({ x: e.x + titleOffset(n) + 5, y: e.y, w: titleWidth(c, shorten(n.title, 50)) * 1.3 });
+        continue;
+      }
+      // (A note that the period leaves out nearly vanishes: its title with it.)
+      if (state.writtenSince && !state.writtenSince.slugs.has(n.id)) continue;
+      // (Counted a little beyond the window: a title that leaves it does not make others appear at once.)
+      if (e.x < -320 || e.y < -40 || e.x > state.width + 40 || e.y > state.height + 40) continue;
+      inside.push({ note: n, x: e.x + titleOffset(n), y: e.y });
     }
-    inside.sort((a, b) => b[0].degree - a[0].degree);
-    c.textAlign = "left";
-    for (const [n, e] of inside.slice(0, TITLES_MAX)) {
-      if (n.id === state.selection) continue; // written in yellow by the live canvas
-      c.font = `11px ${colors.font}`;
-      writeText(c, shorten(n.title, 46), e.x + 6, e.y + 3.5, colors.title);
+    // The most linked notes first; with the Importance filter, the ones it makes shine.
+    const counts = (/** @type {import("./state.js").Note} */ n) => (state.weights ? state.weights.rank.get(n.id) ?? 0 : n.degree);
+    inside.sort((a, b) => counts(b.note) - counts(a.note) || (a.note.id < b.note.id ? -1 : 1));
+    c.globalAlpha = titlesStrength(zoom);
+    const widthOf = (/** @type {import("./state.js").Note} */ n) => titleWidth(c, shorten(n.title, 46));
+    for (const { note, x, y } of placeTitles(inside, zoom, taken, widthOf)) {
+      layTitleGround(c, x, y, widthOf(note));
+      writeText(c, shorten(note.title, 46), x, y + 3.5, colors.title);
     }
+    c.globalAlpha = 1;
   }
   // The ring of tools: here on the flat map; in the Executive view the floors
   // place it themselves (executive.js), on the floor they choose.
