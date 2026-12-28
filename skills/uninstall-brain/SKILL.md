@@ -21,7 +21,8 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/uninstall.mjs" state
 Say it in two short lists, only what is there:
 
 - **What goes** (`goes`, the entries that are `true`): the evening save, the background program, the live view, the brain's rules in their global CLAUDE.md, the brain's folder among Claude's folders of work, the lock on Claude's own memory (Claude keeps its own notes again, as before), the look for new versions of the plugin (`updatesLook`), and the access of the background readers kept on this computer.
-- **What stays** (`stays`): the brain's folder, with its address, and its online copy (`onlineCopy`). The key vault stays too: other tools may use it.
+- **What stays** (`stays`): the brain's folder, with its address, its online copy (`onlineCopy`) and its cold copy (`coldCopy`), when there is one. The key vault stays too: other tools may use it.
+- **What stays, and they may have forgotten**: `memoryBackup`, the whole copy of what their AI remembered, made on the day it moved into the brain. **Always name it when it is there**, with its number of files and its folder, and say that it holds everything: the memory of the projects they left out of the brain, and any password or key that was written in it. When the memory is given back (next step), the window checks that each file is found again and offers to erase this copy. Then, in one sentence, the small files: `settingsBefore` (their AI's settings as they were before the brain) and `reviewTaskFile` (the text of the weekly review's task, which stays on the disk when the task is deleted): they may delete them once the plugin is gone.
 
 If they are leaving because something is wrong, ask what, once: it may be repaired in a minute (`/brain:status`), or only one part may be unwanted (`/brain:add-routines` stops the evening save, `/brain:live` turns the view off).
 
@@ -65,6 +66,8 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/uninstall.mjs" window --give all
 
 If no window opened (`opened: false`), give them the line of `byHand` to paste in a terminal of their own. Never run that line for them.
 
+**The copy of the old memory** (`memoryBackup`), when the memory is given back: tell them, before they go to the window, that it will ask a second question. It offers to erase that copy, on another word to type; Enter alone keeps it. It only offers it when every file of the copy was found again, the same. Never erase it yourself. If it was kept because files were not found again, say so: they were changed or moved since, and the copy alone holds them as they were.
+
 When they say it is done, read `state` again: every entry of `goes` should be `false`, and what they asked for in `canGiveBack` at zero or `false`. If something is left, say which; the same window, opened again, finishes it. Ask them what the window listed as left as it is today: a skill switched off, a guard that waits for their approval or that uses other files of the brain. Those stay in the brain; a guard among them goes on running from there.
 
 **If the instructions were given back**, read the global CLAUDE.md with them: the lines that send their AI to the brain ("search the brain before...", its tools, its commands) speak of something that is going. Show those lines, and take them out on their yes.
@@ -88,4 +91,4 @@ Before the plugin is removed: `node "${CLAUDE_SKILL_DIR}/../../scripts/uninstall
 
 ## End
 
-Three lines: what was taken away, where their brain is, and how to come back. The folder of the plugin's settings (`settingsFolder`) stays: it is small, it is what lets them come back, and a guard that was not given back runs from it. If none is left there (`canGiveBack.guards` is 0) and they will not come back, they may delete it.
+Three lines: what was taken away, where their brain is, and how to come back. The folder of the plugin's settings (`settingsFolder`) stays: it is what lets them come back, and a guard that was not given back runs from it. **While `stays.memoryBackup` is there, say once more that this folder holds the copy of their AI's old memory.** If no guard is left there (`canGiveBack.guards` is 0) and they will not come back, they may delete the folder; when the memory was not given back, advise them to take it back first.

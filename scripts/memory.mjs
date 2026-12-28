@@ -446,6 +446,70 @@ export function archive() {
   return { ok: true, ...resumed, archived: done.moved.length, projects: found.projects.length, day, ledgers: opened };
 }
 
+/** Every file of every backup, the oldest first: a backup cut short counts too, it holds the person's text all the same. */
+function backedUpFiles() {
+  const out = [];
+  for (const rel of walk(BACKUPS())) {
+    // <moment>/<project>/memory/<file>
+    const [, project, mid, ...rest] = rel.split("/");
+    if (mid === "memory" && rest.length) out.push({ project, rel: rest.join("/"), file: join(BACKUPS(), rel) });
+  }
+  return out;
+}
+
+/** What the backups of this computer hold, or null. A file is counted once, whatever the number of backups. */
+export function backupCopy() {
+  const seen = new Set(backedUpFiles().map((f) => `${f.project}/${f.rel}`));
+  return seen.size ? { folder: fwd(BACKUPS()), files: seen.size } : null;
+}
+
+/** The archive folders of a memory folder, whatever AI it belongs to. @param {string} project */
+function archiveFolders(project) {
+  const store = KEPT.get(project);
+  try {
+    if (store) return readdirSync(store.archive).filter((n) => /^\d{4}-\d{2}-\d{2}$/.test(n)).map((day) => join(store.archive, day, store.last));
+    return readdirSync(join(PROJECTS(), project)).filter((n) => ARCHIVE.test(n)).map((n) => join(PROJECTS(), project, n));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * THE FILES ONLY THE BACKUP HOLDS (2026-12-28). A backup may go once each file,
+ * in its latest version, is found again to the byte: in its memory folder, or
+ * in an archive beside it. Anything else is named here, and keeps the backup:
+ * a file changed since, moved, deleted, or that of an AI not given back.
+ */
+export function onlyInBackup() {
+  const latest = new Map(backedUpFiles().map((f) => [`${f.project}/${f.rel}`, f]));
+  const missing = [];
+  for (const [name, { project, rel, file }] of latest) {
+    const print = sha(file);
+    const found = [memoryDir(project), ...archiveFolders(project)].some((dir) => {
+      try {
+        return sha(join(dir, rel)) === print;
+      } catch {
+        return false;
+      }
+    });
+    if (!found) missing.push(name);
+  }
+  return missing;
+}
+
+/** Erases the backups, looked at again just before: never while one of them holds a file found nowhere else. */
+export function eraseBackup() {
+  const missing = onlyInBackup();
+  if (missing.length) return { ok: false, error: `${missing.length} file(s) are in the backup only: it was kept`, missing };
+  const copy = backupCopy();
+  rmSync(BACKUPS(), { recursive: true, force: true });
+  return { ok: true, erased: copy?.files ?? 0 };
+}
+
+/** The settings files kept as they were before the lock, beside those the plugin changed. */
+export const settingsBefore = () =>
+  [SETTINGS(), ...Object.values(hosts()).flatMap((h) => (h.memory?.switch?.files ?? []).map((/** @type {string[]} */ f) => join(HOME, ...f)))].map((f) => `${f}.before-brain-memory`).filter((f) => existsSync(f)).map(fwd);
+
 /** The archives left beside the memory folders, per project. */
 function archives() {
   const out = [];

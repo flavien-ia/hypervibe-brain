@@ -56,6 +56,8 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" window
 
 ## 2. The whole backup, before anything moves
 
+**No file of that memory is corrected before this step.** You may see earlier that two of them contradict each other, or the brain: ask the person which is right if it matters now, and keep their answer for the note (step 6 corrects the note, with `rewrite.mjs`). The files themselves stay as they are: the backup is worth something only if it holds what was there before you came. If the person asks for a file to be changed all the same, run the command below first.
+
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" backup
 ```

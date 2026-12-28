@@ -45,7 +45,7 @@ Keep `os` (`windows`, `mac` or `linux`): several explanations below depend on it
 
 ## Step 1 - The decisions
 
-The most important step, and it produces no code. Ask the questions **one at a time**, with examples drawn from what you already know about the person (the conversation, their memory, their `CLAUDE.md`).
+The most important step, and it produces no code. Ask the questions **one at a time**, with examples drawn from what you already know about the person (the conversation, their memory, their `CLAUDE.md`). Their memory is only read here: if two of its files contradict each other, ask which is right and never correct the files (they are not backed up yet).
 
 1. **Why?** What do they expect from their brain? Finding again what they thought, writing in their own voice, not losing the people they meet, preparing a book... One or two sentences.
 2. **Their domains**: the 3 to 8 big areas of their life and work (for instance work, writing, family, money, health, learning). One word each. Every note will carry one or two: too few and they sort nothing, too many and every note is a hesitation.

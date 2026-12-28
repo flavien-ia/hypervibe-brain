@@ -7,7 +7,7 @@
 //   node tests/zones/restitution.mjs
 
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -122,6 +122,45 @@ try {
   check("and Claude reads its list at each conversation", md.split("\n").some((l) => l.startsWith("@") && l.endsWith("brain-memory/MEMORY.md")), md);
   // THE PROOF: the AI no longer needs the brain's folder.
   check("the guards refuse what they guard without the brain's launcher", guarded("a forbidden word") && guarded("elsewhere") && !guarded("ls"));
+
+  // THE COPY OF THE OLD MEMORY (2026-12-28): named, and erased only when nothing is in it alone.
+  const BACK = join(DIR, "memory-backup");
+  const memoryDo = (code) => JSON.parse(spawnSync(process.execPath, ["--input-type=module", "-e", `import { backupCopy, eraseBackup, onlyInBackup } from ${JSON.stringify(pathToFileURL(join(PLUGIN, "scripts", "memory.mjs")).href)}; console.log(JSON.stringify(${code}));`], { env, encoding: "utf8", windowsHide: true }).stdout);
+  const stays = r.out?.stays ?? {};
+  check("the uninstall names the copy of the old memory and the settings kept from before", stays.memoryBackup?.files === 2 && stays.memoryBackup.folder === fwd(BACK) && stays.settingsBefore?.join() === `${fwd(SETTINGS)}.before-brain-memory` && stays.coldCopy === null && stays.reviewTaskFile === null, JSON.stringify(stays));
+  put(join(C, "scheduled-tasks", "brain-weekly-review", "SKILL.md"), "The review.\n");
+  check("the text of the review's task too, when it is there", node("uninstall.mjs", ["state"]).out?.stays.reviewTaskFile === fwd(join(C, "scheduled-tasks", "brain-weekly-review", "SKILL.md")));
+  check("going does not erase the copy by itself", existsSync(BACK));
+  const saved = join(BASE, "copy-kept");
+  cpSync(BACK, saved, { recursive: true });
+  put(join(project, "tone.md"), "Changed since.\n");
+  let e = memoryDo("eraseBackup()");
+  check("a file changed since is in the copy only: it is named, and the copy stays", e.ok === false && e.missing.join() === "C--work/tone.md" && existsSync(BACK), JSON.stringify(e));
+  put(join(C, "projects", "C--work", "memory-archive-2026-01-01", "tone.md"), "They like short sentences.\n");
+  check("the same file in an archive counts as found again", memoryDo("onlyInBackup()").length === 0);
+  rmSync(join(C, "projects", "C--work", "memory-archive-2026-01-01"), { recursive: true });
+  put(join(project, "tone.md"), "They like short sentences.\n");
+  put(join(BACK, "2099-01-01T00-00-00", "C--gone", "memory", "only.md"), "Only here.\n");
+  check("a copy cut short, whose file is nowhere else, keeps it all", memoryDo("eraseBackup()").ok === false && existsSync(BACK));
+  rmSync(join(BACK, "2099-01-01T00-00-00"), { recursive: true });
+  e = memoryDo("eraseBackup()");
+  check("everything found again: the copy goes, the memory stays", e.ok === true && e.erased === 2 && !existsSync(BACK) && existsSync(join(project, "tone.md")) && memoryDo("backupCopy()") === null, JSON.stringify(e));
+  cpSync(saved, BACK, { recursive: true });
+  // The window itself, as the person sees it (a bench types the words).
+  const window = (give) => {
+    const tty = "data:text/javascript,process.stdin.isTTY%3Dprocess.stdout.isTTY%3Dtrue";
+    const w = spawnSync(process.execPath, ["--import", tty, join(PLUGIN, "scripts", "uninstall.mjs"), "go", "--give", give], { env, encoding: "utf8", windowsHide: true, input: "\n" });
+    return w.stdout + w.stderr;
+  };
+  let seen = window("skills");
+  check("the window says nothing of the copy when the memory is not asked for", existsSync(BACK) && !/copie de tout ce que/.test(seen) && /Reviens dans la conversation/.test(seen), seen);
+  put(join(project, "tone.md"), "Changed since.\n");
+  seen = window("memory");
+  check("a file not found again: the window keeps the copy and says why", existsSync(BACK) && /est gardée, dans/.test(seen) && /: 1\)/.test(seen) && !/effacée/.test(seen), seen);
+  put(join(project, "tone.md"), "They like short sentences.\n");
+  seen = window("memory");
+  check("all found again: the window shows what it holds, then erases it on the word", !existsSync(BACK) && /Elle contient 2 fichiers/.test(seen) && seen.includes(fwd(BACK)) && /La copie est effacée\./.test(seen) && existsSync(join(project, "tone.md")), seen);
+  cpSync(saved, BACK, { recursive: true });
 
   console.log("\nRun again, and a save meanwhile");
   r = node("uninstall.mjs", ["go", "--give", "all"]);

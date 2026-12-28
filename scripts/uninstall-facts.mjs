@@ -16,10 +16,10 @@ const names = (dir) => {
 
 /**
  * @param {string | undefined} brain the folder of the active brain
- * @returns {{ cloud: { worker?: string, database?: string, bucket?: string } | null, remote: string | null, skills: number, guards: number, scripts: boolean, instructions: boolean }}
+ * @returns {{ coldCopy: string | null, cloud: { worker?: string, database?: string, bucket?: string } | null, remote: string | null, skills: number, guards: number, scripts: boolean, instructions: boolean }}
  */
 export function readBrainJson(brain) {
-  const none = { cloud: null, remote: null, skills: 0, guards: 0, scripts: false, instructions: false };
+  const none = { coldCopy: null, cloud: null, remote: null, skills: 0, guards: 0, scripts: false, instructions: false };
   if (!brain || !existsSync(String(brain))) return none;
   const dir = String(brain);
   let cfg = {};
@@ -32,7 +32,9 @@ export function readBrainJson(brain) {
   const c = cfg.cloud;
   const floor = join(dir, "executive");
   const remote = spawnSync("git", ["-C", dir, "remote", "get-url", "origin"], { encoding: "utf8", windowsHide: true, timeout: 15_000 });
+  const cold = cfg.components?.coldCopy?.dir;
   return {
+    coldCopy: cold && existsSync(String(cold)) ? String(cold).replaceAll("\\", "/") : null,
     cloud: c?.database || c?.worker ? { worker: c.worker, database: c.database, bucket: c.bucket } : null,
     // (Without what an address may carry before its host: a name, a token.)
     remote: remote.status === 0 ? String(remote.stdout).trim().replace(/\/\/[^/@]*@/, "//") || null : null,

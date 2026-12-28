@@ -43,7 +43,7 @@ import { readBrainJson } from "./uninstall-facts.mjs";
 import { forgetToken } from "./judge-token.mjs";
 import { forgetAccount, mailboxes } from "./mailbox.mjs";
 import { host, memoryOf } from "./hosts.mjs";
-import { lock } from "./memory.mjs";
+import { backupCopy, eraseBackup, lock, onlyInBackup, settingsBefore } from "./memory.mjs";
 import { removeRulesBlock, rulesBlockThere, writeRulesBlock } from "./rules-block.mjs";
 import { NOT_THE_PERSON, WORD_NOT_TYPED, keyboardWord, openTerminal, personAsks } from "./trust.mjs";
 
@@ -77,6 +77,13 @@ function run(name, args) {
 
 /** What the person chose for the updates (auto-update.mjs): on, off, silent, or ask when they were not asked. */
 const updatesChoice = () => run("auto-update.mjs", ["state"]).choice ?? "ask";
+
+/** The text of the weekly review's task: Claude keeps this file on the disk when the task itself is deleted. @param {any} review */
+function reviewTaskFile(review) {
+  const id = String(review?.id ?? "");
+  const at = [...(/^[\w-]+$/.test(id) ? [id] : []), "brain-weekly-review"].map((n) => join(HOME, ".claude", "scheduled-tasks", n, "SKILL.md")).find((f) => existsSync(f));
+  return at ? fwd(at) : null;
+}
 
 /** What is laid here, what goes and what stays. Reads only. */
 export function facts() {
@@ -114,6 +121,11 @@ export function facts() {
       scripts: b.scripts,
       instructions: b.instructions,
       settingsFolder: fwd(join(HOME, ".hypervibe-brain")),
+      // (All the AI remembered on the day it moved, the projects left out of the brain included.)
+      memoryBackup: backupCopy(),
+      coldCopy: b.coldCopy,
+      settingsBefore: settingsBefore(),
+      reviewTaskFile: reviewTaskFile(routines.review),
     },
   };
 }
@@ -182,8 +194,12 @@ export function comeBack() {
 const SAY = {
   en: {
     title: "Uninstalling Hypervibe Brain from this computer",
-    intro: ["This stops the evening save, the background program and the live view,", "takes the brain's rules out of your global CLAUDE.md, gives Claude its own memory back,", "and deletes the access of the background readers kept on this computer.", "", "Your brain is not touched: its folder, its notes and its online copy stay as they are."],
-    done: "Done. Last step, in the Claude app: Customize > Plugins, then remove Hypervibe Brain.",
+    intro: ["This stops the evening save, the background program and the live view,", "takes the brain's rules out of your global CLAUDE.md, gives Claude its own memory back,", "and deletes the access of the background readers kept on this computer.", "", "Your brain is not touched: its folder, its notes and its online copy, if it has one, stay as they are."],
+    done: "Done here. Go back to the conversation: your AI checks that all is in order.\nThen the last step, in the Claude app: Customize > Plugins, and remove Hypervibe Brain.",
+    copy: (ai, n, folder) => [`One thing is left: the copy of all that ${ai} remembered, made before your brain took it in.`, `It holds ${n} file${n > 1 ? "s" : ""}, those of the projects left out of your brain included:`, `  ${folder}`, "", `Everything in it was found again, the same, in the folders of ${ai}. This copy is no longer needed,`, "and erasing it cannot be undone. To keep it, just press Enter."],
+    copyErased: "The copy is erased.",
+    copyKept: "The copy is kept.",
+    copyNeeded: (n, folder) => `The copy of your AI's memory is kept, in ${folder}\n(files not found again as they were, changed or moved since: ${n}).`,
     problems: "Some of it could not be done:",
     giving: "Given back to your AI, copied from your brain: ",
     kept: "Left as it is today:",
@@ -193,8 +209,12 @@ const SAY = {
   },
   fr: {
     title: "Désinstallation d’Hypervibe Brain sur cet ordinateur",
-    intro: ["Ceci arrête la sauvegarde du soir, le programme de fond et la vue en direct,", "retire les règles du brain de ton CLAUDE.md global, rend à Claude sa propre mémoire,", "et efface l’accès des lecteurs en fond gardé sur cet ordinateur.", "", "Ton brain n’est pas touché : son dossier, ses fiches et sa copie en ligne restent tels quels."],
-    done: "C’est fait. Dernière étape, dans l’app Claude : Personnalisation > Plugins, puis retire Hypervibe Brain.",
+    intro: ["Ceci arrête la sauvegarde du soir, le programme de fond et la vue en direct,", "retire les règles du brain de ton CLAUDE.md global, rend à Claude sa propre mémoire,", "et efface l’accès des lecteurs en fond gardé sur cet ordinateur.", "", "Ton brain n’est pas touché : son dossier, ses fiches et sa copie en ligne, s’il en a une, restent tels quels."],
+    done: "C’est fait ici. Reviens dans la conversation : ton IA vérifie que tout est en ordre.\nPuis la dernière étape, dans l’app Claude : Personnalisation > Plugins, et retire Hypervibe Brain.",
+    copy: (ai, n, folder) => [`Il reste une chose : la copie de tout ce que ${ai} retenait, faite avant de le ranger dans ton brain.`, `Elle contient ${n} fichier${n > 1 ? "s" : ""}, ceux des projets laissés hors du brain compris :`, `  ${folder}`, "", `Tout ce qu’elle contient a été retrouvé, à l’identique, dans les dossiers de ${ai}. Elle ne sert donc plus,`, "et l’effacer est définitif. Pour la garder, appuie juste sur Entrée."],
+    copyErased: "La copie est effacée.",
+    copyKept: "La copie est gardée.",
+    copyNeeded: (n, folder) => `La copie de la mémoire de ton IA est gardée, dans ${folder}\n(fichiers qui n’ont pas été retrouvés tels quels, modifiés ou déplacés depuis : ${n}).`,
     problems: "Une partie n’a pas pu se faire :",
     giving: "Rendu à ton IA, copié depuis ton brain : ",
     kept: "Laissé comme aujourd’hui :",
@@ -208,9 +228,28 @@ const SAY = {
 if (host().id !== "claude") {
   const ai = String(host().name);
   SAY.en.intro[1] = `takes the brain's rules out of the instructions of ${ai}, gives it its own memory back,`;
-  SAY.en.done = `Done. Last step: remove the plugin Hypervibe Brain from ${ai}, the way it was installed.`;
+  SAY.en.done = `Done here. Go back to the conversation: your AI checks that all is in order.\nThen the last step: remove the plugin Hypervibe Brain from ${ai}, the way it was installed.`;
   SAY.fr.intro[1] = `retire les règles du brain des consignes de ${ai}, lui rend sa propre mémoire,`;
-  SAY.fr.done = `C’est fait. Dernière étape : retire le plugin Hypervibe Brain de ${ai}, comme il a été installé.`;
+  SAY.fr.done = `C’est fait ici. Reviens dans la conversation : ton IA vérifie que tout est en ordre.\nPuis la dernière étape : retire le plugin Hypervibe Brain de ${ai}, comme il a été installé.`;
+}
+
+/**
+ * THE COPY OF THE OLD MEMORY, offered to be erased (2026-12-28): only once the
+ * memory was given back, only when nothing is in the copy alone, and on a word
+ * typed for this alone. Anything else than the word keeps it.
+ * @param {typeof SAY.en} W
+ */
+async function offerTheCopy(W) {
+  const copy = backupCopy();
+  if (!copy) return;
+  const missing = onlyInBackup();
+  if (missing.length) {
+    console.log(`\n${W.copyNeeded(missing.length, copy.folder)}`);
+    return;
+  }
+  console.log(`\n${W.copy(String(host().name), copy.files, copy.folder).join("\n")}\n`);
+  const r = (await keyboardWord()) ? eraseBackup() : null;
+  console.log(`\n${r?.ok ? W.copyErased : W.copyKept}${r && !r.ok ? ` ${r.error}` : ""}`);
 }
 
 const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/uninstall.mjs");
@@ -240,6 +279,13 @@ if (isMain) {
         else {
           if (r.problems) console.log(`\n${W.problems}\n${r.problems.map((p) => `  - ${p.step}: ${p.why}`).join("\n")}`);
           if (r.givenBack?.left?.length) console.log(`\n${W.kept}\n${r.givenBack.left.map((p) => `  - ${p.what}: ${p.why}`).join("\n")}`);
+          if (give.includes("memory") && !(r.problems ?? []).some((p) => p.step === "givenBack" || p.step === "memoryLock")) {
+            try {
+              await offerTheCopy(W);
+            } catch (e) {
+              console.log(`\n${W.copyKept} ${String(/** @type {any} */ (e)?.message ?? e)}`);
+            }
+          }
           console.log(`\n${W.done}\n`);
           if (r.problems) process.exitCode = 1;
         }

@@ -4,6 +4,9 @@
 
 - **A vault that is slow to answer no longer fails a source.** On a busy computer, an open vault can stay silent for a minute. The source that asked it for a key failed, and the evening's alert said so. It now waits, and runs again in the background ten minutes later at the earliest. You are told only if that second try fails too.
 - **Checking your connections no longer counts as a breakdown when it is only slow.** With many connections, the evening's check could run past its time and be reported as broken. It now has more time, stops asking a vault that does not answer, and keeps what it knew of the connections it had no time to check: they come first the next evening.
+- **Uninstalling names the copy of your AI's old memory, and offers to erase it.** On the day your AI's memory moved into the brain, a whole copy was kept on this computer, the projects you left out of your brain included. It stayed there after the uninstall, and nothing said so. It is now named at the first step. If you take the memory back, the window finds each file again, then offers to erase the copy. The cold copy, the settings kept from before and the text of the weekly task are named too.
+- **The weekly review no longer waits for an answer nobody gives.** In the Manual mode, a review that ran alone stopped at its first question. It is now run once with you, right after it is set up: you give it the permissions it asks for, and the next ones run alone.
+- **Your AI's memory is copied before anything in it is corrected.** When two files contradicted each other during the start, your AI could put them right before the copy was made. It now asks you, leaves the files as they are, and corrects the note in the brain.
 
 ## 0.29.1 (2026-12-28)
 

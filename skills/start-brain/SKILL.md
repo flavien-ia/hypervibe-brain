@@ -86,6 +86,8 @@ The welcome, for someone who arrives:
 
 Then **one question for the whole**, and nothing is created nor moved before their yes: "Shall we build your brain?" The yes covers the memory: it is what makes a brain, not an option, and it is not asked again. A person who does not want their AI's memory to move does not want this plugin as it is: say so plainly, without pushing, and stop there. (Name the AI this runs in when it is not Claude. When a brain already exists somewhere and this computer only receives it, say the same thing and ask the same yes before the knowledge part, in one or two sentences.)
 
+**Never correct a file of their AI's own memory during the start**, even when two of them contradict each other: nothing has been backed up yet. Ask the person which is right if you need it now, use their answer, and correct the note once the memory is in the brain (`/brain:_memory` makes the whole backup first).
+
 ## Part 0 - Is there a brain already?
 
 A person who already has a brain must never end up with a second, empty one beside it. Before anything is created, look (it reads only, and asks GitHub one question when the GitHub CLI is connected; nothing is cloned):

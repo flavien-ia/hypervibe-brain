@@ -74,6 +74,14 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/routines.mjs" note-review --when "<day a
 node "${CLAUDE_SKILL_DIR}/../../scripts/components.mjs" set review on
 ```
 
+**Then a first run, with them at the screen.** The review reads and writes in the brain with commands, and a new task has none of the permissions it needs: in the Manual mode it stops at the first question, and nobody is there on a Sunday evening to answer. The permissions given during a run are kept for the next runs of the same task. So offer it right after the creation, in two sentences (why, and that it uses a little of their plan), and never while helpers are still writing notes in the brain:
+
+1. Run the task now (the tool that runs a task at once if there is one, otherwise the "Run now" button of the task in the app). It opens a conversation of its own: tell them to go to it.
+2. At each question, they choose the answer that is kept ("always allow"), not the one for this time only. It is their gesture: never answer in their place, and never change a permission mode or a settings file to avoid the questions.
+3. It is done when the five-line summary is there. If it stopped before, look at what it was asking, and run it again.
+
+They would rather not now: say plainly that the first review may wait for an answer, and that a "continue" typed in its conversation makes it go on. A task that already existed and never went to its end gets the same first run.
+
 **If no such tool is available** (terminal only, or another app): say it plainly, and offer the manual habit instead: once a week, the person says "review my brain". Record that choice with `note-review --when "manual, <day>" --id manual`.
 
 ## The weekly letter
