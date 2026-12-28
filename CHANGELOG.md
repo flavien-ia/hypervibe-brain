@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.29.1 (2026-12-28)
 
 - **On a Mac, the conversations held before the brain can be read.** With several hundred of them, their list arrived cut and none was handed to the judge; only the new ones were. The list of a great many keys could be cut the same way.
 - **The settings say what each reading is.** A source was shown under its technical name ("conversations-watch"), and every judge as "Its judge". They are now called by what they read: "Documents changed", "Judge of the documents".
@@ -27,6 +27,7 @@
 - **Edit a note by hand.** A pencil at the top of a note, in the live view, opens its title and its text in an editor. What the brain keeps up to date by itself stays out of it. If the note changed meanwhile, nothing is written over and your text stays in the window.
 - **A watched folder is read to its last sub-folder by the weekly review too.** It stopped at the sixth level.
 - **The program the background reading needs installs itself.** Reading during the day needs Claude's command-line program, which the Claude app does not bring. Your AI sent you to a web page to install it. It now installs it by itself with Anthropic's own installer when it is missing, and tells you.
+- To update: nothing to do if you let new versions install themselves. Otherwise say "update my brain" (`/brain:update-brain`), or upload the new zip in Claude.
 
 ## 0.29.0 (2026-12-25)
 
