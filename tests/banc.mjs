@@ -173,7 +173,8 @@ async function mcpSession(extraEnv = {}) {
   const ask = async (method, params) => {
     const id = ++n;
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
-    for (let t = 0; t < 300; t++) {
+    // A minute: on a busy computer, a program can take more than fifteen seconds to start.
+    for (let t = 0; t < 1200; t++) {
       const hit = lines.map((l) => JSON.parse(l)).find((m) => m.id === id);
       if (hit) return hit;
       await new Promise((res) => setTimeout(res, 50));

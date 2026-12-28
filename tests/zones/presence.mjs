@@ -39,6 +39,8 @@ const BRAIN = join(BASE, "brain");
 const CONFIG = join(HB, "config.json");
 const KEYS = join(HB, "presence.json");
 const ORIGIN = "http://localhost:47615";
+// The look for the view (live.mjs accord --dry-run) asks a port of its own: on the usual one, a view that runs on this computer would answer for its own brain.
+const LOOK = { BRAIN_LIVE_PORT: "47687" };
 rmSync(BASE, { recursive: true, force: true });
 mkdirSync(HOME, { recursive: true });
 
@@ -291,7 +293,7 @@ try {
     check("asked in the conversation, a session that skips confirmations and another platform included: refused, the accord page named, never the window", wrong.length === 0, JSON.stringify(wrong));
     const how = state()?.how;
     check("the state says how: the accord page, and no other way", page.test(how?.open ?? "") && /open/.test(how?.do ?? "") && !how.chat && !how.window && !how.byHand, JSON.stringify(how));
-    r = node("trust.mjs", ["window", "--dry"]);
+    r = node("trust.mjs", ["window", "--dry"], { env: LOOK });
     let w = json(r.out);
     check("the window's command leads to the accord page, and never says a window opened that asks nothing", r.ok && w?.opened === false && w.waiting === 3 && /\/accord\.html$/.test(w.page ?? "") && page.test(w.open ?? "") && !w.byHand, r.all);
     r = node("trust.mjs", ["chat"]);
@@ -304,7 +306,7 @@ try {
   r = door({ do: "accord", key: "person", save: join(BASE, "kept-answer.json") });
   check("one gesture for the three: all approved", r.result?.ok === true && r.result.approved?.length === 3 && waiting() === "", r.all);
   {
-    const w = json(node("trust.mjs", ["window", "--dry"]).out);
+    const w = json(node("trust.mjs", ["window", "--dry"], { env: LOOK }).out);
     check("nothing waits any more: no window, and it is said", w?.ok === true && w.opened === false && w.waiting === 0 && /Nothing waits/.test(w.say ?? ""), JSON.stringify(w));
   }
   check("the guard runs again and the programs are approved", guardRuns() && trustedHere("mail") === true && trustedHere("notes") === true);

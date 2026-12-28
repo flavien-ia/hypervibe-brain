@@ -1,6 +1,6 @@
 ---
 name: _mail-calendar
-description: Internal - connects a person's mail and calendar to their second brain as a source: every week through the connectors of their Claude, and the mail the same day through a key of its own when they want it. Tunes it to their taste. Called by /brain:sources when the person chooses the mail and calendar source. Not meant to be invoked directly by users.
+description: Internal - connects a person's mail and calendar to their second brain as a source, every week through the connectors of their Claude, and the mail the same day through a key of its own when they want it. Tunes it to their taste. Called by /brain:sources when the person chooses the mail and calendar source. Not meant to be invoked directly by users.
 user-invocable: false
 ---
 
