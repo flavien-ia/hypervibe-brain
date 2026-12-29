@@ -29,6 +29,7 @@ Montre votre brain en direct, dans une fenêtre à lui sur votre ordinateur : **
 - Une **page de réglages** : le rythme de chaque source, sa pause, le modèle et le plafond par jour de ce qui lit en arrière-plan, ce qui ne doit jamais être lu
 - Un **index** de tout ce que le brain sait retrouver, et un **historique** de ce que chaque source a écrit, où une écriture de la machine s'annule en un clic
 - De quoi **valider les graines** : un filtre « Graines » qui montre les fiches écrites par la machine que personne n'a encore validées, un bouton « Valider » sur chacune (ou la touche V), et « Graine suivante » pour passer à la suivante (ou la touche N). Pas de validation en masse : valider, c'est dire « je l'ai lue, elle est juste ». Une fois une fiche validée, la machine ne réécrit jamais votre texte : elle peut seulement y ajouter un fait qui dit d'où il vient, et sur un concept, une idée, une décision ou une leçon validés, elle n'ajoute rien et propose le changement dans la lettre de la semaine
+- De quoi **retirer une fiche** dont vous ne voulez pas : « Retirer du brain », sur sa carte. Elle disparaît tout de suite, « Annuler » la remet, et rien ne la réécrit tout seul, ni une source ni l'IA qui lit en arrière-plan. Une fiche que vous aviez validée demande une confirmation
 - Un petit fichier qui lance la vue à l'ouverture de votre session, retiré quand vous l'éteignez
 
 ## Prérequis

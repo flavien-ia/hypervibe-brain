@@ -383,6 +383,91 @@ try {
     writeFileSync(noteFile(slug), read(noteFile(slug)).replace(/^status: archived/m, "status: seed"), "utf8");
   }
 
+  // --------------------------------------------------------------- taking a note out
+  console.log("\nTaking a note out of the brain (reject.mjs)");
+  {
+    const slug = "an-idea-nobody-wanted";
+    const title = "An idea nobody wanted";
+    capture(title, "What a machine wrote, and the person does not want.", ["--source", "claude://session/none"]);
+    capture("A note that links to it", "It speaks of [[an-idea-nobody-wanted]], long enough to be a body.", ["--links", slug]);
+    const before = read(noteFile(slug));
+    r = node("reject.mjs", ["--note", slug, "--who", "ai"]);
+    const asAi = node("reject.mjs", ["--note", slug], { env: { HVBRAIN_WHO: "ai:documents" } });
+    check("no AI takes a note out, even one that does not say so", !r.ok && !asAi.ok && /only the person/.test(r.out + asAi.out) && read(noteFile(slug)) === before, r.out + asAi.out);
+    r = node("reject.mjs", ["--note", slug]);
+    const done = r.ok ? json(r.out) : {};
+    check("the person takes a note out: one line of JSON, the file is gone, the notes that link to it are counted", r.ok && r.out.trim().split("\n").length === 1 && done.note === slug && done.title === title && done.linked === 1 && !existsSync(noteFile(slug)), r.out);
+    const event = liveLines().find((e) => e.id === done.event) ?? {};
+    check("the journal says what left, its title and its source", event.act === "write" && event.what === "rejected" && event.who === "person" && event.title === title && event.source === "claude://session/none", JSON.stringify(event));
+    r = capture(title, "Written again by a judge, in other words.", [], { env: { HVBRAIN_WHO: "ai:documents" } });
+    const forced = capture(title, "Written again by a judge, in other words.", ["--again"], { env: { HVBRAIN_WHO: "ai:documents" } });
+    check("a judge does not write it again, even by asking to", !r.ok && !forced.ok && /took this note out/.test(r.out) && !existsSync(noteFile(slug)), r.out + forced.out);
+    r = capture(title, "Written again in a conversation.");
+    check("nor a conversation that does not know, which is told how when the person asks", !r.ok && /--again/.test(r.out) && !existsSync(noteFile(slug)), r.out);
+    r = node("undo.mjs", [done.event]);
+    check("taken back, the note is there as it was", r.ok && read(noteFile(slug)) === before, r.out);
+    r = node("undo.mjs", [done.event]);
+    check("a removal is taken back once", !r.ok && read(noteFile(slug)) === before, r.out);
+    r = node("reject.mjs", ["list"]);
+    check("and it is no longer one of those taken out", r.ok && json(r.out).notes.length === 0, r.out);
+    const second = json(node("reject.mjs", ["--note", slug]).out);
+    r = capture(title, "The person wants it after all.", ["--again"]);
+    const listed = json(node("reject.mjs", ["list"]).out).notes;
+    check("on the person's word it is written again, and wanted from then on", r.ok && existsSync(noteFile(slug)) && listed.length === 0, r.out + JSON.stringify(listed));
+    r = node("undo.mjs", [second.event]);
+    check("an old removal is not put back over a note that is there", !r.ok && /there again/.test(r.out) && read(noteFile(slug)).includes("after all"), r.out);
+
+    // The text no longer kept on this computer: the save gives it back.
+    git("add", "vault"); git("commit", "-q", "-m", "zone: before the removal");
+    const saved = read(noteFile(slug));
+    const third = json(node("reject.mjs", ["--note", slug]).out);
+    for (const f of readdirSync(join(HB, "undo")).filter((f) => f.endsWith("-removed.json"))) rmSync(join(HB, "undo", f));
+    git("add", "-u", "vault"); git("commit", "-q", "-m", "zone: the removal");
+    r = node("undo.mjs", [third.event]);
+    check("without the text kept on this computer, the last save that held the note gives it back", r.ok && read(noteFile(slug)).replace(/\r\n/g, "\n") === saved.replace(/\r\n/g, "\n"), r.out);
+
+    writeFileSync(noteFile("a-domain-of-the-zone"), read(noteFile(slug)).replace(/^type: .*$/m, "type: domain"), "utf8");
+    r = node("reject.mjs", ["--note", "a-domain-of-the-zone"]);
+    rmSync(noteFile("a-domain-of-the-zone"));
+    check("the note of a domain is not taken out", !r.ok && /domain/.test(r.out), r.out);
+    r = node("reject.mjs", ["--note", "a-note-that-does-not-exist"]);
+    check("a note that does not exist is an error said in JSON", !r.ok && json(r.out).ok === false && /no note named/.test(r.out), r.out);
+
+    // A source that had only recognised the note, and one that wrote it.
+    node("sources.mjs", ["add", "shelf", "--kind", "script", "--type", "note", "--domains", "work"]);
+    const shelf = join(BRAIN, "sources", "shelf");
+    writeFileSync(join(shelf, "run.mjs"), 'import { readFileSync } from "node:fs";\nfor (const x of JSON.parse(readFileSync("data.json", "utf8"))) console.log(JSON.stringify(x));\n', "utf8");
+    writeFileSync(join(shelf, "data.json"), JSON.stringify([{ id: "one", title: "A book of the shelf", body: "What the source says of the first book." }]), "utf8");
+    node("sources.mjs", ["trust", "shelf"]);
+    const go = () => json(node("sources.mjs", ["run", "shelf"]).out).runs[0];
+    const made = go();
+    node("reject.mjs", ["--note", "a-book-of-the-shelf"]);
+    rmSync(join(shelf, "seen.json"), { force: true });
+    writeFileSync(join(shelf, "data.json"), JSON.stringify([
+      { id: "one", title: "A book of the shelf, second edition", body: "What the source says of the first book." },
+      { id: "two", title: "Another book", body: "It cites the first one, long enough.", links: ["a-book-of-the-shelf"] },
+    ]), "utf8");
+    const again = go();
+    check("a source does not bring back what was taken out, even without its memory and under a new title, and its other notes are still written", made.created === 1 && again.created === 1 && again.refused.length === 0 && !existsSync(noteFile("a-book-of-the-shelf")) && !existsSync(noteFile("a-book-of-the-shelf-second-edition")) && existsSync(noteFile("another-book")), JSON.stringify([made, again]));
+
+    // The ledger of a folder.
+    const folder = join(BASE, "writings-of-the-zone");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "a.md"), "A text of the folder.", "utf8");
+    node("ledger.mjs", ["open", "zone-writings", "--from", folder]);
+    const item = json(node("ledger.mjs", ["next", "zone-writings"]).out).next[0];
+    capture("A text of the folder", "The text, taken in by the brain.", ["--source", item.ref]);
+    const taken = json(node("ledger.mjs", ["next", "zone-writings"]).out);
+    node("reject.mjs", ["--note", "a-text-of-the-folder"]);
+    r = node("ledger.mjs", ["next", "zone-writings"]);
+    const after = json(r.out);
+    check("a ledger sets the item of a note taken out aside, instead of asking for it again", taken.notes === 1 && after.left === 0 && after.reasons?.["taken out of the brain by the person"] === 1, r.out);
+
+    r = mod(`import { rejectedLines } from ${url("rejected.mjs")}; const now = Date.now(); const one = (title, days) => ({ id: "x", at: new Date(now - days * 86400000).toISOString(), note: "n", title, source: "" }); console.log(JSON.stringify({ told: rejectedLines(false, [one("Recent  one", 2), one("Old one", 400)], now), none: rejectedLines(false, [], now), many: rejectedLines(true, Array.from({ length: 90 }, (_, i) => one("T" + i, 1)), now).filter((l) => l.startsWith("- ")).length }));`);
+    const said = r.ok ? json(r.out) : {};
+    check("a judge is told the recent titles, one line each, forty at most, and nothing when there is none", said.told?.includes("- Recent one") && !said.told.some((l) => l.includes("Old one")) && said.none?.length === 0 && said.many === 40, r.out);
+  }
+
   // --------------------------------------------------------------- notes, units
   console.log("\nWhat a note may hold (audit 7 and the notes at the end)");
   {

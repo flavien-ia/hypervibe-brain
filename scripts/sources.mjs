@@ -97,6 +97,7 @@ import { join } from "node:path";
 import { PLUGIN_ROOT, ROOT, config, isFrench, isRunner, noteWritten, readJsonFile, readVault, requireBrain, requireRunner, setUserConfig, today, userConfig, writeFileAtomic } from "./lib.mjs";
 import { TRY_AGAIN_MS, dequeue, enqueue, readQueue, vaultRefused, vaultState } from "./vault-queue.mjs";
 import { checkNote, createNote, fileHash, refreshOwn, refreshSeed, slugIndex, writeZone } from "./notes.mjs";
+import { rejectedAs, rejectedNotes } from "./rejected.mjs";
 import { readDirectory, upsert, writeDirectory } from "./directory.mjs";
 import { logEvent } from "./journal.mjs";
 import { interval, tickPassed, whyFailed } from "./pure.mjs";
@@ -352,6 +353,8 @@ function runOne(n, again = false) {
   }
   const slugs = slugIndex();
   const bySource = sourceIndex();
+  // What the person took out of the brain (reject.mjs): read once a run.
+  const rejected = rejectedNotes();
   const res = { name: n, ok: true, created: 0, updated: 0, unchanged: 0, adopted: 0, touched: 0, zones: 0, contacts: 0, refused: [...x.bad] };
   const wrote = [];
   // A source may also feed the contacts directory: lines { "kind": "contact", "address", ... }.
@@ -418,6 +421,15 @@ function runOne(n, again = false) {
         seen[id] = entry;
         res.adopted++;
       }
+      // TAKEN OUT BY THE PERSON (2026-12-29): this item is known, and left
+      // alone. A source that had only recognised the note, never written it,
+      // would have made it again at its next run.
+      if (!entry) {
+        const gone = rejectedAs(rejected, note) ?? rejected.find((r) => r.source && r.source === note.source);
+        if (gone) entry = seen[id] = { slug: gone.note };
+      }
+      // (A link to a note that was taken out does not hold back the note that carries it.)
+      if (rejected.length && note.links) note.links = [].concat(note.links).filter((l) => slugs.has(String(l)) || !rejected.some((r) => r.note === l));
       if (entry) {
         if (!d.updates) {
           res.unchanged++;
@@ -434,7 +446,7 @@ function runOne(n, again = false) {
         } else if (u.reason === "touched") res.touched++;
         else res.unchanged++;
       } else {
-        const c = createNote(note, cfg, slugs);
+        const c = createNote(note, cfg, slugs, { rejected });
         seen[id] = { slug: c.slug, hash: fileHash(join(ROOT, c.rel)) };
         res.created++;
         wrote.push(c.rel);

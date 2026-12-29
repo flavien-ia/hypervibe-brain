@@ -135,7 +135,7 @@ if (command === "search") {
   const body = [c.context ?? c.summary ?? "", c.themes?.length ? `\n\n${c.themes.join(", ")}` : ""].join("").trim() || c.name;
   try {
     // The address stays in the source only: never in a note's text.
-    const note = createNote({ title: c.name ?? c.address, type, domains: String(opt("--domains") ?? "").split(",").filter(Boolean), body, source: `contact:${c.address}` }, cfg);
+    const note = createNote({ title: c.name ?? c.address, type, domains: String(opt("--domains") ?? "").split(",").filter(Boolean), body, source: `contact:${c.address}` }, cfg, undefined, { again: true });
     c.note = note.slug;
     upsert(dir, [], {}, cfg);
     writeDirectory(dir, cfg);

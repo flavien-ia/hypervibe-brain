@@ -180,6 +180,83 @@ try {
   check("kept, it closes (Ctrl+S too)", w.backdrop.gone && got?.title === "T2" && got.body === "B" && keys.size === 0, got);
 }
 
+// ---------------------------------------------------------------- a note taken out (removal.js)
+{
+  const PAGE = `${pathToFileURL(join(REPO, "live", "page")).href}/`;
+  // An element that accepts everything: only what this check looks at is real.
+  const made = [];
+  const element = (tag) => {
+    const on = {};
+    const own = { tag, on, children: [], hidden: false, textContent: "", value: "", checked: false, dataset: {}, className: "", addEventListener: (k, fn) => { on[k] = fn; }, append: (...x) => { own.children.push(...x); }, querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0, left: 0, width: 800, height: 600, right: 800, bottom: 600 }), clientWidth: 800, clientHeight: 600, width: 800, height: 600 };
+    const any = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : any()), set: () => true, apply: () => any() });
+    const box = new Proxy(own, { get: (o, k) => (k in o ? o[k] : any()), set: (o, k, v) => { o[k] = v; if (k === "textContent") o.children.length = 0; return true; } });
+    made.push(box);
+    return box;
+  };
+  const bySelector = new Map();
+  const root = element("html");
+  root.lang = "en";
+  globalThis.document = { activeElement: null, body: element("body"), documentElement: root, hidden: false, createElement: element, createElementNS: (_, t) => element(t), querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, querySelector: (s) => bySelector.get(s) ?? bySelector.set(s, element(s)).get(s) };
+  globalThis.HTMLElement ??= class {};
+  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
+  globalThis.getComputedStyle ??= () => ({ display: "block", getPropertyValue: () => "" });
+  globalThis.requestAnimationFrame ??= () => 0;
+  globalThis.devicePixelRatio ??= 1;
+  globalThis.innerWidth ??= 1280;
+  globalThis.innerHeight ??= 800;
+
+  const row = (id, type, status) => [id, `Title of ${id}`, type, ["a"], 1, status, null, "2026-11-01", ""];
+  const map = { nodes: [row("a", "domain", "trusted"), row("s1", "note", "seed"), row("s2", "note", "seed"), row("t1", "note", "trusted")], links: [["s1", "s2"], ["t1", "s1"]], vocabulary: null };
+  const asked = [];
+  let answers = {};
+  globalThis.fetch = async (url) => {
+    const [route, query] = String(url).split("?");
+    asked.push(`${route}?${query ?? ""}`);
+    const body = route === "/api/map" ? map : answers[route] ?? {};
+    return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), headers: { get: () => "application/json" } };
+  };
+  const { state } = await import(new URL("state.js", PAGE));
+  const { loadMap } = await import(new URL("data.js", PAGE));
+  const { canRemove, removeNote } = await import(new URL("removal.js", PAGE));
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+  const has = (id) => state.noteById.has(id);
+  const toast = () => made.filter((x) => x.className === "toast").at(-1);
+  await loadMap();
+  check("any note can be taken out but the note of a domain, and one that is not there", canRemove("s1") && canRemove("t1") && !canRemove("a") && !canRemove("nothing"));
+
+  answers = { "/api/reject": { ok: true, note: "s1", event: "ev1" }, "/api/undo": { ok: true } };
+  state.selection = "s1";
+  let next = 0;
+  let going = removeNote("s1", () => next++);
+  const atOnce = !has("s1") && state.selection === null && !(state.neighbours.get("t1") ?? []).includes("s1");
+  await going;
+  check("a seed leaves the map and its card closes before the server answers, without a question", atOnce && asked.includes("/api/reject?note=s1") && next === 0, { atOnce, asked });
+  await loadMap();
+  check("a map read before the index follows does not bring it back", !has("s1"));
+  const button = toast().children.find((x) => x.tag === "button");
+  check("the message names the note and offers to undo", /Title of s1/.test(toast().textContent) && button?.textContent === "Undo", toast().textContent);
+  button.on.click();
+  const backAtOnce = has("s1");
+  await settle();
+  check("undone, it is back at once, and the server is asked for that very removal", backAtOnce && has("s1") && asked.some((x) => x.startsWith("/api/undo?") && x.includes("ev1")), asked);
+
+  answers = { "/api/reject": { ok: false, code: "refused", error: "no" } };
+  await removeNote("s1", () => next++);
+  check("refused by the brain, the note comes back and the page says so, without a button", has("s1") && /still in your brain/.test(toast().textContent) && toast().children.length === 0, toast().textContent);
+
+  answers = { "/api/reject": { ok: true, note: "s1", event: "ev2" } };
+  state.seedFilter = true;
+  state.selection = "s1";
+  await removeNote("s1", () => next++);
+  check("when the person goes through their seeds, the next one opens", next === 1 && !has("s1"));
+  state.seedFilter = false;
+
+  const before = asked.length;
+  going = removeNote("t1", () => {});
+  await settle();
+  check("a note the person had validated is asked about first: nothing leaves before the answer", has("t1") && !asked.slice(before).some((x) => x.startsWith("/api/reject")), asked.slice(before));
+}
+
 rmSync(BASE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 console.log(`\n${total - failures} ok, ${failures} FAIL (of ${total})\n`);
 process.exit(failures ? 1 : 0);

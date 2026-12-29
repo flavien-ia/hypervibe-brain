@@ -2165,6 +2165,24 @@ async function validateNote(slug, to) {
   return { ok: true, note: slug, status: answer.said.status === "seed" ? "seed" : answer.said.status === "trusted" ? "trusted" : to, event: String(answer.said.event ?? "") };
 }
 
+/**
+ * THE PERSON DOES NOT WANT THIS NOTE (2026-12-29): the plugin takes it out of
+ * the brain (reject.mjs), keeps its text, and nothing writes it again by
+ * itself. Its event is what POST /api/undo takes to bring it back.
+ * @param {string} slug
+ * @returns {Promise<import("./contract.d.ts").RejectResponse>}
+ */
+async function rejectNote(slug) {
+  if (!isNoteName(slug)) return { ok: false, code: "invalid", error: "a note's name" };
+  const answer = await askPlugin(PLUGIN, BRAIN, "reject.mjs", ["--note", slug, "--who", "person"], { HVBRAIN_WHO: "person" });
+  if (!answer.ok) {
+    if (answer.code === "refused") console.error(`reject ${slug}: refused (${answer.error})`);
+    return { ok: false, code: answer.code === "refused" || answer.code === "not-available" ? answer.code : "no-answer", error: answer.error };
+  }
+  refreshIndexApart();
+  return { ok: true, note: slug, event: String(answer.said.event ?? "") };
+}
+
 /** @param {unknown} slug @returns {slug is string} a note's name: never empty, never something that reads as an option */
 const isNoteName = (slug) => typeof slug === "string" && /^[\p{L}\p{N}._-]+$/u.test(slug) && !slug.startsWith("-") && slug.length <= 200;
 /**
@@ -2461,7 +2479,7 @@ function refusal(req, path) {
   return null;
 }
 /** Everything that writes, starts a process or calls a tool: never by a GET. (POST /api/settings is told apart from its GET in the route.) */
-const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/edit", "/api/edit/read", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/restart", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
+const EFFECT_ROUTES = new Set(["/api/code", "/api/suggest", "/api/fetch", "/api/territories/redo", "/api/territories/rename", "/api/health", "/api/open", "/api/open-note", "/api/now", "/api/undo", "/api/exclude", "/api/catch-up", "/api/validate", "/api/reject", "/api/edit", "/api/edit/read", "/api/index/refresh", "/api/executive/translate", "/api/executive/switch", "/api/restart", "/api/accord/register/begin", "/api/accord/register", "/api/accord/begin", "/api/accord", "/api/accord/view"]);
 
 // WHAT EVERY ANSWER CARRIES (2026-11-21, audit 2). The page could be shown in
 // an invisible frame of another site, whose clicks then fell on its buttons
@@ -2886,6 +2904,8 @@ const server = createServer(async (req, res) => {
       const answer = await validateNote(query.get("note") ?? "", query.get("to") ?? "trusted");
       return sendJson(res, answer, { noStore: true });
     }
+    // TAKING A NOTE OUT OF THE BRAIN (2026-12-29).
+    if (p === "/api/reject" && req.method === "POST") return sendJson(res, await rejectNote(query.get("note") ?? ""), { noStore: true });
     // CHANGING A NOTE BY HAND (2026-12-27): what may be changed, then the change.
     if (p === "/api/edit/read" && req.method === "POST") return sendJson(res, await readForEdit(query.get("note") ?? ""), { noStore: true });
     if (p === "/api/edit" && req.method === "POST") {

@@ -20,14 +20,16 @@
 //            A write from before 2026-11-17, or made on another computer, was
 //            not kept that way: it is reversed from the save that carried it,
 //            and refused when that save carried another write of the note.
+//   rejected the note the person took out (reject.mjs) comes back as it was, from
+//            the text kept on this computer, or from the last save that held it
 //   created  refused when the note has lived since: validated, edited by
 //            hand, or written to again (--force removes it all the same)
 // The person's own edits (who: hand) are never undone here.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { keepRemoved, readBefore } from "./before.mjs";
+import { dirname, join } from "node:path";
+import { keepRemoved, readBefore, readRemoved } from "./before.mjs";
 import { ROOT, config, parseFiche, requireBrain, today, vocab, writeFileAtomic } from "./lib.mjs";
 import { logEvent, readEvents } from "./journal.mjs";
 import { sameContent, slugIndex } from "./notes.mjs";
@@ -112,6 +114,21 @@ if (e.what === "fact") {
     if (!held.ok || held.out.trim()) fail("the note was never saved and its text could not be kept on this computer: not removed (save the brain first, or remove it by hand)");
   }
   unlinkSync(abs);
+} else if (e.what === "rejected") {
+  if (abs) fail(`a note named ${e.note} is there again: nothing was put back over it`);
+  // (Its place comes from the journal, which other computers write too: only ever a note of the vault.)
+  const place = String(e.file ?? "");
+  if (!/^vault\/.+\.md$/.test(place) || place.split("/").includes("..")) fail(`the journal does not say where the note ${e.note} was`);
+  let text = readRemoved(e.kept);
+  if (text === null) {
+    // The save that saw it leave, and what the save before it held; not saved since: the last save still holds it.
+    const left = tryGit(["log", "-1", "--diff-filter=D", "--format=%H", "--", place]).out?.trim();
+    const old = tryGit(["show", `${left ? `${left}~1` : "HEAD"}:${place}`], { raw: true });
+    text = old.ok ? old.out : null;
+  }
+  if (!text) fail(`the text of the note ${e.note} is gone: it is no longer kept on this computer, and no save holds it`);
+  mkdirSync(dirname(join(ROOT, place)), { recursive: true });
+  writeFileSync(join(ROOT, place), text, { encoding: "utf8", flag: "wx" });
 } else if (["updated", "zone", "rewritten", "condensed", "validated", "unvalidated"].includes(e.what)) {
   if (!rel) fail(`the note ${e.note} is gone`);
   // THIS WRITE, AND ONLY IT (2026-11-17). What the note said before and after

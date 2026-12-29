@@ -12,7 +12,7 @@ Through the MCP tools of the plugin (`brain_search`, `brain_get`, `brain_neighbo
 
 - **The writing rules**: [`WRITING_RULES.md`](WRITING_RULES.md), one page, to read before any writing.
 - **A new note** goes through the `/brain:capture` skill: it searches first, classifies, validates and commits. Never a file written by hand.
-- **Changing an existing note** only with {{NAME}}'s agreement, in front of them, through the plugin's tools (`rewrite.mjs` for its text or its title, `promote.mjs` to validate it), which set `updated` to today and keep the change in the journal, where it can be undone.
+- **Changing an existing note** only with {{NAME}}'s agreement, in front of them, through the plugin's tools (`rewrite.mjs` for its text or its title, `promote.mjs` to validate it, `reject.mjs` to take it out of the brain so that nothing writes it again by itself), which set `updated` to today and keep the change in the journal, where it can be undone.
 - `/brain:status` tells where the brain stands; the evening routine saves what is at rest.
 
 ## The rules that do not bend

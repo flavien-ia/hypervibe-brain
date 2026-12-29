@@ -49,7 +49,7 @@ NOTE
 
 **In PowerShell (an AI that runs its commands there on Windows), nothing is piped**: the accents would be lost. Write the text in a temporary file, in UTF-8, with your file tool, and give it with `--body-file "<that file>"`.
 
-The script refuses a name already taken, an unknown domain, a link to a note that does not exist. It commits the note (and pushes it if the person allowed it). You commit nothing yourself.
+The script refuses a name already taken, an unknown domain, a link to a note that does not exist, and a note the person took out of their brain: say so, and only if they ask for it again, run the same command with `--again`. It commits the note (and pushes it if the person allowed it). You commit nothing yourself.
 
 ## 5. Confirm in one line
 

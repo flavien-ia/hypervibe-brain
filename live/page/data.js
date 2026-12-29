@@ -18,6 +18,9 @@ export async function loadTerritories() {
   state.territories = await attempt(getTerritories());
 }
 
+/** @type {Awaited<ReturnType<typeof getMap>> | null} the map as the server last gave it */
+let lastMap = null;
+
 /** The map: the notes and their links, with the words of the brain. Throws when the server does not answer. */
 export async function loadMap() {
   // THE MAP IS ASKED FOR FIRST (2026-11-18). The server answers one question
@@ -25,6 +28,9 @@ export async function loadMap() {
   const asked = getMap();
   loadTerritories().then(() => { if (state.view === "semantic" && state.layout) { arrange(); paint(); } });
   const map = await asked;
+  lastMap = map;
+  // A note taken out leaves this list once the map no longer carries it.
+  for (const slug of state.pendingRemoved) if (!map.nodes.some(([id]) => id === slug)) state.pendingRemoved.delete(slug);
   // The brain says its language with the map. A page that started in another
   // one (a first visit before the server answered, a brain whose language
   // changed) follows at once, before anything is worded from this map.
@@ -33,7 +39,17 @@ export async function loadMap() {
   // colours, its types. The contacts are not sent: the map is one of ideas.
   setVocabulary(map.vocabulary);
   state.vocabulary = map.vocabulary ?? null;
-  state.notes = map.nodes.map(([id, title, type, domains, degree, status, pos, date, nature]) => ({ id, title, type, domains, degree, status, pos, date, nature: nature ?? "" }));
+  useNotes(map);
+}
+
+/** The notes of the last map again, after one was taken out or put back on this page (removal.js). */
+export function notesAgain() {
+  if (lastMap) useNotes(lastMap);
+}
+
+/** The notes and the links of a map, those just taken out aside. @param {NonNullable<typeof lastMap>} map */
+function useNotes(map) {
+  state.notes = map.nodes.filter(([id]) => !state.pendingRemoved.has(id)).map(([id, title, type, domains, degree, status, pos, date, nature]) => ({ id, title, type, domains, degree, status, pos, date, nature: nature ?? "" }));
   state.noteById = new Map(state.notes.map((n) => [n.id, n]));
   state.neighbours = new Map();
   const link = (/** @type {string} */ from, /** @type {string} */ to) => {

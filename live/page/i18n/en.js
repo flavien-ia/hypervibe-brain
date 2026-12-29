@@ -38,7 +38,7 @@ const MODEL_NOTES = {
 const PERIODS = { 1: "today", 7: "over the last 7 days", 30: "over the last 30 days", 0: "since the journal began" };
 const PERIODS_BEFORE = { 1: "yesterday at the same time", 7: "the 7 days before", 30: "the 30 days before" };
 const WRITE_KINDS = { created: ["note created", "notes created"], fact: ["fact added", "facts added"], zone: ["zone updated", "zones updated"], updated: ["note refreshed", "notes refreshed"], deleted: ["note deleted", "notes deleted"], edited: ["edit", "edits"] };
-const WRITE_WORDS = { created: "created", fact: "fact", zone: "zone", updated: "refreshed", edited: "edited", rewritten: "rewritten", condensed: "condensed" };
+const WRITE_WORDS = { created: "created", fact: "fact", zone: "zone", updated: "refreshed", edited: "edited", rewritten: "rewritten", condensed: "condensed", rejected: "taken out of the brain" };
 // What undoing a write does, by kind (the journal's `what`): a fact, a note
 // the machine created, and under "change" every write that changed a note.
 const UNDO_TIPS = {
@@ -358,6 +358,18 @@ const en = {
   backToSeed: "Back to seed",
   nextSeed: "Next seed",
   nextSeedTip: "Open the seed the other notes link to the most, among those left (N)",
+  removeNote: "Take out of the brain",
+  removeNoteTip: "You do not want this note: it leaves your brain, and nothing writes it again by itself",
+  removeAsk: "Take this note out of the brain?",
+  removeAskText: "You had validated it. It leaves your brain, and nothing writes it again unless you ask. You can undo right after, or ask your AI for it later.",
+  removeYes: "Take out",
+  noteRemoved: (title) => `"${title}" has left your brain.`,
+  removeUndo: "Undo",
+  removeUndone: "The note is back in your brain.",
+  removeUndoFailed: "The note could not be put back. Ask your AI: \"put back the note I just took out\".",
+  removeRefused: "The note could not be taken out: it is still in your brain.",
+  removeNoServer: "The brain's server does not answer: the note is still in your brain.",
+  removeNotAvailable: "The plugin installed cannot take a note out yet: update it.",
   noSeedLeft: "No seed is left to validate.",
   validateRefused: "The brain refused to change this note.",
   validateNoServer: "The brain's server does not answer: the note was not changed.",
@@ -937,7 +949,7 @@ const en = {
   legendChosenNoteTitle: "The chosen note",
   legendChosenNoteText: "Its card is open on the right. On the map, the note has a yellow halo and its title in yellow, and white lines tie it to the notes it is linked to. The card gives its type, its domains, its status, its nature, what it holds, where it comes from, where its data lives when it lives elsewhere, and its linked notes: a click on one of them flies to it.",
   legendStatusTitle: "Validating a seed",
-  legendStatusText: "A note the machine wrote carries the label <b>Seed</b>. <span class=\"button-like\">Validate</span> (or <kbd>V</kbd>) says it is right: it becomes <b>Validated</b> on the screen at once; if the brain refuses, it goes back as it was and the page says why. On a validated note, <b>Back to seed</b> gives it its state of before. <span class=\"button-like\">Next seed</span> (or <kbd>N</kbd>) opens the seed the other notes link to the most, among those left.",
+  legendStatusText: "A note the machine wrote carries the label <b>Seed</b>. <span class=\"button-like\">Validate</span> (or <kbd>V</kbd>) says it is right: it becomes <b>Validated</b> on the screen at once; if the brain refuses, it goes back as it was and the page says why. On a validated note, <b>Back to seed</b> gives it its state of before. <b>Take out of the brain</b> removes a note you do not want: nothing writes it again by itself, and <b>Undo</b> puts it back. <span class=\"button-like\">Next seed</span> (or <kbd>N</kbd>) opens the seed the other notes link to the most, among those left.",
   legendOpenFileTitle: "Opening the file",
   legendOpenFileText: "The button at the bottom of the card shows the note's file in the computer's file manager, to edit it by hand. It says so when the file is not on this computer.",
   legendCard: "A tool's card",

@@ -35,7 +35,7 @@ const PERIODS = { 1: "aujourd’hui", 7: "ces 7 derniers jours", 30: "ces 30 der
 const PERIODS_BEFORE = { 1: "hier à la même heure", 7: "les 7 jours d’avant", 30: "les 30 jours d’avant" };
 // The kinds of write, in the singular and in the plural (never "fiche(s) créée(s)": the words agree with the number).
 const WRITE_KINDS = { created: ["fiche créée", "fiches créées"], fact: ["fait ajouté", "faits ajoutés"], zone: ["zone mise à jour", "zones mises à jour"], updated: ["fiche rafraîchie", "fiches rafraîchies"], deleted: ["fiche supprimée", "fiches supprimées"], edited: ["retouche", "retouches"] };
-const WRITE_WORDS = { created: "créée", fact: "fait", zone: "zone", updated: "rafraîchie", edited: "retouchée", rewritten: "réécrite", condensed: "condensée" };
+const WRITE_WORDS = { created: "créée", fact: "fait", zone: "zone", updated: "rafraîchie", edited: "retouchée", rewritten: "réécrite", condensed: "condensée", rejected: "retirée du brain" };
 const UNDO_TIPS = {
   fact: "Retire ce fait de la fiche. Le reste de la fiche ne bouge pas.",
   created: "Supprime la fiche que la machine a créée. Elle reste dans l’historique des sauvegardes.",
@@ -358,6 +358,18 @@ const fr = {
   backToSeed: "Remettre en graine",
   nextSeed: "Graine suivante",
   nextSeedTip: "Ouvrir la graine la plus citée par les autres fiches, parmi celles qui restent (N)",
+  removeNote: "Retirer du brain",
+  removeNoteTip: "Tu ne veux pas de cette fiche : elle quitte ton brain, et rien ne la réécrit tout seul",
+  removeAsk: "Retirer cette fiche du brain ?",
+  removeAskText: "Tu l’avais validée. Elle quitte ton brain, et rien ne la réécrira sans que tu le demandes. Tu pourras annuler juste après, ou la redemander plus tard à ton IA.",
+  removeYes: "Retirer",
+  noteRemoved: (title) => `« ${title} » est sortie de ton brain.`,
+  removeUndo: "Annuler",
+  removeUndone: "La fiche est revenue dans ton brain.",
+  removeUndoFailed: "La fiche n’a pas pu être remise. Demande à ton IA : « remets la fiche que je viens de retirer ».",
+  removeRefused: "La fiche n’a pas pu être retirée : elle est restée dans ton brain.",
+  removeNoServer: "Le serveur du brain ne répond pas : la fiche est restée dans ton brain.",
+  removeNotAvailable: "Le plugin installé ne sait pas encore retirer une fiche : mets-le à jour.",
   noSeedLeft: "Il ne reste aucune graine à valider.",
   validateRefused: "Le brain a refusé de changer cette fiche.",
   validateNoServer: "Le serveur du brain ne répond pas : la fiche n’a pas changé.",
@@ -908,7 +920,7 @@ const fr = {
   legendChosenNoteTitle: "La fiche choisie",
   legendChosenNoteText: "Sa fiche est ouverte à droite. Sur la carte, la fiche a un halo jaune et son titre en jaune, et des traits blancs la relient aux fiches liées. La fiche dit son type, ses domaines, son statut, sa nature, ce qu’elle contient, d’où elle vient, où vit sa donnée quand elle vit ailleurs, et ses fiches liées : un clic sur l’une d’elles vole vers elle.",
   legendStatusTitle: "Valider une graine",
-  legendStatusText: "Une fiche écrite par la machine porte l’étiquette <b>Graine</b>. <span class=\"button-like\">Valider</span> (ou <kbd>V</kbd>) dit qu’elle est juste : elle devient <b>Validée</b> tout de suite à l’écran ; si le brain refuse, elle revient comme avant et la page dit pourquoi. Sur une fiche validée, <b>Remettre en graine</b> la rend à son état d’avant. <span class=\"button-like\">Graine suivante</span> (ou <kbd>N</kbd>) ouvre la graine que les autres fiches citent le plus, parmi celles qui restent.",
+  legendStatusText: "Une fiche écrite par la machine porte l’étiquette <b>Graine</b>. <span class=\"button-like\">Valider</span> (ou <kbd>V</kbd>) dit qu’elle est juste : elle devient <b>Validée</b> tout de suite à l’écran ; si le brain refuse, elle revient comme avant et la page dit pourquoi. Sur une fiche validée, <b>Remettre en graine</b> la rend à son état d’avant. <b>Retirer du brain</b> fait sortir une fiche dont tu ne veux pas : rien ne la réécrit tout seul, et <b>Annuler</b> la remet. <span class=\"button-like\">Graine suivante</span> (ou <kbd>N</kbd>) ouvre la graine que les autres fiches citent le plus, parmi celles qui restent.",
   legendOpenFileTitle: "Ouvrir le fichier",
   legendOpenFileText: "Le bouton en bas de la fiche montre le fichier de la note dans l’explorateur de l’ordinateur, pour la retoucher à la main. Il dit quand le fichier n’est pas sur cet ordinateur.",
   legendCard: "La fiche d’un outil",

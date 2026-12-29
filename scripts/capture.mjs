@@ -64,6 +64,8 @@ if (!list(opt("--domains")).length) fail(`--domains is required (this brain's do
 // saves what a judge wrote, one commit an hour at most (hub.mjs), where a
 // commit and a push at each seed would bring back hundreds of them a day.
 const byJudge = /^ai:/.test(process.env.HVBRAIN_WHO || "");
+// A note the person took out (reject.mjs) is written again on their word only, never by a judge.
+const again = args.includes("--again") && !byJudge;
 if (byJudge) {
   // Its body is text, never a file of the computer.
   if (args.includes("--body-file")) fail("a background reader gives the text of a note itself (--body, or piped to this command): it never has a file read for it");
@@ -149,9 +151,9 @@ try {
     body,
     // What a judge proposed and may not write itself: kept in the note's head.
     ...(proposed ? { fields: { proposed } } : {}),
-  }, cfg);
+  }, cfg, undefined, { again });
 } catch (e) {
-  fail(`${e.message}${/already exists/.test(e.message) ? ". Enrich it with the person's agreement, or choose another title." : ""}`);
+  fail(`${e.message}${/already exists/.test(e.message) ? ". Enrich it with the person's agreement, or choose another title." : /took this note out/.test(e.message) && !byJudge ? ". If the person asks for it again, run the same command with --again." : ""}`);
 }
 
 console.log(`created: ${created.rel}`);

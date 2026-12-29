@@ -289,8 +289,9 @@ let toastTimer;
  * could not do (an optimistic change the server refused, 2026-11-21). Said to
  * screen readers too; placed as text, never as HTML.
  * @param {string} text
+ * @param {{ label: string, run: () => void }} [action] a button in it (take back what was just done): it then stays twelve seconds
  */
-export function toast(text) {
+export function toast(text, action) {
   if (!toastBox) {
     toastBox = document.createElement("div");
     toastBox.className = "toast";
@@ -299,9 +300,17 @@ export function toast(text) {
     document.body.append(toastBox);
   }
   toastBox.textContent = text;
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "toast-action";
+    button.textContent = action.label;
+    button.addEventListener("click", () => { if (toastBox) toastBox.hidden = true; action.run(); });
+    toastBox.append(button);
+  }
   toastBox.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { if (toastBox) toastBox.hidden = true; }, 6000);
+  toastTimer = setTimeout(() => { if (toastBox) toastBox.hidden = true; }, action ? 12_000 : 6000);
 }
 
 /**

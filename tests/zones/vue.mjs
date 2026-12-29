@@ -306,6 +306,18 @@ async function main() {
   check("decision B: a promote.mjs of one note at a time is asked note by note, same answer", fallback.body?.ok === true && fallback.body.done.join() === "n1,n2" && fallback.body.refused.length === 1 && calls.filter((c) => c.args[0] === "--note").length === 3, `${fallback.text} ${JSON.stringify(calls)}`);
   const tooMany = await ask("/api/validate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ notes: Array.from({ length: 301 }, (_, i) => `n${i}`) }) });
   check("decision B: three hundred notes at most in one request", tooMany.body?.ok === false && tooMany.body.code === "invalid");
+  // Taking a note out, with the plugin's real reject.mjs, then its undo as the button of the page asks it.
+  note("notes", "n-out", "A note to take out", "seed");
+  const outFile = join(BRAIN, "vault", "notes", "n-out.md");
+  const outText = read(outFile);
+  const taken = await ask("/api/reject?note=n-out", { method: "POST" });
+  check("POST /api/reject takes a note out of the brain, and gives the event that brings it back", taken.body?.ok === true && taken.body.note === "n-out" && Boolean(taken.body.event) && !existsSync(outFile), taken.text);
+  const back = await ask(`/api/undo?id=${taken.body?.event}`, { method: "POST" });
+  check("the undo of the view brings it back as it was", back.body?.ok === true && existsSync(outFile) && read(outFile) === outText, back.text);
+  unlinkSync(outFile);
+  const notANote = await ask("/api/reject?note=--note", { method: "POST" });
+  const unknown = await ask("/api/reject?note=no-such-note", { method: "POST" });
+  check("a name that reads as an option never reaches the script, an unknown note is refused, and reading never removes", notANote.body?.code === "invalid" && unknown.body?.code === "refused" && (await ask("/api/reject?note=n1")).status === 405, `${notANote.text} ${unknown.text}`);
   const opened = await ask("/api/open-note?slug=n1", { method: "POST" });
   const outside = await ask("/api/open-note?slug=..%2F..%2Fbrain", { method: "POST" });
   check("E11: a note's file is shown by the path the index holds, never one of the request", opened.body?.ok === true && outside.status === 404, `${opened.text} ${outside.status}`);

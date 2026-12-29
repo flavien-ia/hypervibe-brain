@@ -32,6 +32,7 @@ Ces sujets ne sont expliqués aujourd'hui que dans les commentaires du code et d
 | Le démarrage et la première grande session (les neuf étapes, les cinq blocs, la page) | `scripts/start.mjs`, `scripts/start-page.mjs` (la page du démarrage), `scripts/ledger.mjs`, `skills/_catch-up/` |
 | Ce que la machine peut écrire dans une fiche (créer, ajouter un fait, tenir une zone machine, proposer) | En-tête de `scripts/notes.mjs` (la règle post-veto, `factRefusal`), `scripts/fact.mjs`, `templates/brain/*/WRITING_RULES.md` (règle 7) |
 | La validation d'une graine | `scripts/promote.mjs`, `scripts/review.mjs` (les promotions de la revue), `live/page/validate.js` |
+| Le retrait d'une fiche dont la personne ne veut pas, et ce qui l'empêche de revenir | En-têtes de `scripts/reject.mjs` et `scripts/rejected.mjs`, `live/page/removal.js` |
 | Ce qu'une fiche privée laisse sur l'ordinateur | En-têtes de `scripts/engine.mjs` et `scripts/cloud.mjs` |
 | L'index et la recherche (la construction de ce qui a changé, les suggestions à chaque message) | En-têtes de `scripts/build.mjs`, `scripts/engine.mjs`, `scripts/suggest.mjs`, `scripts/hook-suggest.mjs` |
 | Le logo de ce que lit une source (où il est cherché, ce qui est gardé, les initiales sinon) | En-tête de `scripts/logo.mjs`, `skills/_own-source/` |

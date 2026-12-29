@@ -12,7 +12,7 @@ Par les outils MCP du plugin (`brain_search`, `brain_get`, `brain_neighbors`, `b
 
 - **Les règles d'écriture** : [`WRITING_RULES.md`](WRITING_RULES.md), une page, à lire avant toute écriture.
 - **Une fiche neuve** passe par la skill `/brain:capture` : elle cherche d'abord, classe, valide et sauvegarde. Jamais un fichier écrit à la main.
-- **Modifier une fiche existante** ne se fait qu'avec l'accord de {{NAME}}, devant lui ou elle, par les outils du plugin (`rewrite.mjs` pour son texte ou son titre, `promote.mjs` pour la valider), qui mettent `touche` à la date du jour et gardent le changement dans le journal, d'où il s'annule.
+- **Modifier une fiche existante** ne se fait qu'avec l'accord de {{NAME}}, devant lui ou elle, par les outils du plugin (`rewrite.mjs` pour son texte ou son titre, `promote.mjs` pour la valider, `reject.mjs` pour la retirer du brain sans que rien ne la réécrive tout seul), qui mettent `touche` à la date du jour et gardent le changement dans le journal, d'où il s'annule.
 - `/brain:status` dit où en est le brain ; la sauvegarde du soir enregistre ce qui est au repos.
 
 ## Les règles qui ne plient pas

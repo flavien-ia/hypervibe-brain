@@ -63,6 +63,7 @@ import { approval, sourcePending as pendingApproval, watchedApproved } from "./t
 import { TOOLS } from "./tools.mjs";
 import { EVENTS, logEvent, readEvents, recentEvents } from "./journal.mjs";
 import { excludedBy, exclusionsOf } from "./exclude.mjs";
+import { rejectedLines } from "./rejected.mjs";
 import { interval, tickPassed } from "./pure.mjs";
 import { judgeToken, tokenState } from "./judge-token.mjs";
 import { host } from "./hosts.mjs";
@@ -1179,12 +1180,13 @@ export function run(name, { sleptSince } = {}) {
   } catch (e) {
     return failed(name, `cannot write the judge's system prompt (${e.code ?? e.message}): ${systemFile}`);
   }
-  // What changes at each pass: the list, and nothing else.
+  // What changes at each pass: the list, and what the person took out of the brain.
   const prompt = [
     french ? "## Ce qui attend d'être jugé" : "## What awaits judging",
     "",
     ...items.map((i, k) => `${k + 1}. ${i.title} (${i.ref})`),
     "",
+    ...rejectedLines(french),
     ...(traced
       ? [
           french

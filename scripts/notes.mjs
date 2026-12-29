@@ -21,6 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { DATA_ADDRESS, ROOT, STATUSES, VAULT, VISIBILITIES, listFiches, parseFiche, parseFrontmatter, sha256, slugify, sourceProblem, textProblem, toPosix, today, validate, vocab, writeFileAtomic } from "./lib.mjs";
+import { rejectedAs, rejectedNotes } from "./rejected.mjs";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const q = (s) => JSON.stringify(String(s));
@@ -181,10 +182,14 @@ export function writeJudged(abs, text, cfg, previous) {
 /**
  * Creates a new note. `slugs` (from slugIndex) is updated with it. Refuses a
  * name already taken: the person decides whether to enrich the existing one.
+ * Refuses too a note the person took out of the brain (reject.mjs), unless
+ * they ask for it again (`again`).
  * @returns {{ slug: string, rel: string }}
  */
-export function createNote(n, cfg, slugs = slugIndex()) {
+export function createNote(n, cfg, slugs = slugIndex(), { again = false, rejected } = {}) {
   const r = render(n, cfg, slugs);
+  const out = again ? null : rejectedAs(rejected ?? rejectedNotes(), { slug: r.slug, title: n.title });
+  if (out) throw new Error(`the person took this note out of their brain on ${out.at.slice(0, 10)} ("${out.title}"): it is not written again by itself`);
   if (slugs.has(r.slug)) throw new Error(`a note with this name already exists: ${toPosix(relative(ROOT, slugs.get(r.slug)))}`);
   mkdirSync(r.dir, { recursive: true });
   const abs = join(r.dir, `${r.slug}.md`);

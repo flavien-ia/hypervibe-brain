@@ -551,8 +551,9 @@ export async function change(brain, slug, at) {
 // anything is started.
 
 // The kinds of write the plugin's undo.mjs knows how to take back (0.6.7): a
-// fact leaves its note, a created note is removed, a change is reversed.
-const UNDOABLE_KINDS = new Set(["fact", "created", "updated", "zone", "rewritten", "condensed"]);
+// fact leaves its note, a created note is removed, a change is reversed, a
+// note the person took out comes back.
+const UNDOABLE_KINDS = new Set(["fact", "created", "updated", "zone", "rewritten", "condensed", "rejected"]);
 
 /**
  * The writes already taken back: the id of each, and when.

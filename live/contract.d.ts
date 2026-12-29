@@ -594,6 +594,16 @@ export type ValidateBatchResponse =
   | { ok: false; code: "invalid" | "not-available" | "no-answer" | "refused"; error: string };
 
 /**
+ * POST /api/reject?note=<slug>: the person does not want this note in their
+ * brain (scripts/reject.mjs). It leaves the vault, its text is kept, and
+ * nothing writes it again by itself. `event` is what POST /api/undo takes to
+ * bring it back.
+ */
+export type RejectResponse =
+  | { ok: true; note: string; event: string }
+  | { ok: false; code: "invalid" | "not-available" | "no-answer" | "refused"; error: string };
+
+/**
  * POST /api/edit/read?note=<slug>: what the person may change in a note, read
  * from its file (its text without the zones the machine keeps), and the mark
  * of the note as it is now, to send back with the change.

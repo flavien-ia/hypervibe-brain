@@ -29,6 +29,7 @@ Shows your brain live, in a window of its own on your computer: **the map of you
 - A **settings page**: the rhythm of each source, its pause, the model and the daily limit of what reads in the background, what it must never read
 - An **index** of everything the brain can find again, and a **history** of what each source wrote, where a write of the machine is taken back in one click
 - A way to **validate the seeds**: a "Seeds" filter that shows the notes the machine wrote and nobody validated yet, a "Validate" button on each (or the V key), and "Next seed" to go to the following one (or the N key). No validation in bulk: to validate is to say "I read it, it is right". Once a note is validated, the machine never rewrites your text: it may only add a fact that says where it comes from, and on a validated concept, idea, decision or lesson it adds nothing and proposes the change in the weekly letter
+- A way to **take out a note** you do not want: "Take out of the brain", on its card. It disappears at once, "Undo" puts it back, and nothing writes it again by itself, neither a source nor the AI that reads in the background. A note you had validated asks for a confirmation
 - One small file that starts the view when your session opens, removed when you turn it off
 
 ## Prerequisites

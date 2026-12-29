@@ -159,6 +159,8 @@ export const state = {
   seedFilter: false,
   /** @type {Map<string, string>} note id -> the status the person has just given it, until the map says the same */
   pendingStatus: new Map(),
+  /** @type {Set<string>} the notes the person has just taken out of the brain, until the map no longer carries them */
+  pendingRemoved: new Set(),
 
   // ---- the camera
   /** @type {Camera} */

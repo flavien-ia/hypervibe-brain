@@ -394,7 +394,15 @@ try {
     judge("lit", { needs: ["CLAUDE_CODE"] });
     toPile("lit", ["test:lit-1"]);
     const claude = { HVBRAIN_CLAUDE: FAUX, FAUX_CLAUDE_LOG: "", FAUX_CLAUDE_EXIT: "", FAUX_CLAUDE_ADD: "", FAUX_CLAUDE_TOKENS: "", FAUX_CLAUDE_PROMPT: "" };
-    let h = hub({ ...claude, HVBRAIN_HUB_VAULT: "locked" });
+    // What the person took out of the brain is told to the judge, in what changes at each pass.
+    const domains = JSON.parse(readFileSync(join(BRAIN, "brain.json"), "utf8")).domains;
+    const anyDomain = Array.isArray(domains) ? domains[0] : Object.keys(domains)[0];
+    node("capture.mjs", ["--title", "A thought taken out", "--type", "note", "--domains", anyDomain, "--no-commit"], { input: "A thought the person did not want in the end." });
+    node("reject.mjs", ["--note", "a-thought-taken-out"]);
+    const heard = join(BASE, "lit-prompt.txt");
+    let h = hub({ ...claude, FAUX_CLAUDE_PROMPT: heard, HVBRAIN_HUB_VAULT: "locked" });
+    const message = existsSync(`${heard}.message`) ? readFileSync(`${heard}.message`, "utf8") : "";
+    check("the judge is told what the person took out of the brain", /^- A thought taken out$/m.test(message) && /test:lit-1/.test(message), message.slice(0, 600));
     check("a judge whose token is in the plugin's file runs while the vault is locked", ran(h, "lit").some((x) => x.ok) && !(h.waiting ?? []).includes("lit") && pile("lit").length === 0, JSON.stringify(h));
     patch("lit", { needs: ["CLAUDE_CODE", "OTHER_KEY"] });
     toPile("lit", ["test:lit-2"]);

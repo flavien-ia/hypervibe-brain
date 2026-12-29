@@ -14,6 +14,7 @@ import { paintBackground } from "./paint-background.js";
 import { liveMarks, onLiveMarks, paintLive } from "./paint-live.js";
 import { panel, panelContent } from "./panel.js";
 import { NATURE_COLORS, state, toolById } from "./state.js";
+import { canRemove, removeNote } from "./removal.js";
 import { isSeed, isTrusted, nextSeed, onStatusChange, setStatus } from "./validate.js";
 import { colors } from "./theme.js";
 
@@ -37,7 +38,8 @@ import { colors } from "./theme.js";
 
 /**
  * The line of a note's status: a seed can be validated, a validated note put
- * back as a seed; the next seed is one click (or N) away.
+ * back as a seed; the next seed is one click (or N) away; any note can be
+ * taken out of the brain.
  * @param {string} slug
  * @returns {string}
  */
@@ -45,9 +47,10 @@ function statusRow(slug) {
   const status = state.noteById.get(slug)?.status;
   const next = nextSeed(slug);
   const nextButton = next ? ` <button type="button" class="next-seed" data-tip="${escapeHtml(t("nextSeedTip"))}">${escapeHtml(t("nextSeed"))}</button>` : "";
-  if (isSeed(status)) return `<span class="tag">${t("seedTag")}</span> <button type="button" class="validate-note" data-note="${escapeHtml(slug)}" data-tip="${escapeHtml(t("validateNoteTip"))}">${escapeHtml(t("validateNote"))}</button>${nextButton}`;
-  if (isTrusted(status)) return `<span class="tag validated">${escapeHtml(t("validatedTag"))}</span> <a href="#" class="back-to-seed" data-note="${escapeHtml(slug)}">${escapeHtml(t("backToSeed"))}</a>${nextButton}`;
-  return nextButton.trim();
+  const remove = canRemove(slug) ? ` <a href="#" class="remove-note" data-note="${escapeHtml(slug)}" data-tip="${escapeHtml(t("removeNoteTip"))}">${escapeHtml(t("removeNote"))}</a>` : "";
+  if (isSeed(status)) return `<span class="tag">${t("seedTag")}</span> <button type="button" class="validate-note" data-note="${escapeHtml(slug)}" data-tip="${escapeHtml(t("validateNoteTip"))}">${escapeHtml(t("validateNote"))}</button>${nextButton}${remove}`;
+  if (isTrusted(status)) return `<span class="tag validated">${escapeHtml(t("validatedTag"))}</span> <a href="#" class="back-to-seed" data-note="${escapeHtml(slug)}">${escapeHtml(t("backToSeed"))}</a>${nextButton}${remove}`;
+  return `${nextButton}${remove}`.trim();
 }
 
 /** Writes the status line of the open note again (its status changed). */
@@ -229,6 +232,12 @@ export function setUpNoteCard() {
       ev.preventDefault();
       const slug = (validate ?? back)?.dataset.note ?? "";
       if (slug) changeStatus(slug, validate ? "trusted" : "seed");
+      return;
+    }
+    const remove = closest(ev, ".remove-note");
+    if (remove) {
+      ev.preventDefault();
+      if (remove.dataset.note) removeNote(remove.dataset.note, openNextSeed);
       return;
     }
     if (closest(ev, ".next-seed")) {

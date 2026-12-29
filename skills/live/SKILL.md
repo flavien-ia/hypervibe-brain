@@ -102,6 +102,16 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/promote.mjs" --note <slug>
 
 Never validate a note on your own judgment: a note is trusted because the person said so (the command refuses an AI that says it is one). A note validated by mistake goes back the same way: a button of the view, or `promote.mjs --note <slug> --to seed`. Either way the change is written in the brain's journal and can be undone.
 
+## Take out a note they do not want
+
+"Take out of the brain", on the card of a note, is for a note they do not want at all: it leaves the brain at once, "Undo" puts it back, and nothing writes it again by itself (neither a source, nor the Claude that reads in the background). A note they had validated is asked about first. It is not the forgetting of the weekly letter, which only sets aside a note that no longer serves. It is the person's act too: when they tell you they do not want a note they name, run
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/reject.mjs" --note <slug>
+```
+
+and say it can come back: `node "${CLAUDE_SKILL_DIR}/../../scripts/undo.mjs" <the event of the answer>`, or later the `event` that `reject.mjs list` gives for it. Never take a note out on your own judgment: propose it (the command refuses an AI that says it is one).
+
 ## A small key beside a source
 
 A source whose key is in their Hypervibe vault does not run while the vault is closed, and the view shows a small key beside it. It is a wait, not a breakdown: nothing is lost, the source runs by itself at the first pass that finds the vault open, and opening the vault is all there is to do. The Claude that reads in the background never waits for the vault: its token is kept in a file of this computer.

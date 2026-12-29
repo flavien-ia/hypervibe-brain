@@ -30,7 +30,8 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import { HOME, ROOT, readJsonFile, readVault, requireBrain, withFileLock, writeFileAtomic } from "./lib.mjs";
+import { HOME, ROOT, config, isFrench, readJsonFile, readVault, requireBrain, withFileLock, writeFileAtomic } from "./lib.mjs";
+import { rejectedNotes } from "./rejected.mjs";
 import { addressOf } from "./roots.mjs";
 
 /** The kinds of files counted as one writing each. */
@@ -122,7 +123,8 @@ const held = (name, fn) => {
 /**
  * What the brain itself says: an item still to do whose reference (or path) a
  * note names as its source has its note; an item said to have a note that is
- * gone is to do again. Returns true when something moved.
+ * gone is to do again, unless the person took it out of the brain (reject.mjs):
+ * its item is then set aside. Returns true when something moved.
  */
 function settle(ledger) {
   const bySource = new Map();
@@ -137,9 +139,15 @@ function settle(ledger) {
   // repair) is still there: its item is not sent back to do, its name kept.
   for (const e of vault.errors) slugs.add(String(e.rel).split("/").pop().replace(/\.md$/, ""));
   let moved = false;
+  /** @type {Set<string> | null} read once, and only when a note is gone */
+  let out = null;
   for (const i of ledger.items) {
     if (i.state === "note" && !slugs.has(i.note)) {
-      i.state = "todo";
+      out ??= new Set(rejectedNotes().map((r) => r.note));
+      if (out.has(i.note)) {
+        i.state = "skipped";
+        i.why = isFrench(config()) ? "retirée du brain par la personne" : "taken out of the brain by the person";
+      } else i.state = "todo";
       delete i.note;
       moved = true;
     }

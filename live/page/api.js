@@ -144,6 +144,8 @@ export const getNote = (slug) => get("/api/note", { slug });
 export const fetchData = (at) => post("/api/fetch", { address: at });
 /** The person validates a note, or puts it back as a seed. @param {string} note its slug @param {"trusted" | "seed"} to @returns {Promise<ValidateResponse>} */
 export const validateNote = (note, to) => post("/api/validate", { note, to });
+/** The person takes a note out of their brain. @param {string} note its slug @returns {Promise<import("../contract.d.ts").RejectResponse>} */
+export const rejectNote = (note) => post("/api/reject", { note });
 /**
  * The person validates several seeds at once (300 at most). Their names go in
  * a JSON body: a list too long for an address.

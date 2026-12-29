@@ -107,6 +107,7 @@ Un événement présent à la fois dans le journal du brain et dans le fichier v
 
 - Une fiche dont on annule la création y est gardée entière avant d'être supprimée (`<identifiant>-removed.json`) : une graine d'un juge peut attendre une heure son commit, et git n'en avait alors rien.
 - La validation d'une fiche (`scripts/promote.mjs`, une ou plusieurs à la fois) est une écriture comme les autres : chaque fiche validée a sa ligne (`what: "validated"`, ou `"unvalidated"` quand elle redevient graine) et s'annule seule.
+- Le retrait d'une fiche dont la personne ne veut pas (`scripts/reject.mjs`) est la ligne `what: "rejected"`, avec le titre et la source de la fiche. Sa liste (`scripts/rejected.mjs`) se lit dans le journal, donc sur tous les ordinateurs : c'est elle qui empêche une source, un juge ou un registre d'écrits de réécrire la fiche. Annulée, ou la fiche réécrite à la demande de la personne (`capture.mjs --again`), la ligne ne compte plus.
 
 ## Dans le code
 

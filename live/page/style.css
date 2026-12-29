@@ -517,7 +517,8 @@ body.page-open #welcome, body.page-open #alerts { display: none; }
 .validate-note, .next-seed { padding: 4px 11px; border-radius: 6px; border: 1px solid rgba(155, 231, 196, 0.55); background: rgba(155, 231, 196, 0.12); color: #c9f3df; font: inherit; font-size: 12px; cursor: pointer; }
 .next-seed { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); color: #e8e9f5; }
 .validate-note:hover, .next-seed:hover { background: rgba(155, 231, 196, 0.22); }
-.back-to-seed { font-size: 12px; color: var(--muted) !important; }
+.back-to-seed, .remove-note { font-size: 12px; color: var(--muted) !important; }
+.remove-note:hover { color: #ff9d9d !important; }
 #panel .body ul, #panel .body ol { margin: 0 0 10px; padding-left: 20px; }
 #panel .body li { margin: 2px 0; }
 #seeds-count { margin-left: 4px; color: var(--muted); font-size: 11px; }

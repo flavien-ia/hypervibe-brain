@@ -57,6 +57,16 @@ export function keepRemoved(id, rel, text) {
   }
 }
 
+/** The text of a note taken out, kept by keepRemoved under that name; null when it is no longer there (sixty days, another computer). */
+export function readRemoved(id) {
+  try {
+    const o = JSON.parse(readFileSync(join(DIR(), `${String(id).replace(/[^a-z0-9]/gi, "")}-removed.json`), "utf8"));
+    return typeof o?.text === "string" ? o.text : null;
+  } catch {
+    return null;
+  }
+}
+
 /** What a write changed, or null when it was not kept (an older write, another computer). */
 export function readBefore(id) {
   try {

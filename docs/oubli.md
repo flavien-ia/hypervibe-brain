@@ -53,6 +53,8 @@ La revue de la semaine demande au plus dix fiches sous le seuil, les plus effac�
 
 Seule la personne archive, garde ou rend éternelle : ces commandes refusent un Claude de fond (`HVBRAIN_WHO=ai:...`). Chaque réponse est une écriture du journal du brain, et `undo.mjs` la reprend. Les marques sont écrites dans la fiche elle-même, pour suivre la synchronisation entre ordinateurs.
 
+Oublier n'est pas retirer. Une fiche dont la personne ne veut pas du tout quitte le brain par `reject.mjs` (« Retirer du brain » dans la vue), et rien ne la réécrit tout seul.
+
 ## Une fiche archivée
 
 - Elle est **mise de côté, jamais effacée** : elle sort de la recherche par défaut et des fiches voisines, se retrouve en demandant tout (`everything`), et `brain_get` la lit toujours.

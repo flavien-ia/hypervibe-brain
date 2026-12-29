@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **You can take a note out of your brain from the live view.** On the card of any note, "Take out of the brain" says you do not want it: it leaves the map at once, and "Undo" puts it back. Until now, a note you deleted could return: a source wrote it again, or the AI that reads in the background made a new one of the same idea. Neither does any more, on any of your computers, and that AI is told what you took out so that it learns what has no place there. A seed you remove by answering the weekly letter follows the same rule. If you change your mind later, ask your AI for the note again.
+
 ## 0.29.2 (2026-12-29)
 
 - **A vault that is slow to answer no longer fails a source.** On a busy computer, an open vault can stay silent for a minute. The source that asked it for a key failed, and the evening's alert said so. It now waits, and runs again in the background ten minutes later at the earliest. You are told only if that second try fails too.
