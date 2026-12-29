@@ -104,7 +104,7 @@ Never validate a note on your own judgment: a note is trusted because the person
 
 ## Take out a note they do not want
 
-"Take out of the brain", on the card of a note, is for a note they do not want at all: it leaves the brain at once, "Undo" puts it back, and nothing writes it again by itself (neither a source, nor the Claude that reads in the background). A note they had validated is asked about first. It is not the forgetting of the weekly letter, which only sets aside a note that no longer serves. It is the person's act too: when they tell you they do not want a note they name, run
+"Take out of the brain", the bin at the top of a note's card, is for a note they do not want at all: it leaves the brain at once, "Undo" puts it back, and nothing writes it again by itself (neither a source, nor the Claude that reads in the background). A note they had validated is asked about first. It is not the forgetting of the weekly letter, which only sets aside a note that no longer serves. It is the person's act too: when they tell you they do not want a note they name, run
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/reject.mjs" --note <slug>

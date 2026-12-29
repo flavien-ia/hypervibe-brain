@@ -249,12 +249,16 @@
 /* A close button: the design system's one of a Fenetre (2026-11-24), a square of 36 px with a radius of 12 on the
    night's veil, its icon in grey; on hover the veil thickens and the icon turns cream. */
 :root[data-theme="hypervibe"] #panel-close,
-:root[data-theme="hypervibe"] .edit-note,
+:root[data-theme="hypervibe"] .note-tool,
 :root[data-theme="hypervibe"] .modal-read-close { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 12px; background: var(--hv-veil); color: var(--hv-grey); cursor: pointer; }
 :root[data-theme="hypervibe"] #panel-close:hover,
-:root[data-theme="hypervibe"] .edit-note:hover,
+:root[data-theme="hypervibe"] .note-tool:hover,
 :root[data-theme="hypervibe"] .modal-read-close:hover { background: rgba(250, 248, 245, 0.14); color: var(--hv-cream); }
 :root[data-theme="hypervibe"] #panel-close { top: 12px; right: 12px; }
+:root[data-theme="hypervibe"] .note-tool.remove-note:hover { background: rgba(255, 96, 64, 0.15); color: var(--hv-coral-light); }
+:root[data-theme="hypervibe"] .note-tools { top: 12px; }
+:root[data-theme="hypervibe"] .note-head { margin-top: -12px; border-color: var(--hv-border); }
+:root[data-theme="hypervibe"] :is(.note-kind, .note-facts) { color: var(--hv-grey); }
 
 /* ---------------------------------------------------------------- the bar at the top, the filters */
 
@@ -461,6 +465,11 @@
 :root[data-theme="hypervibe"] #panel .tag.nature-tag { display: inline-flex; align-items: center; gap: 8px; border: 0; background: color-mix(in srgb, var(--c, var(--hv-grey)) 15%, transparent); color: var(--hv-cream); font-family: var(--hv-display-font); font-size: 11px; font-weight: 700; font-stretch: 125%; font-variation-settings: "wdth" 125; letter-spacing: 0.06em; text-transform: uppercase; }
 :root[data-theme="hypervibe"] #panel .tag.nature-tag::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--hv-grey)); }
 /* A status pill: a tint of its colour, the word in its light value. */
+:root[data-theme="hypervibe"] #panel .tag.seed { display: inline-flex; align-items: center; gap: 6px; color: var(--hv-cream); }
+:root[data-theme="hypervibe"] #panel .tag.seed::before { content: ""; flex: none; width: 7px; height: 7px; border: 1.5px solid var(--hv-teal-light); border-radius: 50%; }
+/* The one gesture a seed waits for is the one that stands out. */
+:root[data-theme="hypervibe"] #panel .validate-note { border-color: transparent; background: rgba(0, 200, 150, 0.22); color: var(--hv-teal-light); font-weight: 600; }
+:root[data-theme="hypervibe"] #panel .validate-note:hover:not(:disabled) { border-color: transparent; background: rgba(0, 200, 150, 0.34); color: var(--hv-cream); }
 :root[data-theme="hypervibe"] #panel .tag.validated { display: inline-flex; align-items: center; gap: 6px; border: 0; background: rgba(0, 200, 150, 0.15); color: var(--hv-teal-light); }
 :root[data-theme="hypervibe"] #panel .tag.validated::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hv-teal); }
 :root[data-theme="hypervibe"] #panel .problem { border-color: transparent; background: rgba(255, 96, 64, 0.15); }

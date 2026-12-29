@@ -125,9 +125,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%); overflow-y: auto; padding: 18px 20px 30px; border-left: 1px solid var(--border); background: rgba(12, 13, 26, 0.96); z-index: 6; }
 #panel-close { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 22px; color: var(--muted); }
 #panel h2 { margin: 0 30px 4px 0; font-size: 18px; line-height: 1.3; }
-.edit-note { position: absolute; top: 12px; right: 56px; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-.edit-note:hover { color: var(--text); }
-#panel .edit-note + h2 { margin-right: 84px; }
+/* THE HEAD OF A NOTE (2026-12-29): what it is, its title, its nature and its date, then where it stands and what to do of it. */
+.note-head { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.note-tools { position: absolute; top: 12px; right: 56px; display: flex; gap: 8px; }
+.note-tool { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.note-tool:hover { color: var(--text); }
+.note-tool:disabled { opacity: 0.5; cursor: default; }
+.note-kind { min-height: 36px; margin: 0 136px 10px 0; display: flex; align-items: center; color: var(--muted); font-size: 12px; line-height: 1.35; }
+#panel .note-head h2 { margin: 0 0 10px; }
+.note-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 24px; margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+#panel .note-facts .tag { margin: 0; }
 #panel .meta { color: var(--muted); font-size: 12px; }
 #panel .tag { display: inline-block; margin: 8px 0; padding: 3px 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); font-size: 12px; }
 #panel h3 { margin: 18px 0 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -511,14 +518,15 @@ body.page-open #welcome, body.page-open #alerts { display: none; }
 #usage-body.journal-empty .usage-top { display: block; }
 
 /* VALIDATING A NOTE (2026-11-21): the status of the open note, its buttons, the lists and links of its body. */
-.status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 32px; }
+.status-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 #panel .status-row .tag { margin: 0; }
 #panel .tag.validated { background: rgba(155, 231, 196, 0.14); color: #c9f3df; }
 .validate-note, .next-seed { padding: 4px 11px; border-radius: 6px; border: 1px solid rgba(155, 231, 196, 0.55); background: rgba(155, 231, 196, 0.12); color: #c9f3df; font: inherit; font-size: 12px; cursor: pointer; }
 .next-seed { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); color: #e8e9f5; }
 .validate-note:hover, .next-seed:hover { background: rgba(155, 231, 196, 0.22); }
-.back-to-seed, .remove-note { font-size: 12px; color: var(--muted) !important; }
-.remove-note:hover { color: #ff9d9d !important; }
+.back-to-seed { font-size: 12px; color: var(--muted) !important; }
+.remove-note:hover { color: #ff9d9d; }
 #panel .body ul, #panel .body ol { margin: 0 0 10px; padding-left: 20px; }
 #panel .body li { margin: 2px 0; }
 #seeds-count { margin-left: 4px; color: var(--muted); font-size: 11px; }
