@@ -735,6 +735,52 @@ try {
       /^D\tvault\/notes\/held-one-and-a-half\.md/m.test(left) && /^A\tsources\/zone\/gone-since\.json/m.test(left) && r.ok && /^saved: /m.test(r.out) && !kept.includes("held-one-and-a-half") && kept.includes("written-while-the-hook-refuses-all") && git("status", "--porcelain").out.trim() === "",
       left + r.out + git("status", "--porcelain").out,
     );
+    // GITLEAKS REFUSES WITHOUT NAMING (2026-12-29): a stand-in that reads the index it is given, and .gitleaksignore, as it does.
+    const fakeLeaks = join(BASE, "gitleaks.mjs");
+    writeFileSync(fakeLeaks, `import { execFileSync } from "node:child_process"; import { existsSync, readFileSync, writeFileSync } from "node:fs";
+const ok = existsSync(".gitleaksignore") ? readFileSync(".gitleaksignore", "utf8").split(/\\r?\\n/) : [];
+const found = []; let file = ""; let n = 0;
+for (const l of execFileSync("git", ["-c", "core.quotepath=off", "diff", "--cached", "-U0", "--no-renames"], { encoding: "utf8" }).split("\\n")) {
+  if (l.startsWith("+++ ")) file = l.slice(6).trim(); else if (l.startsWith("@@")) n = Number(/\\+(\\d+)/.exec(l)[1]);
+  else if (l.startsWith("+")) { if (l.includes("LOOKS-LIKE-A-KEY")) found.push({ File: file, StartLine: n, RuleID: "generic-api-key", Fingerprint: file + ":generic-api-key:" + n, Match: "the value itself" }); n++; }
+}
+const left = found.filter((f) => !ok.includes(f.Fingerprint)); const at = process.argv.indexOf("--report-path");
+if (at > 0) writeFileSync(process.argv[at + 1], JSON.stringify(left));
+if (left.length) { console.error("leaks found: " + left.length); process.exit(1); }
+`, "utf8");
+    writeFileSync(hookFile, `#!/bin/sh\nnode "${fwd(fakeLeaks)}" git --staged || { echo "[gitleaks] Commit BLOCKED - a secret was detected in your staged changes." >&2; exit 1; }\n`, { encoding: "utf8", mode: 0o755 });
+    const asGitleaks = { env: { HVBRAIN_GITLEAKS: fakeLeaks } };
+    const journalFile = `journal/${readdirSync(join(BRAIN, "journal")).filter((f) => f.endsWith(".jsonl")).at(-1)}`;
+    capture("A title with LOOKS-LIKE-A-KEY in it", "What a person wrote about their keys.");
+    const titled = "a-title-with-looks-like-a-key-in-it";
+    capture("Saved beside the refused ones", "A text like any other.");
+    writeFileSync(join(BRAIN, "sources", "zone", "of-a-session.txt"), "staged by another session\n", "utf8");
+    git("add", "--", "sources/zone/of-a-session.txt");
+    mod(`import { logEvent } from ${url("journal.mjs")}; logEvent({ act: "signal", who: "zone", title: "LOOKS-LIKE-A-KEY" });`);
+    r = node("save.mjs", ["--now"], asGitleaks);
+    kept = git("ls-tree", "-r", "--name-only", "HEAD").out;
+    check(
+      "what Gitleaks refuses without naming it is found and set aside, a note and the journal, with its line and never its value; the rest is saved",
+      !r.ok && /^Gitleaks sees a secret in 2 file\(s\): not saved, the rest is\./m.test(r.out) && new RegExp(`NOT saved \\(generic-api-key, line \\d+\\): vault/notes/${titled}\\.md`).test(r.out.replace(/\\/g, "/")) && r.out.includes(`): ${journalFile}`) && /^saved: /m.test(r.out) && !r.out.includes("the value itself")
+        && kept.includes("saved-beside-the-refused-ones") && !kept.includes(titled) && !git("show", `HEAD:${journalFile}`).out.includes("LOOKS-LIKE-A-KEY"),
+      r.out,
+    );
+    r = node("save-secrets.mjs", ["check"], asGitleaks);
+    check("what Gitleaks would refuse is said before a save too", r.ok && json(r.out).held.filter((h) => h.by === "gitleaks").length === 2, r.out);
+    r = node("save-secrets.mjs", ["allow", journalFile], { env: { ...asGitleaks.env, HVBRAIN_WHO: "ai:judge" } });
+    check("a background Claude does not answer for the person there either", !r.ok && !existsSync(join(BRAIN, ".gitleaksignore")), r.out);
+    r = node("save-secrets.mjs", ["allow", journalFile], asGitleaks);
+    const alone = node("save.mjs", ["--now"], asGitleaks);
+    check("the person says one file holds none: it is saved, the other is still refused", r.ok && json(r.out).allowed >= 1 && !alone.ok && git("show", `HEAD:${journalFile}`).out.includes("LOOKS-LIKE-A-KEY") && !git("ls-tree", "-r", "--name-only", "HEAD").out.includes(titled), r.out + alone.out);
+    node("save-secrets.mjs", ["allow", `vault/notes/${titled}.md`], asGitleaks);
+    r = node("save.mjs", ["--now"], asGitleaks);
+    check("both allowed, everything is saved and the save ends well", r.ok && /^saved: /m.test(r.out) && git("ls-tree", "-r", "--name-only", "HEAD").out.includes(titled), r.out);
+    capture("Another LOOKS-LIKE-A-KEY title", "The person said nothing of this one.");
+    r = node("save.mjs", ["--now"], { env: { HVBRAIN_GITLEAKS: join(BASE, "not-there.mjs") } });
+    check("when Gitleaks cannot be asked, nothing leaves, and the reason is said in plain words", !r.ok && /NOT saved: Gitleaks, which looks for keys/.test(r.out) && !/^saved: /m.test(r.out), r.out);
+    rmSync(noteFile("another-looks-like-a-key-title"), { force: true });
+    rmSync(hookFile, { force: true });
+    node("save.mjs", ["--now"]);
     // What another session staged before a commit that fails stays staged.
     writeFileSync(join(BRAIN, "sources", "zone", "of-another.txt"), "staged by another session\n", "utf8");
     git("add", "--", "sources/zone/of-another.txt");

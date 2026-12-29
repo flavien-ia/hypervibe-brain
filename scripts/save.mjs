@@ -26,6 +26,7 @@ import { adoptNewSkills } from "./executive.mjs";
 import { refresh as refreshInstructions } from "./instructions.mjs";
 import { copyAll } from "./platform-keep.mjs";
 import { sayHeld, suspects } from "./save-secrets.mjs";
+import { gitleaksFinds, leaksByFile, refusedByGitleaks } from "./gitleaks.mjs";
 
 requireBrain();
 import { commitPaths, pushIfAgreed, repoState, tryGit } from "./git.mjs";
@@ -292,7 +293,9 @@ else {
     //  - what the refusal itself names (2026-12-24): a brain's own hook refused
     //    three notes for their source, named them, and a hundred other files
     //    stayed out of git with them. A hook may stop at the first file it
-    //    refuses: the next try names the next one, so it goes round.
+    //    refuses: the next try names the next one, so it goes round;
+    //  - what Gitleaks finds (gitleaks.mjs, 2026-12-29): its refusal only gives
+    //    a number, so it is asked for the files and the lines.
     // A refusal that names nothing (no secrets scanner, no room on the disk)
     // stays the refusal of the whole save: nobody guesses which file it means.
     const never = (p) => {
@@ -304,9 +307,18 @@ else {
       }
     };
     const aside = new Map();
+    const leaking = new Map();
     let list = paths;
     let last = c;
     for (let round = 0; round < 20 && !last.ok; round++) {
+      const leaks = refusedByGitleaks(last.err) ? leaksByFile(gitleaksFinds(list) ?? []) : new Map();
+      const held = list.filter((p) => leaks.has(p.replace(/\\/g, "/")));
+      if (held.length) {
+        for (const p of held) leaking.set(p, leaks.get(p.replace(/\\/g, "/")));
+        list = list.filter((p) => !leaking.has(p));
+        last = list.length ? commit(list) : { ok: true, committed: 0 };
+        continue;
+      }
       const named = refusedBy(last.err, list);
       const found = list.map((p) => [p, never(p) ?? named.get(p)]).filter(([, why]) => why);
       if (!found.length || found.length === list.length) break;
@@ -316,7 +328,13 @@ else {
     }
     if (last.ok) {
       for (const [p, why] of aside) console.log(`NOT saved, ${why}: ${p}`);
-      for (const p of aside.keys()) paths.splice(paths.indexOf(p), 1);
+      // (First what to do: the evening's alert keeps the beginning.)
+      if (leaking.size) console.log(`Gitleaks sees a secret in ${leaking.size} file(s): not saved, the rest is. A real key: move it to a vault. Not a key (an example, a title): tell your AI "this is not a secret, let the save take it".`);
+      for (const [p, what] of leaking) {
+        console.log(`NOT saved (${what}): ${p}`);
+        logEvent({ act: "signal", who: "save", what: "secret-held", file: p, by: "gitleaks", found: what });
+      }
+      for (const p of [...aside.keys(), ...leaking.keys()]) paths.splice(paths.indexOf(p), 1);
       process.exitCode = 1;
       c = last;
     }
@@ -326,7 +344,8 @@ else {
     // reason of the refusal (seen 2026-11-18: a commit hook that refused a
     // note, and three lines about line endings in the log).
     const why = c.err.split("\n").filter((l) => l.trim() && !/^warning: /.test(l));
-    console.log(`NOT saved: ${(why.length ? why : c.err.split("\n")).slice(0, 3).join(" | ").slice(0, 400)}`);
+    if (refusedByGitleaks(c.err)) console.log("NOT saved: Gitleaks, which looks for keys before each commit on this computer, sees a secret in what changed, and could not be asked in which file. Nothing left, nothing is lost. Tell your AI: \"find what Gitleaks refuses in my brain\".");
+    else console.log(`NOT saved: ${(why.length ? why : c.err.split("\n")).slice(0, 3).join(" | ").slice(0, 400)}`);
     process.exitCode = 1;
   } else {
     // What was committed no longer needs remembering.

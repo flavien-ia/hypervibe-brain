@@ -61,6 +61,7 @@ Le remède normal : ranger la valeur dans un coffre et ne garder que son nom dan
 Un brain peut avoir son propre contrôle avant chaque commit (un hook git), avec des règles que le plugin ne connaît pas. Le 23 décembre 2026, un tel contrôle a refusé trois fiches pour la forme de leur source : 107 fichiers sont restés hors de git avec elles, et la sauvegarde suivante aurait échoué aussi, même les fiches corrigées. Depuis le 24 décembre :
 
 - **Ce que le refus nomme est mis de côté**, avec la phrase du contrôle, et le reste est commité. Un contrôle qui s'arrête au premier fichier refusé est rappelé jusqu'à ce qu'il laisse passer (vingt tours au plus). La sauvegarde finit en échec, pour que l'alerte du soir prévienne.
+- **Gitleaks ne nomme rien, on le lui demande** (29 décembre 2026, `scripts/gitleaks.mjs`). Ce détecteur, que beaucoup d'ordinateurs lancent avant chaque commit (Hypervibe Code l'installe), refuse le commit en ne donnant qu'un nombre : une fausse clé dans la documentation d'une skill, ou un titre du journal qui y ressemble, et toute la sauvegarde restait sur l'ordinateur. La sauvegarde lui demande maintenant un rapport, sur un index à elle, met de côté les fichiers qu'il nomme avec la ligne et le genre, jamais la valeur, et sauvegarde le reste. `save-secrets.mjs check` montre aussi ce que Gitleaks refuserait, et `allow <fichier>` écrit les lignes autorisées par la personne dans `.gitleaksignore`, à la racine du brain, là où Gitleaks les lit. Rien ne le contourne : ce qu'il refuse ne part pas sans cette parole.
 - **Un refus qui ne nomme aucun fichier** (le détecteur de secrets absent, un disque plein) reste le refus de toute la sauvegarde : rien ne permet de deviner quel fichier est en cause.
 - **Un commit qui échoue remet l'index de git comme il l'a trouvé** : il en retire ce qu'il y avait mis, jamais ce qu'une autre session avait préparé.
 - **Une sauvegarde passe sur ce qu'une ancienne version a laissé préparé** : une suppression déjà inscrite n'est pas inscrite une seconde fois (git répond sinon « pathspec did not match any files »), et un fichier jamais commité puis disparu n'est rien à commiter.
@@ -70,5 +71,6 @@ Un brain peut avoir son propre contrôle avant chaque commit (un hook git), avec
 
 - `scripts/save.mjs` : la sauvegarde. `scripts/lib.mjs` : `NEVER_SAVED`, `SAVE_MAX_BYTES`, ce qui est dérivé (`DERIVED`, `ownership.derived` dans `brain.json`).
 - `scripts/save-secrets.mjs` : le contrôle avant commit, `check` et `allow`.
+- `scripts/gitleaks.mjs` : ce que Gitleaks refuse, fichier par fichier, et ce que la personne autorise.
 - `scripts/git.mjs` : le commit de chemins nommés (`commitPaths`) et la poussée. `refusedBy`, dans `save.mjs`, lit ce qu'un refus nomme.
 - Les vérifications : la scène de la sauvegarde de `tests/zones/ecritures.mjs`.

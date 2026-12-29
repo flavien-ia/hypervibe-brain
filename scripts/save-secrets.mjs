@@ -23,6 +23,10 @@
 //   node scripts/save-secrets.mjs check             what the next save would hold back
 //   node scripts/save-secrets.mjs allow <path>      the suspect lines of that file are fine: the save takes it
 //
+// Both speak for Gitleaks too, on a computer where it checks every commit
+// (gitleaks.mjs): what it refuses is in `check` (`by: "gitleaks"`), and `allow`
+// writes the line where it reads it, the brain's .gitleaksignore.
+//
 // `allow` is the person's word: a background Claude of the brain is refused.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -109,7 +113,8 @@ export const sayHeld = (h) => `${[...new Set(h.found.map((f) => `${f.kind}, line
 
 const isMain = process.argv[1] && process.argv[1].replaceAll("\\", "/").endsWith("/scripts/save-secrets.mjs");
 if (isMain) {
-  const { hasBrain, readJsonFile, writeFileAtomic } = await import("./lib.mjs");
+  const { hasBrain, neverSaved, readJsonFile, writeFileAtomic } = await import("./lib.mjs");
+  const { allowLeaks, gitleaksFinds } = await import("./gitleaks.mjs");
   const out = (o) => console.log(JSON.stringify(o));
   const [command, target] = process.argv.slice(2);
   if (!hasBrain()) {
@@ -124,13 +129,21 @@ if (isMain) {
   for (let i = 0; i < entries.length; i++) {
     const code = entries[i].slice(0, 2);
     const path = norm(entries[i].slice(3));
-    if (code.includes("D")) continue;
+    if (code.includes("D") || neverSaved(path)) continue;
     paths.push(path);
     if (code.includes("?") || code.includes("A")) fresh.add(path);
   }
   if (command === "check") {
     const held = suspects(paths, fresh);
-    out({ ok: true, read: paths.length, held: held.map((h) => ({ path: h.path, found: h.found.map(({ line, kind }) => ({ line, kind })) })) });
+    const leaks = gitleaksFinds(paths) ?? [];
+    out({
+      ok: true,
+      read: paths.length,
+      held: [
+        ...held.map((h) => ({ path: h.path, found: h.found.map(({ line, kind }) => ({ line, kind })) })),
+        ...[...new Set(leaks.map((l) => l.path))].map((path) => ({ path, by: "gitleaks", found: leaks.filter((l) => l.path === path).map(({ line, kind }) => ({ line, kind })) })),
+      ],
+    });
   } else if (command === "allow" && target) {
     if (/^ai(:|$)/.test(String(process.env.HVBRAIN_WHO ?? ""))) {
       out({ ok: false, error: "only the person says a line is no secret: the machine holds it back" });
@@ -138,7 +151,9 @@ if (isMain) {
     }
     const p = norm(target);
     const held = suspects(paths, fresh).find((h) => h.path === p);
-    if (!held) {
+    const leaks = allowLeaks((paths.includes(p) ? gitleaksFinds([p]) ?? [] : []).filter((l) => l.path === p));
+    if (!held && leaks) out({ ok: true, path: p, allowed: leaks });
+    else if (!held) {
       out({ ok: true, path: p, unchanged: true, note: "nothing of this file is held back" });
     } else {
       const file = join(ROOT, "brain.json");
@@ -150,7 +165,7 @@ if (isMain) {
       const save = { ...(cfg.save ?? {}) };
       save.allowed = { ...(save.allowed ?? {}), [p]: [...new Set([...(save.allowed?.[p] ?? []), ...held.found.map((f) => f.mark)])] };
       writeFileAtomic(file, `${JSON.stringify({ ...cfg, save }, null, 2)}\n`);
-      out({ ok: true, path: p, allowed: held.found.length });
+      out({ ok: true, path: p, allowed: held.found.length + leaks });
     }
   } else {
     out({ ok: false, error: "usage: save-secrets.mjs check | allow <path>" });

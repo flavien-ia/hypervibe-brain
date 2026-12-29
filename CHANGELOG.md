@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **You can take a note out of your brain from the live view.** On the card of any note, "Take out of the brain" says you do not want it: it leaves the map at once, and "Undo" puts it back. Until now, a note you deleted could return: a source wrote it again, or the AI that reads in the background made a new one of the same idea. Neither does any more, on any of your computers, and that AI is told what you took out so that it learns what has no place there. A seed you remove by answering the weekly letter follows the same rule. If you change your mind later, ask your AI for the note again.
+- **One suspect line no longer stops the whole evening save.** On a computer where Gitleaks looks for keys before each commit (Hypervibe Code installs it), a made-up key in the documentation of a skill, or a title that looks like one, kept everything from being saved, with a message that named no file. The brain now asks Gitleaks which files it means, leaves those out, saves the rest, and names the file and the line. If the line holds no secret, tell your AI "this is not a secret, let the save take it": it is asked once. A real key still never leaves.
 
 ## 0.29.2 (2026-12-29)
 

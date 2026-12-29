@@ -19,7 +19,7 @@ import { ROOT, config } from "./lib.mjs";
 // a "[" or a "*" made git refuse the whole commit). The output may be long (a
 // status of thousands of files): Node's own limit of 1 MB cut it in the middle
 // of a path (2026-11-21).
-export function git(args, { timeout = 60_000, raw = false, literal = false } = {}) {
+export function git(args, { timeout = 60_000, raw = false, literal = false, env = {} } = {}) {
   const out = execFileSync("git", args, {
     cwd: ROOT,
     encoding: "utf8",
@@ -28,7 +28,7 @@ export function git(args, { timeout = 60_000, raw = false, literal = false } = {
     windowsHide: true,
     maxBuffer: 256 * 1024 * 1024,
     // (Its messages in English: they are read here, to tell a network that is away from a refusal.)
-    env: { ...process.env, LANGUAGE: "en", GIT_TERMINAL_PROMPT: "0", ...(literal ? { GIT_LITERAL_PATHSPECS: "1" } : {}) },
+    env: { ...process.env, LANGUAGE: "en", GIT_TERMINAL_PROMPT: "0", ...(literal ? { GIT_LITERAL_PATHSPECS: "1" } : {}), ...env },
   });
   return raw ? out : out.trim();
 }
