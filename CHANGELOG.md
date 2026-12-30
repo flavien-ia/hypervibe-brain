@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.4 (2026-12-30)
+
+- **Your AI's memory stays where it is when the brain cannot take over.** On some computers, the settings of Claude Code keep plugins from running their hooks, the small programs that suggest your notes and hold the locks: a computer managed by a company, or hooks switched off in your own settings. The brain closed the memory of your AI all the same, with nothing in its place, and said nothing. It now says so before the start, moves and closes nothing, and keeps that step for the day the hooks run. The rest of your brain can be built meanwhile. `/brain:status` says it too.
+
 ## 0.29.3 (2026-12-29)
 
 - **You can take a note out of your brain from the live view.** On the card of a note, the bin at the top says you do not want it: it leaves the map at once, and "Undo" puts it back. Until now, a note you deleted could return: a source wrote it again, or the AI that reads in the background made a new one of the same idea. Neither does any more, on any of your computers, and that AI is told what you took out so that it learns what has no place there. A seed you remove by answering the weekly letter follows the same rule. If you change your mind later, ask your AI for the note again.
