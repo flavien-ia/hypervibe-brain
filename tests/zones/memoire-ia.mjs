@@ -53,6 +53,8 @@ function world(name, ai) {
     }
     return { code: r.status, out, raw: r.stdout + r.stderr };
   };
+  // (The plugin's hooks run on this computer: the trace the lock leaves at each pass, scripts/hooks-alive.mjs.)
+  put(join(home, ".hypervibe-brain", "hooks-seen"), "bench\n");
   const made = run("init.mjs", ["--dir", brain, "--name", "Bench", "--domains", "work,home", "--lang", "en"]);
   if (!existsSync(join(brain, "brain.json"))) console.log(made.raw);
   return {

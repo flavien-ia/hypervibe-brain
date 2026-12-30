@@ -14,6 +14,7 @@ import { embeddingsAvailable } from "./embeddings.mjs";
 import { hasRemote, repoState, tryGit } from "./git.mjs";
 import { judgeHealth, liveSources, unreadOf, waiting } from "./judge.mjs";
 import { readQueue } from "./vault-queue.mjs";
+import { hooksRun } from "./hooks-alive.mjs";
 import { startState } from "./start.mjs";
 import { pending } from "./trust.mjs";
 import { hyperMicOffer } from "./hypermic.mjs";
@@ -167,6 +168,8 @@ const s = {
   lastAlert,
   lastSave,
   judgesFailing: judges,
+  // No hook of the plugin ran in the last hour (hooks-alive.mjs): asked from a conversation, it means they do not run here.
+  ...(hooksRun() === false ? { hooksOff: true } : {}),
   ...(approvals ? { approvals } : {}),
   ...(presence ? { presence } : {}),
   ...(floor ? { executive: floor } : {}),

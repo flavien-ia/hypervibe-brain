@@ -62,6 +62,8 @@ const guarded = (command) => commands().filter((c) => c.includes("guard")).map((
 
 try {
   put(join(BASE, "gitconfig"), "[user]\n\tname = Bench\n\temail = bench@example.test\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n");
+  // (The plugin's hooks run on this computer: the trace the lock leaves at each pass, scripts/hooks-alive.mjs.)
+  put(join(DIR, "hooks-seen"), "bench\n");
   // An AI as it was before the brain.
   put(CLAUDE_MD, "# My own rules\n\nAlways answer in rhymes.\n");
   put(join(C, "skills", "hello", "SKILL.md"), "---\nname: hello\ndescription: Says hello.\n---\n\nSay hello.\n");

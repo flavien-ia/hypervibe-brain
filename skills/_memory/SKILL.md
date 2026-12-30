@@ -31,6 +31,15 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/memory.mjs" state
 
 `found` (the files still in Claude's memory folders, per working folder), `estimate`, `backedUp` (true when a checked backup holds every one of them as it is now), `ledgers` and `left` (the lots already opened, and how many files they still hold), `lock`, `ai` (whose memory it is), `known`. **Take up what is open before anything else**: ledgers with something `left` go straight to "Bring them in".
 
+**`hooksOff: true`: stop here, before the backup.** The settings of Claude Code on this computer keep the plugin from running its hooks, the small programs that suggest the notes and hold the locks. Closing Claude's memory would take it away with nothing in its place, so `archive` and `lock on` refuse (`reason: "hooks-off"`). Run `memory.mjs lock on` once all the same: it changes nothing, and the start then keeps this step for later. Tell the person, in plain words:
+
+- Claude's memory stays exactly as it is, nothing was moved;
+- their brain works all the same for what they ask of it (search, write, the live view), but it suggests nothing by itself and guards nothing;
+- why: most often a computer managed by their company, where whoever manages it can let this plugin through by enabling it in the managed settings; or hooks switched off in their own settings (`disableAllHooks`), which they can switch back on. A plugin installed in this very conversation may only need a new one: have them open it first;
+- what next: once the hooks run, `/brain:start-brain` takes this step up again by itself.
+
+Never change those settings yourself, and look for no way around. Then hand back.
+
 **Nothing found, and the lock is off**: the AI has kept nothing yet. Set the lock (step 4), say in one sentence that what it learns from today goes into the brain, and hand back.
 
 `elsewhere` in `memory.mjs find` means the AI was told to keep its memory in another folder: say so, and bring that folder in as a writing instead (`/brain:ingest`).

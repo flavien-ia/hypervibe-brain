@@ -76,6 +76,7 @@ import { tokenOutsideVault, tokenState } from "./judge-token.mjs";
 import { conversationsBacklog, documentsBacklog } from "./watch.mjs";
 import { readDirectory } from "./directory.mjs";
 import { ledgers, namedSources, notesNaming, written } from "./ledger.mjs";
+import { hooksRun } from "./hooks-alive.mjs";
 import { memoryOf } from "./hosts.mjs";
 import { LEDGER as MEMORY_LEDGER, PER_FILE, archivePending, find as findMemory } from "./memory.mjs";
 import { candidates as executiveLeft, state as executiveFloor } from "./executive.mjs";
@@ -478,11 +479,14 @@ export function startState() {
   // A lock the person lifted by themselves is their gesture: it is not asked again.)
   const memoryOwn = memoryOf(userConfig()).lock === undefined;
   const memoryToDo = memoryFiles > 0 || memoryOpen.length > 0 || memoryCut || memoryOwn;
+  // (Refused because the plugin's hooks do not run on this computer: kept for later, or the start would
+  // come back to it at each step. To do again by itself once they run: hooks-alive.mjs.)
+  const memoryHeld = Boolean(memoryOf(userConfig()).waitsForHooks) && hooksRun() === false && !memoryOpen.length && !memoryCut;
   const memorySaid = ["done", "never"].includes(kept("memory").state) ? kept("memory").state : null;
   const blockFacts = {
     // A source whose ledger still holds items is not in, ticked or not (ledger.mjs).
     writings: { state: list.length && list.every((w) => w.done) && !leftInLedgers ? "done" : said("writings") ?? "todo", listed: list.length, ingested: list.filter((w) => w.done).length, ...(openLedgers.length ? { left: leftInLedgers, ledgers: openLedgers } : {}) },
-    memory: { state: memorySaid ?? (memoryToDo ? "todo" : memoryLedgers.length ? "done" : "na"), files: memoryFiles, ...(memoryOwn ? { ownMemoryOn: true } : {}), ...(memoryOpen.length ? { left: memoryLeft, ledgers: memoryOpen } : {}), ...(memoryCut ? { pending: true } : {}) },
+    memory: { state: memorySaid ?? (memoryToDo ? (memoryHeld ? "later" : "todo") : memoryLedgers.length ? "done" : "na"), files: memoryFiles, ...(memoryOwn ? { ownMemoryOn: true } : {}), ...(memoryHeld ? { hooksOff: true } : {}), ...(memoryOpen.length ? { left: memoryLeft, ledgers: memoryOpen } : {}), ...(memoryCut ? { pending: true } : {}) },
     conversations: judged("conversations"),
     documents: judged("documents"),
     // (The directory is computed by the computer that runs the brain: elsewhere, it comes with the brain or does not apply.)

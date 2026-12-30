@@ -99,7 +99,9 @@ const HOME = join(BASE, "home");
 // this it read the person's own, and the settings of their real brain.
 process.env.HVBRAIN_HOME = HOME;
 process.env.HVBRAIN_DIR = "";
-mkdirSync(HOME, { recursive: true });
+// (The plugin's hooks run on this computer: the trace the lock leaves at each pass, scripts/hooks-alive.mjs.)
+mkdirSync(join(HOME, ".hypervibe-brain"), { recursive: true });
+writeFileSync(join(HOME, ".hypervibe-brain", "hooks-seen"), "bench\n", "utf8");
 // A git configuration of its own: the bench neither reads nor needs the
 // person's (a fresh machine, like the CI's, has no git identity at all).
 const GITCONFIG = join(BASE, "gitconfig");

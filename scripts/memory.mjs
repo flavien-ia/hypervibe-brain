@@ -54,12 +54,17 @@
 // edit its memory files itself: in a real start, it copied them and stopped there, and it
 // was right to. The files are the person's: they do it, with one yes in a window of their
 // own (`window`, which runs `bring`).
+//
+// NOTHING IS CLOSED WHERE THE HOOKS DO NOT RUN (2026-12-30, hooks-alive.mjs). The
+// settings of a managed computer can keep a plugin from running its hooks: `archive`
+// and `lock on` then refuse, and the AI keeps its memory as it is.
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { HOME, PLUGIN_ROOT, ROOT, hasBrain, readJsonFile, setUserConfig, today, userConfig, writeFileAtomic, writeJsonAtomic } from "./lib.mjs";
+import { HOOKS_OFF, hooksRun } from "./hooks-alive.mjs";
 import { host, hosts, memoryOf } from "./hosts.mjs";
 import { brainLang, osLang } from "./i18n.mjs";
 import * as jsonc from "./jsonc-switch.mjs";
@@ -200,7 +205,7 @@ export function find() {
   } catch {
     elsewhere = null;
   }
-  return { ok: true, files, bytes: projects.reduce((n, p) => n + p.bytes, 0), perFile: PER_FILE, estimate: files * PER_FILE, projects, ...(elsewhere ? { elsewhere: String(elsewhere) } : {}) };
+  return { ok: true, files, bytes: projects.reduce((n, p) => n + p.bytes, 0), perFile: PER_FILE, estimate: files * PER_FILE, projects, ...(hooksRun() === false ? { hooksOff: true } : {}), ...(elsewhere ? { elsewhere: String(elsewhere) } : {}) };
 }
 
 /** The backups made on this computer, the latest last. */
@@ -401,6 +406,12 @@ function carryOut(plan, { resumed = false } = {}) {
   return { moved, listed: fresh.length, opened, failed };
 }
 
+/** The refusal of what would close the memory while the hooks do not run, kept for the start (start.mjs) not to come back to it at each step. */
+function hooksOff() {
+  if (hasBrain()) keepOf((m) => ({ ...m, waitsForHooks: new Date().toISOString() }));
+  return { ...HOOKS_OFF };
+}
+
 /**
  * THE MEMORY LEAVES ITS FOLDERS. Every file moves to memory-archive-<day>/
  * beside its folder, a page takes its place, and ledgers list every file moved.
@@ -419,6 +430,7 @@ export function archive() {
   const resumed = before ? { resumed: true, listedNow: before.listed } : {};
   const found = find();
   if (!found.files) return before ? { ok: true, ...resumed, archived: before.moved.length, projects: new Set(before.moved.map((f) => f.project)).size, day: left.value.day, ledgers: before.opened } : { ok: true, nothing: true, ...state() };
+  if (hooksRun() === false) return hooksOff();
   const missing = notBackedUp(found);
   if (missing.length) return { ok: false, error: "the memory as it is now has no whole backup: run `memory.mjs backup` first, nothing was moved", missing: missing.length, first: missing.slice(0, 5), ...resumed };
   const day = today();
@@ -680,6 +692,7 @@ function lockStores(on) {
  * of Claude Code is given back as it was when the lock is lifted.
  */
 export function lock(on) {
+  if (on && hooksRun() === false && memoryOf(userConfig()).lock !== true) return hooksOff();
   if (host().id !== "claude") return lockStores(on);
   const file = SETTINGS();
   let raw = null;
@@ -720,7 +733,7 @@ export function lock(on) {
       write();
     }
     setUserConfig((c) => {
-      const { autoMemoryOwed: _owed, ...now } = c.memory ?? {};
+      const { autoMemoryOwed: _owed, waitsForHooks: _waits, ...now } = c.memory ?? {};
       return { memory: { ...now, lock: true, lockedAt: now.lockedAt ?? new Date().toISOString(), ...(owed ? {} : { autoMemoryBefore: before }) } };
     });
   } else {
@@ -765,6 +778,7 @@ export function claimReading() {
 export function bring() {
   const found = find();
   if (!memoryKnown()) return { ok: false, error: `the memory of ${host().name} is not known here` };
+  if (hooksRun() === false && memoryOf(userConfig()).lock !== true) return { ...hooksOff(), step: "hooks" };
   if (found.files) {
     const kept = backup();
     if (!kept.ok) return { ...kept, step: "backup" };
@@ -813,6 +827,8 @@ export function state() {
     lock: memoryOf(userConfig()).lock === true,
     ai: String(host().name),
     known: memoryKnown(),
+    // The hooks of the plugin do not run here: its memory is not to be closed (hooks-alive.mjs).
+    ...(hooksRun() === false ? { hooksOff: true } : {}),
     // It has no switch to turn its memory off: it may write new files by itself, to be brought in as they come.
     ...(keepsWriting() ? { keepsWriting: true } : {}),
     // A run of `archive` that was cut short: `memory.mjs archive` finishes it.

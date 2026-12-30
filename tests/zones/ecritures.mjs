@@ -547,6 +547,25 @@ try {
     put("p1/memory/a.md", "The first thing the AI learnt.\n");
     put("p1/memory/b.md", "The second thing the AI learnt.\n");
     put("p2/memory/c.md", "A third thing, in another project.\n");
+    // THE HOOKS DO NOT RUN HERE (a managed computer, hooks switched off): the memory stays the AI's.
+    const trace = join(HB, "hooks-seen");
+    const kept = () => existsSync(join(projects, "p1", "memory", "a.md")) && !(existsSync(settings) && /autoMemoryEnabled/.test(read(settings))) && readJ(CONFIG).memory?.lock !== true;
+    rmSync(trace, { force: true });
+    check("without the plugin's hooks, the count says so", json(mem("find").out).hooksOff === true && json(mem("state").out).hooksOff === true);
+    mem("backup");
+    const refusals = [mem("archive"), mem("lock", "on"), mem("bring")];
+    check("and nothing is moved nor closed: archive, lock and bring refuse, with the reason", refusals.every((x) => !x.ok && json(x.out).reason === "hooks-off") && kept(), refusals.map((x) => x.out).join(" "));
+    check("the start keeps the memory for later instead of coming back to it at each step", memoryBlock().state === "later" && memoryBlock().hooksOff === true, JSON.stringify(memoryBlock()));
+    check("the status says it", json(node("status.mjs", ["--json"]).out).hooksOff === true);
+    const pass = (env = {}) => run("node", [join(SCRIPTS, "hook-locks.mjs"), "--computer-home", HOME], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } }), env });
+    pass({ HVBRAIN_HOST: "codex" });
+    check("the hooks of another AI are no proof for this one", !existsSync(trace));
+    pass();
+    check("one pass of the lock is the proof: the memory is to do again", existsSync(trace) && !json(mem("find").out).hooksOff && memoryBlock().state === "todo", JSON.stringify(memoryBlock()));
+    const old = new Date(Date.now() - 2 * 3600_000);
+    utimesSync(trace, old, old);
+    check("a proof two hours old is none", json(mem("archive").out).reason === "hooks-off" && kept());
+    pass();
     mem("backup");
     // A run cut short after two moves: the plan was written, two files moved, no ledger opened.
     const today = day();

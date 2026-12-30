@@ -219,6 +219,8 @@ try {
   {
     node("rules-block.mjs");
     ask('import { grantAccess } from "@access.mjs"; console.log(JSON.stringify(grantAccess()));');
+    // (The plugin's hooks run on this computer: the trace the lock leaves at each pass, scripts/hooks-alive.mjs.)
+    writeFileSync(join(DIR, "hooks-seen"), "bench\n", "utf8");
     node("memory.mjs", ["lock", "on"]);
     node("auto-update.mjs", ["set", "off"]);
     const settings = () => JSON.parse(read(SETTINGS));

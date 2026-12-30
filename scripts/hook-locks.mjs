@@ -74,6 +74,15 @@ if (AS_THE_COMPUTER) {
   }
 }
 
+// (The proof that the hooks run here, before anything else, brain or not: hooks-alive.mjs.)
+if (!AS_THE_COMPUTER) {
+  try {
+    (await import("./hooks-alive.mjs")).hookRan();
+  } catch {
+    // a trace, never a reason to stop
+  }
+}
+
 /** Whether this reading has no brain to guard. */
 function noBrainHere() {
   if (process.env.HVBRAIN_DIR) return false;
