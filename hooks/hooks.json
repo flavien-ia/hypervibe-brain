@@ -28,6 +28,11 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-memory-left.mjs\"; exit 0",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-at-start.mjs\"; exit 0",
+            "timeout": 10
           }
         ]
       },

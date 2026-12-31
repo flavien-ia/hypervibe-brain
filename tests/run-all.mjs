@@ -50,6 +50,7 @@ const SUITES = [
   ["zone: the week the letter links to, its lists and its page", join(ROOT, "tests", "zones", "week.mjs")],
   ["zone: the accord page of the live view, asked over HTTP", join(ROOT, "tests", "zones", "accord-page.mjs")],
   ["zone: the index and the search",join(ROOT, "tests", "zones", "index-recherche.mjs")],
+  ["zone: what a conversation is told as it starts, and a search by meaning that fails", join(ROOT, "tests", "zones", "debut.mjs")],
   ["zone: the memory of the notes and the forgetting", join(ROOT, "tests", "zones", "oubli.mjs")],
   ["zone: HyperMic, a source of its own", join(ROOT, "tests", "zones", "hypermic.mjs")],
   ["zone: the person's mail, read the same day", join(ROOT, "tests", "zones", "courrier.mjs")],

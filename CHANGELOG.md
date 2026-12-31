@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Your AI knows what it has at hand from the first message.** Since its memory moved into the brain, your AI no longer saw, as a conversation began, that a tool had its how-to or that a service was plugged in: it had to think of searching. It is now told, in a short page: the services plugged in and what each allows, the notes that say how your tools are used, and the lessons and decisions of the project whose folder is open. Titles only, about 1,800 tokens at most. You can pin a note there, or turn it all off (`atStart` in `brain.json`).
+- **When search by meaning stops working, you are told, and why.** A spending limit reached or a key refused left every search on words alone, without a sign. The answer of the search now says it to your AI with the cause, `/brain:status` says since when, and the evening's alert tells you once when it lasts a day.
+- **Repairing or changing the search by meaning is guided.** `/brain:add-embeddings` stopped when it was already on. It now takes up a failure from its cause, and guides you to another service, another model or another key. A conversation already open follows the change.
+- **`BRAIN.md` says which components are really in place.** Written when the brain was created, it went on saying that a component was off after you had added it. A small block, kept up to date by the plugin, now says it; your own text around it is never touched.
+- **The locks let more plain readings through.** Counting the lines of a protected file (`wc -l < file`), searching in the files `find` gives, or showing a passage with `sed` were taken for writings and refused. They pass; what writes, moves or deletes stays closed.
+
 ## 0.29.4 (2026-12-30)
 
 - **Your AI's memory stays where it is when the brain cannot take over.** On some computers, the settings of Claude Code keep plugins from running their hooks, the small programs that suggest your notes and hold the locks: a computer managed by a company, or hooks switched off in your own settings. The brain closed the memory of your AI all the same, with nothing in its place, and said nothing. It now says so before the start, moves and closes nothing, and keeps that step for the day the hooks run. The rest of your brain can be built meanwhile. `/brain:status` says it too.

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { DB_PATH, EMB_DIR, HOME, ROOT, config, loadEnv, readVault, requireBrain, validate, writableByOthers } from "./lib.mjs";
 
 requireBrain();
-import { embeddingsAvailable } from "./embeddings.mjs";
+import { embeddingsAvailable, meaningHealth, sayMeaning } from "./embeddings.mjs";
 import { hasRemote, repoState, tryGit } from "./git.mjs";
 import { judgeHealth, liveSources, unreadOf, waiting } from "./judge.mjs";
 import { readQueue } from "./vault-queue.mjs";
@@ -137,6 +137,8 @@ const openTo = writableByOthers(ROOT);
 // Asked once: each question runs git.
 const repoInfo = repoState();
 const repo = repoInfo.state === "yes";
+// THE SEARCH BY MEANING, ON AND FAILING (2026-12-31, embeddings.mjs): a key alone said "on".
+const failing = embeddingsAvailable() ? meaningHealth() : null;
 const s = {
   name: cfg.name,
   dir: ROOT.replace(/\\/g, "/"),
@@ -152,6 +154,7 @@ const s = {
   warnings: warnings.length,
   indexBuilt: existsSync(DB_PATH),
   searchByMeaning: embeddingsAvailable(),
+  ...(failing?.lasting ? { meaningDown: { since: failing.since, kind: failing.kind, why: sayMeaning(failing.kind) } } : {}),
   vectorFiles: existsSync(EMB_DIR) ? readdirSync(EMB_DIR).filter((n) => n.endsWith(".json")).length : 0,
   git: repo,
   // Git that FAILED is not "no repository" (git.mjs repoState, 2026-11-21):
@@ -198,7 +201,7 @@ else {
   if (s.waitingForVault.length) console.log(`  waiting for the Hypervibe vault to be opened (not a failure): ${s.waitingForVault.join(", ")}`);
   console.log(`${s.name}: ${s.notes} note(s) ${JSON.stringify(s.byStatus)}, stage ${s.stage ?? "?"}`);
   console.log(`  domains: ${Object.entries(s.byDomain).map(([d, n]) => `${d} ${n}`).join(", ")}`);
-  console.log(`  ${s.errors} error(s), ${s.warnings} warning(s); index ${s.indexBuilt ? "built" : "NOT built"}; search by meaning ${s.searchByMeaning ? `on (${s.vectorFiles} vectors)` : "off"}`);
+  console.log(`  ${s.errors} error(s), ${s.warnings} warning(s); index ${s.indexBuilt ? "built" : "NOT built"}; search by meaning ${s.searchByMeaning ? `on (${s.vectorFiles} vectors)${s.meaningDown ? `, FAILING since ${s.meaningDown.since.slice(0, 10)}: ${s.meaningDown.why}` : ""}` : "off"}`);
   console.log(`  git: ${s.git ? `yes, ${s.remote ? "backed up online" : "local only"}${s.autoPush ? ", automatic push" : ""}; last commit ${s.lastCommit}; ${s.uncommitted} file(s) not committed` : s.gitError ? `FAILED: ${s.gitError}` : "no"}`);
   console.log(`  sources: ${s.sourcesDone}/${s.sourcesPlanned} ingested; last review: ${s.lastReview ?? "never"}`);
   if (s.hyperMic) console.log(`  HyperMic is on this computer (${s.hyperMic.meetings} meeting(s) transcribed) and no source reads it${s.hyperMic.asFolder ? ", its folder is only watched as plain documents" : ""}: /brain:sources makes it a source`);

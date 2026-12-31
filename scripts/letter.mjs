@@ -50,6 +50,7 @@ import { HOME, ROOT, config, hypervibeVault, loadEnv, readJsonFile, requireBrain
 import { presenceOf } from "./hook-guard.mjs";
 import { brainLang } from "./i18n.mjs";
 import { judgeErrorClass } from "./judge-errors.mjs";
+import { meaningHealth, noteMeaningTold, sayMeaning } from "./embeddings.mjs";
 
 requireBrain();
 const args = process.argv.slice(2);
@@ -123,6 +124,7 @@ const WORDS = {
     settingsWait: "Vos notes ne sont pas touchées. En attendant la réparation, le programme de fond ne fait plus tourner les sources ni les juges : ce qui arrive attend, rien n'est perdu.",
     settingsFixSay: "> Ouvrez Claude et dites : « les réglages de mon brain ne se lisent plus, répare-les »",
     settingsProblem: "Réglages de cet ordinateur",
+    meaningDown: (since, why) => `La recherche par le sens ne marche plus depuis le ${since} : ${why}. Les recherches continuent, par les mots seuls. Pour la réparer, dites à Claude : « répare la recherche par le sens de mon brain ».`,
   },
   en: {
     brand: "The brain",
@@ -184,6 +186,7 @@ const WORDS = {
     settingsWait: "Your notes are untouched. Until it is repaired, the background program runs no source and no judge: what arrives waits, nothing is lost.",
     settingsFixSay: '> Open Claude and say: "the settings of my brain can no longer be read, repair them"',
     settingsProblem: "Settings of this computer",
+    meaningDown: (since, why) => `Search by meaning has not worked since ${since}: ${why}. Searches go on, by words alone. To repair it, tell Claude: "repair the search by meaning of my brain".`,
   },
 }[lang === "fr" ? "fr" : "en"];
 
@@ -498,6 +501,15 @@ if (command === "setup") {
       } catch {
         // no state yet
       }
+    }
+  }
+  // THE SEARCH BY MEANING THAT KEEPS FAILING (2026-12-31): told once, when it
+  // has lasted most of a day; the status and each search say it meanwhile.
+  if (!judge && !settings) {
+    const h = meaningHealth();
+    if (h?.lasting && !h.told && Date.now() - Date.parse(h.since) > 20 * 3600_000) {
+      problems.push(WORDS.meaningDown(h.since.slice(0, 10), sayMeaning(h.kind, brainLang(ROOT) === "fr")));
+      noteMeaningTold();
     }
   }
   // The cause first when it explains the rest: a locked vault takes the keys

@@ -578,7 +578,7 @@ export const SAVE_MAX_BYTES = 50 * 1024 * 1024;
  * of the plugins): written by a program, whole, so saved at once like the
  * rest of what the programs write.
  */
-export const KEPT_FROM_PLATFORM = [/^executive\/computers\/[^/]+\.settings\.json$/, /^executive\/scheduled-tasks\/[^/]+\/SKILL\.md$/, /^executive\/plugins\.json$/, /^executive\/scheduled-tasks\.json$/, /^executive\/connectors\.json$/];
+export const KEPT_FROM_PLATFORM = [/^executive\/computers\/[^/]+\.settings\.json$/, /^executive\/scheduled-tasks\/[^/]+\/SKILL\.md$/, /^executive\/plugins\.json$/, /^executive\/scheduled-tasks\.json$/, /^executive\/connectors\.json$/, /^executive\/connectors-uses\.json$/];
 export const isKeptFromPlatform = (rel) => KEPT_FROM_PLATFORM.some((re) => re.test(String(rel).replace(/\\/g, "/")));
 
 /** What the saves took until 2026-12-04; kept for a brain's own `ownership` rules, read below. */
@@ -634,9 +634,23 @@ export function brainEnv() {
   }
   return held;
 }
-/** Reads the brain's own .env into process.env (without overriding). */
+// (What this program took from the .env itself: a server that stays up went on with the address
+// and the key it read as it started, whatever the person changed in the file. 2026-12-31.)
+const fromEnvFile = new Map();
+/** Reads the brain's own .env into process.env (without overriding what the environment gave). */
 export function loadEnv() {
-  for (const [name, value] of Object.entries(brainEnv())) if (!process.env[name]) process.env[name] = value;
+  const held = brainEnv();
+  for (const [name, value] of fromEnvFile) {
+    if (process.env[name] === value && held[name] !== value) {
+      delete process.env[name];
+      fromEnvFile.delete(name);
+    }
+  }
+  for (const [name, value] of Object.entries(held)) {
+    if (process.env[name]) continue;
+    process.env[name] = value;
+    fromEnvFile.set(name, value);
+  }
 }
 
 export const today = () => {

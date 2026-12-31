@@ -96,6 +96,8 @@ Sans verrou, l'IA garde deux mémoires. Le bloc de la première grande session r
 - `scripts/memory.mjs` : compter, sauvegarder, mettre de côté, verrouiller, revenir en arrière.
 - `scripts/hook-memory.mjs` : le garde-fou ; `scripts/hook-locks.mjs` le lance avec celui de l'étage exécutif.
 - `scripts/hook-memory-left.mjs` : ce qui reste à lire, dit au début d'une conversation.
+- `scripts/hook-at-start.mjs` : ce que la page de mémoire de l'IA disait d'office et que le brain dit à sa place (les services, les modes d'emploi, les leçons du dossier ouvert) ; ses réglages sont dans `docs/reglages.md`.
+- `scripts/hooks-alive.mjs` : si les hooks du plugin tournent sur cet ordinateur.
 - `scripts/toml-switch.mjs`, `scripts/jsonc-switch.mjs` : l'interrupteur des autres IA.
 - `scripts/rules-block.mjs` : la règle du `CLAUDE.md` global.
 - `scripts/ledger.mjs` : les registres (les lots de la mémoire s'ouvrent avec leurs fichiers).

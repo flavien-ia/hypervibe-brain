@@ -4,13 +4,18 @@
 //
 // The vector of a text is a stable function of its words, so texts sharing
 // words are close. GET /count says how many calls it has answered.
+// GET /fail/<status>/<words> makes it answer that error from then on, with those
+// words in it; GET /fail/200/ puts it right again.
 
 import { createServer } from "node:http";
 
 let calls = 0;
+let failing = null;
 const mails = [];
 const server = createServer((req, res) => {
   if (req.method === "GET") {
+    const fail = /^\/fail\/(\d+)\/(.*)$/.exec(req.url ?? "");
+    if (fail) failing = fail[1] === "200" ? null : { status: Number(fail[1]), message: decodeURIComponent(fail[2]) };
     res.end(req.url === "/mail" ? JSON.stringify(mails.at(-1) ?? null) : String(calls));
     return;
   }
@@ -25,6 +30,11 @@ const server = createServer((req, res) => {
       return;
     }
     calls++;
+    if (failing) {
+      res.writeHead(failing.status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { message: failing.message } }));
+      return;
+    }
     const { input, dimensions } = JSON.parse(body);
     const data = input.map((t, index) => {
       const v = new Array(dimensions).fill(0);

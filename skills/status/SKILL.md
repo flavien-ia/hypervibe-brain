@@ -38,7 +38,7 @@ Before any number, what needs the person:
 A compact picture, in this order:
 
 1. **The brain**: how many notes, how many `seed` / `trusted`, the domains with their counts (a domain at zero is worth saying). The seeds are what the machine wrote and nobody validated yet: when there are many, say how they are validated, in one line: in the live view (`/brain:live`), the "Seeds" filter shows them, a "Validate" button is on each note the machine wrote, and "Next seed" goes to the following one; or they tell you which note is right and you run `node "${CLAUDE_SKILL_DIR}/../../scripts/promote.mjs" --note <slug>`. The weekly review promotes by itself the ones that took root.
-2. **Its health**: errors (must be zero: an error blocks the index), warnings, search by meaning on or off.
+2. **Its health**: errors (must be zero: an error blocks the index), warnings, search by meaning on or off; `meaningDown` there: on, but failing since that day, for the reason given (`/brain:add-embeddings` repairs it).
 3. **Its safety**: saved online or local only, last save, files not yet saved.
 4. **Its life**: the evening save (set up? last run and its result), the weekly review (set up? last report).
 5. **What feeds it and what it does** (sources in `waitingForVault` wait for their vault to be opened, since `waitingForVaultSince`: say it as a pause, not a breakdown; they run by themselves once it is open): the living sources that are on (`sources`: mail and calendar, work with Claude, watched folders) and the modules in place (`components`: online backup, cold copy, search by meaning), in plain words.

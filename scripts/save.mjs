@@ -33,6 +33,8 @@ import { commitPaths, pushIfAgreed, repoState, tryGit } from "./git.mjs";
 import { foldEvents, foldJournal, foldedPaths, logEvent, pendingEvents, readEvents } from "./journal.mjs";
 import { writeSourcesZone } from "./sources-zone.mjs";
 import { brainLang, t } from "./i18n.mjs";
+import { writeComponents } from "./brain-page.mjs";
+import { meaningAgreed } from "./embeddings.mjs";
 
 /**
  * The files a refused commit names, each with the line that names it. Written
@@ -111,6 +113,14 @@ if (cfgNow.adoptSkills !== false && existsSync(join(ROOT, "executive"))) {
   } catch (e) {
     console.log(`the skills made in the AI's own folder could not be looked at (${String(e?.message ?? e).slice(0, 160)})`);
   }
+}
+// WHAT BRAIN.md SAYS OF THE COMPONENTS (brain-page.mjs, 2026-12-31): brought up to date, for a
+// component switched before the page followed it, or on another computer.
+try {
+  const c = cfgNow.components ?? {};
+  if (writeComponents({ backup: c.backup === true, save: c.save === true, review: c.review === true, meaning: meaningAgreed() }, { cfg: cfgNow }).changed) console.log("BRAIN.md now says which components are in place");
+} catch (e) {
+  console.log(`BRAIN.md could not be brought up to date (${String(e?.message ?? e).slice(0, 160)})`);
 }
 // WHERE THE AI'S PLATFORM READS A COPY OF THE PERSON'S INSTRUCTIONS (instructions.mjs,
 // 2026-12-05: a platform that follows no import line), the copy is brought up

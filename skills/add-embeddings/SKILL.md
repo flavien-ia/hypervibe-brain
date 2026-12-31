@@ -13,7 +13,7 @@ description: Let your second brain find a note even when you search with other w
 > Today your brain finds a note when you use its words. With search by meaning, it also finds it when you use other words: "the book I want to write" finds your note titled "Novel project".
 > What it implies: an account at OpenAI and a key made for this alone, which can do nothing else and stops at $5 a month; a few cents for thousands of notes, then only the changed notes; the text of your notes, private ones included, is sent to OpenAI to be turned into numbers.
 
-Ask whether they want it. Check first: `node "${CLAUDE_SKILL_DIR}/../../scripts/status.mjs" --json` (`searchByMeaning` already true: say so and stop).
+Check first: `node "${CLAUDE_SKILL_DIR}/../../scripts/status.mjs" --json`. `searchByMeaning` already true, or `meaningDown` there: go to "Already on", at the end of this page. Otherwise ask whether they want it.
 
 ## Step 2 - The key, never through the conversation
 
@@ -46,6 +46,26 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/build.mjs"
 The `vectors` line says how many were computed. "vectors not computed" gives OpenAI's answer: 401 or 403, the key was pasted wrong, or "Embeddings" is not allowed on it (edit the key, no need for a new one); 429, there is no credit left, or the month's limit is reached. Search by words goes on meanwhile, and the notes left out are done at the next build.
 
 Then show it: `brain_search` with `meaning: true` and words that appear in none of their notes, and let them see the right note come up.
+
+## Already on: repair it, or change the service, the model or the key
+
+`meaningDown` in the status says that it fails, since when, and why (`kind`). Say it in one sentence, then do what the cause asks, one gesture at a time (step 2 says where things are on OpenAI's pages):
+
+- `cap`: the credit is used up or the month's limit is reached. They add credit, or raise the limit of the key. Nothing to change in the brain.
+- `key`: the key is refused, or "Embeddings" is not allowed on it. They edit its permissions, or make a new one through the same window (step 2, 3).
+- `model`: the service does not know the model or the address. See below.
+- `busy`, `slow`, `service`, `network`: the service's own trouble, or the connection. Nothing to repair: it comes back by itself, search by words goes on.
+
+`searchByMeaning` false although they turned it on: no key can be read. Open the vault (`/brain:_vault`) when their key is there, or paste a new one through the window.
+
+**Changing the service, the model or the key.** Say first what it implies: with another service, the text of every note goes to that one from now on; with another model, every note is computed again, once (a few cents). With their yes:
+
+1. The address, for a service other than OpenAI: the line `EMBEDDINGS_BASE_URL=<its address>` of the brain's `.env` (back to OpenAI: take the line out). It is not a secret, you write it; never read the other lines of that file aloud.
+2. The key of that service, through the window (step 2, 3).
+3. The model, when it changes: `embeddings.model` and `embeddings.dims` in the brain's `brain.json`, both from the documentation of the service, never from memory. The two go together: a wrong number of dimensions is refused.
+4. `components.mjs set meaning on`, then `build.mjs`, as in step 3, and the same proof. The answer of `set` may carry `page.check`: lines of `BRAIN.md` that still tell the old state. Correct those lines, with their yes when they wrote them.
+
+A conversation already open follows the new address and the new key by itself.
 
 ## End
 

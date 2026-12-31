@@ -34,6 +34,7 @@ Le fichier appartient au brain ; le plugin le lit et n'en réécrit que ce qu'on
 | `search.hidden`, `search.hiddenTools` | Les dossiers et les outils du catalogue tenus hors de la recherche par défaut (un annuaire de contacts) |
 | `suggest` | Les suggestions faites à chaque message (ci-dessous) |
 | `reminders` | Les deux rappels des leçons (ci-dessous) |
+| `atStart` | Ce qui est dit à l'IA au début de chaque conversation (ci-dessous) ; `false` : rien |
 | `runner`, `autoPush`, `letter`, `components`, `embeddings` | L'ordinateur qui fait tourner le brain, l'envoi automatique de la sauvegarde, la lettre de la semaine, les composantes choisies, le modèle de la recherche par le sens : réglés par les skills du plugin, à ne changer qu'avec elles |
 
 ### Les suggestions à chaque message
@@ -81,6 +82,17 @@ Exemple :
 "reminders": { "phrases": ["interdit de", "~systématiquement", "^plus ... de tutoiement"] }
 ```
 
+### Ce que l'IA a sous la main au début d'une conversation
+
+Depuis le 31 décembre 2026, une conversation qui commence (ou qui reprend sur un résumé d'elle-même) reçoit une courte page : les services branchés à l'IA et ce que chacun permet, les modes d'emploi des outils, et les leçons et décisions du projet dont le dossier est ouvert. Des titres seulement, jamais un texte ; 6 400 caractères au plus (environ 1 800 jetons), et ce qui n'y tient pas est compté.
+
+- **Les services** viennent de la liste de l'IA sur cet ordinateur ; ce que chacun permet est gardé dans `executive/connectors-uses.json`, écrit par `at-start.mjs describe`, qui refuse un texte où il croit voir un secret.
+- **Les modes d'emploi** sont les fiches épinglées (`at-start.mjs pin <slug>`, vingt au plus, gardées dans `atStart.notes`), puis les leçons dont le titre nomme un service branché ou une clé du coffre.
+- **Le projet** est la fiche de type projet qui porte le nom du dossier, ou qui écrit son chemin ; à défaut, on remonte d'un dossier. Un dossier que plus de trois projets nomment n'est à personne. Ses leçons et décisions sont les fiches liées à lui, les plus importantes d'abord. Une leçon qu'un juge a tirée d'un document ou d'un mail, et que personne n'a validée, n'y est pas.
+- **Une recherche par le sens en panne** y est dite, avec sa cause et depuis quand.
+
+`"atStart": false` éteint le tout. `node scripts/at-start.mjs show --cwd <dossier>` montre ce qu'une conversation ouverte là reçoit.
+
 ## Ce qui n'a pas encore de place
 
 **Une règle de lecture du brain, pour toute IA, dans tout dossier.** Ce que le serveur du brain dit à une IA qui s'y connecte (`scripts/tools.mjs`, `instructionsFor`) est le même texte pour tous les brains, suivi de la table des matières. Une personne qui voudrait que toute IA lise son brain d'une certaine façon (« une fiche de tel dossier est un brouillon », « cite toujours la source ») n'a que deux endroits, et aucun ne couvre tout : le `CLAUDE.md` du brain n'est lu que dans le dossier du brain, le `CLAUDE.md` global que par Claude Code sur cet ordinateur, jamais par la copie en ligne ni par une autre IA. Proposition, non faite : quelques lignes de `brain.json` (ou un court `READING_RULES.md`) que le serveur ajouterait à ses instructions, ici comme dans la copie en ligne.
@@ -90,8 +102,9 @@ Exemple :
 - `scripts/suggest.mjs`, `scripts/hook-suggest.mjs` : les suggestions et leurs réglages.
 - `scripts/reminders.mjs`, `scripts/hook-resume.mjs`, `hooks/hooks.json` : les deux rappels des leçons.
 - `scripts/engine.mjs` (`resolveFilters`), `scripts/pure.mjs` (`pickKnown`) : une nature, un type ou un domaine pris dans le mot de la personne.
+- `scripts/at-start.mjs`, `scripts/hook-at-start.mjs` : ce qui est dit au début d'une conversation.
 - `scripts/rules-block.mjs` : le bloc du plugin dans le `CLAUDE.md` global.
 - `scripts/exclude.mjs`, `scripts/sources.mjs` : les exclusions d'un juge.
 - `templates/brain/*/WRITING_RULES.md`, `templates/sources/*/instructions.*.md` : les modèles copiés dans un brain à sa création.
 
-Les vérifications : `tests/zones/usage.mjs`.
+Les vérifications : `tests/zones/usage.mjs`, `tests/zones/debut.mjs`.

@@ -15,7 +15,7 @@ import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasBrain, loadEnv } from "./lib.mjs";
-import { keySettled, warmKey } from "./embeddings.mjs";
+import { keySettled, sayMeaning, warmKey } from "./embeddings.mjs";
 import { logEvent } from "./journal.mjs";
 import { FULL_BODY, FULL_LINKS, filterProblem, freshDb, get, lastSearch as latestSearch, list, neighbors, nextSteps, refreshVectors, search, stats, whereProblem } from "./engine.mjs";
 import { readDirectory, searchDirectory } from "./directory.mjs";
@@ -154,7 +154,11 @@ export async function answer(name, args = {}, { who = {}, resident = false } = {
       // the side, never in what the AI reads. `buildError`: why the index
       // could not be refreshed before this answer, when it could not.
       const how = { ...(name === "brain_search" ? { by: lastSearch.by, cached: lastSearch.cached, note: lastSearch.note ?? undefined, n: Array.isArray(result) ? result.length : undefined } : {}), ...(buildError ? { buildError } : {}) };
-      out = { ok: true, result: warning ? { warning, result } : result, how };
+      // MEANING LEFT OUT OF A SEARCH IS SAID IN THE ANSWER (2026-12-31): only the usage journal
+      // knew it, and an AI that found nothing concluded there was nothing.
+      const without = name === "brain_search" && lastSearch.why ? `This search went by words alone, meaning took no part: ${sayMeaning(lastSearch.why)}. A note that says it in other words may be missing: try other words before concluding there is nothing. If it lasts, tell the person once (/brain:status says since when).` : "";
+      const warnings = [warning, without].filter(Boolean).join(" ");
+      out = { ok: true, result: warnings ? { warning: warnings, result } : result, how };
       // What Claude read: a seed read is a seed that serves (see review.mjs).
       // (Notes brought with their text, by a list or by several at once, were read too.)
       const read = name === "brain_fetch" && result && !result.error ? [String(args.address)] : name === "brain_get" && result && !result.error ? (Array.isArray(result.notes) ? result.notes.map((n) => n.slug).slice(0, 50) : [args.slug]) : name === "brain_search" && Array.isArray(result) ? result.slice(0, 5).map((r) => r.slug ?? r.address) : name === "brain_timeline" && args.show === "text" && Array.isArray(result?.notes) ? result.notes.map((n) => n.slug).slice(0, 50) : [];

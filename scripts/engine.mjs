@@ -28,7 +28,7 @@ const words = () => {
 };
 const say = (kind, v, voc = words()) => voc?.[kind]?.[v] ?? v;
 const sayKeys = (kind, o) => Object.fromEntries(Object.entries(o).map(([k, n]) => [say(kind, k), n]));
-import { embed, embeddingsAvailable, keySettled } from "./embeddings.mjs";
+import { embed, embeddingsAvailable, keySettled, meaningAgreed, meaningHealth, noteMeaningDown, sayMeaning } from "./embeddings.mjs";
 import { cutBody, fold, ftsAny, ftsQuery, fuse, nearest as nearestRows, pickKnown, pickLeads, snippet, weighted } from "./pure.mjs";
 import { readWeights } from "./weights.mjs";
 import { readFileSync, statSync } from "node:fs";
@@ -294,7 +294,10 @@ function apiDown() {
  * @param {{ timeout?: number }} [o] how long the API may take, in milliseconds
  */
 export async function questionVector(q, { timeout = QUESTION_TIMEOUT } = {}) {
-  if (apiDown()) throw new Error("the embeddings API did not answer a moment ago: search by meaning is left out for a minute (search by words meanwhile)");
+  if (apiDown()) {
+    const kind = meaningHealth()?.kind ?? "slow";
+    throw Object.assign(new Error(`search by meaning is left out for a minute, a call failed a moment ago: ${sayMeaning(kind)} (search by words meanwhile)`), { kind });
+  }
   try {
     const [v] = await embed([String(q)], config(), { timeout });
     return v;
@@ -305,11 +308,7 @@ export async function questionVector(q, { timeout = QUESTION_TIMEOUT } = {}) {
     // for every program of the brain.
     if (timeout >= QUESTION_TIMEOUT) {
       downUntil = Date.now() + DOWN_MS;
-      try {
-        writeFileAtomic(DOWN(), JSON.stringify({ until: downUntil, why: String(e?.message ?? e).slice(0, 200) }));
-      } catch {
-        // this program remembers it, at least
-      }
+      noteMeaningDown(e?.kind ?? "service", { until: downUntil });
     }
     throw e;
   }
@@ -430,7 +429,7 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   // HOW THIS SEARCH WENT, FOR THE CALL THAT ASKED IT (2026-12-20). A server that stays up now
   // answers several questions side by side: each search keeps its own account (`how`, given by
   // its caller), and `lastSearch` is the latest one, whole, never a mix of two.
-  const mine = { by: mode, cached: null, note: null, query: q, qv: null };
+  const mine = { by: mode, cached: null, note: null, why: null, query: q, qv: null };
   const mark = (o = {}) => {
     Object.assign(mine, o);
     Object.assign(lastSearch, mine);
@@ -442,7 +441,8 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
   if (mode !== "words" && !vector && !embeddingsAvailable()) {
     if (mode === "meaning") throw new Error("search by meaning needs an embeddings key in the brain's .env (see the brain's CLAUDE.md)");
     mode = "words";
-    mark({ by: "words" });
+    // (Turned on, and no key to be read: the answer says so. Never turned on: nothing is missing.)
+    mark({ by: "words", ...(meaningAgreed() ? { note: "meaning left out: no key", why: "nokey" } : {}) });
   }
   // The catalogue answers too, unless the question is about notes only.
   const hasFieldFilters = fieldFilters && typeof fieldFilters === "object" && Object.keys(fieldFilters).length > 0;
@@ -514,7 +514,7 @@ export async function search(db, q, { semantic = false, by, limit = 10, type, do
       mark({ cached: r.cached });
     } catch (e) {
       if (mode === "meaning") throw e;
-      mark({ by: "words", note: `meaning left out: ${String(e.message).slice(0, 120)}` });
+      mark({ by: "words", note: `meaning left out: ${String(e.message).slice(0, 120)}`, why: e?.kind ?? "service" });
     }
   }
   if (mode !== "words") mark({ qv });
@@ -978,6 +978,8 @@ export function stats(db) {
     // brain_timeline orders by and filters on (by, where).
     fields: schema(db),
     searchByMeaning: (loadEnv(), embeddingsAvailable()),
+    // On, and failing: since when, and why (embeddings.mjs).
+    ...(meaningHealth()?.lasting ? { meaningDown: { since: meaningHealth()?.since, why: sayMeaning(meaningHealth()?.kind) } } : {}),
     lastBuild: db.prepare("SELECT v FROM meta WHERE k = 'built'").get()?.v ?? null,
   };
 }

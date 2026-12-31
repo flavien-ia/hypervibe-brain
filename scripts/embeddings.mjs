@@ -23,9 +23,88 @@
 // Cost, for scale: a few thousand notes cost a few cents once; afterwards
 // only the notes whose text changed are sent again.
 
-import { brainEnv, config, hypervibeVault, hypervibeVaultLater } from "./lib.mjs";
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { HOME, brainEnv, config, hypervibeVault, hypervibeVaultLater, readJsonFile, writeFileAtomic } from "./lib.mjs";
 
 const BATCH = 64;
+
+// WHEN IT FAILS, IT SAYS SO, AND WHY (2026-12-31). A spending limit reached,
+// a key refused: every search went on by words alone, and only a journal
+// nobody reads knew it, for days. The last failure is now kept in a small file
+// every program of the brain reads (the search, the status, the evening's
+// alert, the start of a conversation), with its cause and since when; the
+// first call that works takes it away.
+//   cap      the account has no credit left, or its limit is reached
+//   busy     too many calls at once
+//   key      the key is refused, or not allowed to do this
+//   model    the service does not know this model or this address
+//   service  the service answered with an error of its own
+//   slow     no answer in time
+//   network  the service cannot be reached
+//   nokey    no key could be read (never kept in the file: said by the search)
+const HEALTH = () => join(HOME, ".hypervibe-brain", "embeddings-down.json");
+/** A call given less than this proves nothing by its silence (the hook's short patience). */
+const PATIENT = 3000;
+const KINDS = {
+  cap: ["le plafond de dépense ou le crédit du compte est atteint", "the account's spending limit or credit is used up"],
+  busy: ["le service refuse trop d'appels à la fois", "the service refuses so many calls at once"],
+  key: ["la clé est refusée, ou n'a pas le droit de faire ce calcul", "the key is refused, or is not allowed to do this"],
+  model: ["le service ne connaît pas ce modèle ou cette adresse", "the service does not know this model or this address"],
+  service: ["le service répond par une erreur de son côté", "the service answers with an error of its own"],
+  slow: ["le service n'a pas répondu à temps", "the service did not answer in time"],
+  network: ["le service est injoignable", "the service cannot be reached"],
+  nokey: ["aucune clé n'a pu être lue (coffre fermé, ou clé absente)", "no key could be read (a closed vault, or no key)"],
+};
+/** The cause of a failure, in plain words. */
+export const sayMeaning = (kind, fr = false) => (KINDS[kind] ?? KINDS.service)[fr ? 0 : 1];
+/** What an HTTP answer of the service means. */
+function kindOfAnswer(status, text) {
+  // (A plain rate limit may name the billing page too: "add a payment method to increase your rate limit".)
+  const rate = /rate.?limit/i.test(text) && !/insufficient_quota|exceeded your current quota/i.test(text);
+  if (status === 402 || ([400, 403, 429].includes(status) && !rate && /quota|billing|credit|spend|budget|exhausted/i.test(text))) return "cap";
+  if (status === 429) return "busy";
+  if (status === 401 || status === 403 || (status === 400 && /api.?key/i.test(text))) return "key";
+  if (status === 404 || (status === 400 && /model|dimension/i.test(text))) return "model";
+  return "service";
+}
+/** Keeps a failure: since when it lasts, and until when nobody asks again (`until`). Never fails its caller. */
+export function noteMeaningDown(kind, { until } = {}) {
+  try {
+    const was = readJsonFile(HEALTH(), {}).value ?? {};
+    const now = new Date().toISOString();
+    writeFileAtomic(HEALTH(), JSON.stringify({ ...was, ...(until ? { until } : {}), kind, since: was.since ?? now, last: now }));
+  } catch {
+    // the next failure will say it
+  }
+}
+function noteMeaningUp() {
+  try {
+    if (existsSync(HEALTH())) rmSync(HEALTH(), { force: true });
+  } catch {
+    // read again, and judged by its date
+  }
+}
+/**
+ * The failure under way, or null: { kind, since, last, until, lasting, told }.
+ * `lasting`: worth telling the person. A cause that does not go away by itself
+ * is, at once; a service that is slow or away is after an hour of it. A failure
+ * nobody met again for two days proves nothing any more.
+ */
+export function meaningHealth() {
+  const h = readJsonFile(HEALTH(), null).value;
+  if (!h?.kind || !h.since || !(Date.now() - Date.parse(h.last) < 2 * 86_400_000)) return null;
+  return { ...h, lasting: ["cap", "key", "model"].includes(h.kind) || Date.parse(h.last) - Date.parse(h.since) > 3_600_000 };
+}
+/** The evening's alert told the person of this failure: once is enough. */
+export function noteMeaningTold() {
+  try {
+    const h = readJsonFile(HEALTH(), null).value;
+    if (h?.since) writeFileAtomic(HEALTH(), JSON.stringify({ ...h, told: new Date().toISOString() }));
+  } catch {
+    // told again tomorrow, at worst
+  }
+}
 
 // The key: from the brain's .env, or else from the Hypervibe vault (item
 // OPENAI, field api_key), read once per process and kept in memory: a server
@@ -113,17 +192,38 @@ export async function embed(texts, cfg, { timeout = 90_000, onBatch } = {}) {
     // The API caps an input around 8,000 tokens: a very long note is cut, its
     // beginning carries its meaning.
     const input = texts.slice(i, i + BATCH).map((t) => t.slice(0, 24000));
-    const res = await fetch(`${base}/embeddings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key()}` },
-      body: JSON.stringify({ model: cfg.embeddings.model, input, dimensions: cfg.embeddings.dims }),
-      // A whole number of milliseconds: AbortSignal.timeout refuses 1280.3
-      // (what is left of the hook's budget), and the hook then suggested
-      // nothing, without a call (2026-11-21).
-      signal: AbortSignal.timeout(Math.max(1, Math.round(Number(timeout) || 90_000))),
-    });
-    if (!res.ok) throw new Error(`embeddings API answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const json = await res.json();
+    let res;
+    let answered = "";
+    try {
+      res = await fetch(`${base}/embeddings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key()}` },
+        body: JSON.stringify({ model: cfg.embeddings.model, input, dimensions: cfg.embeddings.dims }),
+        // A whole number of milliseconds: AbortSignal.timeout refuses 1280.3
+        // (what is left of the hook's budget), and the hook then suggested
+        // nothing, without a call (2026-11-21).
+        signal: AbortSignal.timeout(Math.max(1, Math.round(Number(timeout) || 90_000))),
+      });
+      answered = await res.text();
+    } catch (e) {
+      const kind = /timeout|abort/i.test(`${e?.name} ${e?.message}`) ? "slow" : "network";
+      if (!(timeout < PATIENT)) noteMeaningDown(kind);
+      throw Object.assign(e instanceof Error ? e : new Error(String(e)), { kind });
+    }
+    if (!res.ok) {
+      const kind = kindOfAnswer(res.status, answered);
+      noteMeaningDown(kind);
+      throw Object.assign(new Error(`embeddings API answered ${res.status}: ${answered.slice(0, 200)}`), { kind });
+    }
+    let json;
+    try {
+      json = JSON.parse(answered);
+      if (!Array.isArray(json?.data)) throw new Error("no data");
+    } catch {
+      noteMeaningDown("service");
+      throw Object.assign(new Error("embeddings API answered something that is not vectors"), { kind: "service" });
+    }
+    noteMeaningUp();
     const data = [...json.data].sort((a, b) => a.index - b.index);
     const batch = data.map((d) => d.embedding);
     out.push(...batch);

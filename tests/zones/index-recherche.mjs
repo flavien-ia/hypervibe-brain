@@ -549,7 +549,7 @@ try {
   t0 = Date.now();
   t = tool("brain_search", { query: "une question jamais posee sur le jardin potager" }, { env: SLOW });
   const first = Date.now() - t0;
-  check("a search whose question gets no vector answers by words, in a few seconds and not ninety", t.ok && t.result.length > 0 && t.how?.by === "words" && first < 8000, `${first} ms ${JSON.stringify(t.how)}`);
+  check("a search whose question gets no vector answers by words, in a few seconds and not ninety, and says so", t.ok && t.result.result?.length > 0 && /did not answer in time/.test(t.result.warning) && t.how?.by === "words" && first < 8000, `${first} ms ${JSON.stringify(t.how)}`);
   t0 = Date.now();
   t = tool("brain_search", { query: "une autre question sur le jardin potager" }, { env: SLOW });
   check("the search after it does not wait at all: the API is left alone for a minute", t.ok && t.how?.by === "words" && Date.now() - t0 < first - 1500 && existsSync(join(HB, "embeddings-down.json")), `${Date.now() - t0} ms after ${first} ms`);

@@ -41,7 +41,25 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/keys.mjs" describe <NAME> --what "<what 
 
 `what`: one sentence, what the key gives access to. `how`: its fields and how a skill uses it, never a value, never a fragment of one.
 
-## Step 3 - Say it
+## Step 3 - The services plugged in
+
+Beside the keys, their AI may have services plugged in (a mailbox, a calendar, an accounting tool). At the start of each conversation it is told which, and what each allows, as far as the brain knows it:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/at-start.mjs" connectors
+```
+
+For each name in `undescribed` whose tools you can see in this conversation, say in one sentence what it allows, from those tools and never from a guess, and what it must not be used for when the person said so:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/at-start.mjs" describe "<name>" --what "<what it allows>"
+```
+
+A service whose tools you cannot see waits: the AI that uses it one day describes it then. Never a value, an account number or a password: a text that seems to hold one is refused.
+
+A note that says how a tool is used, and that must be in sight in every conversation, can be pinned: `at-start.mjs pin <slug>` (20 at most; `unpin` takes it out).
+
+## Step 4 - Say it
 
 One or two lines: how many keys are listed, what was described, what waits for their answer. Then that their AI now finds them in their brain, and that a key added later is listed the same way. Called by /brain:start-brain: hand back to it.
 

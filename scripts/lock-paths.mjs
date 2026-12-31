@@ -457,6 +457,10 @@ export const GIT_READS = /^git(\s+(-C\s+("[^"]*"|'[^']*'|\S+)|--no-pager|-c\s+co
 // readings: git's --output (a file), --ext-diff and -O/--open-files-in-pager
 // (a program), ripgrep's --pre (a program), tree's -o and file's -C (a file).
 export const NOT_A_READING = { git: /^(--output($|=)|--ext-diff$|--open-files-in-pager($|=)|-O)/, rg: /^--(pre|pre-glob|hostname-bin)($|=)/, tree: /^-o/, file: /^(-C|--compile)/, sort: /^(-[a-zA-Z]*[oT]|--output|--temporary|--compress)/, find: /^-(delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/ };
+// WHAT `sed -n` MAY BE ASKED (2026-12-31): to show lines, by number or by a pattern, nothing else.
+// Only p (show), = (number) and q (stop): a script that writes (w) or runs (e, s///e) never fits.
+const SED_AT = String.raw`(?:\d+|\$|/(?:[^/\\\n]|\\.)*/I?)`;
+const SED_SHOWS = new RegExp(String.raw`^(?:\s*(?:${SED_AT}(?:\s*,\s*(?:[+~]?\d+|${SED_AT}))?)?\s*[p=q]\s*(?:;|$))+$`);
 // The plugin's own commands that only read (the state of the floor, of the
 // memory, of the approvals, of the brain): THIS plugin's files, by their real
 // place (a file of the same name anywhere else is any program).
@@ -473,20 +477,24 @@ function pluginRead(words, cwd) {
 }
 /**
  * A command cut into what a shell would see: words (their quotes taken off,
- * `quoted` when they had some) and operators (a pipe, a chaining, a
- * redirection with its number). Only what stands outside quotes is an operator.
+ * `quoted` when they had some, `live` when the shell would put a variable in
+ * them: `$name` anywhere but between single quotes) and operators (a pipe, a
+ * chaining, a redirection with its number). Only what stands outside quotes is
+ * an operator.
  * @param {string} command
- * @returns {{ word?: string, quoted?: boolean, op?: string }[]}
+ * @returns {{ word?: string, quoted?: boolean, live?: boolean, op?: string }[]}
  */
 function lex(command) {
   const out = [];
   let word = "";
   let quoted = false;
+  let live = false;
   let started = false;
   const end = () => {
-    if (started) out.push({ word, quoted });
+    if (started) out.push({ word, quoted, live });
     word = "";
     quoted = false;
+    live = false;
     started = false;
   };
   const c = String(command);
@@ -505,6 +513,7 @@ function lex(command) {
         return c.length;
       })();
       word += c.slice(i + 1, close);
+      if (ch === '"' && /\$[\w{(]/.test(c.slice(i + 1, close))) live = true;
       quoted = true;
       started = true;
       i = close;
@@ -523,6 +532,7 @@ function lex(command) {
       out.push({ op: fd + op });
     } else {
       word += ch;
+      if (ch === "$" && /[\w{(]/.test(c[i + 1] ?? "")) live = true;
       started = true;
     }
   }
@@ -592,7 +602,9 @@ const GIT_NOTES = /^git(\s+-C\s+("[^"]*"|'[^']*'|\S+))?\s+(add|commit|tag)(\s|$)
  * @param {string} command @param {(target: string) => boolean} [safeTarget] @param {string} [cwd]
  */
 export function plainRead(command, safeTarget = () => false, cwd = undefined) {
-  const c = withoutComments(String(command)).trim();
+  // (`find ... -exec grep x {} \;`: its escaped end is the same as `+`, and no chaining. Only
+  // there, and only where the shell's own end follows: PowerShell gives the backslash no such power.)
+  const c = withoutComments(String(command)).trim().replace(/(\{\}["']?[ \t]+)\\;(?=[ \t]*($|[|)\n;&]))/g, "$1+");
   if (oneRead(c, safeTarget, cwd)) return true;
   if (/`|\$\(|[<>]\(|<</.test(c)) return false;
   const pieces = segments(c);
@@ -624,6 +636,8 @@ function oneRead(command, safeTarget = () => false, cwd = undefined, also = null
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.op === undefined) {
+      // (`sed -n "$X" file`: what a variable makes of its script cannot be told.)
+      if (t.live && stages.at(-1)?.length === 2 && /^sed$/i.test(stages.at(-1)?.[0] ?? "")) return false;
       stages.at(-1)?.push(t.quoted && /\s/.test(t.word ?? "") ? `"${t.word}"` : String(t.word));
       continue;
     }
@@ -631,9 +645,15 @@ function oneRead(command, safeTarget = () => false, cwd = undefined, also = null
       stages.push([]);
       continue;
     }
+    // WHAT A READING TAKES FROM A FILE (`wc -c < file`, 2026-12-31) is read, as if it were named.
+    if (/^0?<$/.test(t.op)) {
+      if (tokens[i + 1]?.word === undefined) return false;
+      i++;
+      continue;
+    }
     // A redirection of what the command shows: its target is the next word ("2>&1" is its own).
     const out = /^(\d?)(>>?|>\||&>>?)(&?)$/.exec(t.op);
-    if (!out) return false; // a chaining (&&, ||, ;, &), an input taken from a file (<)
+    if (!out) return false; // a chaining (&&, ||, ;, &), a text given on the spot (<<)
     if (out[3]) {
       const stream = tokens[i + 1];
       if (stream?.op !== undefined || !/^[12]$/.test(stream?.word ?? "")) return false;
@@ -653,20 +673,36 @@ function oneRead(command, safeTarget = () => false, cwd = undefined, also = null
     // there was refused.)
     if (/[$%*?`{}]|^~/.test(where) || !safeTarget(where)) return false;
   }
-  return stages.every((words) => {
+  const stageReads = (/** @type {string[]} */ words, inFind = false) => {
     if (!words.length) return false;
     const first = words[0].replace(/^"|"$/g, "").toLowerCase();
     const never = NOT_A_READING[first];
-    if (never && words.slice(1).some((w) => never.test(w))) return false;
+    // (`find`: what its -exec runs is judged below.)
+    if (never && words.slice(1).some((w) => never.test(w) && !(first === "find" && /^-exec(dir)?$/.test(w)))) return false;
     if (first === "git") return GIT_READS.test(words.join(" ")) || GIT_NOTES.test(words.join(" "));
+    // (`find ... -exec grep x {} +`: each command it runs must be a reader itself, and not another find.)
+    if (first === "find") {
+      if (inFind) return false;
+      for (let i = 1; i < words.length; i++) {
+        if (!/^-exec(dir)?$/.test(words[i])) continue;
+        const end = words.indexOf("+", i);
+        if (end < 0 || !stageReads(words.slice(i + 1, end), true)) return false;
+        i = end;
+      }
+      return true;
+    }
     // (`uniq a b` writes its second file.)
     if (first === "uniq") return words.slice(1).filter((w) => !/^-/.test(w)).length < 2;
     // Two programs that may write, in the one form that only shows: `sed -n '1,20p' file`, `python -m json.tool file`.
-    if (first === "sed") return words[1] === "-n" && /^"?[\d,$ ]+p"?$/.test(words[2] ?? "") && !words.slice(3).some((w) => /^-/.test(w));
+    if (first === "sed") {
+      const script = String(words[2] ?? "").replace(/^"([^]*)"$/, "$1");
+      return /^-(n|nE|En|nr|rn)$/.test(words[1] ?? "") && SED_SHOWS.test(script) && !words.slice(3).some((w) => /^-/.test(w));
+    }
     if (/^python3?$/.test(first)) return words[1] === "-m" && words[2] === "json.tool" && words.slice(3).filter((w) => !/^-/.test(w)).length < 2;
     if (first === "node") return pluginRead(words, cwd);
     return READERS.test(first) || Boolean(also?.test(first));
-  });
+  };
+  return stages.every((words) => stageReads(words));
 }
 
 // THE GESTURES THAT ARE THE PERSON'S OWN (2026-11-27): lifting a lock, and

@@ -34,6 +34,8 @@ import { HOME, ROOT, requireBrain } from "./lib.mjs";
 import { ensureRoot } from "./roots.mjs";
 import { holds as lies, hyperMicFolder, hyperMicSource } from "./hypermic.mjs";
 import { approveWatch } from "./trust.mjs";
+import { writeComponents } from "./brain-page.mjs";
+import { meaningAgreed } from "./embeddings.mjs";
 
 requireBrain();
 const FILE = join(ROOT, "brain.json");
@@ -57,6 +59,8 @@ const [command, a1, a2] = args;
 let watchedRoot = null;
 /** @type {{ included?: string, replaces?: string[], hyperMic?: { folder: string, source: string | null } } | null} what adding a folder did to the others */
 let watchNote = null;
+/** What the page of the brain (BRAIN.md) says of its components, once one was switched. */
+let page = null;
 if (command === "source") {
   if (!LIVE_SOURCES.includes(a1) || !["on", "off"].includes(a2)) fail(`usage: source <${LIVE_SOURCES.join("|")}> on|off`);
   src[a1] = a2 === "on";
@@ -129,6 +133,12 @@ if (command === "source") {
   if (!MODULES.includes(a1) || !["on", "off"].includes(a2)) fail(`usage: set <${MODULES.join("|")}> on|off`);
   c[a1] = a2 === "on";
   write();
+  // BRAIN.md says it too (brain-page.mjs): it went on saying "off" after a component was added.
+  try {
+    page = writeComponents({ ...Object.fromEntries(MODULES.map((m) => [m, c[m] === true])), meaning: c.meaning ?? meaningAgreed() }, { cfg, moved: a1 });
+  } catch (e) {
+    page = { changed: false, why: String(e?.message ?? e).slice(0, 160) };
+  }
 } else if (command === "cold-copy") {
   if (!a1) fail("usage: cold-copy <folder> | off");
   if (a1 === "off") delete c.coldCopy;
@@ -149,6 +159,7 @@ const result = {
   // The folder just named was already read (the watched folder that holds
   // it), or takes the place of the folders it holds.
   ...(watchNote ?? {}),
+  ...(page ? { page } : {}),
 };
 if (args.includes("--json") || command !== "show") console.log(JSON.stringify(result));
 else {
