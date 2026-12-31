@@ -34,6 +34,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
+import { needsShell, resolveOnPath, runLimited } from "../../run-limited.mjs";
 
 /** The folder every `bw` of this plugin uses on Windows. */
 export const bwHomeOf = (home = homedir()) => join(home, ".hypervibe", "bitwarden-cli");
@@ -62,7 +63,8 @@ export function earlierHomes(env = process.env) {
 function bwCommand(home) {
   const exe = platform() === "win32" ? "bw.exe" : "bw";
   for (const c of [join(home, ".hypervibe", "bin", exe), join(home, "bin", exe)]) if (existsSync(c)) return c;
-  return "bw";
+  // A program found on the PATH is run without a shell, so that its time limit ends bw itself.
+  return resolveOnPath("bw") ?? "bw";
 }
 
 /** Whether `bw` is signed in with that folder: true, false ("unauthenticated"), or null when bw
@@ -70,12 +72,10 @@ function bwCommand(home) {
  *  `bw status` unlocks nothing and writes no secret. */
 export function signedInWith(dir, { home = homedir(), env = process.env } = {}) {
   const cmd = bwCommand(home);
-  const r = spawnSync(cmd, ["status"], {
-    encoding: "utf8",
+  const r = runLimited(cmd, ["status"], {
     env: { ...env, BITWARDENCLI_APPDATA_DIR: dir, BW_NOINTERACTION: "true" },
-    shell: platform() === "win32" && cmd === "bw",
-    windowsHide: true,
-    timeout: 20000,
+    shell: needsShell(cmd),
+    timeoutMs: 20000,
   });
   try {
     const status = JSON.parse(String(r.stdout ?? "").trim())?.status;

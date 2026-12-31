@@ -62,11 +62,11 @@ export const TTL_SECONDS = TTL_HOURS * 60 * 60;
 export const LOCK_MARGIN_SECONDS = 60;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-/** The vault's folder (scripts/vault), of which the scheduled lock keeps a copy of five files. */
+/** The vault's folder (scripts/vault), of which the scheduled lock keeps a copy of seven files. */
 const VAULT_ROOT = join(HERE, "..", "..");
 /** The files the scheduled lock runs, as paths under the vault's folder: copied out of the plugin
  *  at each unlock, in the same layout, so that their imports resolve in the copy as here. */
-const COPIED = ["providers/bitwarden/session.mjs", "providers/bitwarden/cli.mjs", "providers/bitwarden/bw-home.mjs", "unlock-once.mjs", "journal.mjs"];
+const COPIED = ["providers/bitwarden/session.mjs", "providers/bitwarden/cli.mjs", "providers/bitwarden/bw-home.mjs", "unlock-once.mjs", "journal.mjs", "run-limited.mjs", "run-limited-watch.mjs"];
 
 const defaultFile = () => join(homedir(), ".hypervibe", "bw-session");
 let SESSION_FILE = defaultFile();

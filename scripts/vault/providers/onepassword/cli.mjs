@@ -21,6 +21,7 @@ import { homedir, platform } from "node:os";
 import { join } from "node:path";
 import { resolveProvider } from "../../../stack/resolve.mjs";
 import { readSessionFile } from "./session.mjs";
+import { needsShell as takesShell, resolveOnPath, runLimited } from "../../run-limited.mjs";
 
 export const IS_WIN = platform() === "win32";
 const OP_EXE = IS_WIN ? "op.exe" : "op";
@@ -95,11 +96,13 @@ function resolveCli() {
       return OP;
     }
   }
-  OP = { command: "op", prefix: [] }; // last resort: rely on PATH
+  // Last resort: the PATH. A program found there is run by its full path, without a shell, so
+  // that a time limit ends op itself (run-limited.mjs).
+  OP = { command: resolveOnPath("op") ?? "op", prefix: [] };
   return OP;
 }
 
-const needsShell = (cli) => IS_WIN && cli.command === "op";
+const needsShell = (cli) => !cli.standIn && takesShell(cli.command);
 
 /** Variables that would silently send the CLI somewhere else than the person's own
  *  account: another identity (a service account, a Connect server), or items the person
@@ -132,9 +135,8 @@ export function cliRuns() {
  *  @returns {{status: number|null, stdout: string, stderr: string}} */
 export function runOp(args, { input, timeoutMs = 20000 } = {}) {
   const cli = resolveCli();
-  const res = spawnSync(cli.command, [...cli.prefix, ...args], {
-    encoding: "utf8", env: environment(), input, shell: needsShell(cli), windowsHide: true, timeout: timeoutMs,
-  });
+  // Through run-limited.mjs: past its limit, op is ended with whatever it started.
+  const res = runLimited(cli.command, [...cli.prefix, ...args], { env: environment(), input, timeoutMs, shell: needsShell(cli) });
   return {
     status: res.status,
     stdout: (res.stdout || "").toString(),

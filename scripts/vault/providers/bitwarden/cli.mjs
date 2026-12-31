@@ -15,6 +15,7 @@ import { existsSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 import { bwAnswers, useBwHome } from "./bw-home.mjs";
+import { needsShell as takesShell, resolveOnPath, runLimited } from "../../run-limited.mjs";
 
 export const IS_WIN = platform() === "win32";
 const BW_EXE = IS_WIN ? "bw.exe" : "bw";
@@ -54,14 +55,17 @@ function resolveCli() {
       return BW;
     }
   }
-  BW = { command: "bw", prefix: [] }; // last resort: rely on PATH
+  // Last resort: the PATH. A program found there is run by its full path, without a shell, so
+  // that a time limit ends bw itself (run-limited.mjs); only a script (the `bw.cmd` that npm
+  // installs) or a name found nowhere keeps the bare name, and the shell that goes with it.
+  BW = { command: resolveOnPath("bw") ?? "bw", prefix: [] };
   return BW;
 }
 
 /** shell:true is only needed when invoking the bare name on Windows; an
  *  absolute path runs fine without a shell (and avoids the shell-args
- *  deprecation warning). */
-const needsShell = (cli) => IS_WIN && cli.command === "bw";
+ *  deprecation warning). Never for a recette's stand-in (node and a script). */
+const needsShell = (cli) => !cli.standIn && takesShell(cli.command);
 
 /** True when the resolved CLI actually runs: its version asked through the plugin's folder
  *  (bw-home.mjs), never bw's own, which the question alone would write. */
@@ -89,9 +93,9 @@ export function runBw(args, sessionToken, input, { timeoutMs = 20000 } = {}) {
   const env = { ...process.env, BW_NOINTERACTION: "true" };
   if (sessionToken) env.BW_SESSION = sessionToken;
   const cli = resolveCli();
-  const res = spawnSync(cli.command, [...cli.prefix, ...args], {
-    encoding: "utf8", env, input, shell: needsShell(cli), windowsHide: true, timeout: timeoutMs,
-  });
+  // Through run-limited.mjs: past its limit, bw is ended with whatever it started. Through a
+  // shell (the bare name on Windows), spawnSync alone ended the shell and left bw running.
+  const res = runLimited(cli.command, [...cli.prefix, ...args], { env, input, timeoutMs, shell: needsShell(cli) });
   return {
     status: res.status,
     stdout: (res.stdout || "").toString(),
