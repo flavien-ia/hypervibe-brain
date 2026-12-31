@@ -505,11 +505,12 @@ if (command === "setup") {
   }
   // THE SEARCH BY MEANING THAT KEEPS FAILING (2026-12-31): told once, when it
   // has lasted most of a day; the status and each search say it meanwhile.
+  let saysMeaning = false;
   if (!judge && !settings) {
     const h = meaningHealth();
     if (h?.lasting && !h.told && Date.now() - Date.parse(h.since) > 20 * 3600_000) {
       problems.push(WORDS.meaningDown(h.since.slice(0, 10), sayMeaning(h.kind, brainLang(ROOT) === "fr")));
-      noteMeaningTold();
+      saysMeaning = true;
     }
   }
   // The cause first when it explains the rest: a locked vault takes the keys
@@ -610,6 +611,9 @@ if (command === "setup") {
     process.exit(1);
   }
   keep(sent);
+  // (Told only once the alert has left, or is kept here for want of a channel: a mail that
+  // could not leave says it again the next evening.)
+  if (saysMeaning && !args.includes("--dry")) noteMeaningTold();
   out({ ok: true, alert: true, sent: Boolean(sent), channel: letter.channel ?? "none", subject, ...(cause ? { cause } : {}), problems, ...(waiting.length ? { waiting } : {}), ...(args.includes("--dry") ? { text: md } : {}) });
 } else if (command === "test") {
   // One short mail by the channel of the alerts. Brevo or Resend: it leaves

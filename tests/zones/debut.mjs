@@ -176,9 +176,15 @@ try {
   const status = json(node("status.mjs", ["--json"], { env: EMB }));
   check("the status says it is on, and failing", status.searchByMeaning === true && status.meaningDown?.kind === "cap" && Boolean(status.meaningDown.since), status.meaningDown ?? status);
   check("a conversation that starts is told", /Search by meaning has been failing since \d{4}-\d\d-\d\d: the account's spending limit/.test(start(BASE, EMB).additionalContext), start(BASE, EMB));
-  const alert = (e = EMB) => node("letter.mjs", ["alert", "--dry"], { env: e, input: '{"failed":[]}' }).out;
+  const alert = (...more) => node("letter.mjs", ["alert", ...more], { env: EMB, input: '{"failed":[]}' }).out;
   check("the evening's alert waits for it to last", !/Search by meaning/.test(alert()), alert());
   writeFileSync(DOWN, JSON.stringify({ kind: "cap", since: new Date(Date.now() - 30 * 3600_000).toISOString(), last: new Date().toISOString() }), "utf8");
+  alert("--dry");
+  check("a dry run marks nothing as told", !readJ(DOWN)?.told, readJ(DOWN));
+  setBrain({ letter: { channel: "brevo", to: "camille@example.test", from: "camille@example.test" } });
+  alert();
+  check("nor does a mail that could not leave", !readJ(DOWN)?.told, [readJ(DOWN), alert()]);
+  setBrain({ letter: { channel: "none" } });
   const first = alert();
   check("after a day it is told, with its cause", /Search by meaning has not worked since/.test(first) && /spending limit/.test(first), first);
   check("once", !/Search by meaning has not worked/.test(alert()), alert());
